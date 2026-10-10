@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { STATUS, type StatusId } from '../config/augments.config';
 import { getEnemy, type EnemyDef, type EnemyId } from '../config/enemies.config';
 import { GAME } from '../config/game.config';
+import { POKEMON } from '../config/pokemon.config';
 import type { TypeId } from '../config/types.config';
 import { creatureKey, facesLeft, sizeCreature } from '../gfx/textures';
 
@@ -18,8 +19,8 @@ const TINT_ORDER: StatusId[] = ['gel', 'paralysie', 'brulure', 'poison', 'ralent
 export class Enemy extends Phaser.GameObjects.Sprite {
   /** Identifiant unique de cette apparition (les objets sont recyclés). */
   uid = 0;
-  enemyId: EnemyId = 'ratounet';
-  def: EnemyDef = getEnemy('ratounet');
+  enemyId: EnemyId = 'roucool';
+  def: EnemyDef = getEnemy('roucool');
   types: readonly TypeId[] = ['normal'];
   boss = false;
   /** L'image regarde vers la gauche. */
@@ -53,7 +54,7 @@ export class Enemy extends Phaser.GameObjects.Sprite {
     this.uid = nextUid++;
     this.enemyId = id;
     this.def = getEnemy(id);
-    this.types = this.def.types;
+    this.types = this.def.types ?? POKEMON[id].types;
     this.boss = false;
     this.maxHp = Math.max(1, Math.round(this.def.hp * hpMult));
     this.hp = this.maxHp;

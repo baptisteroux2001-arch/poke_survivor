@@ -135,6 +135,8 @@ export function generateCommonTextures(scene: Phaser.Scene): void {
     bone: ['DD....DD', 'DLD..DLD', '.DLDDLD.', '..DLLD..', '..DLLD..', '.DLDDLD.', 'DLD..DLD', 'DD....DD'],
     rock: ['..DDDD..', '.DMLLMD.', 'DMLWLMMD', 'DMLLMMMD', 'DMMMMMDD', 'DMMMMDD.', '.DDMDD..', '..DDD...'],
     wisp: ['...DD...', '..DLLD..', '..DLWD..', '.DLWWLD.', 'DLWWWWLD', 'DLWWWWLD', '.DLWWLD.', '..DDDD..'],
+    dart: ['........', '........', 'D.......', 'DLMMMMLW', 'DLMMMMLW', 'D.......', '........', '........'],
+    gust: ['..LLLL..', '.L....L.', 'L..MM..L', 'L.M..M.L', 'L.M.WM.L', '.L.MM..L', '..L...L.', '...LLL..'],
     seed: ['...DD...', '..DMMD..', '.DMLLMD.', '.DLWLMD.', '.DMLMMD.', '.DMMMMD.', '..DMMD..', '...DD...'],
   };
   for (const [name, rows] of Object.entries(SPRITES)) {

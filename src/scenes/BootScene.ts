@@ -1,17 +1,25 @@
 import Phaser from 'phaser';
-import { CREATURES, type CreatureId } from '../config/creatures.config';
 import { ENEMIES, type EnemyId } from '../config/enemies.config';
+import { GAME } from '../config/game.config';
 import { RARITIES } from '../config/rarities.config';
+import { ROSTER } from '../config/roster';
 import { TYPES } from '../config/types.config';
 import { shade } from '../gfx/color';
-import { generateCommonTextures, generateCreatureTexture } from '../gfx/placeholders';
 import { extractFromEditorGrid } from '../gfx/pixelGrid';
-import { registerCustomSprite, registerPokemonSprite } from '../gfx/textures';
-import { GAME } from '../config/game.config';
+import { generateCommonTextures, generateCreatureTexture } from '../gfx/placeholders';
+import { hasPokemonSprite, registerCustomSprite, registerPokemonSprite } from '../gfx/textures';
+import { label } from '../ui/text';
+
+/** Version Artifact : les sprites sont intégrés à la page (chemin → data URI). */
+declare global {
+  interface Window {
+    __SPRITES__?: Record<string, string>;
+  }
+}
 
 /**
- * Charge les images de public/sprites/ (listées dans sprites/manifest.json)
- * et génère un placeholder pour chaque créature qui n'en a pas.
+ * Charge les sprites des Pokémon (public/sprites/pokemon/), les convertit si besoin,
+ * et génère un placeholder pour ce qui n'a pas d'image.
  */
 export class BootScene extends Phaser.Scene {
   constructor() {
@@ -19,14 +27,22 @@ export class BootScene extends Phaser.Scene {
   }
 
   preload(): void {
+    const { width, height } = this.scale;
+    const text = label(this, width / 2, height / 2, 'Chargement…', 20).setOrigin(0.5);
+    this.load.on(Phaser.Loader.Events.PROGRESS, (v: number) => text.setText(`Chargement… ${Math.round(v * 100)} %`));
+
+    // Images personnalisées optionnelles public/sprites/<id>.png (liste servie par Vite)
     this.load.once('filecomplete-json-spritesManifest', (_key: string, _type: string, files: unknown) => {
       if (!Array.isArray(files)) return;
       for (const file of files) {
         if (typeof file === 'string') this.load.image(`sprite_${file.replace(/\.png$/i, '')}`, `sprites/${file}`);
       }
     });
-    // Dans la version Artifact, il n'y a pas de dossier sprites : placeholders uniquement.
     if (import.meta.env.VITE_SANS_SPRITES !== '1') this.load.json('spritesManifest', 'sprites/manifest.json');
+
+    for (const p of ROSTER) {
+      if (p.sprite) this.load.image(`src_${p.id}`, window.__SPRITES__?.[p.sprite] ?? p.sprite);
+    }
     // Une image absente ou illisible n'est pas une erreur : le placeholder prend le relais.
     this.load.on(Phaser.Loader.Events.FILE_LOAD_ERROR, () => {});
   }
@@ -34,39 +50,38 @@ export class BootScene extends Phaser.Scene {
   create(): void {
     generateCommonTextures(this);
     this.preparePokemonSprites();
-    for (const id of Object.keys(CREATURES) as CreatureId[]) {
-      const def = CREATURES[id];
-      if (this.textures.exists(`pk_${id}`)) continue;
-      if (this.textures.exists(`sprite_${id}`)) registerCustomSprite(id);
-      else generateCreatureTexture(this, `ph_${id}`, id, def.types[0], RARITIES[def.rarity].color);
+    for (const p of ROSTER) {
+      if (hasPokemonSprite(p.id)) continue;
+      if (this.textures.exists(`sprite_${p.id}`)) registerCustomSprite(p.id);
+      else generateCreatureTexture(this, `ph_${p.id}`, p.id, p.types[0], RARITIES[p.rarity].color);
     }
     for (const id of Object.keys(ENEMIES) as EnemyId[]) {
-      const def = ENEMIES[id];
-      if (this.textures.exists(`sprite_${id}`)) registerCustomSprite(id);
-      else generateCreatureTexture(this, `ph_${id}`, id, def.types[0], shade(TYPES[def.types[0]].color, 0.32));
+      if (hasPokemonSprite(id) || this.textures.exists(`ph_${id}`)) continue;
+      const type = ROSTER.find((p) => p.id === id)?.types[0] ?? 'normal';
+      generateCreatureTexture(this, `ph_${id}`, id, type, shade(TYPES[type].color, 0.32));
     }
     this.scene.start('Menu');
   }
 
   /**
-   * Convertit les sprites des Pokémon (captures d'éditeur avec grille, voir gfx/pixelGrid.ts)
+   * Convertit les sprites (captures d'éditeur avec grille, voir gfx/pixelGrid.ts)
    * en textures `pk_<id>`. Les fichiers sur le disque ne sont pas modifiés.
    */
   private preparePokemonSprites(): void {
     const problems: string[] = [];
-    for (const id of Object.keys(CREATURES) as CreatureId[]) {
-      const key = `src_${id}`;
+    for (const p of ROSTER) {
+      const key = `src_${p.id}`;
       if (!this.textures.exists(key)) continue;
       const img = this.textures.get(key).getSourceImage() as HTMLImageElement;
       const res = extractFromEditorGrid(img, GAME.sprites.editorGrid);
-      if (res.kind === 'converted') this.textures.addCanvas(`pk_${id}`, res.canvas);
-      else if (res.kind === 'transparent') this.textures.addImage(`pk_${id}`, img);
+      if (res.kind === 'converted') this.textures.addCanvas(`pk_${p.id}`, res.canvas);
+      else if (res.kind === 'transparent') this.textures.addImage(`pk_${p.id}`, img);
       else {
-        problems.push(id);
+        problems.push(p.id);
         continue;
       }
       this.textures.remove(key);
-      registerPokemonSprite(id);
+      registerPokemonSprite(p.id);
     }
     if (problems.length) console.warn('Sprites au format inconnu (placeholder utilisé) :', problems.join(', '));
   }

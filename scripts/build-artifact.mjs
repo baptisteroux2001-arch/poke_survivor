@@ -2,7 +2,7 @@
 // Phaser est chargé depuis jsDelivr (seuls quelques CDN sont autorisés dans un Artifact),
 // le code du jeu est intégré dans la page. Résultat : dist-artifact/poke-survivor.html
 import { build } from 'vite';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -24,6 +24,14 @@ await build({
 });
 
 const code = readFileSync(resolve(outDir, 'jeu.js'), 'utf8').replace(/<\/script/gi, '<\\/script');
+
+// Sprites des Pokémon intégrés à la page (un Artifact ne peut pas charger d'images externes).
+const spritesDir = resolve(root, 'public/sprites/pokemon');
+const sprites = Object.fromEntries(
+  readdirSync(spritesDir)
+    .filter((f) => f.endsWith('.png'))
+    .map((f) => [`sprites/pokemon/${f}`, `data:image/png;base64,${readFileSync(resolve(spritesDir, f)).toString('base64')}`]),
+);
 const html = `<title>Poké Survivor</title>
 <style>
   /* Écran de jeu plein cadre, un seul thème sombre (choix délibéré). */
@@ -37,6 +45,7 @@ const html = `<title>Poké Survivor</title>
 <div id="jeu"></div>
 <p id="erreur" hidden>Le moteur du jeu (Phaser) n'a pas pu être chargé. Vérifie ta connexion puis recharge la page.</p>
 <script src="https://cdn.jsdelivr.net/npm/phaser@${phaserVersion}/dist/phaser.min.js"></script>
+<script>window.__SPRITES__ = ${JSON.stringify(sprites)};</script>
 <script>
 if (!window.Phaser) { document.getElementById('erreur').hidden = false; } else {
 ${code}
@@ -45,4 +54,4 @@ ${code}
 `;
 mkdirSync(outDir, { recursive: true });
 writeFileSync(resolve(outDir, 'poke-survivor.html'), html);
-console.log(`dist-artifact/poke-survivor.html (${Math.round(html.length / 1024)} Ko, Phaser ${phaserVersion} via jsDelivr)`);
+console.log(`dist-artifact/poke-survivor.html (${Math.round(html.length / 1024)} Ko dont ${Object.keys(sprites).length} sprites, Phaser ${phaserVersion} via jsDelivr)`);

@@ -26,10 +26,12 @@ export const SPAWN = {
   despawnDistance: 1100,
   /** Ennemis possibles : poids relatif et minute d'apparition. */
   pool: [
-    { enemy: 'ratounet', weight: 6, fromMinute: 0 },
-    { enemy: 'piafou', weight: 4, fromMinute: 0.5 },
-    { enemy: 'chenillo', weight: 4, fromMinute: 1.5 },
-    { enemy: 'fantomiou', weight: 3, fromMinute: 3 },
-    { enemy: 'cailloux', weight: 2, fromMinute: 4 },
+    { enemy: 'roucool', weight: 6, fromMinute: 0 },
+    { enemy: 'magicarpe', weight: 4, fromMinute: 0 },
+    { enemy: 'tentacool', weight: 4, fromMinute: 1 },
+    { enemy: 'voltorbe', weight: 3, fromMinute: 2 },
+    { enemy: 'fantominus', weight: 3, fromMinute: 3 },
+    { enemy: 'machoc', weight: 3, fromMinute: 4 },
+    { enemy: 'racaillou', weight: 2, fromMinute: 5 },
   ] satisfies { enemy: EnemyId; weight: number; fromMinute: number }[],
 };

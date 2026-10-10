@@ -1,5 +1,5 @@
 import { GAME } from '../config/game.config';
-import type { CreatureStats } from '../config/creatures.config';
+import type { PokemonStats } from '../config/pokemon.config';
 
 /** Bonus cumulés pendant la partie (passifs ; plus tard boutique et niveau du Pokémon). */
 export interface Modifiers {
@@ -91,7 +91,7 @@ export interface PlayerStats {
   luck: number;
 }
 
-export function computePlayerStats(base: CreatureStats, mods: Modifiers): PlayerStats {
+export function computePlayerStats(base: PokemonStats, mods: Modifiers): PlayerStats {
   const f = GAME.formulas;
   return {
     maxHp: Math.round(base.hp * (1 + mods.maxHpPct)),

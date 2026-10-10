@@ -1,4 +1,4 @@
-import type { CreatureId } from './creatures.config';
+import type { PokemonId } from './pokemon.config';
 
 /** Réglages généraux de la partie. */
 export const GAME = {
@@ -14,17 +14,17 @@ export const GAME = {
      * Échelle d'affichage commune à tous les sprites (1 = un pixel du dessin par pixel du jeu).
      * La même pour tous : un Ronflex reste plus gros qu'un Voltorbe.
      */
-    pokemonScale: 0.75,
+    pokemonScale: 0.9,
     /** Échelle des Pokémon sauvages (un peu plus petits pour les grosses hordes). */
-    enemyScale: 0.6,
+    enemyScale: 0.7,
     /** Sens du regard des images (elles sont retournées quand le Pokémon va dans l'autre sens). */
     defaultFacing: 'left' as 'left' | 'right',
     /** Format « capture d'éditeur » des images fournies (voir gfx/pixelGrid.ts). */
     editorGrid: { block: 8, gridColors: [0xffffff, 0xf2f3f5, 0xebedf0, 0xe1e4e8, 0xdee1e5] },
   },
 
-  /** Pokémon joué en attendant l'écran de sélection (étape 3). */
-  starterId: 'braisillon' satisfies CreatureId as CreatureId,
+  /** Pokémon joué si la sauvegarde n'en désigne aucun. */
+  starterId: 'salameche' as PokemonId,
 
   maxAttacks: 6,
   maxPassives: 6,
@@ -78,7 +78,7 @@ export const GAME = {
   ground: { base: 0x3f7d3a, light: 0x4c8f45, dark: 0x356b31, flowers: [0xf2e46b, 0xf28bb0, 0xffffff] },
 
   /** Teinte appliquée aux ennemis sauvages pour les distinguer du joueur (0xffffff = aucune). */
-  enemyTint: 0xc9c9d6,
+  enemyTint: 0xb4b4c4,
 
   effects: { damageNumbers: true, screenShake: true },
 };

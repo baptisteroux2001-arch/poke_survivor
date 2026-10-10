@@ -164,7 +164,7 @@ export interface AttackParams {
   split?: number;
   /** Coups toujours critiques. */
   alwaysCrit?: boolean;
-  /** Texture des projectiles : orb, leaf, bubble, blade, star, bone, rock, wisp, seed. */
+  /** Texture des projectiles : orb, leaf, bubble, blade, star, bone, rock, wisp, seed, dart, gust ; strike : bolt ou meteor. */
   sprite?: string;
 }
 
@@ -249,6 +249,253 @@ export const ATTACKS = {
       { desc: 'Taille +25 %, +3 dégâts', add: { area: 0.25, damage: 3 } },
       { desc: 'Cadence +20 %', add: { cooldown: -260 } },
       { desc: '+2 feuilles', add: { count: 2 } },
+    ],
+    learnable: true,
+  },
+
+  // ---------------------------------------------------------------- Électrik
+  eclair: {
+    name: 'Éclair',
+    description: 'La foudre frappe des ennemis au hasard. Peut paralyser.',
+    type: 'electrik',
+    behavior: 'strike',
+    base: { damage: 18, cooldown: 1400, count: 2, statusChance: 0.3, knockback: 60 },
+    params: { radius: 38, randomTargets: true, delay: 350, stagger: 120, sprite: 'bolt' },
+    status: 'paralysie',
+    levels: [
+      { desc: '+1 éclair', add: { count: 1 } },
+      { desc: 'Zone +20 %', add: { area: 0.2 } },
+      { desc: '+6 dégâts', add: { damage: 6 } },
+      { desc: '+1 éclair', add: { count: 1 } },
+      { desc: 'Zone +20 %, paralysie +15 %', add: { area: 0.2, statusChance: 0.15 } },
+      { desc: 'Cadence +20 %', add: { cooldown: -280 } },
+      { desc: '+2 éclairs', add: { count: 2 } },
+    ],
+    learnable: true,
+  },
+
+  // ---------------------------------------------------------------- Psy
+  choc_mental: {
+    name: 'Choc Mental',
+    description: 'Onde psychique pulsée autour du joueur.',
+    type: 'psy',
+    behavior: 'aura',
+    base: { damage: 10, cooldown: 1600, knockback: 200 },
+    params: { radius: 95, pulse: true },
+    levels: [
+      { desc: 'Zone +15 %', add: { area: 0.15 } },
+      { desc: 'Cadence +15 %', add: { cooldown: -240 } },
+      { desc: '+5 dégâts', add: { damage: 5 } },
+      { desc: 'Zone +15 %', add: { area: 0.15 } },
+      { desc: 'Cadence +15 %', add: { cooldown: -200 } },
+      { desc: '+7 dégâts', add: { damage: 7 } },
+      { desc: 'Zone +25 %, recul +50 %', add: { area: 0.25, knockback: 100 } },
+    ],
+    learnable: true,
+  },
+
+  // ---------------------------------------------------------------- Spectre
+  ball_ombre: {
+    name: "Ball'Ombre",
+    description: 'Boule d\'ombre lente qui traverse les ennemis. Peut effrayer.',
+    type: 'spectre',
+    behavior: 'projectile',
+    base: { damage: 14, cooldown: 1500, speed: 150, duration: 3000, pierce: 3, area: 1.4, statusChance: 0.35, knockback: 40 },
+    params: { target: 'nearest', spread: 20, sprite: 'wisp' },
+    status: 'peur',
+    levels: [
+      { desc: 'Traverse +2 ennemis', add: { pierce: 2 } },
+      { desc: 'Taille +20 %', add: { area: 0.28 } },
+      { desc: '+6 dégâts', add: { damage: 6 } },
+      { desc: '+1 boule', add: { count: 1 } },
+      { desc: 'Traverse +3 ennemis', add: { pierce: 3 } },
+      { desc: 'Taille +20 %, +6 dégâts', add: { area: 0.28, damage: 6 } },
+      { desc: 'Traverse +5 ennemis, cadence +20 %', add: { pierce: 5, cooldown: -300 } },
+    ],
+    learnable: true,
+  },
+
+  // ---------------------------------------------------------------- Glace
+  laser_glace: {
+    name: 'Laser Glace',
+    description: 'Rayon de glace dans la direction du regard. Peut geler.',
+    type: 'glace',
+    behavior: 'beam',
+    base: { damage: 7, cooldown: 2200, duration: 1200, statusChance: 0.25, knockback: 30 },
+    params: { range: 300, tickMs: 250 },
+    status: 'gel',
+    levels: [
+      { desc: 'Durée +25 %', add: { duration: 300 } },
+      { desc: 'Largeur +30 %', add: { area: 0.3 } },
+      { desc: '+4 dégâts', add: { damage: 4 } },
+      { desc: 'Durée +25 %', add: { duration: 300 } },
+      { desc: 'Largeur +30 %, gel +10 %', add: { area: 0.3, statusChance: 0.1 } },
+      { desc: 'Recharge -25 %', add: { cooldown: -550 } },
+      { desc: 'Durée +50 %, +5 dégâts', add: { duration: 600, damage: 5 } },
+    ],
+    learnable: true,
+  },
+
+  // ---------------------------------------------------------------- Roche
+  piege_de_roc: {
+    name: 'Piège de Roc',
+    description: 'Rochers posés au sol, qui explosent au contact.',
+    type: 'roche',
+    behavior: 'mine',
+    base: { damage: 24, cooldown: 1800, count: 2, duration: 9000, knockback: 220 },
+    params: { radius: 50, scatter: 90, maxActive: 12, sprite: 'rock' },
+    levels: [
+      { desc: '+1 rocher', add: { count: 1 } },
+      { desc: 'Explosion +20 %', add: { area: 0.2 } },
+      { desc: '+8 dégâts', add: { damage: 8 } },
+      { desc: '+1 rocher', add: { count: 1 } },
+      { desc: 'Explosion +20 %', add: { area: 0.2 } },
+      { desc: 'Cadence +20 %', add: { cooldown: -360 } },
+      { desc: '+2 rochers, +10 dégâts', add: { count: 2, damage: 10 } },
+    ],
+    learnable: true,
+  },
+
+  // ---------------------------------------------------------------- Dragon
+  draco_meteore: {
+    name: 'Draco-Météore',
+    description: 'Pluie de météores sur la zone de l\'ennemi le plus proche. Peut brûler.',
+    type: 'dragon',
+    behavior: 'strike',
+    base: { damage: 22, cooldown: 2400, count: 4, statusChance: 0.3, knockback: 140 },
+    params: { radius: 42, scatter: 80, stagger: 140, delay: 550, sprite: 'meteor' },
+    status: 'brulure',
+    levels: [
+      { desc: '+1 météore', add: { count: 1 } },
+      { desc: 'Zone +20 %', add: { area: 0.2 } },
+      { desc: '+8 dégâts', add: { damage: 8 } },
+      { desc: '+1 météore', add: { count: 1 } },
+      { desc: 'Zone +20 %', add: { area: 0.2 } },
+      { desc: 'Cadence +20 %', add: { cooldown: -480 } },
+      { desc: '+3 météores', add: { count: 3 } },
+    ],
+    learnable: true,
+  },
+
+  // ---------------------------------------------------------------- Normal
+  meteores: {
+    name: 'Météores',
+    description: 'Étoiles rapides à tête chercheuse : petits dégâts, beaucoup de projectiles.',
+    type: 'normal',
+    behavior: 'homing',
+    base: { damage: 4, cooldown: 1100, count: 4, speed: 300, duration: 1800, knockback: 50 },
+    params: { turnRate: 320, spread: 40, sprite: 'star' },
+    levels: [
+      { desc: '+2 étoiles', add: { count: 2 } },
+      { desc: '+2 dégâts', add: { damage: 2 } },
+      { desc: '+2 étoiles', add: { count: 2 } },
+      { desc: 'Vitesse +20 %', add: { speed: 60 } },
+      { desc: '+2 étoiles', add: { count: 2 } },
+      { desc: '+3 dégâts', add: { damage: 3 } },
+      { desc: '+2 étoiles, cadence +20 %', add: { count: 2, cooldown: -220 } },
+    ],
+    learnable: true,
+  },
+
+  // ---------------------------------------------------------------- Poison
+  detritus: {
+    name: 'Détritus',
+    description: 'Flaques toxiques laissées derrière le joueur. Empoisonnent.',
+    type: 'poison',
+    behavior: 'trail',
+    base: { damage: 4, cooldown: 220, duration: 2500, statusChance: 0.6, knockback: 0 },
+    params: { radius: 20, tickMs: 500 },
+    status: 'poison',
+    levels: [
+      { desc: 'Durée +25 %', add: { duration: 600 } },
+      { desc: 'Flaques +20 %', add: { area: 0.2 } },
+      { desc: '+2 dégâts', add: { damage: 2 } },
+      { desc: 'Poison +20 %', add: { statusChance: 0.2 } },
+      { desc: 'Flaques +20 %, durée +25 %', add: { area: 0.2, duration: 600 } },
+      { desc: '+3 dégâts', add: { damage: 3 } },
+      { desc: 'Double traînée', add: { count: 1 } },
+    ],
+    learnable: true,
+  },
+
+  // ---------------------------------------------------------------- Insecte
+  double_dard: {
+    name: 'Double-Dard',
+    description: 'Rafales de dards rapides. Peuvent empoisonner.',
+    type: 'insecte',
+    behavior: 'projectile',
+    base: { damage: 5, cooldown: 450, count: 2, speed: 480, duration: 900, statusChance: 0.2, knockback: 60 },
+    params: { target: 'nearest', spread: 6, sprite: 'dart' },
+    status: 'poison',
+    levels: [
+      { desc: '+1 dard', add: { count: 1 } },
+      { desc: '+2 dégâts', add: { damage: 2 } },
+      { desc: 'Cadence +15 %', add: { cooldown: -70 } },
+      { desc: '+1 dard', add: { count: 1 } },
+      { desc: 'Traverse +1 ennemi, poison +15 %', add: { pierce: 1, statusChance: 0.15 } },
+      { desc: '+3 dégâts', add: { damage: 3 } },
+      { desc: '+2 dards', add: { count: 2 } },
+    ],
+    learnable: true,
+  },
+
+  // ---------------------------------------------------------------- Combat
+  poing_karate: {
+    name: 'Poing Karaté',
+    description: 'Coup très court devant le joueur : gros dégâts et fort recul.',
+    type: 'combat',
+    behavior: 'cone',
+    base: { damage: 26, cooldown: 1200, knockback: 420 },
+    params: { range: 62, angle: 90 },
+    levels: [
+      { desc: '+8 dégâts', add: { damage: 8 } },
+      { desc: 'Portée +20 %', add: { area: 0.2 } },
+      { desc: '+1 coup', add: { count: 1 } },
+      { desc: 'Cadence +15 %', add: { cooldown: -180 } },
+      { desc: '+10 dégâts', add: { damage: 10 } },
+      { desc: 'Portée +20 %, recul +25 %', add: { area: 0.2, knockback: 100 } },
+      { desc: '+1 coup, +10 dégâts', add: { count: 1, damage: 10 } },
+    ],
+    learnable: true,
+  },
+
+  // ---------------------------------------------------------------- Sol
+  os_merang: {
+    name: "Os'Mérang",
+    description: 'Un os lourd qui part et revient en traversant tout.',
+    type: 'sol',
+    behavior: 'boomerang',
+    base: { damage: 16, cooldown: 1700, speed: 330, duration: 1800, pierce: 99, area: 1.2, knockback: 220 },
+    params: { target: 'nearest', spread: 30, sprite: 'bone' },
+    levels: [
+      { desc: '+6 dégâts', add: { damage: 6 } },
+      { desc: 'Portée +20 %', add: { speed: 65 } },
+      { desc: '+1 os', add: { count: 1 } },
+      { desc: 'Taille +20 %', add: { area: 0.25 } },
+      { desc: '+8 dégâts', add: { damage: 8 } },
+      { desc: 'Cadence +20 %', add: { cooldown: -340 } },
+      { desc: '+1 os, +8 dégâts', add: { count: 1, damage: 8 } },
+    ],
+    learnable: true,
+  },
+
+  // ---------------------------------------------------------------- Vol
+  tornade: {
+    name: 'Tornade',
+    description: "Courants d'air larges qui tournent autour du joueur et repoussent.",
+    type: 'vol',
+    behavior: 'orbital',
+    base: { damage: 6, cooldown: 2500, count: 2, speed: 140, duration: 3500, area: 1.3, knockback: 260, statusChance: 0.5 },
+    params: { radius: 85, tickMs: 500, sprite: 'gust' },
+    status: 'recul',
+    levels: [
+      { desc: '+1 courant', add: { count: 1 } },
+      { desc: 'Zone +20 %', add: { area: 0.25 } },
+      { desc: '+4 dégâts', add: { damage: 4 } },
+      { desc: 'Durée +30 %', add: { duration: 1000 } },
+      { desc: '+1 courant', add: { count: 1 } },
+      { desc: 'Recul +30 %, +4 dégâts', add: { knockback: 80, damage: 4 } },
+      { desc: '+2 courants', add: { count: 2 } },
     ],
     learnable: true,
   },

@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { getCreature, type CreatureDef, type CreatureId } from '../config/creatures.config';
+import { getPokemon, type PokemonDef, type PokemonId } from '../config/pokemon.config';
 import { GAME } from '../config/game.config';
 import { creatureKey, facesLeft, sizeCreature } from '../gfx/textures';
 import { computePlayerStats, emptyModifiers, type Modifiers, type PlayerStats } from './stats';
@@ -12,8 +12,8 @@ export interface MoveKeys {
 }
 
 export class Player extends Phaser.GameObjects.Sprite {
-  readonly creatureId: CreatureId;
-  readonly def: CreatureDef;
+  readonly creatureId: PokemonId;
+  readonly def: PokemonDef;
   mods: Modifiers = emptyModifiers();
   stats: PlayerStats;
   hp: number;
@@ -30,10 +30,10 @@ export class Player extends Phaser.GameObjects.Sprite {
   private baseScale = 1;
   readonly shadow: Phaser.GameObjects.Image;
 
-  constructor(scene: Phaser.Scene, x: number, y: number, creatureId: CreatureId) {
+  constructor(scene: Phaser.Scene, x: number, y: number, creatureId: PokemonId) {
     super(scene, x, y, creatureKey(creatureId));
     this.creatureId = creatureId;
-    this.def = getCreature(creatureId);
+    this.def = getPokemon(creatureId);
     this.stats = computePlayerStats(this.def.stats, this.mods);
     this.hp = this.stats.maxHp;
     sizeCreature(this, creatureId, { scale: this.def.scale, placeholderSize: GAME.creatureSize });

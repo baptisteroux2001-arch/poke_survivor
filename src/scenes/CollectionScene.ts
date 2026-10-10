@@ -17,7 +17,7 @@ const CELL_W = 68;
 const CELL_H = 82;
 const COLS = 9;
 const GRID_X = 16;
-const GRID_Y = 116;
+const GRID_Y = 64;
 const GRID_H = 540 - GRID_Y - 8;
 const PANEL_X = 650;
 
@@ -37,7 +37,9 @@ export class CollectionScene extends Phaser.Scene {
   private grid!: Phaser.GameObjects.Container;
   private panel!: Phaser.GameObjects.Container;
   private counter!: Phaser.GameObjects.Text;
-  private ownedChips: Chip[] = [];
+  private filterButton!: Button;
+  private filterSummary!: Phaser.GameObjects.Text;
+  private filterPanel: Phaser.GameObjects.Container | null = null;
   private scrollY = 0;
   private maxScroll = 0;
   private selectedId: string | null = null;
@@ -53,18 +55,20 @@ export class CollectionScene extends Phaser.Scene {
     label(this, 16, 10, 'COLLECTION', 26, '#ffd84a');
     this.counter = label(this, 210, 17, '', 15, '#c9d3ea');
     new Button(this, width - 70, 24, '← Menu', () => this.scene.start('Menu'), 120, 32);
-    this.input.keyboard!.once('keydown-ESC', () => this.scene.start('Menu'));
-
-    this.buildFilters();
+    this.filterButton = new Button(this, PANEL_X - 80, 24, 'Filtres', () => this.toggleFilterPanel(), 130, 32);
+    this.filterSummary = label(this, PANEL_X - 152, 24, '', 12, '#9aa6c4').setOrigin(1, 0.5);
+    this.input.keyboard!.on('keydown-ESC', () => (this.filterPanel ? this.toggleFilterPanel() : this.scene.start('Menu')));
 
     this.grid = this.add.container(0, 0);
     const maskShape = this.make.graphics({}, false).fillRect(GRID_X - 4, GRID_Y - 4, COLS * CELL_W + 8, GRID_H + 8);
     this.grid.setMask(maskShape.createGeometryMask());
     this.panel = this.add.container(PANEL_X, GRID_Y - 4);
 
-    this.input.on('wheel', (_p: Phaser.Input.Pointer, _o: unknown, _dx: number, dy: number) => this.scrollTo(this.scrollY + dy * 0.6));
+    this.input.on('wheel', (_p: Phaser.Input.Pointer, _o: unknown, _dx: number, dy: number) => {
+      if (!this.filterPanel) this.scrollTo(this.scrollY + dy * 0.6);
+    });
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
-      if (p.x < PANEL_X && p.y > GRID_Y) this.dragStart = { y: p.y, scroll: this.scrollY };
+      if (!this.filterPanel && p.x < PANEL_X && p.y > GRID_Y) this.dragStart = { y: p.y, scroll: this.scrollY };
     });
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
       if (this.dragStart && p.isDown) this.scrollTo(this.dragStart.scroll - (p.y - this.dragStart.y));
@@ -75,56 +79,113 @@ export class CollectionScene extends Phaser.Scene {
     this.refresh();
   }
 
-  private buildFilters(): void {
-    let x = 16;
-    const y1 = 58;
-    for (const id of Object.keys(RARITIES) as RarityId[]) {
-      const r = RARITIES[id];
-      const chip = new Chip(this, 0, y1, r.label, r.color, () => {
-        this.toggle(this.rarityFilter, id);
-        chip.setOn(this.rarityFilter.has(id));
-        this.refresh();
-      });
-      chip.x = x + chip.chipWidth / 2;
-      x += chip.chipWidth + 6;
+  /** Panneau de filtres : rareté, type et obtention, dans une seule fenêtre. */
+  private toggleFilterPanel(): void {
+    if (this.filterPanel) {
+      this.filterPanel.destroy();
+      this.filterPanel = null;
+      return;
     }
-    x += 14;
+    const { width, height } = this.scale;
+    const panel = this.add.container(0, 0).setDepth(100);
+    this.filterPanel = panel;
+    const shade = this.add.rectangle(0, 0, width, height, 0x05060a, 0.6).setOrigin(0).setInteractive();
+    shade.on('pointerup', () => this.toggleFilterPanel());
+    const pw = 640;
+    const ph = 330;
+    const px = (width - pw) / 2;
+    const py = (height - ph) / 2;
+    panel.add([shade, this.add.rectangle(px, py, pw, ph, 0x161b28).setOrigin(0).setStrokeStyle(2, 0x8fa6d6).setInteractive()]);
+    panel.add(label(this, px + 20, py + 14, 'FILTRES', 20, '#ffd84a'));
+
+    const section = (title: string, y: number) => panel.add(label(this, px + 20, y, title, 13, '#9aa6c4'));
+    const place = (chips: Chip[], y: number) => {
+      let x = px + 20;
+      let row = y;
+      for (const c of chips) {
+        if (x + c.chipWidth > px + pw - 20) {
+          x = px + 20;
+          row += 28;
+        }
+        c.setPosition(x + c.chipWidth / 2, row);
+        x += c.chipWidth + 6;
+        panel.add(c);
+      }
+    };
+
+    section('Rareté', py + 52);
+    place(
+      (Object.keys(RARITIES) as RarityId[]).map((id) => {
+        const chip: Chip = new Chip(this, 0, 0, RARITIES[id].label, RARITIES[id].color, () => {
+          this.toggle(this.rarityFilter, id);
+          chip.setOn(this.rarityFilter.has(id));
+          this.refresh();
+        });
+        return chip.setOn(this.rarityFilter.has(id));
+      }),
+      py + 82,
+    );
+
+    section('Type', py + 112);
+    place(
+      (Object.keys(TYPES) as TypeId[]).map((id) => {
+        const chip: Chip = new Chip(
+          this,
+          0,
+          0,
+          TYPES[id].label,
+          TYPES[id].color,
+          () => {
+            this.toggle(this.typeFilter, id);
+            chip.setOn(this.typeFilter.has(id));
+            this.refresh();
+          },
+          70,
+        );
+        return chip.setOn(this.typeFilter.has(id));
+      }),
+      py + 142,
+    );
+
+    section('Obtention', py + 230);
     const owned: [OwnedFilter, string][] = [
       ['tous', 'Tous'],
       ['possedes', 'Obtenus'],
       ['manquants', 'Non obtenus'],
     ];
-    this.ownedChips = owned.map(([key, text]) => {
-      const chip = new Chip(this, 0, y1, text, 0x8fa6d6, () => {
+    const ownedChips: Chip[] = owned.map(([key, text]) =>
+      new Chip(this, 0, 0, text, 0x8fa6d6, () => {
         this.ownedFilter = key;
-        this.ownedChips.forEach((c, i) => c.setOn(owned[i][0] === key));
+        ownedChips.forEach((c, i) => c.setOn(owned[i][0] === key));
         this.refresh();
-      });
-      chip.x = x + chip.chipWidth / 2;
-      x += chip.chipWidth + 6;
-      return chip.setOn(key === 'tous');
-    });
+      }).setOn(this.ownedFilter === key),
+    );
+    place(ownedChips, py + 260);
 
-    x = 16;
-    const y2 = 88;
-    for (const id of Object.keys(TYPES) as TypeId[]) {
-      const t = TYPES[id];
-      const chip = new Chip(
-        this,
-        0,
-        y2,
-        t.label,
-        t.color,
-        () => {
-          this.toggle(this.typeFilter, id);
-          chip.setOn(this.typeFilter.has(id));
-          this.refresh();
-        },
-        58,
-      );
-      chip.x = x + 29;
-      x += 62;
-    }
+    panel.add(
+      new Button(this, px + pw - 250, py + ph - 28, 'Réinitialiser', () => {
+        this.rarityFilter.clear();
+        this.typeFilter.clear();
+        this.ownedFilter = 'tous';
+        this.toggleFilterPanel();
+        this.refresh();
+      }, 150, 34),
+    );
+    panel.add(new Button(this, px + pw - 90, py + ph - 28, 'Fermer', () => this.toggleFilterPanel(), 140, 34));
+  }
+
+  /** Nombre de filtres actifs et résumé affiché à côté du bouton. */
+  private updateFilterSummary(): void {
+    const n = this.rarityFilter.size + this.typeFilter.size + (this.ownedFilter === 'tous' ? 0 : 1);
+    this.filterButton.setLabel(n ? `Filtres (${n})` : 'Filtres');
+    const parts = [
+      ...[...this.rarityFilter].map((r) => RARITIES[r].label),
+      ...[...this.typeFilter].map((t) => TYPES[t].label),
+      ...(this.ownedFilter === 'possedes' ? ['Obtenus'] : this.ownedFilter === 'manquants' ? ['Non obtenus'] : []),
+    ];
+    let text = parts.join(', ');
+    if (text.length > 34) text = text.slice(0, 33) + '…';
+    this.filterSummary.setText(text);
   }
 
   private toggle<T>(set: Set<T>, v: T): void {
@@ -144,8 +205,9 @@ export class CollectionScene extends Phaser.Scene {
   }
 
   private refresh(): void {
+    this.updateFilterSummary();
     const ownedCount = ROSTER.filter((p) => save.isOwned(p.id)).length;
-    this.counter.setText(`${ownedCount} / ${ROSTER.length} obtenus${save.data.settings.debugUnlockAll ? '  (debug : tout débloqué)' : ''}`);
+    this.counter.setText(`${ownedCount} / ${ROSTER.length} obtenus${save.data.settings.debugUnlockAll ? ' • debug' : ''}`);
 
     this.grid.removeAll(true);
     const list = this.visible();
@@ -173,7 +235,7 @@ export class CollectionScene extends Phaser.Scene {
       .setStrokeStyle(selected ? 3 : 2, owned ? color : 0x3a3f52);
     const img = this.add.image((CELL_W - 6) / 2, 30, creatureKey(p.id));
     fitToSize(img, 50);
-    if (!owned) img.setTintFill(0x22252f).setAlpha(0.9);
+    if (!owned) img.setTintFill(0x4a5064).setAlpha(0.9);
     const num = label(this, 4, 2, `#${String(p.dex).padStart(3, '0')}`, 10, '#7f8aa8', { strokeThickness: 2 });
     const name = label(this, (CELL_W - 6) / 2, CELL_H - 18, hidden ? '???' : p.name, 11, owned ? '#ffffff' : '#7f8aa8', { strokeThickness: 2 }).setOrigin(0.5);
     if (name.width > CELL_W - 10) name.setScale((CELL_W - 10) / name.width);
@@ -203,7 +265,7 @@ export class CollectionScene extends Phaser.Scene {
 
     const img = this.add.image(w / 2, 70, creatureKey(p.id));
     fitToSize(img, 110);
-    if (!owned) img.setTintFill(0x22252f);
+    if (!owned) img.setTintFill(0x4a5064);
     this.panel.add(img);
     this.panel.add(label(this, 10, 6, `N° ${String(p.dex).padStart(3, '0')}`, 12, '#9aa6c4'));
     this.panel.add(label(this, w - 10, 6, rar.label.toUpperCase(), 12, toCss(rar.color)).setOrigin(1, 0));

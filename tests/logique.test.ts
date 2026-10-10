@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ATTACKS, BONUSES, EVOLUTIONS, PASSIVES, attackMaxLevel, passiveLevelBonus, type AttackId } from '../src/config/augments.config';
-import { CREATURES } from '../src/config/creatures.config';
+import { POKEMON } from '../src/config/pokemon.config';
 import { ENEMIES } from '../src/config/enemies.config';
 import { GAME } from '../src/config/game.config';
 import { SPAWN } from '../src/config/waves.config';
@@ -41,7 +41,7 @@ describe('types', () => {
 
 describe('stats', () => {
   it('les passifs modifient les stats', () => {
-    const base = CREATURES.braisillon.stats;
+    const base = POKEMON.salameche.stats;
     const mods = addModifiers(emptyModifiers(), passiveLevelBonus('baie_sitrus', 1), 2);
     expect(computePlayerStats(base, mods).maxHp).toBe(Math.round(base.hp * 1.3));
   });
@@ -51,7 +51,7 @@ describe('stats', () => {
     const counts: number[] = [];
     for (let l = 1; l <= 5; l++) {
       addModifiers(mods, passiveLevelBonus('de_pipe', l));
-      counts.push(computePlayerStats(CREATURES.braisillon.stats, mods).projectileBonus);
+      counts.push(computePlayerStats(POKEMON.salameche.stats, mods).projectileBonus);
     }
     expect(counts).toEqual([1, 1, 2, 2, 3]);
   });
@@ -132,13 +132,39 @@ describe('level-up', () => {
   });
 });
 
+describe('roster', () => {
+  it('58 Pokémon, numéros uniques, sprites présents', async () => {
+    const { existsSync } = await import('node:fs');
+    const list = Object.values(POKEMON);
+    expect(list).toHaveLength(58);
+    expect(new Set(list.map((p) => p.dex)).size).toBe(list.length);
+    for (const p of list) expect(existsSync(`public/${p.sprite}`), p.sprite).toBe(true);
+  });
+
+  it("l'attaque signature dépend du type principal", () => {
+    const SIG: Record<string, string> = {
+      feu: 'flammeche', eau: 'bulles_d_o', plante: 'tranch_herbe', electrik: 'eclair', psy: 'choc_mental', spectre: 'ball_ombre',
+      glace: 'laser_glace', roche: 'piege_de_roc', dragon: 'draco_meteore', normal: 'meteores', poison: 'detritus',
+      insecte: 'double_dard', combat: 'poing_karate', sol: 'os_merang', vol: 'tornade',
+    };
+    for (const p of Object.values(POKEMON)) expect(p.signature, p.name).toBe(SIG[p.types[0]]);
+    for (const id of Object.values(SIG)) expect(ATTACKS).toHaveProperty(id);
+  });
+
+  it('Mew et Mewtwo sont secrets, les oiseaux légendaires', () => {
+    expect(POKEMON.mew.rarity).toBe('secret');
+    expect(POKEMON.mewtwo.rarity).toBe('secret');
+    for (const id of ['artikodin', 'electhor', 'sulfura'] as const) expect(POKEMON[id].rarity).toBe('legendaire');
+  });
+});
+
 describe('configuration', () => {
   it('les références entre fichiers de config sont valides', () => {
-    for (const c of Object.values(CREATURES)) {
+    for (const c of Object.values(POKEMON)) {
       expect(ATTACKS).toHaveProperty(c.signature);
       for (const t of c.types) expect(TYPES).toHaveProperty(t);
     }
-    for (const e of Object.values(ENEMIES)) for (const t of e.types) expect(TYPES).toHaveProperty(t);
+    for (const id of Object.keys(ENEMIES)) expect(POKEMON, `ennemi ${id}`).toHaveProperty(id);
     for (const e of SPAWN.pool) expect(ENEMIES).toHaveProperty(e.enemy);
     for (const evo of EVOLUTIONS) {
       expect(ATTACKS).toHaveProperty(evo.from);
@@ -147,6 +173,6 @@ describe('configuration', () => {
       expect(ATTACKS[evo.to].learnable).toBe(false);
     }
     expect(Object.keys(BONUSES).length).toBeGreaterThanOrEqual(3);
-    expect(CREATURES).toHaveProperty(GAME.starterId);
+    expect(POKEMON).toHaveProperty(GAME.starterId);
   });
 });

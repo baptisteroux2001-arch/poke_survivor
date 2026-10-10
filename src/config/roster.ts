@@ -1,12 +1,12 @@
-import { CREATURES, type CreatureDef, type CreatureId } from './creatures.config';
+import { POKEMON, type PokemonDef, type PokemonId } from './pokemon.config';
 
-export interface RosterEntry extends CreatureDef {
-  id: CreatureId;
+export interface RosterEntry extends PokemonDef {
+  id: PokemonId;
 }
 
 /** Tous les Pokémon du jeu, triés par numéro de Pokédex. */
-export const ROSTER: RosterEntry[] = (Object.keys(CREATURES) as CreatureId[])
-  .map((id) => ({ id, ...(CREATURES[id] as CreatureDef) }))
+export const ROSTER: RosterEntry[] = (Object.keys(POKEMON) as PokemonId[])
+  .map((id) => ({ id, ...(POKEMON[id] as PokemonDef) }))
   .sort((a, b) => a.dex - b.dex);
 
 export function getRosterEntry(id: string): RosterEntry | undefined {
