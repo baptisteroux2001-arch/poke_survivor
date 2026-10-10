@@ -7,6 +7,7 @@ import { toCss } from '../gfx/color';
 import { creatureKey, fitToSize } from '../gfx/textures';
 import { attackIcon } from '../game/upgrades';
 import { save } from '../meta/save';
+import { POKEMON_LEVELS, levelUpCost, statsAtLevel } from '../config/progression.config';
 import { Button } from '../ui/Button';
 import { Chip } from '../ui/Chip';
 import { label } from '../ui/text';
@@ -233,10 +234,17 @@ export class CollectionScene extends Phaser.Scene {
       .rectangle(0, 0, CELL_W - 6, CELL_H - 6, selected ? 0x2a3550 : 0x1a2030)
       .setOrigin(0)
       .setStrokeStyle(selected ? 3 : 2, owned ? color : 0x3a3f52);
-    const img = this.add.image((CELL_W - 6) / 2, 30, creatureKey(p.id));
-    fitToSize(img, 50);
-    if (!owned) img.setTintFill(0x4a5064).setAlpha(0.9);
+    // Secret non obtenu : ni sprite ni silhouette, juste un point d'interrogation
+    const img = hidden
+      ? label(this, (CELL_W - 6) / 2, 30, '?', 34, toCss(color)).setOrigin(0.5)
+      : this.add.image((CELL_W - 6) / 2, 30, creatureKey(p.id));
+    if (img instanceof Phaser.GameObjects.Image) {
+      fitToSize(img, 50);
+      if (!owned) img.setTintFill(0x4a5064).setAlpha(0.9);
+    }
     const num = label(this, 4, 2, `#${String(p.dex).padStart(3, '0')}`, 10, '#7f8aa8', { strokeThickness: 2 });
+    const lvl = save.owned(p.id)?.level;
+    if (owned && lvl && lvl > 1) c.add(label(this, CELL_W - 10, 2, `Nv${lvl}`, 10, '#ffd54f', { strokeThickness: 2 }).setOrigin(1, 0));
     const name = label(this, (CELL_W - 6) / 2, CELL_H - 18, hidden ? '???' : p.name, 11, owned ? '#ffffff' : '#7f8aa8', { strokeThickness: 2 }).setOrigin(0.5);
     if (name.width > CELL_W - 10) name.setScale((CELL_W - 10) / name.width);
     c.add([bg, img, num, name]);
@@ -263,10 +271,14 @@ export class CollectionScene extends Phaser.Scene {
     const hidden = !owned && p.rarity === 'secret';
     const rar = RARITIES[p.rarity];
 
-    const img = this.add.image(w / 2, 70, creatureKey(p.id));
-    fitToSize(img, 110);
-    if (!owned) img.setTintFill(0x4a5064);
-    this.panel.add(img);
+    if (hidden) {
+      this.panel.add(label(this, w / 2, 70, '?', 80, toCss(rar.color)).setOrigin(0.5));
+    } else {
+      const img = this.add.image(w / 2, 70, creatureKey(p.id));
+      fitToSize(img, 110);
+      if (!owned) img.setTintFill(0x4a5064);
+      this.panel.add(img);
+    }
     this.panel.add(label(this, 10, 6, `N° ${String(p.dex).padStart(3, '0')}`, 12, '#9aa6c4'));
     this.panel.add(label(this, w - 10, 6, rar.label.toUpperCase(), 12, toCss(rar.color)).setOrigin(1, 0));
     this.panel.add(label(this, w / 2, 134, hidden ? '???' : p.name, 22).setOrigin(0.5));
@@ -283,20 +295,23 @@ export class CollectionScene extends Phaser.Scene {
       this.panel.add(label(this, bx, 160, TYPES[t].label.toUpperCase(), 11, '#10121a', { strokeThickness: 0 }).setOrigin(0.5));
     });
 
-    // Stats (barres relatives au maximum de la collection)
-    let y = 182;
+    // Stats au niveau actuel (barres relatives au maximum de la collection au niveau max)
+    const o = save.owned(p.id);
+    const level = o?.level ?? 1;
+    const stats = statsAtLevel(p.stats, level);
+    let y = 178;
     for (const row of STAT_ROWS) {
-      const max = Math.max(...ROSTER.map((r) => r.stats[row.key]));
-      const v = p.stats[row.key];
+      const max = Math.max(...ROSTER.map((r) => statsAtLevel(r.stats, POKEMON_LEVELS.maxLevel)[row.key]));
+      const v = stats[row.key];
       this.panel.add(label(this, 10, y, row.label, 12, '#c9d3ea'));
       this.panel.add(label(this, w - 10, y, String(v), 12).setOrigin(1, 0));
       this.panel.add(this.add.rectangle(74, y + 8, w - 120, 8, 0x0d1018).setOrigin(0, 0.5));
       this.panel.add(this.add.rectangle(74, y + 8, (w - 120) * (v / max), 8, row.color).setOrigin(0, 0.5));
-      y += 20;
+      y += 18;
     }
 
     // Attaque signature
-    y += 6;
+    y += 4;
     const atk = ATTACKS[p.signature];
     const icon = attackIcon(p.signature);
     this.panel.add(label(this, 10, y, 'ATTAQUE SIGNATURE', 11, '#9aa6c4'));
@@ -307,19 +322,45 @@ export class CollectionScene extends Phaser.Scene {
     if (icon.glyph) this.panel.add(label(this, 24, y + 12, icon.glyph, 16, toCss(icon.color)).setOrigin(0.5));
     this.panel.add(label(this, 46, y, atk.name, 14, toCss(TYPES[atk.type].color)));
     this.panel.add(label(this, 46, y + 17, atk.description, 10, '#c9d3ea', { wordWrap: { width: w - 56 }, strokeThickness: 2 }));
-    y += 50;
+    y += 44;
 
-    // Progression
-    const o = save.owned(p.id);
-    this.panel.add(label(this, 10, y, o ? `Niveau ${o.level}   •   Fragments : ${o.fragments}` : 'Non obtenu', 13, o ? '#ffffff' : '#7f8aa8'));
-    if (o) {
-      const isSel = save.data.selected === p.id;
-      const btn = new Button(this, w / 2, h - 24, isSel ? '✓ Pokémon choisi' : 'Jouer avec', () => {
-        save.data.selected = p.id;
-        save.write();
-        this.refresh();
-      }, w - 30, 34);
-      this.panel.add(btn);
+    // Niveau et fragments
+    if (!o) {
+      this.panel.add(label(this, 10, y, 'Non obtenu : à trouver dans les captures', 12, '#7f8aa8'));
+      return;
     }
+    const cost = levelUpCost(o.level);
+    this.panel.add(label(this, 10, y, `NIVEAU ${o.level} / ${POKEMON_LEVELS.maxLevel}`, 14, '#ffd54f'));
+    for (let k = 0; k < POKEMON_LEVELS.maxLevel; k++) {
+      this.panel.add(this.add.rectangle(140 + k * 15, y + 9, 12, 8, k < o.level ? 0xffd54f : 0x2a3040).setOrigin(0, 0.5));
+    }
+    y += 22;
+    if (cost) {
+      const ratio = Math.min(1, o.fragments / cost.fragments);
+      this.panel.add(this.add.rectangle(10, y + 7, w - 20, 12, 0x0d1018).setOrigin(0, 0.5));
+      this.panel.add(this.add.rectangle(10, y + 7, (w - 20) * ratio, 12, ratio >= 1 ? 0x69f08a : 0x7e57c2).setOrigin(0, 0.5));
+      this.panel.add(label(this, w / 2, y + 7, `Fragments : ${o.fragments} / ${cost.fragments}`, 11, '#ffffff', { strokeThickness: 2 }).setOrigin(0.5));
+    } else {
+      this.panel.add(label(this, 10, y, `Niveau max  •  Fragments : ${o.fragments}`, 12, '#c9d3ea'));
+    }
+
+    const bw = (w - 30) / 2;
+    const canLevel = !!cost && o.fragments >= cost.fragments && save.data.coins >= cost.coins && save.reallyOwned(p.id);
+    if (cost) {
+      const up = new Button(this, 10 + bw / 2, h - 24, `▲ Niveau ${o.level + 1}`, () => {
+        if (!save.levelUp(p.id, cost)) return;
+        this.cameras.main.flash(250, 255, 230, 140);
+        this.refresh();
+      }, bw, 34);
+      up.setAlpha(canLevel ? 1 : 0.45);
+      this.panel.add(up);
+    }
+    const isSel = save.data.selected === p.id;
+    const play = new Button(this, cost ? w - 10 - bw / 2 : w / 2, h - 24, isSel ? '✓ Choisi' : 'Jouer avec', () => {
+      save.data.selected = p.id;
+      save.write();
+      this.refresh();
+    }, cost ? bw : w - 30, 34);
+    this.panel.add(play);
   }
 }

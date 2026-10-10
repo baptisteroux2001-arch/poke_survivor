@@ -13,6 +13,9 @@ import { seededRng } from '../src/utils/random';
 import { existsSync } from 'node:fs';
 import { GACHA } from '../src/config/gacha.config';
 import { drawPack } from '../src/meta/gacha';
+import { POKEMON_LEVELS, levelUpCost, statsAtLevel } from '../src/config/progression.config';
+import { TRAINING, trainingCost } from '../src/config/training.config';
+import { trainingModifiers } from '../src/meta/training';
 
 const CTX = { luck: 0 };
 const noCrit = { damageMult: 1, critChance: 0, critMult: 2 };
@@ -160,7 +163,11 @@ describe('roster', () => {
       glace: 'laser_glace', roche: 'piege_de_roc', dragon: 'draco_meteore', normal: 'meteores', poison: 'detritus',
       insecte: 'double_dard', combat: 'poing_karate', sol: 'os_merang', vol: 'tornade',
     };
-    for (const p of Object.values(POKEMON)) expect(p.signature, p.name).toBe(SIG[p.types[0]]);
+    for (const p of Object.values(POKEMON)) {
+      const main = p.types[0] === 'normal' && p.types[1] ? p.types[1] : p.types[0];
+      expect(p.signature, p.name).toBe(SIG[main]);
+      expect(ATTACKS[p.signature].learnable, p.name).toBe(true);
+    }
     for (const id of Object.values(SIG)) expect(ATTACKS).toHaveProperty(id);
   });
 
@@ -233,5 +240,39 @@ describe('gacha', () => {
 
   it('les taux font 100 %', () => {
     expect(Object.values(GACHA.rates).reduce((a, b) => a + b, 0)).toBeCloseTo(100);
+  });
+});
+
+describe('niveaux des Pokémon', () => {
+  it('10 niveaux, coûts en fragments croissants', () => {
+    expect(POKEMON_LEVELS.maxLevel).toBe(10);
+    expect(POKEMON_LEVELS.costs).toHaveLength(9);
+    for (let l = 1; l < 9; l++) expect(POKEMON_LEVELS.costs[l]).toBeGreaterThanOrEqual(POKEMON_LEVELS.costs[l - 1]);
+    expect(levelUpCost(10)).toBeNull();
+  });
+
+  it('chaque niveau augmente les stats', () => {
+    const s1 = statsAtLevel(POKEMON.pikachu.stats, 1);
+    const s10 = statsAtLevel(POKEMON.pikachu.stats, 10);
+    expect(s1).toEqual(POKEMON.pikachu.stats);
+    expect(s10.hp).toBeGreaterThan(s1.hp);
+    expect(s10.attack).toBeGreaterThan(s1.attack);
+  });
+});
+
+describe('entraînement', () => {
+  it('coût croissant, rang max', () => {
+    const c0 = trainingCost('attaque', 0)!;
+    const c1 = trainingCost('attaque', 1)!;
+    expect(c1).toBeGreaterThan(c0);
+    expect(trainingCost('attaque', TRAINING.attaque.ranks)).toBeNull();
+  });
+
+  it('les rangs donnent des bonus de stats et des relances', () => {
+    const { mods, rerolls } = trainingModifiers({ attaque: 3, defense: 2, relance: 2 });
+    expect(mods.damagePct).toBeCloseTo(0.12);
+    expect(mods.defensePct).toBeCloseTo(0.1);
+    expect(rerolls).toBe(2);
+    expect(computePlayerStats(POKEMON.pikachu.stats, mods).defense).toBeCloseTo(POKEMON.pikachu.stats.defense * 1.1);
   });
 });

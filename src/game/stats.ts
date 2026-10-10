@@ -39,6 +39,8 @@ export interface Modifiers {
   gemVacuumChance: number;
   /** Relances gratuites à chaque level-up. */
   freeRerolls: number;
+  /** Défense en plus (0.1 = +10 %). */
+  defensePct: number;
 }
 
 export function emptyModifiers(): Modifiers {
@@ -68,6 +70,7 @@ export function emptyModifiers(): Modifiers {
     ignoreArmor: 0,
     gemVacuumChance: 0,
     freeRerolls: 0,
+    defensePct: 0,
   };
 }
 
@@ -116,7 +119,7 @@ export function computePlayerStats(base: PokemonStats, mods: Modifiers): PlayerS
   return {
     maxHp: Math.round(base.hp * (1 + mods.maxHpPct)),
     damageMult: (base.attack / f.attackDivisor) * (1 + mods.damagePct),
-    defense: base.defense,
+    defense: base.defense * (1 + mods.defensePct),
     armor: mods.armor,
     moveSpeed: (f.speedBase + base.speed * f.speedScale) * (1 + mods.moveSpeedPct),
     critChance: Math.min(1, base.luck * f.luckToCrit + mods.critChance),

@@ -14,6 +14,8 @@ export interface SaveData {
   owned: Record<string, OwnedPokemon>;
   /** Pokémon choisi pour la prochaine partie. */
   selected: string | null;
+  /** Rangs achetés dans l'Entraînement. */
+  training: Record<string, number>;
   gacha: {
     /** Tirages depuis le dernier Légendaire (ou Secret). */
     pity: number;
@@ -34,6 +36,7 @@ function freshSave(): SaveData {
     coins: 0,
     owned: gift ? { [gift.id]: { level: 1, fragments: 0 } } : {},
     selected: gift?.id ?? null,
+    training: {},
     gacha: { pity: 0, totalPulls: 0 },
     settings: { debugUnlockAll: false },
   };
@@ -55,6 +58,7 @@ class SaveManager {
           owned: parsed.owned && Object.keys(parsed.owned).length ? parsed.owned : base.owned,
           settings: { ...base.settings, ...(parsed.settings ?? {}) },
           gacha: { ...base.gacha, ...(parsed.gacha ?? {}) },
+          training: { ...(parsed.training ?? {}) },
           version: VERSION,
         };
       }
@@ -105,6 +109,20 @@ class SaveManager {
     }
     this.data.owned[id] = { level: 1, fragments: 0 };
     return 0;
+  }
+
+  /**
+   * Monte un Pokémon d'un niveau en payant ses fragments (et des pièces si configuré).
+   * Renvoie false si ce n'est pas possible.
+   */
+  levelUp(id: string, cost: { fragments: number; coins: number } | null): boolean {
+    const o = this.data.owned[id];
+    if (!o || !cost || o.fragments < cost.fragments || this.data.coins < cost.coins) return false;
+    o.fragments -= cost.fragments;
+    this.data.coins -= cost.coins;
+    o.level += 1;
+    this.write();
+    return true;
   }
 
   /** Vraiment obtenu (sans tenir compte de l'option debug). */

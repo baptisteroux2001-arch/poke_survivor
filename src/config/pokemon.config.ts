@@ -23,7 +23,10 @@ export interface PokemonDef {
   types: readonly TypeId[];
   rarity: RarityId;
   stats: PokemonStats;
-  /** Attaque signature : celle avec laquelle le Pokémon commence la partie (selon son type principal). */
+  /**
+   * Attaque signature : celle avec laquelle le Pokémon commence la partie, selon son type principal
+   * (Normal / Vol prend celle du Vol : Roucool commence avec Tornade).
+   */
   signature: AttackId;
   /** Image dans public/. */
   sprite?: string;
@@ -151,7 +154,7 @@ export const POKEMON = {
     types: ['normal', 'vol'],
     rarity: 'commune',
     stats: { hp: 98, attack: 9.5, defense: 7.7, speed: 112, luck: 5 },
-    signature: 'meteores',
+    signature: 'tornade',
     sprite: 'sprites/pokemon/roucool.png',
     originalFile: 'Pidgey.png',
     gen1: [40, 45, 40, 56, 35],
@@ -162,7 +165,7 @@ export const POKEMON = {
     types: ['normal', 'vol'],
     rarity: 'peu_commune',
     stats: { hp: 121, attack: 10.6, defense: 8.8, speed: 124, luck: 5 },
-    signature: 'meteores',
+    signature: 'tornade',
     sprite: 'sprites/pokemon/roucoups.png',
     originalFile: 'Pidgeotto.png',
     gen1: [63, 60, 55, 71, 50],
@@ -173,7 +176,7 @@ export const POKEMON = {
     types: ['normal', 'vol'],
     rarity: 'rare',
     stats: { hp: 142, attack: 12.3, defense: 10.5, speed: 144, luck: 5 },
-    signature: 'meteores',
+    signature: 'tornade',
     sprite: 'sprites/pokemon/roucarnage.png',
     originalFile: 'Pidgeot.png',
     gen1: [83, 80, 75, 91, 70],

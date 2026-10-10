@@ -5,6 +5,7 @@ import { ECONOMY } from '../config/economy.config';
 import { GAME } from '../config/game.config';
 import { getRosterEntry } from '../config/roster';
 import { save } from '../meta/save';
+import { trainingModifiers } from '../meta/training';
 import { SPAWN } from '../config/waves.config';
 import { TYPES } from '../config/types.config';
 import { Effects } from '../gfx/effects';
@@ -105,7 +106,9 @@ export class GameScene extends Phaser.Scene {
     this.pickups = this.add.group({ classType: Pickup, maxSize: GAME.gems.max });
 
     const chosen = getRosterEntry(save.data.selected ?? '')?.id ?? GAME.starterId;
-    this.player = new Player(this, 0, 0, chosen);
+    const training = trainingModifiers();
+    this.rerolls += training.rerolls;
+    this.player = new Player(this, 0, 0, chosen, save.owned(chosen)?.level ?? 1, training.mods);
     this.cameras.main.startFollow(this.player, true, 0.12, 0.12);
     this.cameras.main.setRoundPixels(true);
     this.hpBar = this.add.graphics().setDepth(1e7 - 5);

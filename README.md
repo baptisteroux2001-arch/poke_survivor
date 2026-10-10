@@ -34,7 +34,9 @@ Tout est dans `src/config/`, sans toucher au code :
 | `augments.config.ts` | Attaques (13 comportements génériques) et leurs évolutions max, objets à étoiles, statuts, bonus, règles du tirage au level-up |
 | `pokemon.config.ts` | Les 58 Pokémon : types, rareté, stats, attaque signature, sprite |
 | `economy.config.ts` | Pièces, prix des tirages |
-| `gacha.config.ts` | Taux du gacha, pitié, garantie du x10, fragments des doublons |
+| `gacha.config.ts` | Centre de Capture : taux, pitié, garantie du x10, fragments des doublons |
+| `progression.config.ts` | Niveaux des Pokémon (1 à 10) : coûts en fragments, bonus de stats |
+| `training.config.ts` | Entraînement : améliorations permanentes achetées avec les pièces |
 | `types.config.ts` | Types, couleurs et table des efficacités |
 | `rarities.config.ts` | Raretés et couleurs |
 | `waves.config.ts` | Apparition des ennemis et montée de la difficulté |
@@ -69,6 +71,6 @@ tests/             tests de la logique (types, stats, augmentations)
 2. Vagues, boss, mode Infini, écran de fin
 3. Collection, sauvegarde, sélection du Pokémon
 4. ✅ Gacha avec raretés, doublons/fragments, pitié
-5. Niveaux des Pokémon + boutique d'améliorations globales
+5. ✅ Niveaux des Pokémon + boutique d'améliorations globales (Entraînement)
 6. Mode Carrière
 7. Polish : effets, sons, équilibrage

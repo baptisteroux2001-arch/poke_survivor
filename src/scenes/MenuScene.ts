@@ -26,14 +26,15 @@ export class MenuScene extends Phaser.Scene {
       fitToSize(hero, 96);
       this.tweens.add({ targets: hero, y: 202, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
       label(this, width / 2, 268, p.name, 18).setOrigin(0.5);
-      label(this, width / 2, 290, RARITIES[p.rarity].label, 12, toCss(RARITIES[p.rarity].color)).setOrigin(0.5);
+      label(this, width / 2, 290, `${RARITIES[p.rarity].label}  •  Niveau ${save.owned(p.id)?.level ?? 1}`, 12, toCss(RARITIES[p.rarity].color)).setOrigin(0.5);
     }
 
     const play = () => this.scene.start('Game');
     new Button(this, width / 2, 330, 'Jouer (Infini)', play);
     new Button(this, width / 2 - 125, 384, 'Collection', () => this.scene.start('Collection'));
-    new Button(this, width / 2 + 125, 384, 'Gacha', () => this.scene.start('Gacha'));
-    new Button(this, width / 2, 438, 'Paramètres', () => this.scene.start('Settings'));
+    new Button(this, width / 2 + 125, 384, 'Capture', () => this.scene.start('Gacha'));
+    new Button(this, width / 2 - 125, 438, 'Entraînement', () => this.scene.start('Training'));
+    new Button(this, width / 2 + 125, 438, 'Paramètres', () => this.scene.start('Settings'));
     label(this, width - 16, 16, `¤ ${save.data.coins}`, 16, '#ffd54f').setOrigin(1, 0);
     label(this, width / 2, height - 22, 'ZQSD / flèches : se déplacer  •  Échap : pause  •  Entrée : jouer', 13, '#9aa6c4').setOrigin(0.5);
 

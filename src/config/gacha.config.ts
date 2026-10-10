@@ -15,14 +15,18 @@ export const GACHA = {
   tenPullMinRarity: 'rare' as RarityId,
   /** Pitié : un Légendaire est garanti au bout de ce nombre de tirages sans Légendaire (ni Secret). */
   pityLegendary: 60,
-  /** Fragments gagnés quand on retire un Pokémon déjà obtenu. */
+  /**
+   * Fragments gagnés quand on retire un Pokémon déjà obtenu (ils servent à le monter de niveau).
+   * Plus la rareté est haute, plus un doublon rapporte : chaque Pokémon progresse à peu près
+   * au même rythme, quelle que soit sa rareté.
+   */
   duplicateFragments: {
-    commune: 5,
-    peu_commune: 8,
-    rare: 12,
-    epique: 20,
-    legendaire: 35,
-    secret: 50,
+    commune: 20,
+    peu_commune: 30,
+    rare: 60,
+    epique: 120,
+    legendaire: 100,
+    secret: 250,
   } satisfies Record<RarityId, number>,
 };
 

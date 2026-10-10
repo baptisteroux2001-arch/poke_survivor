@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
-import { getPokemon, type PokemonDef, type PokemonId } from '../config/pokemon.config';
+import { getPokemon, type PokemonDef, type PokemonId, type PokemonStats } from '../config/pokemon.config';
+import { statsAtLevel } from '../config/progression.config';
 import { GAME } from '../config/game.config';
 import { creatureKey, facesLeft, sizeCreature } from '../gfx/textures';
 import { computePlayerStats, emptyModifiers, type Modifiers, type PlayerStats } from './stats';
@@ -30,11 +31,16 @@ export class Player extends Phaser.GameObjects.Sprite {
   private baseScale = 1;
   readonly shadow: Phaser.GameObjects.Image;
 
-  constructor(scene: Phaser.Scene, x: number, y: number, creatureId: PokemonId) {
+  /** Stats du Pokémon à son niveau (avant les bonus de la partie). */
+  readonly baseStats: PokemonStats;
+
+  constructor(scene: Phaser.Scene, x: number, y: number, creatureId: PokemonId, level = 1, mods?: Modifiers) {
     super(scene, x, y, creatureKey(creatureId));
     this.creatureId = creatureId;
     this.def = getPokemon(creatureId);
-    this.stats = computePlayerStats(this.def.stats, this.mods);
+    if (mods) this.mods = mods;
+    this.baseStats = statsAtLevel(this.def.stats, level);
+    this.stats = computePlayerStats(this.baseStats, this.mods);
     this.hp = this.stats.maxHp;
     sizeCreature(this, creatureId, { scale: this.def.scale, placeholderSize: GAME.creatureSize });
     this.facesLeft = facesLeft(creatureId, this.def.facing);
@@ -46,7 +52,7 @@ export class Player extends Phaser.GameObjects.Sprite {
   /** Recalcule les stats après un changement de bonus (garde les PV perdus). */
   refreshStats(): void {
     const oldMax = this.stats.maxHp;
-    this.stats = computePlayerStats(this.def.stats, this.mods);
+    this.stats = computePlayerStats(this.baseStats, this.mods);
     if (this.stats.maxHp > oldMax) this.hp += this.stats.maxHp - oldMax;
     this.hp = Math.min(this.hp, this.stats.maxHp);
   }

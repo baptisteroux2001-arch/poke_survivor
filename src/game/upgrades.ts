@@ -170,6 +170,7 @@ const MOD_LABELS: Record<keyof Modifiers, (v: number) => string> = {
   ignoreArmor: () => "ignore l'armure",
   gemVacuumChance: (v) => `${pct(v)} d'aspirer toute l'XP`,
   freeRerolls: (v) => `${v} relance gratuite / level-up`,
+  defensePct: (v) => `+${pct(v)} défense`,
 };
 
 function pct(v: number): string {
