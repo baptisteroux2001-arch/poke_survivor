@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { ATTACKS, ITEMS, ITEM_STARS, attackMaxLevel, type AttackId, type ItemId } from '../config/augments.config';
-import { describeModifiers, isEvolvedAttack, itemIcon, itemTotal } from '../game/upgrades';
+import { attackIcon, describeModifiers, isEvolvedAttack, itemIcon, itemTotal } from '../game/upgrades';
 import { Button } from '../ui/Button';
 import { label } from '../ui/text';
 import type { GameScene } from './GameScene';
@@ -39,8 +39,10 @@ export class PauseScene extends Phaser.Scene {
       const lvl = game.loadout.attacks[id] ?? 1;
       const y = 116 + i * 52;
       const evolved = isEvolvedAttack(id);
-      label(this, 520, y, evolved ? `${a.name} ♛ (évolution max)` : `${a.name}  niv. ${lvl} / ${attackMaxLevel(id)}`, 14, evolved ? '#ffd54f' : '#ffffff');
-      label(this, 520, y + 19, a.description, 11, '#c9d3ea', { wordWrap: { width: 400 }, strokeThickness: 2 });
+      const icon = attackIcon(id, (k) => this.textures.exists(k));
+      if (icon.image) this.add.image(532, y + 14, icon.image);
+      label(this, 552, y, evolved ? `${a.name} ♛ (évolution max)` : `${a.name}  niv. ${lvl} / ${attackMaxLevel(id)}`, 14, evolved ? '#ffd54f' : '#ffffff');
+      label(this, 552, y + 19, a.description, 11, '#c9d3ea', { wordWrap: { width: 380 }, strokeThickness: 2 });
     });
 
     new Button(this, width / 2 - 130, height - 44, 'Reprendre', () => this.resumeGame());

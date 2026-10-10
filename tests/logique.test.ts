@@ -11,6 +11,8 @@ import { addModifiers, computePlayerStats, damageTaken, emptyModifiers, xpToNext
 import { availableOptions, describeModifiers, itemTotal, pickChoices, type Loadout } from '../src/game/upgrades';
 import { seededRng } from '../src/utils/random';
 import { existsSync } from 'node:fs';
+import { GACHA } from '../src/config/gacha.config';
+import { drawPack } from '../src/meta/gacha';
 
 const CTX = { luck: 0 };
 const noCrit = { damageMult: 1, critChance: 0, critMult: 2 };
@@ -191,5 +193,45 @@ describe('configuration', () => {
     }
     expect(Object.keys(BONUSES).length).toBeGreaterThanOrEqual(3);
     expect(POKEMON).toHaveProperty(GAME.starterId);
+  });
+});
+
+describe('gacha', () => {
+  const candidates = Object.entries(POKEMON).map(([id, p]) => ({ id, rarity: p.rarity }));
+
+  it('respecte les taux configurés (à 1 % près)', () => {
+    const rng = seededRng(42);
+    const counts: Record<string, number> = {};
+    const N = 200000;
+    let pity = 0;
+    for (let i = 0; i < N; i++) {
+      const { results, pity: p } = drawPack(1, 0, candidates, rng);
+      pity = p;
+      counts[results[0].rarity] = (counts[results[0].rarity] ?? 0) + 1;
+    }
+    void pity;
+    for (const [r, rate] of Object.entries(GACHA.rates)) expect(Math.abs(((counts[r] ?? 0) / N) * 100 - rate), r).toBeLessThan(1);
+  });
+
+  it('pitié : Légendaire garanti au 60e tirage sans Légendaire', () => {
+    const neverLucky = () => 0; // toujours la rareté la plus commune
+    const { results, pity } = drawPack(1, GACHA.pityLegendary - 1, candidates, neverLucky);
+    expect(results[0].rarity).toBe('legendaire');
+    expect(results[0].guaranteed).toBe(true);
+    expect(pity).toBe(0);
+    expect(drawPack(1, 10, candidates, neverLucky).pity).toBe(11);
+  });
+
+  it('x10 : au moins un Rare garanti', () => {
+    for (let seed = 1; seed < 300; seed++) {
+      const { results } = drawPack(10, 0, candidates, seededRng(seed));
+      expect(results).toHaveLength(10);
+      expect(results.some((r) => ['rare', 'epique', 'legendaire', 'secret'].includes(r.rarity))).toBe(true);
+    }
+    expect(drawPack(10, 0, candidates, () => 0).results[9].rarity).toBe('rare');
+  });
+
+  it('les taux font 100 %', () => {
+    expect(Object.values(GACHA.rates).reduce((a, b) => a + b, 0)).toBeCloseTo(100);
   });
 });

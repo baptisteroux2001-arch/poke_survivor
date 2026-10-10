@@ -23,6 +23,12 @@ export class SettingsScene extends Phaser.Scene {
     void btn;
     label(this, width / 2, 232, 'Affiche tous les Pokémon comme obtenus, pour tester.\nLa vraie collection n\'est pas modifiée.', 13, '#7f8aa8', { align: 'center' }).setOrigin(0.5, 0);
 
+    new Button(this, width / 2, 310, '+1000 pièces (debug)', () => {
+      save.addCoins(1000);
+      this.scene.restart();
+    }, 320);
+    label(this, width / 2, 340, `Pièces : ${save.data.coins}`, 13, '#ffd54f').setOrigin(0.5, 0);
+
     new Button(this, width / 2, height - 60, '← Menu', () => this.scene.start('Menu'));
     this.input.keyboard!.once('keydown-ESC', () => this.scene.start('Menu'));
   }

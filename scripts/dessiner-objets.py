@@ -8,132 +8,12 @@ sombres en bas à droite) et un contour coloré, comme dans les sprites Pokémon
 Lancer :  python3 scripts/dessiner-objets.py      (nécessite Pillow)
 """
 import os
-from PIL import Image
+import sys
 
-N = 24
+sys.path.insert(0, os.path.dirname(__file__))
+from pixelart import N, Icon, hexrgb, scale  # noqa: E402
+
 OUT = os.path.join(os.path.dirname(__file__), '..', 'public', 'sprites', 'items')
-
-
-def hexrgb(c):
-    return ((c >> 16) & 255, (c >> 8) & 255, c & 255)
-
-
-def scale(rgb, f):
-    if f >= 1:
-        return tuple(min(255, int(v + (255 - v) * (f - 1))) for v in rgb)
-    return tuple(int(v * f) for v in rgb)
-
-
-class Icon:
-    def __init__(self):
-        self.p = [[None] * N for _ in range(N)]   # couleurs du dessin
-        self.fx = [[None] * N for _ in range(N)]  # éclats ajoutés après le contour
-
-    # ---------------------------------------------------------------- formes
-    def px(self, x, y, c, fx=False):
-        if 0 <= x < N and 0 <= y < N:
-            (self.fx if fx else self.p)[y][x] = hexrgb(c) if isinstance(c, int) else c
-
-    def circle(self, cx, cy, r, c):
-        for y in range(N):
-            for x in range(N):
-                if (x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2 <= r * r:
-                    self.px(x, y, c)
-
-    def ellipse(self, cx, cy, rx, ry, c):
-        for y in range(N):
-            for x in range(N):
-                if ((x + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - cy) / ry) ** 2 <= 1:
-                    self.px(x, y, c)
-
-    def cut_ellipse(self, cx, cy, rx, ry):
-        for y in range(N):
-            for x in range(N):
-                if ((x + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - cy) / ry) ** 2 <= 1:
-                    self.p[y][x] = None
-
-    def rect(self, x0, y0, x1, y1, c):
-        for y in range(y0, y1 + 1):
-            for x in range(x0, x1 + 1):
-                self.px(x, y, c)
-
-    def poly(self, pts, c):
-        for y in range(N):
-            for x in range(N):
-                if inside(pts, x + 0.5, y + 0.5):
-                    self.px(x, y, c)
-
-    def line(self, x0, y0, x1, y1, c, w=1):
-        steps = int(max(abs(x1 - x0), abs(y1 - y0)) * 2) + 1
-        for i in range(steps + 1):
-            t = i / steps
-            x = x0 + (x1 - x0) * t
-            y = y0 + (y1 - y0) * t
-            for dx in range(w):
-                for dy in range(w):
-                    self.px(int(round(x - (w - 1) / 2 + dx)), int(round(y - (w - 1) / 2 + dy)), c)
-
-    def sparkle(self, x, y, big=False, c=0xffffff):
-        self.px(x, y, c, True)
-        for d in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            self.px(x + d[0], y + d[1], 0xfff6c2, True)
-        if big:
-            for d in ((2, 0), (-2, 0), (0, 2), (0, -2)):
-                self.px(x + d[0], y + d[1], 0xffe36b, True)
-
-    # ---------------------------------------------------------------- finitions
-    def finish(self, shade=True):
-        src = [row[:] for row in self.p]
-        out = [row[:] for row in src]
-        if shade:
-            for y in range(N):
-                for x in range(N):
-                    c = src[y][x]
-                    if c is None:
-                        continue
-                    up = y == 0 or src[y - 1][x] is None
-                    left = x == 0 or src[y][x - 1] is None
-                    down = y == N - 1 or src[y + 1][x] is None
-                    right = x == N - 1 or src[y][x + 1] is None
-                    if up or left:
-                        out[y][x] = scale(c, 1.3)
-                    elif down or right:
-                        out[y][x] = scale(c, 0.75)
-        # contour coloré (teinte sombre du pixel voisin)
-        final = [row[:] for row in out]
-        for y in range(N):
-            for x in range(N):
-                if src[y][x] is not None:
-                    continue
-                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                    nx, ny = x + dx, y + dy
-                    if 0 <= nx < N and 0 <= ny < N and src[ny][nx] is not None:
-                        final[y][x] = scale(src[ny][nx], 0.3)
-                        break
-        for y in range(N):
-            for x in range(N):
-                if self.fx[y][x] is not None:
-                    final[y][x] = self.fx[y][x]
-        img = Image.new('RGBA', (N, N), (0, 0, 0, 0))
-        for y in range(N):
-            for x in range(N):
-                if final[y][x] is not None:
-                    img.putpixel((x, y), final[y][x] + (255,))
-        return img
-
-
-def inside(pts, x, y):
-    n = len(pts)
-    ok = False
-    j = n - 1
-    for i in range(n):
-        xi, yi = pts[i]
-        xj, yj = pts[j]
-        if (yi > y) != (yj > y) and x < (xj - xi) * (y - yi) / (yj - yi) + xi:
-            ok = not ok
-        j = i
-    return ok
-
 
 ICONS = {}
 
@@ -184,14 +64,17 @@ def _(i):
 
 @icon('ceinture_pro')
 def _(i):
-    # ceinture noire roulée, boucle dorée
-    i.ellipse(12, 12, 10, 7, 0x37373f)
-    i.ellipse(12, 12, 7, 4, 0x22222a)
-    i.ellipse(12, 12, 5.5, 2.5, None or 0x37373f)
-    i.rect(10, 8, 16, 16, 0xf6c33b)
-    i.rect(12, 10, 14, 14, 0x37373f)
-    i.rect(13, 11, 13, 13, 0xf6c33b)
-    i.poly([(16, 15), (22, 18), (21, 20), (15, 17)], 0x4a4a55)
+    # ceinture noire tendue : sangle de chaque côté, boucle dorée au centre, trous et bout libre
+    i.poly([(0, 9), (8, 8), (8, 15), (0, 14)], 0x3a3a46)
+    i.poly([(16, 8), (24, 9), (24, 14), (16, 15)], 0x3a3a46)
+    i.line(0, 11, 8, 11, 0x55556a)
+    i.line(16, 11, 23, 11, 0x55556a)
+    for x in (18, 20, 22):
+        i.px(x, 12, 0x15151c)
+    i.rect(7, 6, 16, 17, 0xf6c33b)
+    i.rect(9, 8, 14, 15, 0x3a3a46)
+    i.rect(11, 8, 12, 15, 0xffe08a)
+    i.poly([(14, 15), (19, 16), (20, 20), (15, 18)], 0x2c2c36)
 
 
 @icon('grosse_racine')
@@ -267,17 +150,26 @@ def _(i):
 
 @icon('mouchoir_choix')
 def _(i):
-    # écharpe bleue enroulée, rayures claires, deux pans à franges
-    i.ellipse(12, 8, 9.5, 5, 0x1e88e5)
-    i.cut_ellipse(12, 7, 6, 2.5)
-    for x in (6, 10, 14, 18):
-        i.line(x, 10, x + 1, 12, 0x90caf9)
-    i.poly([(13, 11), (17, 11), (18, 20), (14, 20)], 0x1976d2)
-    i.poly([(10, 11), (13, 11), (12, 19), (8, 18)], 0x1565c0)
-    i.line(14, 15, 17, 15, 0x90caf9)
-    i.line(9, 14, 12, 14, 0x90caf9)
-    for x in (8, 10, 14, 16, 18):
-        i.px(x, 21 if x < 13 else 22, 0x0d47a1)
+    # mouchoir carré plié en triangle, motif à carreaux et bord brodé, noué en haut
+    i.poly([(2, 5), (22, 5), (12, 21)], 0x1e88e5)
+    for k in range(-20, 30, 4):
+        i.line(k, 5, k + 10, 21, 0x64b5f6)
+    for y in range(N):
+        for x in range(N):
+            if i.p[y][x] is not None and not inside_tri(x + 0.5, y + 0.5):
+                i.p[y][x] = None
+    i.line(2, 5, 22, 5, 0xbbdefb)
+    i.line(3, 6, 12, 20, 0x1565c0)
+    i.line(21, 6, 12, 20, 0x1565c0)
+    i.ellipse(12, 4, 3, 2, 0x1565c0)
+    i.poly([(9, 3), (5, 1), (6, 4)], 0x42a5f5)
+    i.poly([(15, 3), (19, 1), (18, 4)], 0x42a5f5)
+    i.px(12, 4, 0xbbdefb, True)
+
+
+def inside_tri(x, y):
+    from pixelart import inside
+    return inside([(2, 5), (22, 5), (12, 21)], x, y)
 
 
 @icon('baie_sitrus')
@@ -424,11 +316,17 @@ def _(i):
 
 @icon('ceinture_force')
 def _(i):
-    i.ellipse(12, 12, 10.5, 7.5, 0xc62828)
-    i.ellipse(12, 12, 7, 4, 0x8e0000)
-    i.ellipse(12, 12, 5.5, 2.5, 0xc62828)
-    i.poly([(12, 5), (14, 10), (19, 10), (15, 13), (17, 18), (12, 15), (7, 18), (9, 13), (5, 10), (10, 10)], 0xffd54f)
-    i.sparkle(20, 3, True)
+    # ceinture de champion rouge et or : sangles de chaque côté, grande plaque étoilée
+    i.poly([(0, 9), (6, 8), (6, 15), (0, 14)], 0xc62828)
+    i.poly([(18, 8), (24, 9), (24, 14), (18, 15)], 0xc62828)
+    i.line(0, 10, 6, 10, 0xffd54f)
+    i.line(0, 13, 6, 13, 0xffd54f)
+    i.line(18, 10, 23, 10, 0xffd54f)
+    i.line(18, 13, 23, 13, 0xffd54f)
+    i.ellipse(12, 11.5, 7, 6.5, 0xffb300)
+    i.ellipse(12, 11.5, 5, 4.5, 0xffd54f)
+    i.poly([(12, 7), (13.5, 10), (17, 10.3), (14.3, 12.5), (15.3, 16), (12, 14), (8.7, 16), (9.7, 12.5), (7, 10.3), (10.5, 10)], 0xe53935)
+    i.sparkle(21, 3, True)
 
 
 @icon('racine_ancestrale')

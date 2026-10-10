@@ -203,11 +203,11 @@ export interface Icon {
   glyph?: string;
 }
 
-export function attackIcon(id: AttackId): Icon {
+/** Icône pixel art de l'attaque (public/sprites/attacks/<id>.png), sinon un symbole. */
+export function attackIcon(id: AttackId, hasImage: (key: string) => boolean = () => true): Icon {
   const a = ATTACKS[id];
   const color = TYPES[a.type].color;
-  const sprite = (a.params as { sprite?: string }).sprite;
-  if (sprite && sprite !== 'meteor' && sprite !== 'bolt') return { color, texture: `spr_${sprite}` };
+  if (hasImage(`atk_${id}`)) return { color, image: `atk_${id}` };
   return { color, glyph: BEHAVIOR_GLYPHS[a.behavior] ?? '✦' };
 }
 

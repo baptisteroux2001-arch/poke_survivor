@@ -33,15 +33,17 @@ Tout est dans `src/config/`, sans toucher au code :
 | `enemies.config.ts` | Créatures sauvages |
 | `augments.config.ts` | Attaques (13 comportements génériques) et leurs évolutions max, objets à étoiles, statuts, bonus, règles du tirage au level-up |
 | `pokemon.config.ts` | Les 58 Pokémon : types, rareté, stats, attaque signature, sprite |
-| `economy.config.ts` | Pièces |
+| `economy.config.ts` | Pièces, prix des tirages |
+| `gacha.config.ts` | Taux du gacha, pitié, garantie du x10, fragments des doublons |
 | `types.config.ts` | Types, couleurs et table des efficacités |
 | `rarities.config.ts` | Raretés et couleurs |
 | `waves.config.ts` | Apparition des ennemis et montée de la difficulté |
 
 ## Sprites
 
-Les Pokémon sont dans `public/sprites/pokemon/<id>.png`, les objets dans `public/sprites/items/`
-(dessinés par `python3 scripts/dessiner-objets.py`, à relancer après modification).
+Les Pokémon sont dans `public/sprites/pokemon/<id>.png`. Les icônes des objets (`public/sprites/items/`)
+et des attaques (`public/sprites/attacks/`) sont dessinées par `python3 scripts/dessiner-objets.py`
+et `python3 scripts/dessiner-attaques.py` (à relancer après modification).
 
 
 Dépose `public/sprites/<id>.png` (ex. `braisillon.png`) pour remplacer le placeholder
@@ -66,7 +68,7 @@ tests/             tests de la logique (types, stats, augmentations)
 1. ✅ Boucle de base : déplacement, ennemis, attaque auto, XP, level-up avec 3 choix
 2. Vagues, boss, mode Infini, écran de fin
 3. Collection, sauvegarde, sélection du Pokémon
-4. Gacha avec raretés, doublons/fragments, pitié
+4. ✅ Gacha avec raretés, doublons/fragments, pitié
 5. Niveaux des Pokémon + boutique d'améliorations globales
 6. Mode Carrière
 7. Polish : effets, sons, équilibrage

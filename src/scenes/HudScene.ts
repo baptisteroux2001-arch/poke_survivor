@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { ATTACKS, ITEMS, ITEM_STARS, attackMaxLevel, type AttackId, type ItemId } from '../config/augments.config';
+import { GAME } from '../config/game.config';
 import { toCss } from '../gfx/color';
 import { attackIcon, describeModifiers, isEvolvedAttack, itemIcon, itemTotal, type Icon } from '../game/upgrades';
 import { addGlint } from '../ui/glint';
@@ -7,8 +8,9 @@ import { label } from '../ui/text';
 import type { GameScene } from './GameScene';
 
 const SLOT = 34;
-const ITEMS_Y = 56;
-const ATTACKS_Y = 104;
+/** Cases d'attaque juste sous la barre de PV, objets en dessous. */
+const ATTACKS_Y = 56;
+const ITEMS_Y = 104;
 
 /** HUD affiché par-dessus la partie : barres, timer, objets (avec étoiles) et attaques. */
 export class HudScene extends Phaser.Scene {
@@ -85,6 +87,26 @@ export class HudScene extends Phaser.Scene {
     this.icons.removeAll(true);
     const lo = this.gameScene.loadout;
 
+    // Attaques : GAME.maxAttacks cases, vides (avec un +) tant qu'elles ne sont pas prises
+    const attacks = Object.keys(lo.attacks) as AttackId[];
+    for (let i = 0; i < GAME.maxAttacks; i++) {
+      const x = 12 + i * (SLOT + 4);
+      const id = attacks[i];
+      if (!id) {
+        this.icons.add(this.add.rectangle(x, ATTACKS_Y, SLOT, SLOT, 0x10121a, 0.55).setOrigin(0).setStrokeStyle(2, 0x4a5064));
+        this.icons.add(label(this, x + SLOT / 2, ATTACKS_Y + SLOT / 2, '+', 20, '#6c7690', { strokeThickness: 0 }).setOrigin(0.5));
+        this.hover(x, ATTACKS_Y, 'Case d\'attaque libre', [`${GAME.maxAttacks} attaques au maximum par partie.`]);
+        continue;
+      }
+      const a = ATTACKS[id];
+      const evolved = isEvolvedAttack(id);
+      const lvl = lo.attacks[id] ?? 1;
+      this.slot(x, ATTACKS_Y, attackIcon(id, (k) => this.textures.exists(k)), evolved);
+      const text = evolved ? 'MAX' : `Niv.${lvl}`;
+      this.icons.add(label(this, x + SLOT / 2, ATTACKS_Y + SLOT + 4, text, 9, evolved ? '#ffd54f' : '#c9d3ea', { strokeThickness: 2 }).setOrigin(0.5));
+      this.hover(x, ATTACKS_Y, evolved ? `${a.name} ♛` : `${a.name} (niv. ${lvl} / ${attackMaxLevel(id)})`, [a.description]);
+    }
+
     // Objets, dans l'ordre d'obtention
     (Object.keys(lo.items) as ItemId[]).forEach((id, i) => {
       const n = lo.items[id] ?? 0;
@@ -101,19 +123,6 @@ export class HudScene extends Phaser.Scene {
       }
       const name = evolved ? `${it.evolution.name} ♛` : `${it.name} ${'★'.repeat(n)}${'☆'.repeat(ITEM_STARS - n)}`;
       this.hover(x, ITEMS_Y, name, describeModifiers(itemTotal(id, n)));
-    });
-
-    // Attaques, sur une ligne séparée en dessous
-    const y = Object.keys(lo.items).length ? ATTACKS_Y : ITEMS_Y;
-    (Object.keys(lo.attacks) as AttackId[]).forEach((id, i) => {
-      const a = ATTACKS[id];
-      const evolved = isEvolvedAttack(id);
-      const lvl = lo.attacks[id] ?? 1;
-      const x = 12 + i * (SLOT + 4);
-      this.slot(x, y, attackIcon(id), evolved);
-      const text = evolved ? 'MAX' : `Niv.${lvl}`;
-      this.icons.add(label(this, x + SLOT / 2, y + SLOT + 4, text, 9, evolved ? '#ffd54f' : '#c9d3ea', { strokeThickness: 2 }).setOrigin(0.5));
-      this.hover(x, y, evolved ? `${a.name} ♛` : `${a.name} (niv. ${lvl} / ${attackMaxLevel(id)})`, [a.description]);
     });
   }
 

@@ -27,7 +27,7 @@ const code = readFileSync(resolve(outDir, 'jeu.js'), 'utf8').replace(/<\/script/
 
 // Sprites des Pokémon intégrés à la page (un Artifact ne peut pas charger d'images externes).
 const sprites = Object.fromEntries(
-  ['pokemon', 'items'].flatMap((folder) => {
+  ['pokemon', 'items', 'attacks'].flatMap((folder) => {
     const dir = resolve(root, 'public/sprites', folder);
     return readdirSync(dir)
       .filter((f) => f.endsWith('.png'))

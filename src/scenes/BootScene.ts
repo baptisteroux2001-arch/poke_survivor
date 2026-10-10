@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { ITEMS, type ItemDef } from '../config/augments.config';
+import { ATTACKS, ITEMS, type ItemDef } from '../config/augments.config';
 import { ENEMIES, type EnemyId } from '../config/enemies.config';
 import { GAME } from '../config/game.config';
 import { RARITIES } from '../config/rarities.config';
@@ -43,6 +43,11 @@ export class BootScene extends Phaser.Scene {
 
     for (const p of ROSTER) {
       if (p.sprite) this.load.image(`src_${p.id}`, window.__SPRITES__?.[p.sprite] ?? p.sprite);
+    }
+    // Icônes des attaques (et de leurs évolutions max)
+    for (const id of Object.keys(ATTACKS)) {
+      const path = `sprites/attacks/${id}.png`;
+      this.load.image(`atk_${id}`, window.__SPRITES__?.[path] ?? path);
     }
     // Icônes des objets et de leurs évolutions max
     for (const it of Object.values(ITEMS) as ItemDef[]) {

@@ -301,8 +301,9 @@ export class CollectionScene extends Phaser.Scene {
     const icon = attackIcon(p.signature);
     this.panel.add(label(this, 10, y, 'ATTAQUE SIGNATURE', 11, '#9aa6c4'));
     y += 18;
-    this.panel.add(this.add.rectangle(24, y + 12, 28, 28, 0x0d1018).setStrokeStyle(2, icon.color));
-    if (icon.texture) this.panel.add(this.add.image(24, y + 12, icon.texture).setScale(2.5).setTint(icon.color));
+    if (!icon.image) this.panel.add(this.add.rectangle(24, y + 12, 28, 28, 0x0d1018).setStrokeStyle(2, icon.color));
+    if (icon.image) this.panel.add(this.add.image(24, y + 12, icon.image));
+    else if (icon.texture) this.panel.add(this.add.image(24, y + 12, icon.texture).setScale(2.5).setTint(icon.color));
     if (icon.glyph) this.panel.add(label(this, 24, y + 12, icon.glyph, 16, toCss(icon.color)).setOrigin(0.5));
     this.panel.add(label(this, 46, y, atk.name, 14, toCss(TYPES[atk.type].color)));
     this.panel.add(label(this, 46, y + 17, atk.description, 10, '#c9d3ea', { wordWrap: { width: w - 56 }, strokeThickness: 2 }));

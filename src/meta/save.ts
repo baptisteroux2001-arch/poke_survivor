@@ -14,6 +14,11 @@ export interface SaveData {
   owned: Record<string, OwnedPokemon>;
   /** Pokémon choisi pour la prochaine partie. */
   selected: string | null;
+  gacha: {
+    /** Tirages depuis le dernier Légendaire (ou Secret). */
+    pity: number;
+    totalPulls: number;
+  };
   settings: {
     /** Debug : affiche tous les Pokémon comme obtenus (n'écrit rien dans la collection). */
     debugUnlockAll: boolean;
@@ -29,6 +34,7 @@ function freshSave(): SaveData {
     coins: 0,
     owned: gift ? { [gift.id]: { level: 1, fragments: 0 } } : {},
     selected: gift?.id ?? null,
+    gacha: { pity: 0, totalPulls: 0 },
     settings: { debugUnlockAll: false },
   };
 }
@@ -48,6 +54,7 @@ class SaveManager {
           ...parsed,
           owned: parsed.owned && Object.keys(parsed.owned).length ? parsed.owned : base.owned,
           settings: { ...base.settings, ...(parsed.settings ?? {}) },
+          gacha: { ...base.gacha, ...(parsed.gacha ?? {}) },
           version: VERSION,
         };
       }
@@ -79,6 +86,30 @@ class SaveManager {
   addCoins(n: number): void {
     this.data.coins += n;
     this.write();
+  }
+
+  /** Dépense des pièces. Renvoie false s'il n'y en a pas assez. */
+  spend(n: number): boolean {
+    if (this.data.coins < n) return false;
+    this.data.coins -= n;
+    this.write();
+    return true;
+  }
+
+  /** Ajoute un Pokémon tiré : nouveau, ou doublon converti en fragments. Renvoie les fragments gagnés (0 si nouveau). */
+  grant(id: string, duplicateFragments: number): number {
+    const o = this.data.owned[id];
+    if (o) {
+      o.fragments += duplicateFragments;
+      return duplicateFragments;
+    }
+    this.data.owned[id] = { level: 1, fragments: 0 };
+    return 0;
+  }
+
+  /** Vraiment obtenu (sans tenir compte de l'option debug). */
+  reallyOwned(id: string): boolean {
+    return id in this.data.owned;
   }
 }
 

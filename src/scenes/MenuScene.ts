@@ -30,9 +30,10 @@ export class MenuScene extends Phaser.Scene {
     }
 
     const play = () => this.scene.start('Game');
-    new Button(this, width / 2, 340, 'Jouer (Infini)', play);
-    new Button(this, width / 2, 394, 'Collection', () => this.scene.start('Collection'));
-    new Button(this, width / 2, 448, 'Paramètres', () => this.scene.start('Settings'));
+    new Button(this, width / 2, 330, 'Jouer (Infini)', play);
+    new Button(this, width / 2 - 125, 384, 'Collection', () => this.scene.start('Collection'));
+    new Button(this, width / 2 + 125, 384, 'Gacha', () => this.scene.start('Gacha'));
+    new Button(this, width / 2, 438, 'Paramètres', () => this.scene.start('Settings'));
     label(this, width - 16, 16, `¤ ${save.data.coins}`, 16, '#ffd54f').setOrigin(1, 0);
     label(this, width / 2, height - 22, 'ZQSD / flèches : se déplacer  •  Échap : pause  •  Entrée : jouer', 13, '#9aa6c4').setOrigin(0.5);
 
