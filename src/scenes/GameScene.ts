@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
-import { BONUSES, DRAW, STATUS, passiveLevelBonus, type AttackId } from '../config/augments.config';
+import { BONUSES, DRAW, STATUS, itemStepBonus, type AttackId } from '../config/augments.config';
+import { sfx } from '../gfx/sfx';
 import { ECONOMY } from '../config/economy.config';
 import { GAME } from '../config/game.config';
 import { getRosterEntry } from '../config/roster';
@@ -35,7 +36,7 @@ export class GameScene extends Phaser.Scene {
   fxBelow!: Phaser.GameObjects.Graphics;
   fxAbove!: Phaser.GameObjects.Graphics;
   attacks: Attack[] = [];
-  loadout: Loadout = { attacks: {}, passives: {} };
+  loadout: Loadout = { attacks: {}, items: {} };
   elapsedMs = 0;
   kills = 0;
   level = 1;
@@ -43,6 +44,8 @@ export class GameScene extends Phaser.Scene {
   xpNeeded = 0;
   coins = 0;
   rerolls = 0;
+  /** Relances gratuites restantes pour le level-up en cours (Trèfle à Quatre Feuilles). */
+  freeRerolls = 0;
 
   private bullets!: Phaser.GameObjects.Group;
   private pickups!: Phaser.GameObjects.Group;
@@ -74,7 +77,7 @@ export class GameScene extends Phaser.Scene {
   create(): void {
     // La scène est réutilisée d'une partie à l'autre : tout l'état est remis à zéro ici.
     this.attacks = [];
-    this.loadout = { attacks: {}, passives: {} };
+    this.loadout = { attacks: {}, items: {} };
     this.elapsedMs = 0;
     this.kills = 0;
     this.level = 1;
@@ -266,7 +269,10 @@ export class GameScene extends Phaser.Scene {
       const d2 = dx * dx + dy * dy;
       if (d2 < pick2) {
         if (g.kind === 'coin') this.coins += g.value * p.stats.coinMult;
-        else this.gainXp(g.value);
+        else {
+          this.gainXp(g.value);
+          if (Math.random() < p.stats.gemVacuumChance) this.vacuumGems();
+        }
         if (this.lastGem === g) this.lastGem = null;
         g.kill();
         continue;
@@ -283,6 +289,15 @@ export class GameScene extends Phaser.Scene {
         g.y += (dy / d) * step;
       }
     }
+  }
+
+  /** Aimant Polaire : toutes les gemmes de l'écran foncent vers le joueur. */
+  private vacuumGems(): void {
+    const v = this.cameras.main.worldView;
+    for (const g of this.pickups.getChildren() as Pickup[]) {
+      if (g.active && g.kind === 'xp' && v.contains(g.x, g.y)) g.attracted = true;
+    }
+    this.effects.ring(this.player.x, this.player.y, 0x4fc3f7, 120, false);
   }
 
   private drawPlayerHp(): void {
@@ -454,14 +469,17 @@ export class GameScene extends Phaser.Scene {
   private openLevelUp(): void {
     this.pendingLevelUps--;
     this.levelUpOpen = true;
+    this.freeRerolls = this.player.stats.freeRerolls;
+    sfx.levelUp();
     this.scene.pause();
     this.scene.launch('LevelUp', { level: this.level - this.pendingLevelUps, choices: this.drawChoices() });
   }
 
   /** Utilise une relance : renvoie de nouveaux choix (ou null s'il n'en reste pas). */
   reroll(): UpgradeOption[] | null {
-    if (this.rerolls <= 0) return null;
-    this.rerolls--;
+    if (this.freeRerolls > 0) this.freeRerolls--;
+    else if (this.rerolls > 0) this.rerolls--;
+    else return null;
     return this.drawChoices();
   }
 
@@ -476,23 +494,28 @@ export class GameScene extends Phaser.Scene {
         this.attacks.find((a) => a.id === o.id)?.levelUp();
         this.loadout.attacks[o.id] = o.toLevel;
         break;
-      case 'passive-new':
-      case 'passive-up': {
-        const lvl = (this.loadout.passives[o.id] ?? 0) + 1;
-        this.loadout.passives[o.id] = lvl;
-        addModifiers(p.mods, passiveLevelBonus(o.id, lvl));
-        p.refreshStats();
-        break;
-      }
-      case 'evolve': {
-        const i = this.attacks.findIndex((a) => a.id === o.evo.from);
+      case 'attack-evolve': {
+        const i = this.attacks.findIndex((a) => a.id === o.id);
         if (i >= 0) {
           this.attacks[i].destroy();
           this.attacks.splice(i, 1);
         }
-        delete this.loadout.attacks[o.evo.from];
-        this.addAttack(o.evo.to);
-        this.cameras.main.flash(300, 255, 240, 160);
+        delete this.loadout.attacks[o.id];
+        this.addAttack(o.to);
+        this.celebrateEvolution();
+        break;
+      }
+      case 'item-new':
+      case 'item-up':
+      case 'item-evolve': {
+        const n = (this.loadout.items[o.id] ?? 0) + 1;
+        this.loadout.items[o.id] = n;
+        addModifiers(p.mods, itemStepBonus(o.id, n));
+        p.refreshStats();
+        if (o.kind === 'item-evolve') {
+          this.celebrateEvolution();
+          this.events.emit('item-evolved', o.id);
+        }
         break;
       }
       case 'bonus': {
@@ -508,6 +531,16 @@ export class GameScene extends Phaser.Scene {
     this.levelUpOpen = false;
     this.scene.resume();
     this.levelUpBlast();
+    if (o.kind !== 'attack-evolve' && o.kind !== 'item-evolve') sfx.pick();
+  }
+
+  /** Évolution max : flash doré, onde, son spécial. */
+  private celebrateEvolution(): void {
+    const p = this.player;
+    this.cameras.main.flash(350, 255, 230, 140);
+    this.effects.ring(p.x, p.y, 0xffd54f, 260);
+    this.effects.number(p.x, p.y - 40, 'ÉVOLUTION MAX !', 'crit');
+    sfx.evolve();
   }
 
   /** Feedback du level-up : onde de choc qui repousse les ennemis proches. */

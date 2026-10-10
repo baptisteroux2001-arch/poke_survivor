@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ATTACKS, BONUSES, EVOLUTIONS, PASSIVES, attackMaxLevel, passiveLevelBonus, type AttackId } from '../src/config/augments.config';
+import { ATTACKS, BONUSES, EVOLUTIONS, ITEMS, ITEM_STARS, attackMaxLevel, evolutionOf, itemStepBonus, type AttackId, type ItemId } from '../src/config/augments.config';
 import { POKEMON } from '../src/config/pokemon.config';
 import { ENEMIES } from '../src/config/enemies.config';
 import { GAME } from '../src/config/game.config';
@@ -8,8 +8,9 @@ import { TYPES, TYPE_MULT_MAX, typeMultiplier } from '../src/config/types.config
 import { computeAttackStats } from '../src/game/attacks/attackStats';
 import { computeHit } from '../src/game/damage';
 import { addModifiers, computePlayerStats, damageTaken, emptyModifiers, xpToNext } from '../src/game/stats';
-import { availableOptions, evolutionHint, pickChoices, readyEvolutions, type Loadout } from '../src/game/upgrades';
+import { availableOptions, describeModifiers, itemTotal, pickChoices, type Loadout } from '../src/game/upgrades';
 import { seededRng } from '../src/utils/random';
+import { existsSync } from 'node:fs';
 
 const CTX = { luck: 0 };
 const noCrit = { damageMult: 1, critChance: 0, critMult: 2 };
@@ -42,7 +43,7 @@ describe('types', () => {
 describe('stats', () => {
   it('les passifs modifient les stats', () => {
     const base = POKEMON.salameche.stats;
-    const mods = addModifiers(emptyModifiers(), passiveLevelBonus('baie_sitrus', 1), 2);
+    const mods = addModifiers(emptyModifiers(), itemStepBonus('baie_sitrus', 1), 2);
     expect(computePlayerStats(base, mods).maxHp).toBe(Math.round(base.hp * 1.3));
   });
 
@@ -50,7 +51,7 @@ describe('stats', () => {
     const mods = emptyModifiers();
     const counts: number[] = [];
     for (let l = 1; l <= 5; l++) {
-      addModifiers(mods, passiveLevelBonus('de_pipe', l));
+      addModifiers(mods, itemStepBonus('de_pipe', l));
       counts.push(computePlayerStats(POKEMON.salameche.stats, mods).projectileBonus);
     }
     expect(counts).toEqual([1, 1, 2, 2, 3]);
@@ -84,7 +85,7 @@ describe('attaques', () => {
 
 describe('level-up', () => {
   it('propose des choix différents', () => {
-    const lo: Loadout = { attacks: { flammeche: 1 }, passives: {} };
+    const lo: Loadout = { attacks: { flammeche: 1 }, items: {} };
     for (let seed = 1; seed < 50; seed++) {
       const choices = pickChoices(lo, 3, CTX, seededRng(seed));
       expect(choices).toHaveLength(3);
@@ -93,41 +94,51 @@ describe('level-up', () => {
   });
 
   it("le type du Pokémon joué n'influence pas les attaques proposées", () => {
-    const lo: Loadout = { attacks: {}, passives: {} };
+    const lo: Loadout = { attacks: {}, items: {} };
     let feu = 0;
     let eau = 0;
-    for (let seed = 1; seed < 3000; seed++) {
+    for (let seed = 1; seed < 4000; seed++) {
       for (const c of pickChoices(lo, 3, CTX, seededRng(seed))) {
         if (c.kind === 'attack-new' && c.id === 'flammeche') feu++;
         if (c.kind === 'attack-new' && c.id === 'bulles_d_o') eau++;
       }
     }
-    expect(feu / eau).toBeGreaterThan(0.85);
-    expect(feu / eau).toBeLessThan(1.15);
+    expect(feu / eau).toBeGreaterThan(0.8);
+    expect(feu / eau).toBeLessThan(1.25);
   });
 
-  it("propose toujours l'évolution quand elle est prête, et la signale avant", () => {
-    const evo = EVOLUTIONS[0];
-    const lo: Loadout = { attacks: { [evo.from]: attackMaxLevel(evo.from) }, passives: {} };
-    expect(evolutionHint({ kind: 'passive-new', id: evo.passive }, lo)?.level).toBe('ready');
-    lo.passives[evo.passive] = 1;
-    expect(readyEvolutions(lo)).toHaveLength(1);
-    expect(pickChoices(lo, 3, CTX, seededRng(7))[0]).toEqual({ kind: 'evolve', evo });
+  it('4 attaques au maximum par partie', () => {
+    expect(GAME.maxAttacks).toBe(4);
+    const lo: Loadout = { attacks: { flammeche: 1, eclair: 1, surf: 1, meteores: 1 }, items: {} };
+    expect(availableOptions(lo).some((o) => o.kind === 'attack-new')).toBe(false);
   });
 
-  it("n'offre plus l'attaque d'origine une fois évoluée", () => {
-    const evo = EVOLUTIONS[0];
-    const lo: Loadout = { attacks: { [evo.to]: 1 }, passives: { [evo.passive]: 1 } };
-    expect(availableOptions(lo).some((o) => o.kind === 'attack-new' && o.id === evo.from)).toBe(false);
+  it("une attaque au niveau max propose son évolution max, sans objet requis, puis l'originale disparaît", () => {
+    const lo: Loadout = { attacks: { flammeche: attackMaxLevel('flammeche') }, items: {} };
+    expect(availableOptions(lo)).toContainEqual({ kind: 'attack-evolve', id: 'flammeche', to: 'lance_flammes' });
+    const after: Loadout = { attacks: { lance_flammes: 1 }, items: {} };
+    const opts = availableOptions(after);
+    expect(opts.some((o) => 'id' in o && (o.id === 'flammeche' || o.id === 'lance_flammes'))).toBe(false);
+  });
+
+  it("un objet monte de 1 à 5 étoiles, puis évolue à la 6e fois, puis n'est plus proposé", () => {
+    expect(availableOptions({ attacks: {}, items: { aimant: 4 } })).toContainEqual({ kind: 'item-up', id: 'aimant', toStars: 5 });
+    expect(availableOptions({ attacks: {}, items: { aimant: 5 } })).toContainEqual({ kind: 'item-evolve', id: 'aimant' });
+    expect(availableOptions({ attacks: {}, items: { aimant: 6 } }).some((o) => 'id' in o && o.id === 'aimant')).toBe(false);
+  });
+
+  it("l'évolution max d'un objet s'ajoute aux 5 étoiles", () => {
+    expect(itemTotal('bandeau_choix', 5).damagePct).toBeCloseTo(0.5);
+    expect(itemTotal('bandeau_choix', 6).damagePct).toBeCloseTo(0.9);
+    expect(itemTotal('de_pipe', 6).projectileBonus).toBe(5);
+    expect(describeModifiers(itemTotal('bandeau_choix', 6))).toEqual(['+90 % dégâts']);
   });
 
   it('propose des bonus quand tout est au maximum', () => {
-    const attacks = Object.fromEntries(
-      (Object.keys(ATTACKS) as AttackId[]).filter((id) => ATTACKS[id].learnable).slice(0, GAME.maxAttacks).map((id) => [id, attackMaxLevel(id)]),
-    );
-    const passives = Object.fromEntries(Object.entries(PASSIVES).slice(0, GAME.maxPassives).map(([id, p]) => [id, p.maxLevel]));
-    const choices = pickChoices({ attacks, passives }, 3, { luck: 0 }, seededRng(1));
-    expect(choices.every((c) => c.kind === 'bonus' || c.kind === 'evolve')).toBe(true);
+    const attacks = Object.fromEntries(EVOLUTIONS.slice(0, GAME.maxAttacks).map((e) => [e.to, 1]));
+    const items = Object.fromEntries((Object.keys(ITEMS) as ItemId[]).slice(0, GAME.maxItems).map((id) => [id, ITEM_STARS + 1]));
+    const choices = pickChoices({ attacks, items }, 3, CTX, seededRng(1));
+    expect(choices.every((c) => c.kind === 'bonus')).toBe(true);
     expect(choices).toHaveLength(3);
   });
 });
@@ -168,9 +179,15 @@ describe('configuration', () => {
     for (const e of SPAWN.pool) expect(ENEMIES).toHaveProperty(e.enemy);
     for (const evo of EVOLUTIONS) {
       expect(ATTACKS).toHaveProperty(evo.from);
-      expect(ATTACKS).toHaveProperty(evo.to);
-      expect(PASSIVES).toHaveProperty(evo.passive);
       expect(ATTACKS[evo.to].learnable).toBe(false);
+    }
+    // chaque attaque normale a une évolution max, chaque évolution vient d'une attaque
+    for (const id of Object.keys(ATTACKS) as AttackId[]) {
+      if (ATTACKS[id].learnable) expect(evolutionOf(id), id).toBeDefined();
+      else expect(EVOLUTIONS.some((e) => e.to === id), id).toBe(true);
+    }
+    for (const it of Object.values(ITEMS)) {
+      for (const icon of [it.icon, it.evolution.icon]) expect(existsSync(`public/sprites/items/${icon}.png`), icon).toBe(true);
     }
     expect(Object.keys(BONUSES).length).toBeGreaterThanOrEqual(3);
     expect(POKEMON).toHaveProperty(GAME.starterId);

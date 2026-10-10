@@ -29,6 +29,16 @@ export interface Modifiers {
   luck: number;
   /** Chance d'esquiver un coup (0 à 1). */
   dodge: number;
+  /** Dégâts des projectiles en plus. */
+  projDamagePct: number;
+  /** Chance qu'une attaque se déclenche deux fois. */
+  doubleCastChance: number;
+  /** > 0 : ignore l'armure des ennemis. */
+  ignoreArmor: number;
+  /** Chance qu'une gemme ramassée aspire toutes les gemmes de l'écran. */
+  gemVacuumChance: number;
+  /** Relances gratuites à chaque level-up. */
+  freeRerolls: number;
 }
 
 export function emptyModifiers(): Modifiers {
@@ -53,6 +63,11 @@ export function emptyModifiers(): Modifiers {
     coinGainPct: 0,
     luck: 0,
     dodge: 0,
+    projDamagePct: 0,
+    doubleCastChance: 0,
+    ignoreArmor: 0,
+    gemVacuumChance: 0,
+    freeRerolls: 0,
   };
 }
 
@@ -89,6 +104,11 @@ export interface PlayerStats {
   xpMult: number;
   coinMult: number;
   luck: number;
+  projDamageMult: number;
+  doubleCastChance: number;
+  ignoreArmor: boolean;
+  gemVacuumChance: number;
+  freeRerolls: number;
 }
 
 export function computePlayerStats(base: PokemonStats, mods: Modifiers): PlayerStats {
@@ -115,6 +135,11 @@ export function computePlayerStats(base: PokemonStats, mods: Modifiers): PlayerS
     xpMult: 1 + mods.xpGainPct,
     coinMult: 1 + mods.coinGainPct,
     luck: mods.luck,
+    projDamageMult: 1 + mods.projDamagePct,
+    doubleCastChance: Math.min(1, mods.doubleCastChance),
+    ignoreArmor: mods.ignoreArmor > 0,
+    gemVacuumChance: mods.gemVacuumChance,
+    freeRerolls: Math.floor(mods.freeRerolls),
   };
 }
 

@@ -2,30 +2,35 @@ import {
   ATTACKS,
   BONUSES,
   DRAW,
-  EVOLUTIONS,
-  PASSIVES,
+  ITEMS,
+  ITEM_STARS,
   attackMaxLevel,
+  evolutionOf,
+  itemStepBonus,
   type AttackId,
   type BonusId,
-  type EvolutionDef,
-  type PassiveId,
+  type ItemId,
 } from '../config/augments.config';
 import { GAME } from '../config/game.config';
 import { TYPES } from '../config/types.config';
 import type { Rng } from '../utils/random';
+import { addModifiers, emptyModifiers, type Modifiers } from './stats';
 
-/** Ce que le joueur possède pendant la partie : id → niveau. */
+/** Ce que le joueur possède pendant la partie. */
 export interface Loadout {
+  /** Attaque → niveau (1 à 8 ; une évolution max est une attaque à part, de niveau 1). */
   attacks: Partial<Record<AttackId, number>>;
-  passives: Partial<Record<PassiveId, number>>;
+  /** Objet → nombre de fois obtenu (1 à 5 étoiles, 6 = évolution max). Ordre d'insertion = ordre d'obtention. */
+  items: Partial<Record<ItemId, number>>;
 }
 
 export type UpgradeOption =
   | { kind: 'attack-new'; id: AttackId }
   | { kind: 'attack-up'; id: AttackId; toLevel: number }
-  | { kind: 'passive-new'; id: PassiveId }
-  | { kind: 'passive-up'; id: PassiveId; toLevel: number }
-  | { kind: 'evolve'; evo: EvolutionDef }
+  | { kind: 'attack-evolve'; id: AttackId; to: AttackId }
+  | { kind: 'item-new'; id: ItemId }
+  | { kind: 'item-up'; id: ItemId; toStars: number }
+  | { kind: 'item-evolve'; id: ItemId }
   | { kind: 'bonus'; id: BonusId };
 
 export interface DrawContext {
@@ -33,105 +38,79 @@ export interface DrawContext {
   luck: number;
 }
 
-/** Évolutions dont les conditions sont remplies (attaque au niveau max + passif possédé). */
-export function readyEvolutions(lo: Loadout): EvolutionDef[] {
-  return EVOLUTIONS.filter(
-    (evo) => (lo.attacks[evo.from] ?? 0) >= attackMaxLevel(evo.from) && (lo.passives[evo.passive] ?? 0) > 0 && !(evo.to in lo.attacks),
-  );
-}
+/** Attaques d'évolution max (pour ne pas les compter deux fois). */
+const EVOLVED = new Set<AttackId>((Object.keys(ATTACKS) as AttackId[]).filter((id) => !ATTACKS[id].learnable));
 
-/**
- * Lien d'un choix avec une évolution :
- * - 'ready' : prendre ce choix rend l'évolution possible ;
- * - 'related' : ce choix fait partie d'une évolution dont on possède déjà l'autre moitié.
- */
-export function evolutionHint(o: UpgradeOption, lo: Loadout): { level: 'ready' | 'related'; evo: EvolutionDef } | null {
-  for (const evo of EVOLUTIONS) {
-    if (evo.to in lo.attacks) continue;
-    const hasPassive = (lo.passives[evo.passive] ?? 0) > 0;
-    const atkLevel = lo.attacks[evo.from] ?? 0;
-    const max = attackMaxLevel(evo.from);
-    if (o.kind === 'attack-up' && o.id === evo.from && hasPassive) {
-      return { level: o.toLevel >= max ? 'ready' : 'related', evo };
-    }
-    if (o.kind === 'attack-new' && o.id === evo.from && hasPassive) return { level: 'related', evo };
-    if (o.kind === 'passive-new' && o.id === evo.passive && atkLevel > 0) {
-      return { level: atkLevel >= max ? 'ready' : 'related', evo };
-    }
-  }
-  return null;
+export function isEvolvedAttack(id: AttackId): boolean {
+  return EVOLVED.has(id);
 }
 
 /** Toutes les augmentations encore possibles. */
 export function availableOptions(lo: Loadout): UpgradeOption[] {
   const out: UpgradeOption[] = [];
   const ownedAttacks = Object.keys(lo.attacks) as AttackId[];
-  const ownedPassives = Object.keys(lo.passives) as PassiveId[];
-  const evolved = new Set(EVOLUTIONS.filter((e) => e.to in lo.attacks).map((e) => e.from));
+  const ownedItems = Object.keys(lo.items) as ItemId[];
+  // une attaque d'origine déjà évoluée ne revient pas
+  const replaced = new Set<AttackId>();
+  for (const id of Object.keys(ATTACKS) as AttackId[]) {
+    const to = evolutionOf(id);
+    if (to && to in lo.attacks) replaced.add(id);
+  }
 
   for (const id of ownedAttacks) {
+    if (EVOLVED.has(id)) continue;
     const lvl = lo.attacks[id] ?? 0;
+    const to = evolutionOf(id);
     if (lvl < attackMaxLevel(id)) out.push({ kind: 'attack-up', id, toLevel: lvl + 1 });
+    else if (to) out.push({ kind: 'attack-evolve', id, to });
   }
   if (ownedAttacks.length < GAME.maxAttacks) {
     for (const id of Object.keys(ATTACKS) as AttackId[]) {
-      if (!(id in lo.attacks) && !evolved.has(id) && ATTACKS[id].learnable) out.push({ kind: 'attack-new', id });
+      if (!(id in lo.attacks) && !replaced.has(id) && ATTACKS[id].learnable) out.push({ kind: 'attack-new', id });
     }
   }
-  for (const id of ownedPassives) {
-    const lvl = lo.passives[id] ?? 0;
-    if (lvl < PASSIVES[id].maxLevel) out.push({ kind: 'passive-up', id, toLevel: lvl + 1 });
+  for (const id of ownedItems) {
+    const n = lo.items[id] ?? 0;
+    if (n < ITEM_STARS) out.push({ kind: 'item-up', id, toStars: n + 1 });
+    else if (n === ITEM_STARS) out.push({ kind: 'item-evolve', id });
   }
-  if (ownedPassives.length < GAME.maxPassives) {
-    for (const id of Object.keys(PASSIVES) as PassiveId[]) {
-      if (!(id in lo.passives)) out.push({ kind: 'passive-new', id });
+  if (ownedItems.length < GAME.maxItems) {
+    for (const id of Object.keys(ITEMS) as ItemId[]) {
+      if (!(id in lo.items)) out.push({ kind: 'item-new', id });
     }
   }
   return out;
 }
 
-function optionWeight(o: UpgradeOption, lo: Loadout, ctx: DrawContext): number {
+function optionWeight(o: UpgradeOption, ctx: DrawContext): number {
   const w = DRAW.weights;
-  let weight = 1;
-  let good = false;
+  const luck = 1 + ctx.luck * DRAW.luckMultPerPoint;
   switch (o.kind) {
     case 'attack-new':
-      weight = w.attackNew;
-      break;
+      return w.attackNew;
     case 'attack-up':
-      weight = w.attackUp;
-      good = true;
-      break;
-    case 'passive-new':
-      weight = w.passiveNew;
-      break;
-    case 'passive-up':
-      weight = w.passiveUp;
-      good = true;
-      break;
-    case 'evolve':
-      return 100;
+      return w.attackUp * luck;
+    case 'attack-evolve':
+      return w.attackUp * DRAW.evolutionWeightMult * luck;
+    case 'item-new':
+      return w.itemNew;
+    case 'item-up':
+      return w.itemUp * luck;
+    case 'item-evolve':
+      return w.itemUp * DRAW.evolutionWeightMult * luck;
     case 'bonus':
       return BONUSES[o.id].weight;
   }
-  if (evolutionHint(o, lo)) {
-    weight *= DRAW.evolutionHintMult;
-    good = true;
-  }
-  if (good) weight *= 1 + ctx.luck * DRAW.luckMultPerPoint;
-  return weight;
 }
 
-/** Tire `count` choix différents. Évolution prête = un choix garanti ; plus rien à améliorer = bonus. */
+/** Tire `count` choix différents. Plus rien à améliorer : bonus ponctuels. */
 export function pickChoices(lo: Loadout, count: number, ctx: DrawContext, rng: Rng = Math.random): UpgradeOption[] {
   const picked: UpgradeOption[] = [];
-  if (DRAW.evolutionAlwaysOffered) {
-    for (const evo of readyEvolutions(lo)) if (picked.length < count) picked.push({ kind: 'evolve', evo });
-  }
-
-  const regular = availableOptions(lo);
-  const pool: UpgradeOption[] = [...regular, ...(Object.keys(BONUSES) as BonusId[]).filter((id) => BONUSES[id].weight > 0).map((id) => ({ kind: 'bonus', id }) as UpgradeOption)];
-  const weights = pool.map((o) => optionWeight(o, lo, ctx));
+  const pool: UpgradeOption[] = [
+    ...availableOptions(lo),
+    ...(Object.keys(BONUSES) as BonusId[]).filter((id) => BONUSES[id].weight > 0).map((id) => ({ kind: 'bonus', id }) as UpgradeOption),
+  ];
+  const weights = pool.map((o) => optionWeight(o, ctx));
 
   while (picked.length < count && pool.length > 0) {
     let total = 0;
@@ -149,8 +128,6 @@ export function pickChoices(lo: Loadout, count: number, ctx: DrawContext, rng: R
     picked.push(pool.splice(index, 1)[0]);
     weights.splice(index, 1);
   }
-
-  // Tout est au maximum : on complète avec les bonus ponctuels restants.
   for (const id of Object.keys(BONUSES) as BonusId[]) {
     if (picked.length >= count) break;
     if (!picked.some((o) => o.kind === 'bonus' && o.id === id)) picked.push({ kind: 'bonus', id });
@@ -158,7 +135,51 @@ export function pickChoices(lo: Loadout, count: number, ctx: DrawContext, rng: R
   return picked;
 }
 
+/** Bonus total d'un objet pris `n` fois. */
+export function itemTotal(id: ItemId, n: number): Modifiers {
+  const m = emptyModifiers();
+  for (let step = 1; step <= n; step++) addModifiers(m, itemStepBonus(id, step));
+  return m;
+}
+
 // ============================================================ affichage
+
+const MOD_LABELS: Record<keyof Modifiers, (v: number) => string> = {
+  damagePct: (v) => `+${pct(v)} dégâts`,
+  cooldownPct: (v) => `+${pct(v)} vitesse d'attaque`,
+  critChance: (v) => `+${pct(v)} chance de critique`,
+  critDamagePct: (v) => `+${pct(v)} dégâts critiques`,
+  areaPct: (v) => `+${pct(v)} zone d'effet`,
+  projSpeedPct: (v) => `+${pct(v)} vitesse des projectiles`,
+  durationPct: (v) => `+${pct(v)} durée des effets`,
+  projectileBonus: (v) => `+${v} projectile${v > 1 ? 's' : ''}`,
+  bounceBonus: (v) => `+${v} rebond${v > 1 ? 's' : ''}`,
+  pierceBonus: (v) => `+${v} perforation${v > 1 ? 's' : ''}`,
+  moveSpeedPct: (v) => `+${pct(v)} vitesse de déplacement`,
+  maxHpPct: (v) => `+${pct(v)} PV max`,
+  regen: (v) => `+${v.toFixed(1).replace('.', ',')} PV / s`,
+  armor: (v) => `+${v} armure`,
+  lifesteal: (v) => `+${pct(v)} vol de vie`,
+  magnetPct: (v) => `+${pct(v)} rayon de ramassage`,
+  xpGainPct: (v) => `+${pct(v)} XP`,
+  coinGainPct: (v) => `+${pct(v)} pièces`,
+  luck: (v) => `+${v} chance`,
+  dodge: (v) => `+${pct(v)} esquive`,
+  projDamagePct: (v) => `+${pct(v)} dégâts des projectiles`,
+  doubleCastChance: (v) => `${pct(v)} de double déclenchement`,
+  ignoreArmor: () => "ignore l'armure",
+  gemVacuumChance: (v) => `${pct(v)} d'aspirer toute l'XP`,
+  freeRerolls: (v) => `${v} relance gratuite / level-up`,
+};
+
+function pct(v: number): string {
+  return `${Math.round(v * 100)} %`;
+}
+
+/** Texte lisible d'un ensemble de bonus. */
+export function describeModifiers(m: Modifiers): string[] {
+  return (Object.keys(m) as (keyof Modifiers)[]).filter((k) => m[k] !== 0).map((k) => MOD_LABELS[k](m[k]));
+}
 
 /** Symbole des attaques sans sprite de projectile. */
 const BEHAVIOR_GLYPHS: Record<string, string> = {
@@ -175,8 +196,10 @@ const BEHAVIOR_GLYPHS: Record<string, string> = {
 
 export interface Icon {
   color: number;
-  /** Texture (teintée avec `color`) ou symbole. */
+  /** Texture teintée avec `color` (attaques), image (objets) ou symbole. */
   texture?: string;
+  /** L'image a ses propres couleurs (objets) : pas de teinte. */
+  image?: string;
   glyph?: string;
 }
 
@@ -188,30 +211,29 @@ export function attackIcon(id: AttackId): Icon {
   return { color, glyph: BEHAVIOR_GLYPHS[a.behavior] ?? '✦' };
 }
 
+export function itemIcon(id: ItemId, evolved: boolean): Icon {
+  const it = ITEMS[id];
+  return { color: it.color, image: `item_${evolved ? it.evolution.icon : it.icon}` };
+}
+
 export interface OptionView {
   title: string;
   /** Ligne d'en-tête : « NOUVELLE ATTAQUE », « NIV. 3 → 4 »… */
   tag: string;
   desc: string;
   icon: Icon;
-  /** Type de l'attaque (pour la pastille de couleur). */
+  /** Type de l'attaque (pastille de couleur). */
   typeLabel?: string;
   typeColor?: number;
-  /** Texte d'évolution, si le choix y contribue. */
-  hint?: { text: string; strong: boolean };
+  /** Étoiles de l'objet : avant → après. */
+  stars?: { from: number; to: number };
+  /** Carte spéciale « évolution max » (bordure dorée). */
+  evolution?: boolean;
+  /** Ligne de précision sous la description. */
+  note?: string;
 }
 
-export function describeOption(o: UpgradeOption, lo: Loadout): OptionView {
-  const view = baseView(o);
-  const h = evolutionHint(o, lo);
-  if (h) {
-    const name = ATTACKS[h.evo.to].name;
-    view.hint = h.level === 'ready' ? { text: `★ Évolution possible : ${name}`, strong: true } : { text: `Mène à l'évolution ${name}`, strong: false };
-  }
-  return view;
-}
-
-function baseView(o: UpgradeOption): OptionView {
+export function describeOption(o: UpgradeOption): OptionView {
   switch (o.kind) {
     case 'attack-new':
     case 'attack-up': {
@@ -219,6 +241,7 @@ function baseView(o: UpgradeOption): OptionView {
       const max = attackMaxLevel(o.id);
       const t = TYPES[a.type];
       const isNew = o.kind === 'attack-new';
+      const to = evolutionOf(o.id);
       return {
         title: a.name,
         tag: isNew ? 'NOUVELLE ATTAQUE' : `NIV. ${o.toLevel - 1} → ${o.toLevel}${o.toLevel === max ? ' (MAX)' : ''}`,
@@ -226,30 +249,45 @@ function baseView(o: UpgradeOption): OptionView {
         icon: attackIcon(o.id),
         typeLabel: t.label,
         typeColor: t.color,
+        note: !isNew && o.toLevel === max && to ? `Ensuite : évolution max en ${ATTACKS[to].name}` : undefined,
       };
     }
-    case 'passive-new':
-    case 'passive-up': {
-      const p = PASSIVES[o.id];
-      const lvl = o.kind === 'passive-new' ? 1 : o.toLevel;
-      return {
-        title: p.name,
-        tag: o.kind === 'passive-new' ? 'NOUVEAU PASSIF' : `NIV. ${lvl - 1} → ${lvl}${lvl === p.maxLevel ? ' (MAX)' : ''}`,
-        desc: p.desc,
-        icon: { color: p.color, glyph: p.icon },
-      };
-    }
-    case 'evolve': {
-      const to = ATTACKS[o.evo.to];
+    case 'attack-evolve': {
+      const to = ATTACKS[o.to];
       const t = TYPES[to.type];
       return {
         title: to.name,
-        tag: `ÉVOLUTION DE ${ATTACKS[o.evo.from].name.toUpperCase()}`,
+        tag: 'ÉVOLUTION MAX',
         desc: to.description,
-        icon: attackIcon(o.evo.to),
+        icon: attackIcon(o.to),
         typeLabel: t.label,
         typeColor: t.color,
-        hint: { text: '★ Remplace l\'attaque d\'origine', strong: true },
+        evolution: true,
+        note: `Remplace ${ATTACKS[o.id].name}`,
+      };
+    }
+    case 'item-new':
+    case 'item-up': {
+      const it = ITEMS[o.id];
+      const to = o.kind === 'item-new' ? 1 : o.toStars;
+      return {
+        title: it.name,
+        tag: o.kind === 'item-new' ? 'NOUVEL OBJET' : 'OBJET',
+        desc: it.desc,
+        icon: itemIcon(o.id, false),
+        stars: { from: to - 1, to },
+        note: to === ITEM_STARS ? `Ensuite : évolution max en ${it.evolution.name}` : undefined,
+      };
+    }
+    case 'item-evolve': {
+      const it = ITEMS[o.id];
+      return {
+        title: it.evolution.name,
+        tag: 'ÉVOLUTION MAX',
+        desc: it.evolution.desc,
+        icon: itemIcon(o.id, true),
+        evolution: true,
+        note: `Évolution de ${it.name} (en plus des 5 étoiles)`,
       };
     }
     case 'bonus': {

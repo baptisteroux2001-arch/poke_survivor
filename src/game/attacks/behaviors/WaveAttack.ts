@@ -15,7 +15,11 @@ export class WaveAttack extends Attack {
 
   protected trigger(): boolean {
     const p = this.game.player;
-    this.waves.push({ ox: p.x, oy: p.y, dir: this.facing(), dist: 0, until: this.game.clock + this.stats.duration, hits: new Set() });
+    const n = Math.max(1, this.stats.count);
+    for (let i = 0; i < n; i++) {
+      const dir = this.facing() + (i / n) * Math.PI * 2;
+      this.waves.push({ ox: p.x, oy: p.y, dir, dist: 0, until: this.game.clock + this.stats.duration, hits: new Set() });
+    }
     return true;
   }
 

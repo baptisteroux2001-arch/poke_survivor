@@ -58,7 +58,10 @@ export abstract class Attack {
     this.timer -= deltaMs;
     if (this.timer > 0) return;
     // Si l'attaque n'a rien pu faire (aucune cible), on réessaie bientôt.
-    this.timer = this.trigger() ? this.nextDelay() : 150;
+    const done = this.trigger();
+    // Griffe Éclair : chance de se déclencher une seconde fois
+    if (done && Math.random() < this.game.player.stats.doubleCastChance) this.trigger();
+    this.timer = done ? this.nextDelay() : 150;
   }
 
   /** Délai avant le déclenchement suivant (ms). */

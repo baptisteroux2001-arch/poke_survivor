@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { ITEMS, type ItemDef } from '../config/augments.config';
 import { ENEMIES, type EnemyId } from '../config/enemies.config';
 import { GAME } from '../config/game.config';
 import { RARITIES } from '../config/rarities.config';
@@ -42,6 +43,13 @@ export class BootScene extends Phaser.Scene {
 
     for (const p of ROSTER) {
       if (p.sprite) this.load.image(`src_${p.id}`, window.__SPRITES__?.[p.sprite] ?? p.sprite);
+    }
+    // Icônes des objets et de leurs évolutions max
+    for (const it of Object.values(ITEMS) as ItemDef[]) {
+      for (const icon of [it.icon, it.evolution.icon]) {
+        const path = `sprites/items/${icon}.png`;
+        this.load.image(`item_${icon}`, window.__SPRITES__?.[path] ?? path);
+      }
     }
     // Une image absente ou illisible n'est pas une erreur : le placeholder prend le relais.
     this.load.on(Phaser.Loader.Events.FILE_LOAD_ERROR, () => {});

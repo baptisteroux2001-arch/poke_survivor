@@ -3,7 +3,7 @@ import type { BulletMode } from '../../Bullet';
 import { Attack } from '../Attack';
 
 const MODES: Record<string, BulletMode> = { projectile: 'straight', homing: 'homing', boomerang: 'boomerang', bounce: 'bounce' };
-const SPINNING = new Set(['leaf', 'blade', 'bone', 'star']);
+const SPINNING = new Set(['leaf', 'blade', 'bone', 'star', 'gust']);
 
 /** projectile, homing, boomerang, bounce : salves de projectiles. */
 export class ShotAttack extends Attack {
@@ -42,6 +42,7 @@ export class ShotAttack extends Attack {
         attachTickMs: pr.tickMs,
         split: pr.split,
         spin: SPINNING.has(sprite) ? 14 : undefined,
+        pull: pr.pull,
       });
     }
     return true;

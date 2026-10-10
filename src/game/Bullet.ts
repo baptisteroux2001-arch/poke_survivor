@@ -30,6 +30,8 @@ export interface BulletSpec {
   split?: number;
   /** Rotation propre (rad / s) ; sinon orienté selon la vitesse. */
   spin?: number;
+  /** Attire les ennemis proches (pixels / s). */
+  pull?: number;
 }
 
 /** Projectile générique : droit, tête chercheuse, boomerang, rebond, accroche. */
@@ -117,12 +119,25 @@ export class Bullet extends Phaser.GameObjects.Image {
   }
 
   private collide(game: GameScene): void {
+    const pull = this.spec.pull ?? 0;
+    if (pull > 0) {
+      const R = this.radius * 4 + 40;
+      const dt = game.game.loop.delta / 1000;
+      game.forEachEnemyNear(this.x, this.y, R, (e) => {
+        const dx = this.x - e.x;
+        const dy = this.y - e.y;
+        const d = Math.hypot(dx, dy) || 1;
+        if (d > R || e.boss) return;
+        e.x += (dx / d) * pull * dt;
+        e.y += (dy / d) * pull * dt;
+      });
+    }
     game.forEachEnemyNear(this.x, this.y, this.radius + 26, (e) => {
       if (this.hits.has(e.uid)) return;
       const r = this.radius + e.radius;
       if ((e.x - this.x) ** 2 + (e.y - this.y) ** 2 > r * r) return;
       this.hits.add(e.uid);
-      this.owner.hit(e, Math.atan2(this.vy, this.vx));
+      this.owner.hit(e, Math.atan2(this.vy, this.vx), { mult: game.player.stats.projDamageMult });
       if (!this.active) return true;
 
       if (this.spec.attach && e.active) {
@@ -171,7 +186,7 @@ export class Bullet extends Phaser.GameObjects.Image {
     const tick = this.spec.attachTickMs ?? 500;
     if (this.attachTimer >= tick) {
       this.attachTimer -= tick;
-      this.owner.hit(e, null, { mult: 0.5, knockMult: 0, small: true });
+      this.owner.hit(e, null, { mult: 0.5 * game.player.stats.projDamageMult, knockMult: 0, small: true });
       game.effects.spark(this.x, this.y, this.spec.tint, 2);
     }
   }

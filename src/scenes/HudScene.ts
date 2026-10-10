@@ -1,11 +1,16 @@
 import Phaser from 'phaser';
-import { ATTACKS, PASSIVES, attackMaxLevel, type AttackId, type PassiveId } from '../config/augments.config';
+import { ATTACKS, ITEMS, ITEM_STARS, attackMaxLevel, type AttackId, type ItemId } from '../config/augments.config';
 import { toCss } from '../gfx/color';
-import { attackIcon } from '../game/upgrades';
+import { attackIcon, describeModifiers, isEvolvedAttack, itemIcon, itemTotal, type Icon } from '../game/upgrades';
+import { addGlint } from '../ui/glint';
 import { label } from '../ui/text';
 import type { GameScene } from './GameScene';
 
-/** HUD affiché par-dessus la partie : barres, timer, niveau, attaques et passifs. */
+const SLOT = 34;
+const ITEMS_Y = 56;
+const ATTACKS_Y = 104;
+
+/** HUD affiché par-dessus la partie : barres, timer, objets (avec étoiles) et attaques. */
 export class HudScene extends Phaser.Scene {
   private gameScene!: GameScene;
   private bars!: Phaser.GameObjects.Graphics;
@@ -15,6 +20,7 @@ export class HudScene extends Phaser.Scene {
   private killsText!: Phaser.GameObjects.Text;
   private coinsText!: Phaser.GameObjects.Text;
   private icons!: Phaser.GameObjects.Container;
+  private tooltip!: Phaser.GameObjects.Container;
 
   constructor() {
     super('Hud');
@@ -29,8 +35,10 @@ export class HudScene extends Phaser.Scene {
     this.hpText = label(this, 16, 30, '', 13);
     this.killsText = label(this, width - 12, 26, '', 15, '#ffd0d0').setOrigin(1, 0);
     this.coinsText = label(this, width - 12, 46, '', 15, '#ffd54f').setOrigin(1, 0);
-    this.icons = this.add.container(12, 56);
+    this.icons = this.add.container(0, 0);
+    this.tooltip = this.add.container(0, 0).setDepth(10).setVisible(false);
     this.refreshIcons();
+
     // Bord rouge discret quand le joueur est touché
     const hurt = this.add.graphics().setAlpha(0);
     for (let i = 0; i < 6; i++) hurt.lineStyle(14, 0xff2a2a, 0.5 - i * 0.08).strokeRect(i * 10, i * 10, width - i * 20, this.scale.height - i * 20);
@@ -76,34 +84,64 @@ export class HudScene extends Phaser.Scene {
   private refreshIcons(): void {
     this.icons.removeAll(true);
     const lo = this.gameScene.loadout;
-    let x = 0;
-    for (const id of Object.keys(lo.attacks) as AttackId[]) {
-      const icon = attackIcon(id);
-      const evolved = !ATTACKS[id].learnable;
-      this.addIcon(x, 0, icon.color, lo.attacks[id] ?? 1, attackMaxLevel(id), icon.texture, icon.glyph, evolved);
-      x += 38;
-    }
-    x = 0;
-    for (const id of Object.keys(lo.passives) as PassiveId[]) {
-      const p = PASSIVES[id];
-      this.addIcon(x, 40, p.color, lo.passives[id] ?? 1, p.maxLevel, undefined, p.icon);
-      x += 38;
+
+    // Objets, dans l'ordre d'obtention
+    (Object.keys(lo.items) as ItemId[]).forEach((id, i) => {
+      const n = lo.items[id] ?? 0;
+      const evolved = n > ITEM_STARS;
+      const it = ITEMS[id];
+      const x = 12 + i * (SLOT + 4);
+      this.slot(x, ITEMS_Y, itemIcon(id, evolved), evolved);
+      if (evolved) {
+        this.icons.add(label(this, x + SLOT / 2, ITEMS_Y + SLOT + 4, '♛', 13, '#ffd54f').setOrigin(0.5));
+      } else {
+        for (let k = 0; k < ITEM_STARS; k++) {
+          this.icons.add(label(this, x + 4 + k * 6.5, ITEMS_Y + SLOT + 4, '★', 8, k < n ? '#ffd54f' : '#3a3f52', { strokeThickness: 2 }).setOrigin(0.5));
+        }
+      }
+      const name = evolved ? `${it.evolution.name} ♛` : `${it.name} ${'★'.repeat(n)}${'☆'.repeat(ITEM_STARS - n)}`;
+      this.hover(x, ITEMS_Y, name, describeModifiers(itemTotal(id, n)));
+    });
+
+    // Attaques, sur une ligne séparée en dessous
+    const y = Object.keys(lo.items).length ? ATTACKS_Y : ITEMS_Y;
+    (Object.keys(lo.attacks) as AttackId[]).forEach((id, i) => {
+      const a = ATTACKS[id];
+      const evolved = isEvolvedAttack(id);
+      const lvl = lo.attacks[id] ?? 1;
+      const x = 12 + i * (SLOT + 4);
+      this.slot(x, y, attackIcon(id), evolved);
+      const text = evolved ? 'MAX' : `Niv.${lvl}`;
+      this.icons.add(label(this, x + SLOT / 2, y + SLOT + 4, text, 9, evolved ? '#ffd54f' : '#c9d3ea', { strokeThickness: 2 }).setOrigin(0.5));
+      this.hover(x, y, evolved ? `${a.name} ♛` : `${a.name} (niv. ${lvl} / ${attackMaxLevel(id)})`, [a.description]);
+    });
+  }
+
+  private slot(x: number, y: number, icon: Icon, evolved: boolean): void {
+    const box = this.add.rectangle(x, y, SLOT, SLOT, evolved ? 0x3a2c08 : 0x10121a, 0.88).setOrigin(0).setStrokeStyle(2, evolved ? 0xffd54f : icon.color);
+    this.icons.add(box);
+    if (icon.image) this.icons.add(this.add.image(x + SLOT / 2, y + SLOT / 2, icon.image));
+    else if (icon.texture) this.icons.add(this.add.image(x + SLOT / 2, y + SLOT / 2, icon.texture).setScale(2.6).setTint(icon.color));
+    else if (icon.glyph) this.icons.add(label(this, x + SLOT / 2, y + SLOT / 2, icon.glyph, 18, toCss(icon.color)).setOrigin(0.5));
+    if (evolved) {
+      // petit reflet qui balaie l'icône
+      addGlint(this, this.icons, x + 4, x + SLOT - 4, y + SLOT / 2, SLOT - 8);
     }
   }
 
-  private addIcon(x: number, y: number, color: number, level: number, max: number, texture?: string, glyph?: string, evolved = false): void {
-    const box = this.add.rectangle(x, y, 32, 32, 0x10121a, 0.85).setOrigin(0).setStrokeStyle(2, evolved ? 0xffe066 : color);
-    this.icons.add(box);
-    if (texture) this.icons.add(this.add.image(x + 16, y + 14, texture).setScale(2.4).setTint(color));
-    if (glyph) this.icons.add(label(this, x + 16, y + 14, glyph, 17, toCss(color)).setOrigin(0.5));
-    if (evolved) {
-      this.icons.add(label(this, x + 26, y - 4, '★', 12, '#ffe066').setOrigin(0.5));
-      return;
-    }
-    // Pastilles de niveau
-    const pip = Math.min(4, 28 / max);
-    for (let i = 0; i < max; i++) {
-      this.icons.add(this.add.rectangle(x + 3 + i * pip, y + 27, Math.max(1, pip - 1), 3, i < level ? 0xffe066 : 0x3a3f52).setOrigin(0));
-    }
+  /** Infobulle au survol : nom et bonus total. */
+  private hover(x: number, y: number, title: string, lines: string[]): void {
+    const zone = this.add.zone(x, y, SLOT, SLOT).setOrigin(0).setInteractive();
+    this.icons.add(zone);
+    zone.on('pointerover', () => {
+      this.tooltip.removeAll(true);
+      const t = label(this, 8, 6, title, 13, '#ffe066');
+      const body = label(this, 8, 26, lines.join('\n') || '—', 12, '#d7def0', { wordWrap: { width: 260 } });
+      const w = Math.max(t.width, body.width) + 16;
+      const h = 34 + body.height;
+      this.tooltip.add([this.add.rectangle(0, 0, w, h, 0x10131c, 0.95).setOrigin(0).setStrokeStyle(2, 0x8fa6d6), t, body]);
+      this.tooltip.setPosition(Math.min(x, this.scale.width - w - 8), y + SLOT + 16).setVisible(true);
+    });
+    zone.on('pointerout', () => this.tooltip.setVisible(false));
   }
 }

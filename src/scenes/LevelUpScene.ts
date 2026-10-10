@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { toCss } from '../gfx/color';
 import { describeOption, type UpgradeOption } from '../game/upgrades';
+import { addGlint } from '../ui/glint';
 import { label } from '../ui/text';
 import type { GameScene } from './GameScene';
 
@@ -63,52 +64,54 @@ export class LevelUpScene extends Phaser.Scene {
     const x0 = width / 2 - ((n - 1) * (cardW + gap)) / 2;
     this.cards = choices.map((choice, i) => this.card(x0 + i * (cardW + gap), height / 2 + 30, cardW, choice, i));
     const r = this.gameScene.rerolls;
-    this.rerollText?.setText(r > 0 ? `[R] Relancer les choix (${r})` : '').setVisible(r > 0);
+    const free = this.gameScene.freeRerolls;
+    const text = free > 0 ? `[R] Relance gratuite (${free})${r > 0 ? ` • relances : ${r}` : ''}` : r > 0 ? `[R] Relancer les choix (${r})` : '';
+    this.rerollText?.setText(text).setVisible(text !== '');
   }
 
   private card(x: number, y: number, w: number, choice: UpgradeOption, index: number): Phaser.GameObjects.Container {
-    const v = describeOption(choice, this.gameScene.loadout);
+    const v = describeOption(choice);
     const h = 300;
-    const accent = v.hint?.strong ? 0xffe066 : (v.typeColor ?? v.icon.color);
+    const gold = 0xffd54f;
+    const accent = v.evolution ? gold : (v.typeColor ?? v.icon.color);
     const c = this.add.container(x, y + 40).setAlpha(0);
-    const bg = this.add.rectangle(0, 0, w, h, 0x1a2030, 0.96).setStrokeStyle(v.hint?.strong ? 4 : 3, accent);
+    const bg = this.add.rectangle(0, 0, w, h, v.evolution ? 0x2a2210 : 0x1a2030, 0.96).setStrokeStyle(v.evolution ? 4 : 3, accent);
+    c.add(bg);
+    if (v.evolution) c.add(this.add.rectangle(0, 0, w - 10, h - 10).setStrokeStyle(1, 0xfff3b0, 0.6));
     const iconY = -h / 2 + 56;
-    const iconBg = this.add.rectangle(0, iconY, 68, 68, 0x0d1018).setStrokeStyle(2, v.icon.color);
-    c.add([bg, iconBg]);
-    if (v.icon.texture) c.add(this.add.image(0, iconY, v.icon.texture).setScale(6).setTint(v.icon.color));
-    if (v.icon.glyph) c.add(label(this, 0, iconY, v.icon.glyph, 38, toCss(v.icon.color)).setOrigin(0.5));
+    c.add(this.add.rectangle(0, iconY, 76, 76, 0x0d1018).setStrokeStyle(2, v.evolution ? gold : v.icon.color));
+    if (v.icon.image) c.add(this.add.image(0, iconY, v.icon.image).setScale(3));
+    else if (v.icon.texture) c.add(this.add.image(0, iconY, v.icon.texture).setScale(6).setTint(v.icon.color));
+    else if (v.icon.glyph) c.add(label(this, 0, iconY, v.icon.glyph, 38, toCss(v.icon.color)).setOrigin(0.5));
+    if (v.evolution) {
+      c.add(label(this, 30, iconY - 34, '♛', 22, '#ffd54f').setOrigin(0.5));
+      addGlint(this, c, -30, 30, iconY, 64, 1400);
+    }
 
-    let ty = -h / 2 + 106;
-    c.add(label(this, 0, ty, v.tag, 12, toCss(v.typeColor ?? v.icon.color)).setOrigin(0.5));
-    ty += 26;
-    c.add(label(this, 0, ty, v.title, 21).setOrigin(0.5));
+    let ty = -h / 2 + 108;
+    c.add(label(this, 0, ty, v.tag, 12, v.evolution ? '#ffd54f' : toCss(v.typeColor ?? v.icon.color)).setOrigin(0.5));
+    ty += 25;
+    c.add(label(this, 0, ty, v.title, 20, v.evolution ? '#fff3b0' : '#ffffff').setOrigin(0.5));
     ty += 22;
     if (v.typeLabel && v.typeColor !== undefined) {
-      const chip = this.add.rectangle(0, ty, 74, 18, v.typeColor).setStrokeStyle(1, 0x10121a);
-      c.add([chip, label(this, 0, ty, v.typeLabel.toUpperCase(), 11, '#10121a', { strokeThickness: 0 }).setOrigin(0.5)]);
+      c.add(this.add.rectangle(0, ty, 74, 18, v.typeColor).setStrokeStyle(1, 0x10121a));
+      c.add(label(this, 0, ty, v.typeLabel.toUpperCase(), 11, '#10121a', { strokeThickness: 0 }).setOrigin(0.5));
       ty += 18;
     }
-    c.add(label(this, 0, ty + 6, v.desc, 14, '#d7def0', { align: 'center', wordWrap: { width: w - 28 } }).setOrigin(0.5, 0));
-    if (v.hint) {
-      c.add(
-        label(this, 0, h / 2 - 46, v.hint.text, 12, v.hint.strong ? '#ffe066' : '#9fb2d9', { align: 'center', wordWrap: { width: w - 20 } }).setOrigin(0.5),
-      );
-      if (v.hint.strong) {
-        this.tweens.add({ targets: bg, alpha: { from: 0.96, to: 0.8 }, duration: 500, yoyo: true, repeat: -1 });
-      }
+    if (v.stars) {
+      const star = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
+      c.add(label(this, 0, ty, `${star(v.stars.from)}  →  ${star(v.stars.to)}`, 13, '#ffd54f').setOrigin(0.5));
+      ty += 18;
     }
+    c.add(label(this, 0, ty + 4, v.desc, 14, '#d7def0', { align: 'center', wordWrap: { width: w - 28 } }).setOrigin(0.5, 0));
+    if (v.note) c.add(label(this, 0, h / 2 - 44, v.note, 11, v.evolution ? '#ffe066' : '#9fb2d9', { align: 'center', wordWrap: { width: w - 20 } }).setOrigin(0.5));
+    if (v.evolution) this.tweens.add({ targets: bg, alpha: { from: 0.96, to: 0.82 }, duration: 500, yoyo: true, repeat: -1 });
     c.add(label(this, 0, h / 2 - 18, `[${index + 1}]`, 13, '#7f8aa8').setOrigin(0.5));
 
     this.tweens.add({ targets: c, y, alpha: 1, duration: 260, delay: 60 + index * 60, ease: 'Back.easeOut' });
     bg.setInteractive({ useHandCursor: true });
-    bg.on('pointerover', () => {
-      bg.setFillStyle(0x283250, 1);
-      c.setScale(1.04);
-    });
-    bg.on('pointerout', () => {
-      bg.setFillStyle(0x1a2030, 0.96);
-      c.setScale(1);
-    });
+    bg.on('pointerover', () => c.setScale(1.04));
+    bg.on('pointerout', () => c.setScale(1));
     bg.on('pointerup', () => this.choose(choice));
     return c;
   }

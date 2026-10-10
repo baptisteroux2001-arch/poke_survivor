@@ -26,8 +26,10 @@ export const GAME = {
   /** Pokémon joué si la sauvegarde n'en désigne aucun. */
   starterId: 'salameche' as PokemonId,
 
-  maxAttacks: 6,
-  maxPassives: 6,
+  /** Attaques différentes par partie (signature comprise). */
+  maxAttacks: 4,
+  /** Objets différents par partie. */
+  maxItems: 6,
 
   /** XP pour passer du niveau N au niveau N+1 = round(base × N^exponent). */
   xp: { base: 5, exponent: 1.35 },

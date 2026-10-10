@@ -31,13 +31,18 @@ Tout est dans `src/config/`, sans toucher au code :
 | `game.config.ts` | Réglages généraux : courbe d'XP, formules de stats, aimant, effets |
 | `creatures.config.ts` | Pokémon jouables (stats, type, rareté, attaque de départ) |
 | `enemies.config.ts` | Créatures sauvages |
-| `augments.config.ts` | Attaques (12 comportements génériques), passifs, évolutions, statuts, bonus, règles du tirage au level-up |
+| `augments.config.ts` | Attaques (13 comportements génériques) et leurs évolutions max, objets à étoiles, statuts, bonus, règles du tirage au level-up |
+| `pokemon.config.ts` | Les 58 Pokémon : types, rareté, stats, attaque signature, sprite |
 | `economy.config.ts` | Pièces |
 | `types.config.ts` | Types, couleurs et table des efficacités |
 | `rarities.config.ts` | Raretés et couleurs |
 | `waves.config.ts` | Apparition des ennemis et montée de la difficulté |
 
 ## Sprites
+
+Les Pokémon sont dans `public/sprites/pokemon/<id>.png`, les objets dans `public/sprites/items/`
+(dessinés par `python3 scripts/dessiner-objets.py`, à relancer après modification).
+
 
 Dépose `public/sprites/<id>.png` (ex. `braisillon.png`) pour remplacer le placeholder
 généré d'une créature. Voir `public/sprites/LISEZMOI.md`.

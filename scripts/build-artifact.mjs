@@ -26,11 +26,13 @@ await build({
 const code = readFileSync(resolve(outDir, 'jeu.js'), 'utf8').replace(/<\/script/gi, '<\\/script');
 
 // Sprites des Pokémon intégrés à la page (un Artifact ne peut pas charger d'images externes).
-const spritesDir = resolve(root, 'public/sprites/pokemon');
 const sprites = Object.fromEntries(
-  readdirSync(spritesDir)
-    .filter((f) => f.endsWith('.png'))
-    .map((f) => [`sprites/pokemon/${f}`, `data:image/png;base64,${readFileSync(resolve(spritesDir, f)).toString('base64')}`]),
+  ['pokemon', 'items'].flatMap((folder) => {
+    const dir = resolve(root, 'public/sprites', folder);
+    return readdirSync(dir)
+      .filter((f) => f.endsWith('.png'))
+      .map((f) => [`sprites/${folder}/${f}`, `data:image/png;base64,${readFileSync(resolve(dir, f)).toString('base64')}`]);
+  }),
 );
 const html = `<title>Poké Survivor</title>
 <style>
