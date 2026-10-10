@@ -9,16 +9,16 @@ export const POKEMON_LEVELS = {
   maxLevel: 10,
   /**
    * Fragments pour passer du niveau N au N+1 (costs[0] = niveau 1 → 2), selon la rareté.
-   * Chaque doublon donne GACHA.duplicateFragments fragments. Les Pokémon rares sortent
+   * Chaque doublon donne 5 fragments (GACHA.duplicateFragments). Les Pokémon rares sortent
    * moins souvent : il leur faut moins de fragments. Le coût augmente petit à petit.
-   * Avec 10 fragments par doublon, un Pokémon arrive au niveau 10 en environ :
-   * Commune ~300 captures, Peu commune ~350, Rare ~450, Épique ~600, Légendaire ~400, Secret ~1000.
+   * Doublons nécessaires du niveau 1 au niveau 10 : Commune 34, Peu commune 26, Rare 16,
+   * Épique 9, Légendaire 8, Secret 5.
    */
   costs: {
-    commune: [5, 5, 10, 10, 10, 10, 15, 15, 20],
-    peu_commune: [5, 5, 5, 10, 10, 10, 10, 12, 15],
-    rare: [3, 3, 4, 5, 5, 6, 7, 8, 10],
-    epique: [2, 2, 2, 3, 3, 4, 4, 5, 7],
+    commune: [10, 10, 15, 15, 20, 20, 25, 25, 30],
+    peu_commune: [5, 10, 10, 10, 15, 15, 20, 20, 25],
+    rare: [5, 5, 5, 10, 10, 10, 10, 10, 15],
+    epique: [3, 3, 4, 4, 5, 5, 6, 7, 8],
     legendaire: [2, 3, 3, 4, 4, 5, 5, 6, 8],
     secret: [1, 2, 2, 2, 3, 3, 3, 4, 5],
   } satisfies Record<RarityId, number[]>,

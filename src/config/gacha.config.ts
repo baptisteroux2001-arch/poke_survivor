@@ -20,12 +20,12 @@ export const GACHA = {
    * Les coûts de niveau, plus bas pour les raretés élevées, sont dans progression.config.ts.
    */
   duplicateFragments: {
-    commune: 10,
-    peu_commune: 10,
-    rare: 10,
-    epique: 10,
-    legendaire: 10,
-    secret: 10,
+    commune: 5,
+    peu_commune: 5,
+    rare: 5,
+    epique: 5,
+    legendaire: 5,
+    secret: 5,
   } satisfies Record<RarityId, number>,
 };
 

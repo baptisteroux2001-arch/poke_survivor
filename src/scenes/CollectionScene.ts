@@ -8,6 +8,7 @@ import { toCss } from '../gfx/color';
 import { creatureKey, fitToSize } from '../gfx/textures';
 import { attackIcon } from '../game/upgrades';
 import { save } from '../meta/save';
+import { sfx } from '../gfx/sfx';
 import { POKEMON_LEVELS, levelUpCost, statsAtLevel } from '../config/progression.config';
 import { Button } from '../ui/Button';
 import { Chip } from '../ui/Chip';
@@ -46,6 +47,9 @@ export class CollectionScene extends Phaser.Scene {
   private maxScroll = 0;
   private selectedId: string | null = null;
   private dragStart: { y: number; scroll: number } | null = null;
+  /** Pokémon qui vient de monter de niveau (pour l'animation). */
+  private justLeveled: string | null = null;
+  private levelParticles!: Phaser.GameObjects.Particles.ParticleEmitter;
 
   constructor() {
     super('Collection');
@@ -78,6 +82,13 @@ export class CollectionScene extends Phaser.Scene {
     });
     this.input.on('pointerup', () => (this.dragStart = null));
 
+    this.levelParticles = this.add.particles(0, 0, 'px', {
+      speed: { min: 60, max: 220 },
+      lifespan: { min: 400, max: 800 },
+      scale: { start: 2, end: 0 },
+      emitting: false,
+    });
+    this.levelParticles.setDepth(60);
     this.selectedId = save.data.selected;
     this.refresh();
   }
@@ -245,11 +256,28 @@ export class CollectionScene extends Phaser.Scene {
       if (!owned) img.setTintFill(0x4a5064).setAlpha(0.9);
     }
     const num = label(this, 4, 2, `#${String(p.dex).padStart(3, '0')}`, 10, '#7f8aa8', { strokeThickness: 2 });
-    const lvl = save.owned(p.id)?.level;
-    if (owned && lvl && lvl > 1) c.add(label(this, CELL_W - 10, 2, `Nv${lvl}`, 10, '#ffd54f', { strokeThickness: 2 }).setOrigin(1, 0));
+    const o = save.owned(p.id);
+    if (owned && o) {
+      // badge de niveau, en bas à droite de la vignette
+      const max = o.level >= POKEMON_LEVELS.maxLevel;
+      const bx = CELL_W - 10;
+      const by = 46;
+      const g = this.add.graphics();
+      g.fillStyle(max ? 0xffc21a : 0x10131c, 0.95).fillRoundedRect(bx - 26, by - 7, 26, 14, 5);
+      g.lineStyle(1.5, max ? 0xfff3b0 : 0xffd54f).strokeRoundedRect(bx - 26, by - 7, 26, 14, 5);
+      c.add(g);
+      c.add(label(this, bx - 13, by, max ? 'MAX' : `Nv.${o.level}`, 9, max ? '#3a2600' : '#ffd54f', { strokeThickness: max ? 0 : 2 }).setOrigin(0.5));
+      // flèche verte quand le Pokémon peut monter de niveau
+      const cost = levelUpCost(o.level, p.rarity);
+      if (cost && save.reallyOwned(p.id) && o.fragments >= cost.fragments) {
+        const up = label(this, CELL_W - 12, 2, '▲', 12, '#69f08a').setOrigin(0.5, 0);
+        c.add(up);
+        this.tweens.add({ targets: up, y: -1, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      }
+    }
     const name = label(this, (CELL_W - 6) / 2, CELL_H - 18, hidden ? '???' : p.name, 11, owned ? '#ffffff' : '#7f8aa8', { strokeThickness: 2 }).setOrigin(0.5);
     if (name.width > CELL_W - 10) name.setScale((CELL_W - 10) / name.width);
-    c.add([bg, img, num, name]);
+    c.addAt([bg, img, num, name], 0); // sous le badge de niveau
     bg.setInteractive({ useHandCursor: true });
     bg.on('pointerup', (ptr: Phaser.Input.Pointer) => {
       if (Math.abs(ptr.upY - ptr.downY) > 6) return; // c'était un défilement
@@ -332,18 +360,76 @@ export class CollectionScene extends Phaser.Scene {
       return;
     }
     const cost = levelUpCost(o.level, p.rarity);
-    this.panel.add(label(this, 10, y, `NIVEAU ${o.level} / ${POKEMON_LEVELS.maxLevel}`, 14, '#ffd54f'));
+    const maxed = !cost;
+    // Emblème de niveau : anneau doré, numéro au centre
+    const ex = 32;
+    const ey = y + 24;
+    const emblem = this.add.container(ex, ey);
+    const eg = this.add.graphics();
+    eg.fillStyle(0x0b0d14).fillCircle(0, 2, 24);
+    eg.fillStyle(maxed ? 0xffc21a : 0xd4a017).fillCircle(0, 0, 23);
+    eg.fillStyle(0xfff3b0).fillCircle(-6, -8, 4);
+    eg.fillStyle(maxed ? 0x8a5a00 : 0x1d2233).fillCircle(0, 0, 18);
+    eg.lineStyle(2, 0xfff3b0, 0.8).strokeCircle(0, 0, 18);
+    emblem.add(eg);
+    emblem.add(label(this, 0, -9, 'NV', 9, '#ffe9a0', { strokeThickness: 2 }).setOrigin(0.5));
+    emblem.add(label(this, 0, 4, String(o.level), 20, '#ffffff').setOrigin(0.5));
+    this.panel.add(emblem);
+
+    // Titre et losanges de progression (un par niveau)
+    this.panel.add(label(this, 66, y + 2, maxed ? 'NIVEAU MAX' : 'NIVEAU', 13, '#ffd54f'));
+    this.panel.add(label(this, w - 10, y + 2, `${o.level} / ${POKEMON_LEVELS.maxLevel}`, 13, '#c9d3ea').setOrigin(1, 0));
+    const pips = this.add.graphics();
+    const step = (w - 76) / POKEMON_LEVELS.maxLevel;
     for (let k = 0; k < POKEMON_LEVELS.maxLevel; k++) {
-      this.panel.add(this.add.rectangle(140 + k * 15, y + 9, 12, 8, k < o.level ? 0xffd54f : 0x2a3040).setOrigin(0, 0.5));
+      const px = 72 + k * step + step / 2 - 4;
+      const py = y + 30;
+      const pts = [
+        { x: px, y: py - 6 },
+        { x: px + 5, y: py },
+        { x: px, y: py + 6 },
+        { x: px - 5, y: py },
+      ];
+      if (k < o.level) {
+        pips.fillStyle(maxed ? 0xffc21a : 0xffd54f).fillPoints(pts, true);
+        pips.fillStyle(0xffffff, 0.7).fillRect(px - 1, py - 3, 2, 2);
+      } else {
+        pips.fillStyle(0x1d2233).fillPoints(pts, true);
+        pips.lineStyle(1, 0x4a5064).strokePoints(pts, true);
+      }
     }
-    y += 22;
+    this.panel.add(pips);
+    y += 56;
+
+    // Barre de fragments avec un petit cristal
+    const crystal = this.add.graphics();
+    crystal.fillStyle(0xb388ff).fillPoints([{ x: 14, y: y }, { x: 20, y: y + 6 }, { x: 14, y: y + 16 }, { x: 8, y: y + 6 }], true);
+    crystal.fillStyle(0xe1d5ff).fillPoints([{ x: 14, y: y + 1 }, { x: 17, y: y + 6 }, { x: 14, y: y + 6 }], true);
+    this.panel.add(crystal);
+    const bx0 = 28;
+    const bwid = w - bx0 - 10;
+    const bar = this.add.graphics();
+    bar.fillStyle(0x0d1018).fillRoundedRect(bx0, y + 1, bwid, 14, 6);
     if (cost) {
       const ratio = Math.min(1, o.fragments / cost.fragments);
-      this.panel.add(this.add.rectangle(10, y + 7, w - 20, 12, 0x0d1018).setOrigin(0, 0.5));
-      this.panel.add(this.add.rectangle(10, y + 7, (w - 20) * ratio, 12, ratio >= 1 ? 0x69f08a : 0x7e57c2).setOrigin(0, 0.5));
-      this.panel.add(label(this, w / 2, y + 7, `Fragments : ${o.fragments} / ${cost.fragments}`, 11, '#ffffff', { strokeThickness: 2 }).setOrigin(0.5));
+      if (ratio > 0) bar.fillStyle(ratio >= 1 ? 0x43c463 : 0x7e57c2).fillRoundedRect(bx0, y + 1, Math.max(12, bwid * ratio), 14, 6);
+      if (ratio > 0) bar.fillStyle(0xffffff, 0.18).fillRoundedRect(bx0 + 2, y + 2, Math.max(8, bwid * ratio - 4), 5, 3);
     } else {
-      this.panel.add(label(this, 10, y, `Niveau max  •  Fragments : ${o.fragments}`, 12, '#c9d3ea'));
+      bar.fillStyle(0xd4a017).fillRoundedRect(bx0, y + 1, bwid, 14, 6);
+    }
+    bar.lineStyle(1, 0x4a5064).strokeRoundedRect(bx0, y + 1, bwid, 14, 6);
+    this.panel.add(bar);
+    const fragText = cost ? `${o.fragments} / ${cost.fragments} fragments` : `${o.fragments} fragments`;
+    this.panel.add(label(this, bx0 + bwid / 2, y + 8, fragText, 11, '#ffffff', { strokeThickness: 2 }).setOrigin(0.5));
+    y += 22;
+
+    if (this.justLeveled === p.id) {
+      this.justLeveled = null;
+      emblem.setScale(0.4);
+      this.tweens.add({ targets: emblem, scale: 1, duration: 420, ease: 'Back.easeOut' });
+      this.levelParticles.setParticleTint(0xffd54f);
+      this.levelParticles.explode(30, PANEL_X + ex, GRID_Y - 4 + ey);
+      sfx.levelUp();
     }
 
     const bw = (w - 30) / 2;
@@ -351,7 +437,7 @@ export class CollectionScene extends Phaser.Scene {
     if (cost) {
       const up = new Button(this, 10 + bw / 2, h - 24, `▲ Niveau ${o.level + 1}`, () => {
         if (!save.levelUp(p.id, cost)) return;
-        this.cameras.main.flash(250, 255, 230, 140);
+        this.justLeveled = p.id;
         this.refresh();
       }, bw, 34);
       up.setAlpha(canLevel ? 1 : 0.45);
