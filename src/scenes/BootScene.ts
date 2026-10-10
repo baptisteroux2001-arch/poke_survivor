@@ -34,12 +34,12 @@ export class BootScene extends Phaser.Scene {
     for (const id of Object.keys(CREATURES) as CreatureId[]) {
       const def = CREATURES[id];
       if (this.textures.exists(`sprite_${id}`)) registerCustomSprite(id);
-      else generateCreatureTexture(this, `ph_${id}`, id, def.type, RARITIES[def.rarity].color);
+      else generateCreatureTexture(this, `ph_${id}`, id, def.types[0], RARITIES[def.rarity].color);
     }
     for (const id of Object.keys(ENEMIES) as EnemyId[]) {
       const def = ENEMIES[id];
       if (this.textures.exists(`sprite_${id}`)) registerCustomSprite(id);
-      else generateCreatureTexture(this, `ph_${id}`, id, def.type, shade(TYPES[def.type].color, 0.32));
+      else generateCreatureTexture(this, `ph_${id}`, id, def.types[0], shade(TYPES[def.types[0]].color, 0.32));
     }
     this.scene.start('Menu');
   }

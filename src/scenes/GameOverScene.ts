@@ -23,6 +23,7 @@ export class GameOverScene extends Phaser.Scene {
 
     const s = Math.floor(result.timeMs / 1000);
     const lines = [
+      `Pièces ramassées : ${result.coins}`,
       `Temps survécu : ${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s`,
       `Niveau atteint : ${result.level}`,
       `Ennemis vaincus : ${result.kills}`,

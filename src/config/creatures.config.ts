@@ -1,4 +1,4 @@
-import type { AttackId } from './attacks.config';
+import type { AttackId } from './augments.config';
 import type { RarityId } from './rarities.config';
 import type { TypeId } from './types.config';
 
@@ -17,7 +17,8 @@ export interface CreatureStats {
 
 export interface CreatureDef {
   name: string;
-  type: TypeId;
+  /** Un ou deux types. */
+  types: readonly TypeId[];
   rarity: RarityId;
   stats: CreatureStats;
   starterAttack: AttackId;
@@ -31,21 +32,21 @@ export interface CreatureDef {
 export const CREATURES = {
   braisillon: {
     name: 'Braisillon',
-    type: 'feu',
+    types: ['feu'],
     rarity: 'commune',
     stats: { hp: 100, attack: 11, defense: 8, speed: 100, luck: 10 },
     starterAttack: 'flammeche',
   },
   gouttelot: {
     name: 'Gouttelot',
-    type: 'eau',
+    types: ['eau'],
     rarity: 'commune',
     stats: { hp: 115, attack: 10, defense: 10, speed: 95, luck: 8 },
-    starterAttack: 'pistolet_a_o',
+    starterAttack: 'bulles_d_o',
   },
   pousselin: {
     name: 'Pousselin',
-    type: 'plante',
+    types: ['plante'],
     rarity: 'commune',
     stats: { hp: 110, attack: 10, defense: 9, speed: 100, luck: 12 },
     starterAttack: 'tranch_herbe',

@@ -1,15 +1,27 @@
 import Phaser from 'phaser';
+import { STATUS, type StatusId } from '../config/augments.config';
 import { getEnemy, type EnemyDef, type EnemyId } from '../config/enemies.config';
 import { GAME } from '../config/game.config';
+import type { TypeId } from '../config/types.config';
 import { creatureKey, fitToSize } from '../gfx/textures';
 
 let nextUid = 1;
+
+interface Dot {
+  until: number;
+  dps: number;
+}
+
+/** Ordre de priorité des teintes quand plusieurs statuts sont actifs. */
+const TINT_ORDER: StatusId[] = ['gel', 'paralysie', 'brulure', 'poison', 'ralentissement', 'peur'];
 
 export class Enemy extends Phaser.GameObjects.Sprite {
   /** Identifiant unique de cette apparition (les objets sont recyclés). */
   uid = 0;
   enemyId: EnemyId = 'ratounet';
   def: EnemyDef = getEnemy('ratounet');
+  types: readonly TypeId[] = ['normal'];
+  boss = false;
   hp = 0;
   maxHp = 0;
   damage = 0;
@@ -17,14 +29,30 @@ export class Enemy extends Phaser.GameObjects.Sprite {
   radius = 10;
   kbx = 0;
   kby = 0;
+  /** Temps restant du flash blanc (s). */
   flash = 0;
   /** Phase de l'animation de marche. */
   wobble = 0;
+
+  // Statuts (temps en ms sur l'horloge de la partie)
+  burn: Dot | null = null;
+  poison: Dot[] = [];
+  slowUntil = 0;
+  slowAmount = 0;
+  freezeUntil = 0;
+  paraUntil = 0;
+  paraNextCheck = 0;
+  paraStopUntil = 0;
+  fearUntil = 0;
+  dotTimer = 0;
+  private tintKey: StatusId | 'none' | '' = '';
 
   spawn(id: EnemyId, x: number, y: number, hpMult: number, damageMult: number): this {
     this.uid = nextUid++;
     this.enemyId = id;
     this.def = getEnemy(id);
+    this.types = this.def.types;
+    this.boss = false;
     this.maxHp = Math.max(1, Math.round(this.def.hp * hpMult));
     this.hp = this.maxHp;
     this.damage = Math.max(1, Math.round(this.def.damage * damageMult));
@@ -34,13 +62,140 @@ export class Enemy extends Phaser.GameObjects.Sprite {
     this.kbx = this.kby = 0;
     this.flash = 0;
     this.wobble = Math.random() * Math.PI * 2;
+    this.burn = null;
+    this.poison = [];
+    this.slowUntil = this.freezeUntil = this.paraUntil = this.paraNextCheck = this.paraStopUntil = this.fearUntil = 0;
+    this.dotTimer = 0;
+    this.tintKey = '';
     this.setTexture(creatureKey(id));
     fitToSize(this, size);
-    this.setPosition(x, y).setActive(true).setVisible(true).clearTint().setAlpha(1).setAngle(0);
+    this.setPosition(x, y).setActive(true).setVisible(true).setAlpha(1).setAngle(0);
+    this.refreshTint(0);
     return this;
   }
 
   kill(): void {
     this.setActive(false).setVisible(false);
+  }
+
+  /** Applique un statut. `hitDamage` sert de base aux dégâts sur la durée. */
+  applyStatus(id: StatusId, hitDamage: number, now: number, durationMult: number): void {
+    const s = STATUS[id];
+    const until = now + s.duration * durationMult;
+    switch (id) {
+      case 'brulure':
+        this.burn = { until, dps: Math.max(this.burn?.dps ?? 0, hitDamage * (s.dps ?? 0)) };
+        break;
+      case 'poison':
+        this.poison.push({ until, dps: hitDamage * (s.dps ?? 0) });
+        if (this.poison.length > (s.maxStacks ?? 1)) this.poison.shift();
+        break;
+      case 'ralentissement':
+        this.slow(s.slow ?? 0, until, now);
+        break;
+      case 'gel':
+        if (this.boss) {
+          this.slow(s.bossSlow ?? 0.5, until, now);
+        } else {
+          this.freezeUntil = until;
+        }
+        break;
+      case 'paralysie':
+        this.paraUntil = until;
+        break;
+      case 'peur':
+        if (!this.boss) this.fearUntil = until;
+        break;
+      case 'drain':
+      case 'recul':
+        break; // effets instantanés, gérés par le jeu
+    }
+  }
+
+  private slow(amount: number, until: number, now: number): void {
+    this.slowAmount = Math.max(this.slowUntil > now ? this.slowAmount : 0, amount);
+    this.slowUntil = Math.max(this.slowUntil, until);
+  }
+
+  /** Multiplicateur de vitesse dû aux statuts (0 = immobile, négatif = fuit). */
+  speedFactor(now: number): number {
+    if (this.freezeUntil > now) return 0;
+    if (this.paraUntil > now) {
+      if (now >= this.paraNextCheck) {
+        const s = STATUS.paralysie;
+        this.paraNextCheck = now + (s.checkMs ?? 500);
+        if (Math.random() < (s.stopChance ?? 0)) this.paraStopUntil = now + (s.stopMs ?? 300);
+      }
+      if (this.paraStopUntil > now) return 0;
+    }
+    let f = this.slowUntil > now ? 1 - this.slowAmount : 1;
+    if (this.fearUntil > now) f = -0.8 * f;
+    return f;
+  }
+
+  /** Dégâts sur la durée accumulés depuis le dernier appel (appliqués toutes les 0,5 s). */
+  tickDots(dt: number, now: number): number {
+    if (!this.burn && this.poison.length === 0) return 0;
+    this.dotTimer += dt;
+    if (this.dotTimer < 0.5) return 0;
+    const step = this.dotTimer;
+    this.dotTimer = 0;
+    let dmg = 0;
+    if (this.burn) {
+      if (this.burn.until <= now) this.burn = null;
+      else dmg += this.burn.dps * step;
+    }
+    if (this.poison.length) {
+      this.poison = this.poison.filter((p) => p.until > now);
+      for (const p of this.poison) dmg += p.dps * step;
+    }
+    return dmg;
+  }
+
+  /** Teinte selon le statut le plus important (ou la teinte « sauvage » par défaut). */
+  refreshTint(now: number): void {
+    if (this.flash > 0) return;
+    let key: StatusId | 'none' = 'none';
+    for (const id of TINT_ORDER) {
+      if (this.hasStatus(id, now)) {
+        key = id;
+        break;
+      }
+    }
+    if (key === this.tintKey) return;
+    this.tintKey = key;
+    this.setTint(key === 'none' ? GAME.enemyTint : STATUS[key].tint);
+  }
+
+  private hasStatus(id: StatusId, now: number): boolean {
+    switch (id) {
+      case 'gel':
+        return this.freezeUntil > now;
+      case 'paralysie':
+        return this.paraUntil > now;
+      case 'brulure':
+        return !!this.burn && this.burn.until > now;
+      case 'poison':
+        return this.poison.some((p) => p.until > now);
+      case 'ralentissement':
+        return this.slowUntil > now;
+      case 'peur':
+        return this.fearUntil > now;
+      default:
+        return false;
+    }
+  }
+
+  /** Flash blanc quand l'ennemi est touché. */
+  hitFlash(): void {
+    this.flash = 0.06;
+    this.tintKey = '';
+    this.setTintFill(0xffffff);
+  }
+
+  /** Fin du flash : retour à la teinte normale. */
+  endFlash(now: number): void {
+    this.clearTint();
+    this.refreshTint(now);
   }
 }

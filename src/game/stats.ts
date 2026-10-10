@@ -3,32 +3,56 @@ import type { CreatureStats } from '../config/creatures.config';
 
 /** Bonus cumulés pendant la partie (passifs ; plus tard boutique et niveau du Pokémon). */
 export interface Modifiers {
+  damagePct: number;
+  cooldownPct: number;
+  /** Chance de critique ajoutée (0.05 = +5 %). */
+  critChance: number;
+  critDamagePct: number;
+  areaPct: number;
+  projSpeedPct: number;
+  durationPct: number;
+  projectileBonus: number;
+  bounceBonus: number;
+  pierceBonus: number;
   moveSpeedPct: number;
   maxHpPct: number;
   /** PV / seconde. */
   regen: number;
+  /** Réduction fixe des dégâts reçus. */
+  armor: number;
+  /** Fraction des dégâts infligés rendue en PV. */
+  lifesteal: number;
   magnetPct: number;
-  cooldownPct: number;
-  /** Chance de critique ajoutée (0.05 = +5 %). */
-  critChance: number;
-  damagePct: number;
-  areaPct: number;
-  projectileBonus: number;
   xpGainPct: number;
+  coinGainPct: number;
+  /** Points de chance (Trèfle). */
+  luck: number;
+  /** Chance d'esquiver un coup (0 à 1). */
+  dodge: number;
 }
 
 export function emptyModifiers(): Modifiers {
   return {
+    damagePct: 0,
+    cooldownPct: 0,
+    critChance: 0,
+    critDamagePct: 0,
+    areaPct: 0,
+    projSpeedPct: 0,
+    durationPct: 0,
+    projectileBonus: 0,
+    bounceBonus: 0,
+    pierceBonus: 0,
     moveSpeedPct: 0,
     maxHpPct: 0,
     regen: 0,
+    armor: 0,
+    lifesteal: 0,
     magnetPct: 0,
-    cooldownPct: 0,
-    critChance: 0,
-    damagePct: 0,
-    areaPct: 0,
-    projectileBonus: 0,
     xpGainPct: 0,
+    coinGainPct: 0,
+    luck: 0,
+    dodge: 0,
   };
 }
 
@@ -45,17 +69,26 @@ export interface PlayerStats {
   /** Multiplicateur de dégâts (Attaque et bonus). */
   damageMult: number;
   defense: number;
+  armor: number;
   /** Pixels / seconde. */
   moveSpeed: number;
   critChance: number;
   critMult: number;
   regen: number;
+  lifesteal: number;
+  dodge: number;
   magnetRadius: number;
   /** Multiplicateur des temps de recharge (0.8 = 20 % plus rapide). */
   cooldownMult: number;
   areaMult: number;
+  projSpeedMult: number;
+  durationMult: number;
   projectileBonus: number;
+  bounceBonus: number;
+  pierceBonus: number;
   xpMult: number;
+  coinMult: number;
+  luck: number;
 }
 
 export function computePlayerStats(base: CreatureStats, mods: Modifiers): PlayerStats {
@@ -64,15 +97,24 @@ export function computePlayerStats(base: CreatureStats, mods: Modifiers): Player
     maxHp: Math.round(base.hp * (1 + mods.maxHpPct)),
     damageMult: (base.attack / f.attackDivisor) * (1 + mods.damagePct),
     defense: base.defense,
+    armor: mods.armor,
     moveSpeed: base.speed * f.speedScale * (1 + mods.moveSpeedPct),
     critChance: Math.min(1, base.luck * f.luckToCrit + mods.critChance),
-    critMult: f.critMultiplier,
+    critMult: f.critMultiplier + mods.critDamagePct,
     regen: mods.regen,
+    lifesteal: mods.lifesteal,
+    dodge: Math.min(f.maxDodge, mods.dodge),
     magnetRadius: GAME.player.baseMagnet * (1 + mods.magnetPct),
     cooldownMult: Math.max(0.25, 1 - mods.cooldownPct),
     areaMult: 1 + mods.areaPct,
+    projSpeedMult: 1 + mods.projSpeedPct,
+    durationMult: 1 + mods.durationPct,
     projectileBonus: Math.floor(mods.projectileBonus),
+    bounceBonus: Math.floor(mods.bounceBonus),
+    pierceBonus: Math.floor(mods.pierceBonus),
     xpMult: 1 + mods.xpGainPct,
+    coinMult: 1 + mods.coinGainPct,
+    luck: mods.luck,
   };
 }
 
@@ -81,8 +123,8 @@ export function xpToNext(level: number): number {
   return Math.max(1, Math.round(GAME.xp.base * Math.pow(level, GAME.xp.exponent)));
 }
 
-/** Dégâts réellement subis après Défense. */
-export function damageTaken(raw: number, defense: number): number {
+/** Dégâts réellement subis après Défense puis armure. */
+export function damageTaken(raw: number, defense: number, armor = 0): number {
   const k = GAME.formulas.defenseConstant;
-  return Math.max(1, Math.round((raw * k) / (k + Math.max(0, defense))));
+  return Math.max(1, Math.round((raw * k) / (k + Math.max(0, defense)) - armor));
 }

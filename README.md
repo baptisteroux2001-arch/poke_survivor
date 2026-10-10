@@ -31,8 +31,8 @@ Tout est dans `src/config/`, sans toucher au code :
 | `game.config.ts` | Réglages généraux : courbe d'XP, formules de stats, aimant, effets |
 | `creatures.config.ts` | Pokémon jouables (stats, type, rareté, attaque de départ) |
 | `enemies.config.ts` | Créatures sauvages |
-| `attacks.config.ts` | Attaques et leurs améliorations niveau par niveau |
-| `passives.config.ts` | Bonus passifs |
+| `augments.config.ts` | Attaques (12 comportements génériques), passifs, évolutions, statuts, bonus, règles du tirage au level-up |
+| `economy.config.ts` | Pièces |
 | `types.config.ts` | Types, couleurs et table des efficacités |
 | `rarities.config.ts` | Raretés et couleurs |
 | `waves.config.ts` | Apparition des ennemis et montée de la difficulté |

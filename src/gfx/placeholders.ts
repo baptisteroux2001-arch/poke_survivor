@@ -123,20 +123,42 @@ export function generateCommonTextures(scene: Phaser.Scene): void {
   // Particule
   canvas(scene, 'px', 2, 2, (ctx) => px(ctx, 0xffffff, 0, 0, 2, 2));
 
-  // Projectiles (un par type)
-  for (const type of Object.keys(TYPES) as TypeId[]) {
-    const c = TYPES[type].color;
-    canvas(scene, `proj_${type}`, 8, 8, (ctx) => {
-      const rows = ['..xxxx..', '.xoooox.', 'xooHHoox', 'xoHHHHox', 'xoHHHHox', 'xooHHoox', '.xoooox.', '..xxxx..'];
+  // Sprites d'attaques en niveaux de gris, teintés à l'affichage avec la couleur du type.
+  // W = blanc, L = clair, M = moyen, D = sombre
+  const SHADES: Record<string, number> = { W: 0xffffff, L: 0xdddddd, M: 0xaaaaaa, D: 0x6e6e6e };
+  const SPRITES: Record<string, string[]> = {
+    orb: ['..DDDD..', '.DMMMMD.', 'DMMLLMMD', 'DMLWWLMD', 'DMLWWLMD', 'DMMLLMMD', '.DMMMMD.', '..DDDD..'],
+    bubble: ['..DDDD..', '.D.WW.D.', 'D.W...LD', 'D.W....D', 'D......D', 'D.....LD', '.D...LD.', '..DDDD..'],
+    leaf: ['......DD', '....DLLD', '...DLMMD', '..DLMMD.', '.DLMMD..', '.DMMD...', 'DMDD....', 'D.......'],
+    blade: ['...DD...', '..DLLD..', '.DLWWMD.', 'DLW..MMD', 'DM....MD', 'D......D', '........', '........'],
+    star: ['...DD...', '...LL...', 'DDLWWLDD', '.DLWWLD.', '..LWWL..', '.DLMMLD.', '.DM..MD.', 'D......D'],
+    bone: ['DD....DD', 'DLD..DLD', '.DLDDLD.', '..DLLD..', '..DLLD..', '.DLDDLD.', 'DLD..DLD', 'DD....DD'],
+    rock: ['..DDDD..', '.DMLLMD.', 'DMLWLMMD', 'DMLLMMMD', 'DMMMMMDD', 'DMMMMDD.', '.DDMDD..', '..DDD...'],
+    wisp: ['...DD...', '..DLLD..', '..DLWD..', '.DLWWLD.', 'DLWWWWLD', 'DLWWWWLD', '.DLWWLD.', '..DDDD..'],
+    seed: ['...DD...', '..DMMD..', '.DMLLMD.', '.DLWLMD.', '.DMLMMD.', '.DMMMMD.', '..DMMD..', '...DD...'],
+  };
+  for (const [name, rows] of Object.entries(SPRITES)) {
+    canvas(scene, `spr_${name}`, 8, 8, (ctx) => {
       rows.forEach((row, y) =>
         [...row].forEach((ch, x) => {
-          if (ch === 'x') px(ctx, shade(c, 0.6), x, y);
-          else if (ch === 'o') px(ctx, c, x, y);
-          else if (ch === 'H') px(ctx, shade(c, 1.65), x, y);
+          if (SHADES[ch] !== undefined) px(ctx, SHADES[ch], x, y);
         }),
       );
     });
   }
+
+  // Pièce
+  canvas(scene, 'coin', 6, 6, (ctx) => {
+    const rows = ['.xxxx.', 'xoHoox', 'xHooox', 'xooodx', 'xoodox', '.xxxx.'];
+    rows.forEach((row, y) =>
+      [...row].forEach((ch, x) => {
+        if (ch === 'x') px(ctx, 0x8a5a00, x, y);
+        else if (ch === 'o') px(ctx, 0xffc928, x, y);
+        else if (ch === 'H') px(ctx, 0xfff3b0, x, y);
+        else if (ch === 'd') px(ctx, 0xd99a00, x, y);
+      }),
+    );
+  });
 
   // Gemmes d'XP
   GAME.gems.tiers.forEach((tier, i) => {

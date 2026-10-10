@@ -1,42 +1,107 @@
-import { ATTACKS, type AttackDef, type AttackId, type AttackStats } from '../../config/attacks.config';
+import { ATTACKS, type AttackDef, type AttackId, type AttackParams, type AttackStats } from '../../config/augments.config';
+import { TYPES } from '../../config/types.config';
 import type { GameScene } from '../../scenes/GameScene';
-import { computeAttackStats } from './attackStats';
+import type { Enemy } from '../Enemy';
+import { computeAttackStats, effectiveStats } from './attackStats';
 
-/** Base de toutes les attaques automatiques. */
+export interface HitOptions {
+  /** Multiplicateur de dégâts de ce coup. */
+  mult?: number;
+  /** Multiplicateur de recul. */
+  knockMult?: number;
+  /** Pas de statut (ex. dégâts répétés d'un objet accroché). */
+  noStatus?: boolean;
+  /** Affiche un petit nombre (dégâts répétés). */
+  small?: boolean;
+}
+
+/**
+ * Base de toutes les attaques automatiques. Une sous-classe par comportement
+ * (voir behaviors/) : elle implémente `trigger()` (déclenchement à chaque recharge)
+ * et/ou `tick()` (mise à jour à chaque frame).
+ */
 export abstract class Attack {
   level = 1;
-  protected stats: AttackStats;
-  /** Temps restant avant la prochaine salve (ms). */
-  protected timer = 300;
+  protected base: AttackStats;
+  /** Temps restant avant le prochain déclenchement (ms). */
+  protected timer = 250;
+  /** Dernier coup porté à chaque ennemi (uid → horloge en ms), pour les zones persistantes. */
+  private lastHit = new Map<number, number>();
 
   constructor(
     protected readonly game: GameScene,
     readonly id: AttackId,
   ) {
-    this.stats = computeAttackStats(id, 1);
+    this.base = computeAttackStats(id, 1);
   }
 
   get def(): AttackDef {
     return ATTACKS[this.id];
   }
 
-  levelUp(): void {
-    this.level++;
-    this.stats = computeAttackStats(this.id, this.level);
+  get params(): AttackParams {
+    return this.def.params;
   }
 
-  /** Temps de recharge réel, avec les bonus du joueur. */
-  protected cooldown(): number {
-    return this.stats.cooldown * this.game.player.stats.cooldownMult;
+  /** Stats actuelles, bonus du joueur compris. */
+  get stats(): AttackStats {
+    return effectiveStats(this.base, this.game.player.stats);
+  }
+
+  levelUp(): void {
+    this.level++;
+    this.base = computeAttackStats(this.id, this.level);
   }
 
   update(deltaMs: number): void {
+    this.tick(deltaMs / 1000);
     this.timer -= deltaMs;
     if (this.timer > 0) return;
     // Si l'attaque n'a rien pu faire (aucune cible), on réessaie bientôt.
-    this.timer = this.trigger() ? this.cooldown() : 120;
+    this.timer = this.trigger() ? this.nextDelay() : 150;
   }
 
-  /** Déclenche l'attaque. Renvoie false si elle n'a pas pu être lancée. */
-  protected abstract trigger(): boolean;
+  /** Délai avant le déclenchement suivant (ms). */
+  protected nextDelay(): number {
+    return this.stats.cooldown;
+  }
+
+  /** Couleur du type de l'attaque. */
+  get color(): number {
+    return TYPES[this.def.type].color;
+  }
+
+  /** Direction du regard du joueur (radians). */
+  protected facing(): number {
+    const p = this.game.player;
+    return Math.atan2(p.facingY, p.facingX);
+  }
+
+  /** Déclenchement à chaque fin de recharge. Renvoie false s'il n'a pas eu lieu. */
+  protected trigger(): boolean {
+    return true;
+  }
+
+  /** Mise à jour à chaque frame (dt en secondes). */
+  protected tick(_dt: number): void {}
+
+  /** Inflige un coup de cette attaque à un ennemi. `angle` = direction du recul (null : depuis le joueur). */
+  hit(e: Enemy, angle: number | null, opts: HitOptions = {}): void {
+    this.game.damageEnemy(e, this, angle, opts);
+  }
+
+  /** Pour les zones persistantes : true si l'ennemi peut être touché à nouveau (et note le coup). */
+  protected ready(e: Enemy, intervalMs: number): boolean {
+    const now = this.game.clock;
+    const last = this.lastHit.get(e.uid);
+    if (last !== undefined && now - last < intervalMs) return false;
+    this.lastHit.set(e.uid, now);
+    if (this.lastHit.size > 3000) {
+      for (const [uid, t] of this.lastHit) if (now - t > 5000) this.lastHit.delete(uid);
+    }
+    return true;
+  }
+
+  /** Nettoie les objets affichés (quand l'attaque évolue ou que la partie s'arrête). */
+  destroy(): void {}
 }

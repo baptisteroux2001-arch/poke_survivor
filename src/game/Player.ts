@@ -24,6 +24,7 @@ export class Player extends Phaser.GameObjects.Sprite {
   moving = false;
   invuln = 0;
   private walk = 0;
+  private flash = 0;
   private baseScale = 1;
   readonly shadow: Phaser.GameObjects.Image;
 
@@ -47,7 +48,17 @@ export class Player extends Phaser.GameObjects.Sprite {
     this.hp = Math.min(this.hp, this.stats.maxHp);
   }
 
+  /** Flash blanc quand le joueur prend un coup. */
+  hurtFlash(): void {
+    this.flash = 0.09;
+    this.setTintFill(0xffffff);
+  }
+
   move(dt: number, keys: MoveKeys): void {
+    if (this.flash > 0) {
+      this.flash -= dt;
+      if (this.flash <= 0) this.clearTint();
+    }
     const down = (list: Phaser.Input.Keyboard.Key[]) => list.some((k) => k.isDown);
     let dx = (down(keys.right) ? 1 : 0) - (down(keys.left) ? 1 : 0);
     let dy = (down(keys.down) ? 1 : 0) - (down(keys.up) ? 1 : 0);
@@ -65,9 +76,12 @@ export class Player extends Phaser.GameObjects.Sprite {
     } else {
       this.walk = 0;
     }
-    // petite animation de marche : balancement et rebond
-    this.setAngle(Math.sin(this.walk) * 7);
-    this.setScale(this.baseScale, this.baseScale * (1 - Math.abs(Math.sin(this.walk)) * 0.08));
+    // Animation procédurale (les sprites sont fixes) : balancement, petit rebond,
+    // et squash & stretch (le sprite s'écrase en touchant le sol, s'étire en l'air).
+    const bounce = Math.abs(Math.sin(this.walk));
+    this.setAngle(Math.sin(this.walk) * 6);
+    this.setScale(this.baseScale * (1 + (1 - bounce) * 0.07), this.baseScale * (1 - (1 - bounce) * 0.07 + bounce * 0.05));
+    this.setDisplayOrigin(this.frame.width / 2, this.frame.height / 2 + (bounce * 4) / this.baseScale);
     this.shadow.setPosition(this.x, this.y + GAME.creatureSize * 0.45).setDepth(this.y - 1);
     this.setDepth(this.y);
 

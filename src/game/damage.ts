@@ -1,10 +1,6 @@
-import { TYPE_CHART, type TypeId } from '../config/types.config';
+import { STAB, typeMultiplier, type TypeId } from '../config/types.config';
 import type { Rng } from '../utils/random';
 import type { PlayerStats } from './stats';
-
-export function typeMultiplier(attacker: TypeId, defender: TypeId): number {
-  return TYPE_CHART[attacker]?.[defender] ?? 1;
-}
 
 export type Effectiveness = 'fort' | 'normal' | 'faible';
 
@@ -14,17 +10,23 @@ export interface HitResult {
   effectiveness: Effectiveness;
 }
 
-/** Calcule les dégâts d'un coup du joueur sur un ennemi. */
+/**
+ * Dégâts d'un coup du joueur : base × Attaque × STAB × types × critique.
+ * STAB : +25 % si l'attaque partage un type avec le Pokémon joué (double type géré).
+ */
 export function computeHit(
   baseDamage: number,
   stats: Pick<PlayerStats, 'damageMult' | 'critChance' | 'critMult'>,
   attackType: TypeId,
-  enemyType: TypeId,
-  rng: Rng = Math.random,
+  playerTypes: readonly TypeId[],
+  enemyTypes: readonly TypeId[],
+  opts: { alwaysCrit?: boolean; rng?: Rng } = {},
 ): HitResult {
-  const typeMult = typeMultiplier(attackType, enemyType);
-  const crit = rng() < stats.critChance;
-  const amount = Math.max(1, Math.round(baseDamage * stats.damageMult * typeMult * (crit ? stats.critMult : 1)));
+  const rng = opts.rng ?? Math.random;
+  const typeMult = typeMultiplier(attackType, enemyTypes);
+  const stab = playerTypes.includes(attackType) ? STAB : 1;
+  const crit = opts.alwaysCrit === true || rng() < stats.critChance;
+  const amount = Math.max(1, Math.round(baseDamage * stats.damageMult * stab * typeMult * (crit ? stats.critMult : 1)));
   const effectiveness: Effectiveness = typeMult > 1 ? 'fort' : typeMult < 1 ? 'faible' : 'normal';
   return { amount, crit, effectiveness };
 }

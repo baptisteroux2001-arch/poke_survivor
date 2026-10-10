@@ -1,8 +1,7 @@
 import Phaser from 'phaser';
-import { ATTACKS, attackMaxLevel, type AttackId } from '../config/attacks.config';
-import { PASSIVES, type PassiveId } from '../config/passives.config';
-import { TYPES } from '../config/types.config';
+import { ATTACKS, PASSIVES, attackMaxLevel, type AttackId, type PassiveId } from '../config/augments.config';
 import { toCss } from '../gfx/color';
+import { attackIcon } from '../game/upgrades';
 import { label } from '../ui/text';
 import type { GameScene } from './GameScene';
 
@@ -14,6 +13,7 @@ export class HudScene extends Phaser.Scene {
   private levelText!: Phaser.GameObjects.Text;
   private hpText!: Phaser.GameObjects.Text;
   private killsText!: Phaser.GameObjects.Text;
+  private coinsText!: Phaser.GameObjects.Text;
   private icons!: Phaser.GameObjects.Container;
 
   constructor() {
@@ -28,10 +28,22 @@ export class HudScene extends Phaser.Scene {
     this.timer = label(this, width / 2, 22, '00:00', 26).setOrigin(0.5, 0);
     this.hpText = label(this, 16, 30, '', 13);
     this.killsText = label(this, width - 12, 26, '', 15, '#ffd0d0').setOrigin(1, 0);
+    this.coinsText = label(this, width - 12, 46, '', 15, '#ffd54f').setOrigin(1, 0);
     this.icons = this.add.container(12, 56);
     this.refreshIcons();
+    // Bord rouge discret quand le joueur est touché
+    const hurt = this.add.graphics().setAlpha(0);
+    for (let i = 0; i < 6; i++) hurt.lineStyle(14, 0xff2a2a, 0.5 - i * 0.08).strokeRect(i * 10, i * 10, width - i * 20, this.scale.height - i * 20);
+    const onHurt = () => {
+      hurt.setAlpha(1);
+      this.tweens.add({ targets: hurt, alpha: 0, duration: 260 });
+    };
     this.gameScene.events.on('loadout-changed', this.refreshIcons, this);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.gameScene.events.off('loadout-changed', this.refreshIcons, this));
+    this.gameScene.events.on('player-hurt', onHurt);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.gameScene.events.off('loadout-changed', this.refreshIcons, this);
+      this.gameScene.events.off('player-hurt', onHurt);
+    });
   }
 
   update(): void {
@@ -58,6 +70,7 @@ export class HudScene extends Phaser.Scene {
     const s = Math.floor(g.elapsedMs / 1000);
     this.timer.setText(`${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`);
     this.killsText.setText(`☠ ${g.kills}`);
+    this.coinsText.setText(`¤ ${Math.floor(g.coins)}`);
   }
 
   private refreshIcons(): void {
@@ -65,8 +78,9 @@ export class HudScene extends Phaser.Scene {
     const lo = this.gameScene.loadout;
     let x = 0;
     for (const id of Object.keys(lo.attacks) as AttackId[]) {
-      const a = ATTACKS[id];
-      this.addIcon(x, 0, TYPES[a.type].color, lo.attacks[id] ?? 1, attackMaxLevel(id), `proj_${a.type}`);
+      const icon = attackIcon(id);
+      const evolved = !ATTACKS[id].learnable;
+      this.addIcon(x, 0, icon.color, lo.attacks[id] ?? 1, attackMaxLevel(id), icon.texture, icon.glyph, evolved);
       x += 38;
     }
     x = 0;
@@ -77,11 +91,15 @@ export class HudScene extends Phaser.Scene {
     }
   }
 
-  private addIcon(x: number, y: number, color: number, level: number, max: number, texture?: string, glyph?: string): void {
-    const box = this.add.rectangle(x, y, 32, 32, 0x10121a, 0.85).setOrigin(0).setStrokeStyle(2, color);
+  private addIcon(x: number, y: number, color: number, level: number, max: number, texture?: string, glyph?: string, evolved = false): void {
+    const box = this.add.rectangle(x, y, 32, 32, 0x10121a, 0.85).setOrigin(0).setStrokeStyle(2, evolved ? 0xffe066 : color);
     this.icons.add(box);
-    if (texture) this.icons.add(this.add.image(x + 16, y + 14, texture).setScale(2.4));
+    if (texture) this.icons.add(this.add.image(x + 16, y + 14, texture).setScale(2.4).setTint(color));
     if (glyph) this.icons.add(label(this, x + 16, y + 14, glyph, 17, toCss(color)).setOrigin(0.5));
+    if (evolved) {
+      this.icons.add(label(this, x + 26, y - 4, '★', 12, '#ffe066').setOrigin(0.5));
+      return;
+    }
     // Pastilles de niveau
     const pip = Math.min(4, 28 / max);
     for (let i = 0; i < max; i++) {

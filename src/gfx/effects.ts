@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { GAME } from '../config/game.config';
 import { FONT } from '../ui/text';
 
-export type NumberKind = 'normal' | 'fort' | 'faible' | 'crit' | 'player' | 'heal';
+export type NumberKind = 'normal' | 'fort' | 'faible' | 'crit' | 'player' | 'heal' | 'dot';
 
 const NUMBER_STYLES: Record<NumberKind, { color: string; size: number }> = {
   normal: { color: '#ffffff', size: 14 },
@@ -11,6 +11,7 @@ const NUMBER_STYLES: Record<NumberKind, { color: string; size: number }> = {
   crit: { color: '#ffe94a', size: 20 },
   player: { color: '#ff5252', size: 16 },
   heal: { color: '#69f08a', size: 15 },
+  dot: { color: '#d9c2ff', size: 11 },
 };
 
 const TOP = 1e7;
@@ -69,7 +70,7 @@ export class Effects {
       .setColor(style.color)
       .setPosition(x + Phaser.Math.Between(-6, 6), y)
       .setAlpha(1)
-      .setScale(kind === 'crit' ? 1.4 : 1.15)
+      .setScale(kind === 'crit' ? 1.4 : kind === 'dot' ? 1 : 1.15)
       .setVisible(true);
     n.life = 0.65;
     n.vy = -55;
@@ -80,7 +81,7 @@ export class Effects {
   }
 
   /** Onde de choc + étincelles autour d'un point (level-up). */
-  ring(x: number, y: number, color: number, radius: number): void {
+  ring(x: number, y: number, color: number, radius: number, withBurst = true): void {
     const g = this.scene.add.graphics().setDepth(TOP - 2);
     const state = { r: 8, a: 1 };
     this.scene.tweens.add({
@@ -98,7 +99,8 @@ export class Effects {
       },
       onComplete: () => g.destroy(),
     });
-    this.burst(x, y, color, 30);
+    if (withBurst) this.burst(x, y, color, 30);
+    else this.burst(x, y, color, 12);
   }
 
   update(dt: number): void {

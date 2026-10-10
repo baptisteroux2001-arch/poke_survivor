@@ -13,9 +13,6 @@ export const GAME = {
 
   maxAttacks: 6,
   maxPassives: 6,
-  choicesPerLevel: 3,
-  /** Soin proposé quand il n'y a plus rien à améliorer (fraction des PV max). */
-  fallbackHealPct: 0.3,
 
   /** XP pour passer du niveau N au niveau N+1 = round(base × N^exponent). */
   xp: { base: 5, exponent: 1.35 },
@@ -40,6 +37,10 @@ export const GAME = {
     luckToCrit: 0.005,
     /** Dégâts d'un coup critique. */
     critMultiplier: 2,
+    /** Esquive maximale. */
+    maxDodge: 0.6,
+    /** Vol de vie : soin maximal par seconde (fraction des PV max). */
+    lifestealCapPerSecond: 0.04,
   },
 
   gems: {
@@ -59,6 +60,9 @@ export const GAME = {
   levelUpKnockbackRadius: 180,
 
   ground: { base: 0x3f7d3a, light: 0x4c8f45, dark: 0x356b31, flowers: [0xf2e46b, 0xf28bb0, 0xffffff] },
+
+  /** Teinte appliquée aux ennemis sauvages pour les distinguer du joueur (0xffffff = aucune). */
+  enemyTint: 0xc9c9d6,
 
   effects: { damageNumbers: true, screenShake: true },
 };

@@ -25,3 +25,6 @@ const game = new Phaser.Game({
 
 // Accès depuis la console du navigateur pour déboguer (`__game.scene.getScene('Game')`).
 if (import.meta.env.DEV) (window as unknown as { __game: Phaser.Game }).__game = game;
+if (import.meta.env.DEV) {
+  void import('./config/augments.config').then((m) => ((window as unknown as { __augments: unknown }).__augments = m));
+}

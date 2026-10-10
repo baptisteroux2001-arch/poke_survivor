@@ -17,6 +17,7 @@ export const TYPES = {
   sol: { label: 'Sol', color: 0xe0c068 },
   vol: { label: 'Vol', color: 0xa890f0 },
   psy: { label: 'Psy', color: 0xf85888 },
+  insecte: { label: 'Insecte', color: 0xa8b820 },
   roche: { label: 'Roche', color: 0xb8a038 },
   spectre: { label: 'Spectre', color: 0x705898 },
   dragon: { label: 'Dragon', color: 0x7038f8 },
@@ -28,20 +29,33 @@ export type TypeId = keyof typeof TYPES;
 export const FORT = 1.5;
 /** Multiplicateur « pas très efficace ». */
 export const FAIBLE = 0.66;
+/** Bonus si l'attaque a le même type que le Pokémon joué (STAB). */
+export const STAB = 1.25;
+/** Bornes du multiplicateur contre un ennemi à double type (FORT × FORT = 2,25). */
+export const TYPE_MULT_MIN = 0.44;
+export const TYPE_MULT_MAX = 2.25;
 
 export const TYPE_CHART: Partial<Record<TypeId, Partial<Record<TypeId, number>>>> = {
   normal: { roche: FAIBLE, spectre: FAIBLE },
-  feu: { plante: FORT, glace: FORT, feu: FAIBLE, eau: FAIBLE, roche: FAIBLE, dragon: FAIBLE },
+  feu: { plante: FORT, glace: FORT, insecte: FORT, feu: FAIBLE, eau: FAIBLE, roche: FAIBLE, dragon: FAIBLE },
   eau: { feu: FORT, sol: FORT, roche: FORT, eau: FAIBLE, plante: FAIBLE, dragon: FAIBLE },
-  plante: { eau: FORT, sol: FORT, roche: FORT, feu: FAIBLE, plante: FAIBLE, poison: FAIBLE, vol: FAIBLE, dragon: FAIBLE },
+  plante: { eau: FORT, sol: FORT, roche: FORT, feu: FAIBLE, plante: FAIBLE, poison: FAIBLE, vol: FAIBLE, insecte: FAIBLE, dragon: FAIBLE },
   electrik: { eau: FORT, vol: FORT, plante: FAIBLE, electrik: FAIBLE, sol: FAIBLE, dragon: FAIBLE },
   glace: { plante: FORT, sol: FORT, vol: FORT, dragon: FORT, feu: FAIBLE, eau: FAIBLE, glace: FAIBLE },
-  combat: { normal: FORT, glace: FORT, roche: FORT, poison: FAIBLE, vol: FAIBLE, psy: FAIBLE, spectre: FAIBLE },
-  poison: { plante: FORT, poison: FAIBLE, sol: FAIBLE, roche: FAIBLE, spectre: FAIBLE },
-  sol: { feu: FORT, electrik: FORT, poison: FORT, roche: FORT, plante: FAIBLE, vol: FAIBLE },
-  vol: { plante: FORT, combat: FORT, electrik: FAIBLE, roche: FAIBLE },
+  combat: { normal: FORT, glace: FORT, roche: FORT, poison: FAIBLE, vol: FAIBLE, psy: FAIBLE, insecte: FAIBLE, spectre: FAIBLE },
+  poison: { plante: FORT, insecte: FORT, poison: FAIBLE, sol: FAIBLE, roche: FAIBLE, spectre: FAIBLE },
+  sol: { feu: FORT, electrik: FORT, poison: FORT, roche: FORT, plante: FAIBLE, insecte: FAIBLE, vol: FAIBLE },
+  vol: { plante: FORT, combat: FORT, insecte: FORT, electrik: FAIBLE, roche: FAIBLE },
   psy: { combat: FORT, poison: FORT, psy: FAIBLE },
-  roche: { feu: FORT, glace: FORT, vol: FORT, combat: FAIBLE, sol: FAIBLE },
+  insecte: { plante: FORT, psy: FORT, poison: FORT, feu: FAIBLE, combat: FAIBLE, vol: FAIBLE, spectre: FAIBLE },
+  roche: { feu: FORT, glace: FORT, vol: FORT, insecte: FORT, combat: FAIBLE, sol: FAIBLE },
   spectre: { psy: FORT, spectre: FORT, normal: FAIBLE },
   dragon: { dragon: FORT },
 };
+
+/** Multiplicateur d'une attaque contre un défenseur à un ou deux types (produit, borné). */
+export function typeMultiplier(attacker: TypeId, defenders: readonly TypeId[]): number {
+  let m = 1;
+  for (const d of defenders) m *= TYPE_CHART[attacker]?.[d] ?? 1;
+  return Math.min(TYPE_MULT_MAX, Math.max(TYPE_MULT_MIN, m));
+}
