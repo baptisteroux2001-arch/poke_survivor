@@ -1,0 +1,81 @@
+import Phaser from 'phaser';
+import { getCreature, type CreatureDef, type CreatureId } from '../config/creatures.config';
+import { GAME } from '../config/game.config';
+import { creatureKey, fitToSize } from '../gfx/textures';
+import { computePlayerStats, emptyModifiers, type Modifiers, type PlayerStats } from './stats';
+
+export interface MoveKeys {
+  up: Phaser.Input.Keyboard.Key[];
+  down: Phaser.Input.Keyboard.Key[];
+  left: Phaser.Input.Keyboard.Key[];
+  right: Phaser.Input.Keyboard.Key[];
+}
+
+export class Player extends Phaser.GameObjects.Sprite {
+  readonly creatureId: CreatureId;
+  readonly def: CreatureDef;
+  mods: Modifiers = emptyModifiers();
+  stats: PlayerStats;
+  hp: number;
+  radius = GAME.creatureSize * 0.3;
+  /** Direction du dernier déplacement (vers la droite au départ). */
+  facingX = 1;
+  facingY = 0;
+  moving = false;
+  invuln = 0;
+  private walk = 0;
+  private baseScale = 1;
+  readonly shadow: Phaser.GameObjects.Image;
+
+  constructor(scene: Phaser.Scene, x: number, y: number, creatureId: CreatureId) {
+    super(scene, x, y, creatureKey(creatureId));
+    this.creatureId = creatureId;
+    this.def = getCreature(creatureId);
+    this.stats = computePlayerStats(this.def.stats, this.mods);
+    this.hp = this.stats.maxHp;
+    fitToSize(this, GAME.creatureSize);
+    this.baseScale = this.scaleX;
+    this.shadow = scene.add.image(x, y, 'shadow').setScale(2.4);
+    scene.add.existing(this);
+  }
+
+  /** Recalcule les stats après un changement de bonus (garde les PV perdus). */
+  refreshStats(): void {
+    const oldMax = this.stats.maxHp;
+    this.stats = computePlayerStats(this.def.stats, this.mods);
+    if (this.stats.maxHp > oldMax) this.hp += this.stats.maxHp - oldMax;
+    this.hp = Math.min(this.hp, this.stats.maxHp);
+  }
+
+  move(dt: number, keys: MoveKeys): void {
+    const down = (list: Phaser.Input.Keyboard.Key[]) => list.some((k) => k.isDown);
+    let dx = (down(keys.right) ? 1 : 0) - (down(keys.left) ? 1 : 0);
+    let dy = (down(keys.down) ? 1 : 0) - (down(keys.up) ? 1 : 0);
+    this.moving = dx !== 0 || dy !== 0;
+    if (this.moving) {
+      const len = Math.hypot(dx, dy);
+      dx /= len;
+      dy /= len;
+      this.facingX = dx;
+      this.facingY = dy;
+      this.x += dx * this.stats.moveSpeed * dt;
+      this.y += dy * this.stats.moveSpeed * dt;
+      if (dx !== 0) this.setFlipX(dx < 0);
+      this.walk += dt * 14;
+    } else {
+      this.walk = 0;
+    }
+    // petite animation de marche : balancement et rebond
+    this.setAngle(Math.sin(this.walk) * 7);
+    this.setScale(this.baseScale, this.baseScale * (1 - Math.abs(Math.sin(this.walk)) * 0.08));
+    this.shadow.setPosition(this.x, this.y + GAME.creatureSize * 0.45).setDepth(this.y - 1);
+    this.setDepth(this.y);
+
+    if (this.invuln > 0) {
+      this.invuln -= dt;
+      this.setAlpha(Math.floor(this.invuln * 20) % 2 === 0 ? 0.45 : 1);
+    } else {
+      this.setAlpha(1);
+    }
+  }
+}

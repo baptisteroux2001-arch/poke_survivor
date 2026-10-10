@@ -1,0 +1,63 @@
+# Poké Survivor
+
+Jeu perso de type survivor / roguelite (façon Vampire Survivors) inspiré de Pokémon.
+Phaser 3 + TypeScript + Vite, tourne en local dans le navigateur.
+
+## Lancer le jeu
+
+```bash
+npm install      # la première fois seulement
+npm run dev      # ouvre http://localhost:5173
+```
+
+Autres commandes : `npm test` (tests), `npm run typecheck`, `npm run build` (version
+statique dans `dist/`), `npm run verifier` (tout à la fois).
+
+## Commandes en jeu
+
+ZQSD ou flèches pour se déplacer, les attaques sont automatiques. Échap : pause.
+Au level-up : clic ou touches 1, 2, 3.
+
+## Équilibrer le jeu
+
+Tout est dans `src/config/`, sans toucher au code :
+
+| Fichier | Contenu |
+|---|---|
+| `game.config.ts` | Réglages généraux : courbe d'XP, formules de stats, aimant, effets |
+| `creatures.config.ts` | Pokémon jouables (stats, type, rareté, attaque de départ) |
+| `enemies.config.ts` | Créatures sauvages |
+| `attacks.config.ts` | Attaques et leurs améliorations niveau par niveau |
+| `passives.config.ts` | Bonus passifs |
+| `types.config.ts` | Types, couleurs et table des efficacités |
+| `rarities.config.ts` | Raretés et couleurs |
+| `waves.config.ts` | Apparition des ennemis et montée de la difficulté |
+
+## Sprites
+
+Dépose `public/sprites/<id>.png` (ex. `braisillon.png`) pour remplacer le placeholder
+généré d'une créature. Voir `public/sprites/LISEZMOI.md`.
+
+## Arborescence
+
+```
+src/
+  main.ts          configuration Phaser
+  config/          toutes les données d'équilibrage
+  scenes/          Boot, Menu, Game, Hud, LevelUp, Pause, GameOver
+  game/            joueur, ennemis, projectiles, gemmes, attaques, stats, augmentations
+  gfx/             sprites placeholder, particules, nombres de dégâts
+  ui/              boutons, textes
+  utils/           aléatoire
+tests/             tests de la logique (types, stats, augmentations)
+```
+
+## Avancement
+
+1. ✅ Boucle de base : déplacement, ennemis, attaque auto, XP, level-up avec 3 choix
+2. Vagues, boss, mode Infini, écran de fin
+3. Collection, sauvegarde, sélection du Pokémon
+4. Gacha avec raretés, doublons/fragments, pitié
+5. Niveaux des Pokémon + boutique d'améliorations globales
+6. Mode Carrière
+7. Polish : effets, sons, équilibrage
