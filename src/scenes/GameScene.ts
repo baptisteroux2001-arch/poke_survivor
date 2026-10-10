@@ -2,6 +2,8 @@ import Phaser from 'phaser';
 import { BONUSES, DRAW, STATUS, passiveLevelBonus, type AttackId } from '../config/augments.config';
 import { ECONOMY } from '../config/economy.config';
 import { GAME } from '../config/game.config';
+import { getRosterEntry } from '../config/roster';
+import { save } from '../meta/save';
 import { SPAWN } from '../config/waves.config';
 import { TYPES } from '../config/types.config';
 import { Effects } from '../gfx/effects';
@@ -58,6 +60,7 @@ export class GameScene extends Phaser.Scene {
   private lifestealTimer = 0;
   private healShown = 0;
   private healTimer = 0;
+  private coinsBanked = false;
 
   constructor() {
     super('Game');
@@ -87,6 +90,7 @@ export class GameScene extends Phaser.Scene {
     this.lifestealTimer = 0;
     this.healShown = 0;
     this.healTimer = 0;
+    this.coinsBanked = false;
 
     const { width, height } = this.scale;
     this.ground = this.add.tileSprite(0, 0, width, height, 'ground').setOrigin(0).setScrollFactor(0).setDepth(-1e7);
@@ -97,14 +101,15 @@ export class GameScene extends Phaser.Scene {
     this.bullets = this.add.group({ classType: Bullet, maxSize: 600 });
     this.pickups = this.add.group({ classType: Pickup, maxSize: GAME.gems.max });
 
-    this.player = new Player(this, 0, 0, GAME.starterId);
+    const chosen = getRosterEntry(save.data.selected ?? '')?.id ?? GAME.starterId;
+    this.player = new Player(this, 0, 0, chosen);
     this.cameras.main.startFollow(this.player, true, 0.12, 0.12);
     this.cameras.main.setRoundPixels(true);
     this.hpBar = this.add.graphics().setDepth(1e7 - 5);
     this.effects = new Effects(this);
     this.spawner = new SpawnSystem(this);
 
-    this.addAttack(this.player.def.starterAttack);
+    this.addAttack(this.player.def.signature);
 
     const kb = this.input.keyboard!;
     const K = Phaser.Input.Keyboard.KeyCodes;
@@ -203,7 +208,8 @@ export class GameScene extends Phaser.Scene {
 
       if (sf !== 0) e.wobble += dt * (6 + e.speed * 0.05) * Math.abs(sf);
       e.setAngle(Math.sin(e.wobble) * 6);
-      e.setFlipX(dx * Math.sign(sf || 1) < 0);
+      const goingLeft = dx * Math.sign(sf || 1) < 0;
+      e.setFlipX(e.facesLeft ? !goingLeft : goingLeft);
       e.setDepth(e.y);
 
       if (e.flash > 0) {
@@ -411,6 +417,10 @@ export class GameScene extends Phaser.Scene {
   }
 
   private result(): RunResult {
+    if (!this.coinsBanked) {
+      this.coinsBanked = true;
+      save.addCoins(Math.floor(this.coins));
+    }
     return { creatureId: this.player.creatureId, timeMs: this.elapsedMs, level: this.level, kills: this.kills, coins: Math.floor(this.coins) };
   }
 
@@ -438,7 +448,7 @@ export class GameScene extends Phaser.Scene {
   /** Tire les choix du prochain level-up. */
   drawChoices(): UpgradeOption[] {
     const p = this.player;
-    return pickChoices(this.loadout, DRAW.choices, { playerTypes: p.def.types, luck: p.stats.luck });
+    return pickChoices(this.loadout, DRAW.choices, { luck: p.stats.luck });
   }
 
   private openLevelUp(): void {

@@ -11,7 +11,7 @@ import { addModifiers, computePlayerStats, damageTaken, emptyModifiers, xpToNext
 import { availableOptions, evolutionHint, pickChoices, readyEvolutions, type Loadout } from '../src/game/upgrades';
 import { seededRng } from '../src/utils/random';
 
-const CTX = { playerTypes: ['feu'] as const, luck: 0 };
+const CTX = { luck: 0 };
 const noCrit = { damageMult: 1, critChance: 0, critMult: 2 };
 
 describe('types', () => {
@@ -92,7 +92,7 @@ describe('level-up', () => {
     }
   });
 
-  it('les attaques du type du Pokémon sortent plus souvent', () => {
+  it("le type du Pokémon joué n'influence pas les attaques proposées", () => {
     const lo: Loadout = { attacks: {}, passives: {} };
     let feu = 0;
     let eau = 0;
@@ -102,7 +102,8 @@ describe('level-up', () => {
         if (c.kind === 'attack-new' && c.id === 'bulles_d_o') eau++;
       }
     }
-    expect(feu).toBeGreaterThan(eau * 1.5);
+    expect(feu / eau).toBeGreaterThan(0.85);
+    expect(feu / eau).toBeLessThan(1.15);
   });
 
   it("propose toujours l'évolution quand elle est prête, et la signale avant", () => {
@@ -125,7 +126,7 @@ describe('level-up', () => {
       (Object.keys(ATTACKS) as AttackId[]).filter((id) => ATTACKS[id].learnable).slice(0, GAME.maxAttacks).map((id) => [id, attackMaxLevel(id)]),
     );
     const passives = Object.fromEntries(Object.entries(PASSIVES).slice(0, GAME.maxPassives).map(([id, p]) => [id, p.maxLevel]));
-    const choices = pickChoices({ attacks, passives }, 3, { playerTypes: [], luck: 0 }, seededRng(1));
+    const choices = pickChoices({ attacks, passives }, 3, { luck: 0 }, seededRng(1));
     expect(choices.every((c) => c.kind === 'bonus' || c.kind === 'evolve')).toBe(true);
     expect(choices).toHaveLength(3);
   });
@@ -134,7 +135,7 @@ describe('level-up', () => {
 describe('configuration', () => {
   it('les références entre fichiers de config sont valides', () => {
     for (const c of Object.values(CREATURES)) {
-      expect(ATTACKS).toHaveProperty(c.starterAttack);
+      expect(ATTACKS).toHaveProperty(c.signature);
       for (const t of c.types) expect(TYPES).toHaveProperty(t);
     }
     for (const e of Object.values(ENEMIES)) for (const t of e.types) expect(TYPES).toHaveProperty(t);

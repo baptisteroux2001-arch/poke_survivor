@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { CREATURES, type CreatureId } from '../config/creatures.config';
+import { getRosterEntry } from '../config/roster';
 import { creatureKey, fitToSize } from '../gfx/textures';
 import { Button } from '../ui/Button';
 import { label } from '../ui/text';
@@ -16,10 +16,10 @@ export class GameOverScene extends Phaser.Scene {
     this.add.rectangle(0, 0, width, height, 0x0d0f14).setOrigin(0);
     label(this, width / 2, 80, 'K.O. !', 54, '#ff6b6b').setOrigin(0.5);
 
-    const id = result.creatureId as CreatureId;
+    const id = result.creatureId;
     const img = this.add.image(width / 2, 170, creatureKey(id)).setAngle(90).setAlpha(0.85);
     fitToSize(img, 72);
-    label(this, width / 2, 222, CREATURES[id]?.name ?? '', 18, '#c9d3ea').setOrigin(0.5);
+    label(this, width / 2, 222, getRosterEntry(id)?.name ?? '', 18, '#c9d3ea').setOrigin(0.5);
 
     const s = Math.floor(result.timeMs / 1000);
     const lines = [

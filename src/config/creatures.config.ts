@@ -17,11 +17,22 @@ export interface CreatureStats {
 
 export interface CreatureDef {
   name: string;
+  /** Numéro de Pokédex (ordre de la collection). */
+  dex: number;
   /** Un ou deux types. */
   types: readonly TypeId[];
   rarity: RarityId;
   stats: CreatureStats;
-  starterAttack: AttackId;
+  /** Attaque signature : celle avec laquelle le Pokémon commence la partie. */
+  signature: AttackId;
+  /** Image dans public/ (ex. 'sprites/pokemon/pikachu.png'). Sans image : placeholder généré. */
+  sprite?: string;
+  /** Nom du fichier d'origine fourni. */
+  originalFile?: string;
+  /** Sens du regard de l'image (par défaut : GAME.sprites.defaultFacing). */
+  facing?: 'left' | 'right';
+  /** Multiplicateur de taille propre à ce Pokémon (1 par défaut). */
+  scale?: number;
 }
 
 /**
@@ -31,25 +42,28 @@ export interface CreatureDef {
  */
 export const CREATURES = {
   braisillon: {
+    dex: 901,
     name: 'Braisillon',
     types: ['feu'],
     rarity: 'commune',
     stats: { hp: 100, attack: 11, defense: 8, speed: 100, luck: 10 },
-    starterAttack: 'flammeche',
+    signature: 'flammeche',
   },
   gouttelot: {
+    dex: 902,
     name: 'Gouttelot',
     types: ['eau'],
     rarity: 'commune',
     stats: { hp: 115, attack: 10, defense: 10, speed: 95, luck: 8 },
-    starterAttack: 'bulles_d_o',
+    signature: 'bulles_d_o',
   },
   pousselin: {
+    dex: 903,
     name: 'Pousselin',
     types: ['plante'],
     rarity: 'commune',
     stats: { hp: 110, attack: 10, defense: 9, speed: 100, luck: 12 },
-    starterAttack: 'tranch_herbe',
+    signature: 'tranch_herbe',
   },
 } as const satisfies Record<string, CreatureDef>;
 

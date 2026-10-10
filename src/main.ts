@@ -6,7 +6,12 @@ import { GameScene } from './scenes/GameScene';
 import { HudScene } from './scenes/HudScene';
 import { LevelUpScene } from './scenes/LevelUpScene';
 import { MenuScene } from './scenes/MenuScene';
+import { CollectionScene } from './scenes/CollectionScene';
+import { SettingsScene } from './scenes/SettingsScene';
+import { save } from './meta/save';
 import { PauseScene } from './scenes/PauseScene';
+
+save.load();
 
 // L'ordre compte : les scènes plus bas dans la liste s'affichent par-dessus.
 const game = new Phaser.Game({
@@ -20,7 +25,7 @@ const game = new Phaser.Game({
     width: GAME.width,
     height: GAME.height,
   },
-  scene: [BootScene, MenuScene, GameScene, HudScene, LevelUpScene, PauseScene, GameOverScene],
+  scene: [BootScene, MenuScene, CollectionScene, SettingsScene, GameScene, HudScene, LevelUpScene, PauseScene, GameOverScene],
 });
 
 // Accès depuis la console du navigateur pour déboguer (`__game.scene.getScene('Game')`).

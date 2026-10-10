@@ -3,7 +3,7 @@ import { STATUS, type StatusId } from '../config/augments.config';
 import { getEnemy, type EnemyDef, type EnemyId } from '../config/enemies.config';
 import { GAME } from '../config/game.config';
 import type { TypeId } from '../config/types.config';
-import { creatureKey, fitToSize } from '../gfx/textures';
+import { creatureKey, facesLeft, sizeCreature } from '../gfx/textures';
 
 let nextUid = 1;
 
@@ -22,6 +22,8 @@ export class Enemy extends Phaser.GameObjects.Sprite {
   def: EnemyDef = getEnemy('ratounet');
   types: readonly TypeId[] = ['normal'];
   boss = false;
+  /** L'image regarde vers la gauche. */
+  facesLeft = false;
   hp = 0;
   maxHp = 0;
   damage = 0;
@@ -57,8 +59,7 @@ export class Enemy extends Phaser.GameObjects.Sprite {
     this.hp = this.maxHp;
     this.damage = Math.max(1, Math.round(this.def.damage * damageMult));
     this.speed = this.def.speed * Phaser.Math.FloatBetween(0.9, 1.1);
-    const size = GAME.creatureSize * this.def.size;
-    this.radius = size * 0.36;
+    this.facesLeft = facesLeft(id);
     this.kbx = this.kby = 0;
     this.flash = 0;
     this.wobble = Math.random() * Math.PI * 2;
@@ -68,7 +69,8 @@ export class Enemy extends Phaser.GameObjects.Sprite {
     this.dotTimer = 0;
     this.tintKey = '';
     this.setTexture(creatureKey(id));
-    fitToSize(this, size);
+    sizeCreature(this, id, { enemy: true, scale: this.def.size, placeholderSize: GAME.creatureSize });
+    this.radius = Math.max(8, Math.min(this.displayWidth, this.displayHeight) * 0.38);
     this.setPosition(x, y).setActive(true).setVisible(true).setAlpha(1).setAngle(0);
     this.refreshTint(0);
     return this;

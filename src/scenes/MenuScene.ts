@@ -1,6 +1,9 @@
 import Phaser from 'phaser';
-import { GAME } from '../config/game.config';
+import { RARITIES } from '../config/rarities.config';
+import { getRosterEntry } from '../config/roster';
+import { toCss } from '../gfx/color';
 import { creatureKey, fitToSize } from '../gfx/textures';
+import { save } from '../meta/save';
 import { Button } from '../ui/Button';
 import { label } from '../ui/text';
 
@@ -14,17 +17,24 @@ export class MenuScene extends Phaser.Scene {
     this.add.tileSprite(0, 0, width, height, 'ground').setOrigin(0).setAlpha(0.35);
     this.add.rectangle(0, 0, width, height, 0x0d0f14, 0.55).setOrigin(0);
 
-    label(this, width / 2, 120, 'POKÉ SURVIVOR', 56, '#ffd84a').setOrigin(0.5);
-    label(this, width / 2, 172, 'Survis aux hordes sauvages', 18, '#c9d3ea').setOrigin(0.5);
+    label(this, width / 2, 80, 'POKÉ SURVIVOR', 52, '#ffd84a').setOrigin(0.5);
+    label(this, width / 2, 126, 'Survis aux hordes sauvages', 17, '#c9d3ea').setOrigin(0.5);
 
-    const hero = this.add.image(width / 2, 260, creatureKey(GAME.starterId));
-    fitToSize(hero, 96);
-    this.tweens.add({ targets: hero, y: 250, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    const p = getRosterEntry(save.data.selected ?? '');
+    if (p) {
+      const hero = this.add.image(width / 2, 210, creatureKey(p.id));
+      fitToSize(hero, 96);
+      this.tweens.add({ targets: hero, y: 202, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      label(this, width / 2, 268, p.name, 18).setOrigin(0.5);
+      label(this, width / 2, 290, RARITIES[p.rarity].label, 12, toCss(RARITIES[p.rarity].color)).setOrigin(0.5);
+    }
 
     const play = () => this.scene.start('Game');
-    new Button(this, width / 2, 360, 'Jouer (Infini)', play);
-    label(this, width / 2, 410, 'Carrière, Collection, Gacha, Boutique : bientôt !', 14, '#7f8aa8').setOrigin(0.5);
-    label(this, width / 2, height - 30, 'ZQSD / flèches : se déplacer  •  Échap : pause  •  Entrée : jouer', 14, '#9aa6c4').setOrigin(0.5);
+    new Button(this, width / 2, 340, 'Jouer (Infini)', play);
+    new Button(this, width / 2, 394, 'Collection', () => this.scene.start('Collection'));
+    new Button(this, width / 2, 448, 'Paramètres', () => this.scene.start('Settings'));
+    label(this, width - 16, 16, `¤ ${save.data.coins}`, 16, '#ffd54f').setOrigin(1, 0);
+    label(this, width / 2, height - 22, 'ZQSD / flèches : se déplacer  •  Échap : pause  •  Entrée : jouer', 13, '#9aa6c4').setOrigin(0.5);
 
     this.input.keyboard!.once('keydown-ENTER', play);
     this.input.keyboard!.once('keydown-SPACE', play);

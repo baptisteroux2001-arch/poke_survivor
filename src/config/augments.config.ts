@@ -379,8 +379,6 @@ export const DRAW = {
   choices: 3,
   /** Poids relatifs de chaque sorte de choix. */
   weights: { attackNew: 1, attackUp: 1.3, passiveNew: 0.9, passiveUp: 1 },
-  /** Les attaques du type du Pokémon joué apparaissent plus souvent. */
-  sameTypeMult: 2,
   /** Un choix qui rend une évolution possible apparaît plus souvent. */
   evolutionHintMult: 1.6,
   /** Chaque niveau de Trèfle multiplie ce poids pour les « bons » choix (évolutions, améliorations). */

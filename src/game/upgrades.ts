@@ -11,7 +11,7 @@ import {
   type PassiveId,
 } from '../config/augments.config';
 import { GAME } from '../config/game.config';
-import { TYPES, type TypeId } from '../config/types.config';
+import { TYPES } from '../config/types.config';
 import type { Rng } from '../utils/random';
 
 /** Ce que le joueur possède pendant la partie : id → niveau. */
@@ -29,8 +29,6 @@ export type UpgradeOption =
   | { kind: 'bonus'; id: BonusId };
 
 export interface DrawContext {
-  /** Types du Pokémon joué (les attaques de ces types sortent plus souvent). */
-  playerTypes: readonly TypeId[];
   /** Points de chance (Trèfle). */
   luck: number;
 }
@@ -116,7 +114,6 @@ function optionWeight(o: UpgradeOption, lo: Loadout, ctx: DrawContext): number {
     case 'bonus':
       return BONUSES[o.id].weight;
   }
-  if ((o.kind === 'attack-new' || o.kind === 'attack-up') && ctx.playerTypes.includes(ATTACKS[o.id].type)) weight *= DRAW.sameTypeMult;
   if (evolutionHint(o, lo)) {
     weight *= DRAW.evolutionHintMult;
     good = true;

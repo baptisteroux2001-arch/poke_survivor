@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { getCreature, type CreatureDef, type CreatureId } from '../config/creatures.config';
 import { GAME } from '../config/game.config';
-import { creatureKey, fitToSize } from '../gfx/textures';
+import { creatureKey, facesLeft, sizeCreature } from '../gfx/textures';
 import { computePlayerStats, emptyModifiers, type Modifiers, type PlayerStats } from './stats';
 
 export interface MoveKeys {
@@ -25,6 +25,8 @@ export class Player extends Phaser.GameObjects.Sprite {
   invuln = 0;
   private walk = 0;
   private flash = 0;
+  /** L'image regarde vers la gauche : on la retourne quand le Pokémon va à droite. */
+  private facesLeft = false;
   private baseScale = 1;
   readonly shadow: Phaser.GameObjects.Image;
 
@@ -34,7 +36,8 @@ export class Player extends Phaser.GameObjects.Sprite {
     this.def = getCreature(creatureId);
     this.stats = computePlayerStats(this.def.stats, this.mods);
     this.hp = this.stats.maxHp;
-    fitToSize(this, GAME.creatureSize);
+    sizeCreature(this, creatureId, { scale: this.def.scale, placeholderSize: GAME.creatureSize });
+    this.facesLeft = facesLeft(creatureId, this.def.facing);
     this.baseScale = this.scaleX;
     this.shadow = scene.add.image(x, y, 'shadow').setScale(2.4);
     scene.add.existing(this);
@@ -71,7 +74,7 @@ export class Player extends Phaser.GameObjects.Sprite {
       this.facingY = dy;
       this.x += dx * this.stats.moveSpeed * dt;
       this.y += dy * this.stats.moveSpeed * dt;
-      if (dx !== 0) this.setFlipX(dx < 0);
+      if (dx !== 0) this.setFlipX(this.facesLeft ? dx > 0 : dx < 0);
       this.walk += dt * 14;
     } else {
       this.walk = 0;
@@ -82,7 +85,7 @@ export class Player extends Phaser.GameObjects.Sprite {
     this.setAngle(Math.sin(this.walk) * 6);
     this.setScale(this.baseScale * (1 + (1 - bounce) * 0.07), this.baseScale * (1 - (1 - bounce) * 0.07 + bounce * 0.05));
     this.setDisplayOrigin(this.frame.width / 2, this.frame.height / 2 + (bounce * 4) / this.baseScale);
-    this.shadow.setPosition(this.x, this.y + GAME.creatureSize * 0.45).setDepth(this.y - 1);
+    this.shadow.setPosition(this.x, this.y + this.displayHeight * 0.42).setDepth(this.y - 1);
     this.setDepth(this.y);
 
     if (this.invuln > 0) {

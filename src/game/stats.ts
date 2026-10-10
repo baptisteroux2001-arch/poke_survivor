@@ -98,7 +98,7 @@ export function computePlayerStats(base: CreatureStats, mods: Modifiers): Player
     damageMult: (base.attack / f.attackDivisor) * (1 + mods.damagePct),
     defense: base.defense,
     armor: mods.armor,
-    moveSpeed: base.speed * f.speedScale * (1 + mods.moveSpeedPct),
+    moveSpeed: (f.speedBase + base.speed * f.speedScale) * (1 + mods.moveSpeedPct),
     critChance: Math.min(1, base.luck * f.luckToCrit + mods.critChance),
     critMult: f.critMultiplier + mods.critDamagePct,
     regen: mods.regen,

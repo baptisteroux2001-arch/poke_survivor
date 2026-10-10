@@ -5,7 +5,9 @@ import { RARITIES } from '../config/rarities.config';
 import { TYPES } from '../config/types.config';
 import { shade } from '../gfx/color';
 import { generateCommonTextures, generateCreatureTexture } from '../gfx/placeholders';
-import { registerCustomSprite } from '../gfx/textures';
+import { extractFromEditorGrid } from '../gfx/pixelGrid';
+import { registerCustomSprite, registerPokemonSprite } from '../gfx/textures';
+import { GAME } from '../config/game.config';
 
 /**
  * Charge les images de public/sprites/ (listées dans sprites/manifest.json)
@@ -31,8 +33,10 @@ export class BootScene extends Phaser.Scene {
 
   create(): void {
     generateCommonTextures(this);
+    this.preparePokemonSprites();
     for (const id of Object.keys(CREATURES) as CreatureId[]) {
       const def = CREATURES[id];
+      if (this.textures.exists(`pk_${id}`)) continue;
       if (this.textures.exists(`sprite_${id}`)) registerCustomSprite(id);
       else generateCreatureTexture(this, `ph_${id}`, id, def.types[0], RARITIES[def.rarity].color);
     }
@@ -42,5 +46,28 @@ export class BootScene extends Phaser.Scene {
       else generateCreatureTexture(this, `ph_${id}`, id, def.types[0], shade(TYPES[def.types[0]].color, 0.32));
     }
     this.scene.start('Menu');
+  }
+
+  /**
+   * Convertit les sprites des Pokémon (captures d'éditeur avec grille, voir gfx/pixelGrid.ts)
+   * en textures `pk_<id>`. Les fichiers sur le disque ne sont pas modifiés.
+   */
+  private preparePokemonSprites(): void {
+    const problems: string[] = [];
+    for (const id of Object.keys(CREATURES) as CreatureId[]) {
+      const key = `src_${id}`;
+      if (!this.textures.exists(key)) continue;
+      const img = this.textures.get(key).getSourceImage() as HTMLImageElement;
+      const res = extractFromEditorGrid(img, GAME.sprites.editorGrid);
+      if (res.kind === 'converted') this.textures.addCanvas(`pk_${id}`, res.canvas);
+      else if (res.kind === 'transparent') this.textures.addImage(`pk_${id}`, img);
+      else {
+        problems.push(id);
+        continue;
+      }
+      this.textures.remove(key);
+      registerPokemonSprite(id);
+    }
+    if (problems.length) console.warn('Sprites au format inconnu (placeholder utilisé) :', problems.join(', '));
   }
 }
