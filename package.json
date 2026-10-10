@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "verifier": "tsc --noEmit && vitest run && vite build"
+    "verifier": "tsc --noEmit && vitest run && vite build",
+    "artifact": "node scripts/build-artifact.mjs"
   },
   "dependencies": {
     "phaser": "^3.90.0"

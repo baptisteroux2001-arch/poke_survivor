@@ -23,7 +23,8 @@ export class BootScene extends Phaser.Scene {
         if (typeof file === 'string') this.load.image(`sprite_${file.replace(/\.png$/i, '')}`, `sprites/${file}`);
       }
     });
-    this.load.json('spritesManifest', 'sprites/manifest.json');
+    // Dans la version Artifact, il n'y a pas de dossier sprites : placeholders uniquement.
+    if (import.meta.env.VITE_SANS_SPRITES !== '1') this.load.json('spritesManifest', 'sprites/manifest.json');
     // Une image absente ou illisible n'est pas une erreur : le placeholder prend le relais.
     this.load.on(Phaser.Loader.Events.FILE_LOAD_ERROR, () => {});
   }

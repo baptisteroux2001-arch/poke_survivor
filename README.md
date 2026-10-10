@@ -10,6 +10,10 @@ npm install      # la première fois seulement
 npm run dev      # ouvre http://localhost:5173
 ```
 
+Version jouable directement dans Claude : `npm run artifact` construit
+`dist-artifact/poke-survivor.html` (une seule page, Phaser chargé depuis jsDelivr),
+publiée comme Artifact sur claude.ai. Les sprites personnalisés n'y sont pas inclus.
+
 Autres commandes : `npm test` (tests), `npm run typecheck`, `npm run build` (version
 statique dans `dist/`), `npm run verifier` (tout à la fois).
 

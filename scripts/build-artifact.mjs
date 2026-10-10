@@ -1,0 +1,48 @@
+// Construit une version « une seule page » du jeu, publiable comme Artifact sur claude.ai.
+// Phaser est chargé depuis jsDelivr (seuls quelques CDN sont autorisés dans un Artifact),
+// le code du jeu est intégré dans la page. Résultat : dist-artifact/poke-survivor.html
+import { build } from 'vite';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const outDir = resolve(root, 'dist-artifact');
+const phaserVersion = JSON.parse(readFileSync(resolve(root, 'node_modules/phaser/package.json'), 'utf8')).version;
+
+await build({
+  root,
+  configFile: false,
+  logLevel: 'warn',
+  define: { 'import.meta.env.VITE_SANS_SPRITES': '"1"' },
+  build: {
+    outDir,
+    emptyOutDir: true,
+    lib: { entry: resolve(root, 'src/main.ts'), formats: ['iife'], name: 'PokeSurvivor', fileName: () => 'jeu.js' },
+    rollupOptions: { external: ['phaser'], output: { globals: { phaser: 'Phaser' } } },
+  },
+});
+
+const code = readFileSync(resolve(outDir, 'jeu.js'), 'utf8').replace(/<\/script/gi, '<\\/script');
+const html = `<title>Poké Survivor</title>
+<style>
+  /* Écran de jeu plein cadre, un seul thème sombre (choix délibéré). */
+  :root { --fond: #0d0f14; --texte: #c9d3ea; --alerte: #ff6b6b; color-scheme: dark; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--fond); color: var(--texte); overflow: hidden; font: 15px "Trebuchet MS", Verdana, sans-serif; }
+  #jeu { width: 100%; height: 100%; }
+  #jeu canvas { image-rendering: pixelated; outline: none; }
+  #erreur { padding: 24px 16px; color: var(--alerte); }
+</style>
+<div id="jeu"></div>
+<p id="erreur" hidden>Le moteur du jeu (Phaser) n'a pas pu être chargé. Vérifie ta connexion puis recharge la page.</p>
+<script src="https://cdn.jsdelivr.net/npm/phaser@${phaserVersion}/dist/phaser.min.js"></script>
+<script>
+if (!window.Phaser) { document.getElementById('erreur').hidden = false; } else {
+${code}
+}
+</script>
+`;
+mkdirSync(outDir, { recursive: true });
+writeFileSync(resolve(outDir, 'poke-survivor.html'), html);
+console.log(`dist-artifact/poke-survivor.html (${Math.round(html.length / 1024)} Ko, Phaser ${phaserVersion} via jsDelivr)`);
