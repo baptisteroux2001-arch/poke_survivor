@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { toCss } from '../gfx/color';
+import { panel, SLICE } from '../gfx/uiKit';
 import { describeOption, type UpgradeOption } from '../game/upgrades';
 import { addGlint } from '../ui/glint';
 import { label } from '../ui/text';
@@ -33,11 +34,11 @@ export class LevelUpScene extends Phaser.Scene {
     const flash = this.add.rectangle(0, 0, width, height, 0xfff3b0, 0.55).setOrigin(0);
     this.tweens.add({ targets: flash, alpha: 0, duration: 350 });
 
-    const title = label(this, width / 2, 62, `NIVEAU ${data.level} !`, 40, '#ffe066').setOrigin(0.5).setScale(0.4);
+    const title = label(this, width / 2, 58, `NIVEAU ${data.level} !`, 40, '#ffcb05', { stroke: '#2a4fa0', strokeThickness: 8 }).setOrigin(0.5).setScale(0.4);
     this.tweens.add({ targets: title, scale: 1, duration: 300, ease: 'Back.easeOut' });
     label(this, width / 2, 102, 'Choisis une augmentation', 16, '#c9d3ea').setOrigin(0.5);
 
-    this.rerollText = label(this, width / 2, height - 28, '', 15, '#4fc3f7').setOrigin(0.5).setInteractive({ useHandCursor: true });
+    this.rerollText = label(this, width / 2, height - 28, '', 15, '#7fb8ff').setOrigin(0.5).setInteractive({ useHandCursor: true });
     this.rerollText.on('pointerup', () => this.reroll());
     this.showChoices(data.choices);
 
@@ -75,11 +76,17 @@ export class LevelUpScene extends Phaser.Scene {
     const gold = 0xffd54f;
     const accent = v.evolution ? gold : (v.typeColor ?? v.icon.color);
     const c = this.add.container(x, y + 40).setAlpha(0);
-    const bg = this.add.rectangle(0, 0, w, h, v.evolution ? 0x2a2210 : 0x1a2030, 0.96).setStrokeStyle(v.evolution ? 4 : 3, accent);
+    const bg = panel(this, 0, 0, w, h, 'panel', v.evolution ? 0xffe28a : undefined).setOrigin(0.5);
     c.add(bg);
-    if (v.evolution) c.add(this.add.rectangle(0, 0, w - 10, h - 10).setStrokeStyle(1, 0xfff3b0, 0.6));
-    const iconY = -h / 2 + 56;
-    c.add(this.add.rectangle(0, iconY, 76, 76, 0x0d1018).setStrokeStyle(2, v.evolution ? gold : v.icon.color));
+    // bandeau supérieur aux couleurs du type (ou doré pour une évolution max)
+    const band = this.add.graphics();
+    band.fillStyle(accent).fillRect(-w / 2 + 8, -h / 2 + 8, w - 16, 12);
+    band.fillStyle(0xffffff, 0.35).fillRect(-w / 2 + 8, -h / 2 + 8, w - 16, 3);
+    band.fillStyle(0x000000, 0.25).fillRect(-w / 2 + 8, -h / 2 + 18, w - 16, 2);
+    c.add(band);
+    const iconY = -h / 2 + 60;
+    const s = SLICE.slot;
+    c.add(this.add.nineslice(0, iconY, 'ui_slot', undefined, 80, 80, s, s, s, s).setTint(v.evolution ? gold : v.icon.color));
     if (v.icon.image) c.add(this.add.image(0, iconY, v.icon.image).setScale(3));
     else if (v.icon.texture) c.add(this.add.image(0, iconY, v.icon.texture).setScale(6).setTint(v.icon.color));
     else if (v.icon.glyph) c.add(label(this, 0, iconY, v.icon.glyph, 38, toCss(v.icon.color)).setOrigin(0.5));
@@ -94,8 +101,9 @@ export class LevelUpScene extends Phaser.Scene {
     c.add(label(this, 0, ty, v.title, 20, v.evolution ? '#fff3b0' : '#ffffff').setOrigin(0.5));
     ty += 22;
     if (v.typeLabel && v.typeColor !== undefined) {
-      c.add(this.add.rectangle(0, ty, 74, 18, v.typeColor).setStrokeStyle(1, 0x10121a));
-      c.add(label(this, 0, ty, v.typeLabel.toUpperCase(), 11, '#10121a', { strokeThickness: 0 }).setOrigin(0.5));
+      const cs = SLICE.chip;
+      c.add(this.add.nineslice(0, ty, 'ui_chip', undefined, 80, 20, cs, cs, cs, cs).setTint(v.typeColor));
+      c.add(label(this, 0, ty, v.typeLabel.toUpperCase(), 11, '#ffffff', { strokeThickness: 2 }).setOrigin(0.5));
       ty += 18;
     }
     if (v.stars) {

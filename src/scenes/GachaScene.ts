@@ -9,7 +9,10 @@ import { sfx } from '../gfx/sfx';
 import { creatureKey, fitToSize } from '../gfx/textures';
 import { drawPack, pullsBeforePity, type PullResult } from '../meta/gacha';
 import { save } from '../meta/save';
+import { menuBackdrop } from '../gfx/backdrops';
+import { drawBarFill, panel, UI } from '../gfx/uiKit';
 import { Button } from '../ui/Button';
+import { pokeballIcon, screenHeader } from '../ui/screen';
 import { label } from '../ui/text';
 
 interface Shown extends PullResult {
@@ -45,7 +48,7 @@ export class GachaScene extends Phaser.Scene {
     this.busy = false;
     this.overlay = null;
     const { width, height } = this.scale;
-    this.add.rectangle(0, 0, width, height, 0x141022).setOrigin(0);
+    menuBackdrop(this, 0x2c1c56, 0x0c0818);
     // rayons lumineux qui tournent derrière la Poké Ball
     const rays = this.add.graphics({ x: BALL_X, y: BALL_Y });
     for (let k = 0; k < 12; k++) {
@@ -59,10 +62,14 @@ export class GachaScene extends Phaser.Scene {
       this.tweens.add({ targets: s, alpha: 0.1, duration: Phaser.Math.Between(700, 1800), yoyo: true, repeat: -1, delay: Phaser.Math.Between(0, 1500) });
     }
 
-    label(this, 16, 10, 'CENTRE DE CAPTURE', 26, '#ffd84a');
-    this.coinsText = label(this, width - 150, 14, '', 18, '#ffd54f').setOrigin(1, 0);
-    new Button(this, width - 70, 24, '← Menu', () => !this.busy && !this.overlay && this.scene.start('Menu'), 120, 32);
-    this.input.keyboard!.on('keydown-ESC', () => {
+    // socle lumineux sous la Poké Ball
+    const base = this.add.graphics();
+    base.fillStyle(0x1a1236).fillEllipse(BALL_X, BALL_Y + 96, 260, 46);
+    base.fillStyle(0x4a3a8a).fillEllipse(BALL_X, BALL_Y + 92, 240, 36);
+    base.fillStyle(0x6c58b8).fillEllipse(BALL_X, BALL_Y + 90, 200, 24);
+    base.fillStyle(0x9a86e0, 0.6).fillEllipse(BALL_X, BALL_Y + 88, 120, 10);
+
+    this.coinsText = screenHeader(this, 'CENTRE DE CAPTURE', 0x7e57c2, undefined, () => {
       if (this.overlay) this.closeResults();
       else if (!this.busy) this.scene.start('Menu');
     });
@@ -82,15 +89,15 @@ export class GachaScene extends Phaser.Scene {
 
     // Pitié
     this.pityBar = this.add.graphics();
-    this.pityText = label(this, width / 2, 352, '', 14, '#ffd54f').setOrigin(0.5);
+    this.pityText = label(this, width / 2, 346, '', 14, '#ffd54f').setOrigin(0.5);
 
     const { x1, x10 } = ECONOMY.pullPrice;
     this.buttons = [
-      new Button(this, width / 2 - 140, 428, `Capture x1  (${x1} ¤)`, () => this.pull(1, x1), 250, 50),
-      new Button(this, width / 2 + 140, 428, `Capture x10  (${x10} ¤)`, () => this.pull(10, x10), 250, 50),
+      new Button(this, width / 2 - 140, 428, `Capture x1 · ${x1}`, () => this.pull(1, x1), 250, 52, 'red').withIcon('coin', 2.5),
+      new Button(this, width / 2 + 140, 428, `Capture x10 · ${x10}`, () => this.pull(10, x10), 250, 52, 'gold').withIcon('coin', 2.5),
     ];
-    label(this, width / 2 + 140, 464, `1 ${RARITIES[GACHA.tenPullMinRarity].label} garanti`, 12, toCss(RARITIES[GACHA.tenPullMinRarity].color)).setOrigin(0.5);
-    label(this, width / 2, height - 22, 'Un Pokémon déjà obtenu donne des fragments, pour le monter de niveau dans la Collection.', 12, '#8a80b0').setOrigin(0.5);
+    label(this, width / 2 + 140, 468, `1 ${RARITIES[GACHA.tenPullMinRarity].label} garanti`, 12, toCss(RARITIES[GACHA.tenPullMinRarity].color)).setOrigin(0.5);
+    label(this, width / 2, height - 22, 'Un Pokémon déjà obtenu donne des fragments, pour le monter de niveau dans le Pokédex.', 12, '#a89cd0').setOrigin(0.5);
     this.refresh();
   }
 
@@ -100,12 +107,12 @@ export class GachaScene extends Phaser.Scene {
     const y = 62;
     const w = 214;
     const h = 196;
+    panel(this, x, y, w, h, 'panel');
     const g = this.add.graphics();
-    g.fillStyle(0x0b0814, 0.6).fillRoundedRect(x + 3, y + 4, w, h, 12);
-    g.fillStyle(0x1f1838, 0.95).fillRoundedRect(x, y, w, h, 12);
-    g.lineStyle(2, 0x6a58a8).strokeRoundedRect(x, y, w, h, 12);
-    g.fillStyle(0x2c2250).fillRoundedRect(x + 2, y + 2, w - 4, 28, { tl: 10, tr: 10, bl: 0, br: 0 });
-    label(this, x + w / 2, y + 16, "TAUX D'APPARITION", 13, '#e8e0ff').setOrigin(0.5);
+    g.fillStyle(0x7e57c2).fillRect(x + 8, y + 8, w - 16, 20);
+    g.fillStyle(0xffffff, 0.3).fillRect(x + 8, y + 8, w - 16, 3);
+    g.fillStyle(0x000000, 0.25).fillRect(x + 8, y + 26, w - 16, 2);
+    label(this, x + w / 2, y + 17, "TAUX D'APPARITION", 13, '#ffffff').setOrigin(0.5);
 
     const max = Math.sqrt(Math.max(...Object.values(GACHA.rates)));
     RARITY_ORDER.forEach((r, i) => {
@@ -118,8 +125,9 @@ export class GachaScene extends Phaser.Scene {
       label(this, x + 30, ry, rr.label, 12, toCss(rr.color)).setOrigin(0, 0.5);
       const bx = x + 118;
       const bw = 52;
-      g.fillStyle(0x0d0a18).fillRoundedRect(bx, ry - 4, bw, 8, 3);
-      g.fillStyle(rr.color, 0.9).fillRoundedRect(bx, ry - 4, Math.max(4, (bw * Math.sqrt(GACHA.rates[r])) / max), 8, 3);
+      g.fillStyle(UI.ink).fillRect(bx - 2, ry - 5, bw + 4, 10);
+      g.fillStyle(0x242b3f).fillRect(bx, ry - 3, bw, 6);
+      drawBarFill(g, bx, ry - 3, bw, 6, Math.max(0.06, Math.sqrt(GACHA.rates[r]) / max), rr.color);
       label(this, x + w - 8, ry, `${String(GACHA.rates[r]).replace('.', ',')} %`, 12).setOrigin(1, 0.5);
     });
   }
@@ -154,14 +162,18 @@ export class GachaScene extends Phaser.Scene {
 
   private refresh(): void {
     const { width } = this.scale;
-    this.coinsText.setText(`¤ ${save.data.coins}`);
+    this.coinsText.setText(`${save.data.coins}`);
     const left = pullsBeforePity(save.data.gacha.pity);
     this.pityText.setText(`Légendaire garanti dans ${left} capture${left > 1 ? 's' : ''}`);
     const ratio = save.data.gacha.pity / GACHA.pityLegendary;
-    this.pityBar.clear();
-    this.pityBar.fillStyle(0x0d0b16).fillRoundedRect(width / 2 - 160, 366, 320, 10, 4);
-    this.pityBar.fillStyle(RARITIES.legendaire.color).fillRoundedRect(width / 2 - 160, 366, Math.max(6, 320 * ratio), 10, 4);
-    this.pityBar.lineStyle(1, 0x6a58a8).strokeRoundedRect(width / 2 - 160, 366, 320, 10, 4);
+    const g = this.pityBar.clear();
+    const bx = width / 2 - 160;
+    g.fillStyle(UI.ink).fillRect(bx - 4, 360, 328, 18);
+    g.fillStyle(0x6c58b8).fillRect(bx - 2, 362, 324, 14);
+    g.fillStyle(0x242b3f).fillRect(bx, 364, 320, 10);
+    drawBarFill(g, bx, 364, 320, 10, ratio, RARITIES.legendaire.color);
+    // graduations
+    for (let k = 1; k < 6; k++) g.fillStyle(0x000000, 0.3).fillRect(bx + (320 * k) / 6 - 1, 364, 2, 10);
     const { x1, x10 } = ECONOMY.pullPrice;
     this.buttons[0]?.setAlpha(save.data.coins >= x1 ? 1 : 0.45);
     this.buttons[1]?.setAlpha(save.data.coins >= x10 ? 1 : 0.45);
@@ -254,7 +266,7 @@ export class GachaScene extends Phaser.Scene {
     this.overlay = o;
     const shade = this.add.rectangle(0, 0, width, height, 0x05040a, 0.84).setOrigin(0).setInteractive();
     o.add(shade);
-    o.add(label(this, width / 2, 36, shown.length > 1 ? 'CAPTURE x10' : 'CAPTURE', 24, '#ffd84a').setOrigin(0.5));
+    o.add(label(this, width / 2, 36, shown.length > 1 ? 'CAPTURE x10 !' : 'CAPTURE !', 28, '#ffcb05', { stroke: '#2a4fa0', strokeThickness: 7 }).setOrigin(0.5));
 
     const big = shown.length === 1;
     const cw = big ? 220 : 160;
@@ -284,21 +296,13 @@ export class GachaScene extends Phaser.Scene {
     const top = RARITY_ORDER.indexOf(r.rarity) >= RARITY_ORDER.indexOf('epique');
 
     const back = this.add.container(x, y).setScale(0.2).setAlpha(0);
-    const bg = this.add.graphics();
-    bg.fillStyle(0x2a1f4a).fillRoundedRect(-w / 2, -h / 2, w, h, 10);
-    bg.lineStyle(3, rr.color).strokeRoundedRect(-w / 2, -h / 2, w, h, 10);
-    bg.fillStyle(0xe53935).slice(0, 0, w * 0.22, Math.PI, 0, false).fillPath();
-    bg.fillStyle(0xf5f5f5).slice(0, 0, w * 0.22, 0, Math.PI, false).fillPath();
-    bg.fillStyle(0x1a1420).fillRect(-w * 0.22, -3, w * 0.44, 6).fillCircle(0, 0, 9);
-    bg.fillStyle(0xf5f5f5).fillCircle(0, 0, 5);
-    back.add(bg);
+    // dos de carte : boîtier rouge et grosse Poké Ball
+    back.add(panel(this, 0, 0, w, h, 'card', UI.red).setOrigin(0.5));
+    back.add(pokeballIcon(this, 0, 0, Math.round(w * 0.2)));
     o.add(back);
 
     const front = this.add.container(x, y).setScale(0, 1);
-    const fg = this.add.graphics();
-    fg.fillStyle(0x1a1530).fillRoundedRect(-w / 2, -h / 2, w, h, 10);
-    fg.lineStyle(top ? 4 : 3, rr.color).strokeRoundedRect(-w / 2, -h / 2, w, h, 10);
-    front.add(fg);
+    front.add(panel(this, 0, 0, w, h, 'card', rr.color).setOrigin(0.5));
     const glow = this.add.circle(0, -h * 0.12, w * 0.42, rr.color, top ? 0.35 : 0.18);
     front.add(glow);
     if (top) this.tweens.add({ targets: glow, scale: { from: 0.85, to: 1.1 }, alpha: { from: 0.4, to: 0.15 }, duration: 700, yoyo: true, repeat: -1 });

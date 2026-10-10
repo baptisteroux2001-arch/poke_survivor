@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 
-export const FONT = '"Trebuchet MS", "Segoe UI", Verdana, sans-serif';
+/** Police pixel art (Google Fonts), avec une police système de secours. */
+export const FONT = '"Pixelify Sans", "Trebuchet MS", "Segoe UI", Verdana, sans-serif';
 
 /** Texte avec contour, lisible sur n'importe quel fond. */
 export function label(

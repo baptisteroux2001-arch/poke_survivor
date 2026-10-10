@@ -1,3 +1,5 @@
+import Phaser from 'phaser';
+import { loopFx, playFx } from '../../../gfx/fx';
 import { Attack } from '../Attack';
 
 interface Strike {
@@ -7,19 +9,17 @@ interface Strike {
   /** Début de l'avertissement et instant de l'impact (horloge ms). */
   start: number;
   at: number;
+  marker: Phaser.GameObjects.Sprite | null;
+  meteor: Phaser.GameObjects.Sprite | null;
 }
 
-interface Impact {
-  x: number;
-  y: number;
-  r: number;
-  until: number;
-}
-
-/** strike : frappes du ciel, annoncées par un cercle au sol. */
+/** strike : frappes du ciel, annoncées par une cible au sol. */
 export class StrikeAttack extends Attack {
   private pending: Strike[] = [];
-  private impacts: Impact[] = [];
+
+  private get isMeteor(): boolean {
+    return this.params.sprite === 'meteor';
+  }
 
   protected trigger(): boolean {
     const p = this.game.player;
@@ -49,51 +49,53 @@ export class StrikeAttack extends Attack {
         y = center!.y + Math.sin(a) * d;
       }
       const start = now + i * stagger;
-      this.pending.push({ x, y, r, start, at: start + delay });
+      this.pending.push({ x, y, r, start, at: start + delay, marker: null, meteor: null });
     }
     return true;
   }
 
   protected tick(): void {
     const now = this.game.clock;
-    const below = this.game.fxBelow;
-    const above = this.game.fxAbove;
-    const meteor = this.params.sprite === 'meteor';
-
     for (const st of this.pending) {
       if (st.start > now) continue;
       const k = Math.min(1, (now - st.start) / (st.at - st.start));
-      below.lineStyle(2, this.color, 0.8).strokeCircle(st.x, st.y, st.r);
-      below.fillStyle(this.color, 0.15 + 0.25 * k).fillCircle(st.x, st.y, st.r * k);
-      if (meteor) {
-        // le météore tombe en diagonale vers sa cible
+      // cible au sol qui se resserre
+      st.marker ??= loopFx(this.game, 'fx_target', st.x, st.y, { tint: this.color, depth: -5e5, alpha: 0.9 });
+      st.marker.setScale((st.r / 14.5) * (1.3 - 0.3 * k));
+      if (this.isMeteor) {
+        st.meteor ??= loopFx(this.game, 'fx_meteor', st.x, st.y, { tint: this.color, scale: 1 + st.r / 60, glow: true });
         const h = (1 - k) * 260;
-        above.fillStyle(this.color, 1).fillCircle(st.x + h * 0.5, st.y - h, 7 + st.r * 0.15);
-        above.fillStyle(0xffffff, 0.8).fillCircle(st.x + h * 0.5, st.y - h, 3 + st.r * 0.06);
+        st.meteor.setPosition(st.x - h * 0.5, st.y - h);
       }
       if (now >= st.at) this.impact(st);
     }
     this.pending = this.pending.filter((st) => now < st.at);
-
-    const top = this.game.cameras.main.worldView.top;
-    this.impacts = this.impacts.filter((im) => im.until > now);
-    for (const im of this.impacts) {
-      const a = (im.until - now) / 180;
-      if (!meteor) {
-        above.lineStyle(8, this.color, a).lineBetween(im.x, top, im.x, im.y);
-        above.lineStyle(3, 0xffffff, a).lineBetween(im.x, top, im.x, im.y);
-      }
-      above.fillStyle(0xffffff, a * 0.6).fillCircle(im.x, im.y, im.r * (1.2 - a * 0.2));
-    }
   }
 
   private impact(st: Strike): void {
+    st.marker?.destroy();
+    st.meteor?.destroy();
     this.game.forEachEnemyNear(st.x, st.y, st.r + 24, (e) => {
       const rr = st.r + e.radius;
       if ((e.x - st.x) ** 2 + (e.y - st.y) ** 2 <= rr * rr) this.hit(e, Math.atan2(e.y - st.y, e.x - st.x));
     });
-    this.impacts.push({ x: st.x, y: st.y, r: st.r, until: this.game.clock + 180 });
-    this.game.effects.burst(st.x, st.y, this.color, 10);
+    if (!this.isMeteor) {
+      // éclair qui tombe du haut de l'écran
+      const top = this.game.cameras.main.worldView.top - 20;
+      const b = this.game.add.image(st.x, st.y, 'fx_bolt', Phaser.Math.Between(0, 2)).setOrigin(0.5, 1);
+      b.setScale(2, (st.y - top) / 64).setTint(this.color).setBlendMode(Phaser.BlendModes.ADD).setDepth(1e7 - 20);
+      this.game.tweens.add({ targets: b, alpha: 0, duration: 200, onComplete: () => b.destroy() });
+    }
+    playFx(this.game, 'fx_explosion', st.x, st.y, { tint: this.color, scale: st.r / 14, glow: true });
+    this.game.effects.burst(st.x, st.y, this.color, 8);
     this.game.effects.shake(0.002, 60);
+  }
+
+  destroy(): void {
+    for (const st of this.pending) {
+      st.marker?.destroy();
+      st.meteor?.destroy();
+    }
+    this.pending = [];
   }
 }

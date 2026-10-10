@@ -10,6 +10,9 @@ import { extractFromEditorGrid } from '../gfx/pixelGrid';
 import { generateCommonTextures, generateCreatureTexture } from '../gfx/placeholders';
 import { hasPokemonSprite, registerCustomSprite, registerPokemonSprite } from '../gfx/textures';
 import { label } from '../ui/text';
+import { createFxAnims, preloadFx } from '../gfx/fx';
+import { generateUiKit } from '../gfx/uiKit';
+import { generateBackdrops } from '../gfx/backdrops';
 
 /** Version Artifact : les sprites sont intégrés à la page (chemin → data URI). */
 declare global {
@@ -56,12 +59,17 @@ export class BootScene extends Phaser.Scene {
         this.load.image(`item_${icon}`, window.__SPRITES__?.[path] ?? path);
       }
     }
+    // Effets d'attaque (planches d'animation pixel art)
+    preloadFx(this, (path) => window.__SPRITES__?.[path] ?? path);
     // Une image absente ou illisible n'est pas une erreur : le placeholder prend le relais.
     this.load.on(Phaser.Loader.Events.FILE_LOAD_ERROR, () => {});
   }
 
   create(): void {
     generateCommonTextures(this);
+    generateUiKit(this);
+    generateBackdrops(this);
+    createFxAnims(this);
     this.preparePokemonSprites();
     for (const p of ROSTER) {
       if (hasPokemonSprite(p.id)) continue;

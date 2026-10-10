@@ -10,8 +10,11 @@ import { attackIcon } from '../game/upgrades';
 import { save } from '../meta/save';
 import { sfx } from '../gfx/sfx';
 import { POKEMON_LEVELS, levelUpCost, statsAtLevel } from '../config/progression.config';
+import { menuBackdrop } from '../gfx/backdrops';
+import { drawBarFill, panel, SLICE, UI } from '../gfx/uiKit';
 import { Button } from '../ui/Button';
 import { Chip } from '../ui/Chip';
+import { screenHeader } from '../ui/screen';
 import { label } from '../ui/text';
 
 type OwnedFilter = 'tous' | 'possedes' | 'manquants';
@@ -25,21 +28,22 @@ const GRID_H = 540 - GRID_Y - 8;
 const PANEL_X = 650;
 
 const STAT_ROWS: { key: keyof RosterEntry['stats']; label: string; color: number }[] = [
-  { key: 'hp', label: 'PV', color: 0x5ee36b },
+  { key: 'hp', label: 'PV', color: 0x48d058 },
   { key: 'attack', label: 'Attaque', color: 0xff7043 },
   { key: 'defense', label: 'Défense', color: 0x42a5f5 },
   { key: 'speed', label: 'Vitesse', color: 0xffd54f },
   { key: 'luck', label: 'Chance', color: 0xba68c8 },
 ];
 
-/** Collection : tous les Pokémon du jeu, filtres, fiche détaillée. */
+/** Pokédex : tous les Pokémon du jeu, filtres, fiche détaillée. */
 export class CollectionScene extends Phaser.Scene {
   private rarityFilter = new Set<RarityId>();
   private typeFilter = new Set<TypeId>();
   private ownedFilter: OwnedFilter = 'tous';
   private grid!: Phaser.GameObjects.Container;
-  private panel!: Phaser.GameObjects.Container;
+  private detail!: Phaser.GameObjects.Container;
   private counter!: Phaser.GameObjects.Text;
+  private coinsText!: Phaser.GameObjects.Text;
   private filterButton!: Button;
   private filterSummary!: Phaser.GameObjects.Text;
   private filterPanel: Phaser.GameObjects.Container | null = null;
@@ -57,19 +61,19 @@ export class CollectionScene extends Phaser.Scene {
 
   create(): void {
     music.play('menu');
-    const { width, height } = this.scale;
-    this.add.rectangle(0, 0, width, height, 0x10131c).setOrigin(0);
-    label(this, 16, 10, 'COLLECTION', 26, '#ffd84a');
-    this.counter = label(this, 210, 17, '', 15, '#c9d3ea');
-    new Button(this, width - 70, 24, '← Menu', () => this.scene.start('Menu'), 120, 32);
-    this.filterButton = new Button(this, PANEL_X - 80, 24, 'Filtres', () => this.toggleFilterPanel(), 130, 32);
-    this.filterSummary = label(this, PANEL_X - 152, 24, '', 12, '#9aa6c4').setOrigin(1, 0.5);
-    this.input.keyboard!.on('keydown-ESC', () => (this.filterPanel ? this.toggleFilterPanel() : this.scene.start('Menu')));
+    menuBackdrop(this, 0x6e1418, 0x1e070b);
+    // Échap ferme d'abord la fenêtre des filtres
+    this.coinsText = screenHeader(this, 'POKÉDEX', UI.red, undefined, () => (this.filterPanel ? this.toggleFilterPanel() : this.scene.start('Menu')));
+    this.counter = label(this, 236, 27, '', 14, UI.text).setOrigin(0, 0.5);
+    this.filterButton = new Button(this, PANEL_X - 80, 27, '▼ Filtres', () => this.toggleFilterPanel(), 130, 36, 'blue');
+    this.filterSummary = label(this, PANEL_X - 152, 27, '', 12, UI.textDim).setOrigin(1, 0.5);
 
+    // fond de la grille
+    panel(this, GRID_X - 10, GRID_Y - 8, COLS * CELL_W + 14, GRID_H + 8, 'panel');
     this.grid = this.add.container(0, 0);
     const maskShape = this.make.graphics({}, false).fillRect(GRID_X - 4, GRID_Y - 4, COLS * CELL_W + 8, GRID_H + 8);
     this.grid.setMask(maskShape.createGeometryMask());
-    this.panel = this.add.container(PANEL_X, GRID_Y - 4);
+    this.detail = this.add.container(PANEL_X, GRID_Y - 8);
 
     this.input.on('wheel', (_p: Phaser.Input.Pointer, _o: unknown, _dx: number, dy: number) => {
       if (!this.filterPanel) this.scrollTo(this.scrollY + dy * 0.6);
@@ -101,18 +105,21 @@ export class CollectionScene extends Phaser.Scene {
       return;
     }
     const { width, height } = this.scale;
-    const panel = this.add.container(0, 0).setDepth(100);
-    this.filterPanel = panel;
+    const box = this.add.container(0, 0).setDepth(100);
+    this.filterPanel = box;
     const shade = this.add.rectangle(0, 0, width, height, 0x05060a, 0.6).setOrigin(0).setInteractive();
     shade.on('pointerup', () => this.toggleFilterPanel());
     const pw = 640;
     const ph = 330;
     const px = (width - pw) / 2;
     const py = (height - ph) / 2;
-    panel.add([shade, this.add.rectangle(px, py, pw, ph, 0x161b28).setOrigin(0).setStrokeStyle(2, 0x8fa6d6).setInteractive()]);
-    panel.add(label(this, px + 20, py + 14, 'FILTRES', 20, '#ffd84a'));
+    box.add([shade, panel(this, px, py, pw, ph, 'light').setInteractive()]);
+    box.add(label(this, px + 20, py + 14, 'FILTRES', 20, UI.textDark, { strokeThickness: 0 }));
 
-    const section = (title: string, y: number) => panel.add(label(this, px + 20, y, title, 13, '#9aa6c4'));
+    const section = (title: string, y: number) => {
+      box.add(label(this, px + 20, y, title.toUpperCase(), 12, '#5b6fa6', { strokeThickness: 0 }));
+      box.add(this.add.rectangle(px + 20, y + 16, pw - 40, 2, 0xb9cdee).setOrigin(0));
+    };
     const place = (chips: Chip[], y: number) => {
       let x = px + 20;
       let row = y;
@@ -123,7 +130,7 @@ export class CollectionScene extends Phaser.Scene {
         }
         c.setPosition(x + c.chipWidth / 2, row);
         x += c.chipWidth + 6;
-        panel.add(c);
+        box.add(c);
       }
     };
 
@@ -168,7 +175,7 @@ export class CollectionScene extends Phaser.Scene {
       ['manquants', 'Non obtenus'],
     ];
     const ownedChips: Chip[] = owned.map(([key, text]) =>
-      new Chip(this, 0, 0, text, 0x8fa6d6, () => {
+      new Chip(this, 0, 0, text, UI.blue, () => {
         this.ownedFilter = key;
         ownedChips.forEach((c, i) => c.setOn(owned[i][0] === key));
         this.refresh();
@@ -176,29 +183,29 @@ export class CollectionScene extends Phaser.Scene {
     );
     place(ownedChips, py + 260);
 
-    panel.add(
-      new Button(this, px + pw - 250, py + ph - 28, 'Réinitialiser', () => {
+    box.add(
+      new Button(this, px + pw - 250, py + ph - 30, 'Réinitialiser', () => {
         this.rarityFilter.clear();
         this.typeFilter.clear();
         this.ownedFilter = 'tous';
         this.toggleFilterPanel();
         this.refresh();
-      }, 150, 34),
+      }, 150, 36, 'blue'),
     );
-    panel.add(new Button(this, px + pw - 90, py + ph - 28, 'Fermer', () => this.toggleFilterPanel(), 140, 34));
+    box.add(new Button(this, px + pw - 90, py + ph - 30, 'Fermer', () => this.toggleFilterPanel(), 140, 36, 'red'));
   }
 
   /** Nombre de filtres actifs et résumé affiché à côté du bouton. */
   private updateFilterSummary(): void {
     const n = this.rarityFilter.size + this.typeFilter.size + (this.ownedFilter === 'tous' ? 0 : 1);
-    this.filterButton.setLabel(n ? `Filtres (${n})` : 'Filtres');
+    this.filterButton.setLabel(n ? `▼ Filtres (${n})` : '▼ Filtres');
     const parts = [
       ...[...this.rarityFilter].map((r) => RARITIES[r].label),
       ...[...this.typeFilter].map((t) => TYPES[t].label),
       ...(this.ownedFilter === 'possedes' ? ['Obtenus'] : this.ownedFilter === 'manquants' ? ['Non obtenus'] : []),
     ];
     let text = parts.join(', ');
-    if (text.length > 34) text = text.slice(0, 33) + '…';
+    if (text.length > 18) text = text.slice(0, 17) + '…';
     this.filterSummary.setText(text);
   }
 
@@ -220,8 +227,9 @@ export class CollectionScene extends Phaser.Scene {
 
   private refresh(): void {
     this.updateFilterSummary();
+    this.coinsText.setText(`${save.data.coins}`);
     const ownedCount = ROSTER.filter((p) => save.isOwned(p.id)).length;
-    this.counter.setText(`${ownedCount} / ${ROSTER.length} obtenus${save.data.settings.debugUnlockAll ? ' • debug' : ''}`);
+    this.counter.setText(`Obtenus ${ownedCount}/${ROSTER.length}${save.data.settings.debugUnlockAll ? ' (debug)' : ''}`);
 
     this.grid.removeAll(true);
     const list = this.visible();
@@ -243,10 +251,19 @@ export class CollectionScene extends Phaser.Scene {
     const color = RARITIES[p.rarity].color;
     const c = this.add.container(x, y);
     const selected = p.id === this.selectedId;
+    const cs = SLICE.card;
     const bg = this.add
-      .rectangle(0, 0, CELL_W - 6, CELL_H - 6, selected ? 0x2a3550 : 0x1a2030)
+      .nineslice(0, 0, 'ui_card', undefined, CELL_W - 6, CELL_H - 6, cs, cs, cs, cs)
       .setOrigin(0)
-      .setStrokeStyle(selected ? 3 : 2, owned ? color : 0x3a3f52);
+      .setTint(owned ? color : 0x5a6078);
+    if (selected) {
+      // curseur de sélection doré qui clignote
+      const sel = this.add.graphics();
+      sel.lineStyle(2, UI.ink).strokeRect(-3, -3, CELL_W, CELL_H);
+      sel.lineStyle(2, UI.gold).strokeRect(-1, -1, CELL_W - 4, CELL_H - 4);
+      c.add(sel);
+      this.tweens.add({ targets: sel, alpha: 0.35, duration: 420, yoyo: true, repeat: -1 });
+    }
     // Secret non obtenu : ni sprite ni silhouette, juste un point d'interrogation
     const img = hidden
       ? label(this, (CELL_W - 6) / 2, 30, '?', 34, toCss(color)).setOrigin(0.5)
@@ -255,7 +272,7 @@ export class CollectionScene extends Phaser.Scene {
       fitToSize(img, 50);
       if (!owned) img.setTintFill(0x4a5064).setAlpha(0.9);
     }
-    const num = label(this, 4, 2, `#${String(p.dex).padStart(3, '0')}`, 10, '#7f8aa8', { strokeThickness: 2 });
+    const num = label(this, 6, 4, `${String(p.dex).padStart(3, '0')}`, 10, '#c9d3ea', { strokeThickness: 2 });
     const o = save.owned(p.id);
     if (owned && o) {
       // badge de niveau, en bas à droite de la vignette
@@ -263,21 +280,22 @@ export class CollectionScene extends Phaser.Scene {
       const bx = CELL_W - 10;
       const by = 46;
       const g = this.add.graphics();
-      g.fillStyle(max ? 0xffc21a : 0x10131c, 0.95).fillRoundedRect(bx - 26, by - 7, 26, 14, 5);
-      g.lineStyle(1.5, max ? 0xfff3b0 : 0xffd54f).strokeRoundedRect(bx - 26, by - 7, 26, 14, 5);
+      g.fillStyle(UI.ink).fillRect(bx - 27, by - 8, 28, 16);
+      g.fillStyle(max ? 0xffc21a : 0xffd54f).fillRect(bx - 26, by - 7, 26, 14);
+      g.fillStyle(max ? 0xb07800 : 0x1d2233).fillRect(bx - 24, by - 5, 22, 10);
       c.add(g);
-      c.add(label(this, bx - 13, by, max ? 'MAX' : `Nv.${o.level}`, 9, max ? '#3a2600' : '#ffd54f', { strokeThickness: max ? 0 : 2 }).setOrigin(0.5));
+      c.add(label(this, bx - 13, by, max ? 'MAX' : `Nv.${o.level}`, 9, max ? '#fff3b0' : '#ffd54f', { strokeThickness: 0 }).setOrigin(0.5));
       // flèche verte quand le Pokémon peut monter de niveau
       const cost = levelUpCost(o.level, p.rarity);
       if (cost && save.reallyOwned(p.id) && o.fragments >= cost.fragments) {
-        const up = label(this, CELL_W - 12, 2, '▲', 12, '#69f08a').setOrigin(0.5, 0);
+        const up = label(this, CELL_W - 14, 3, '▲', 12, '#69f08a').setOrigin(0.5, 0);
         c.add(up);
         this.tweens.add({ targets: up, y: -1, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
       }
     }
-    const name = label(this, (CELL_W - 6) / 2, CELL_H - 18, hidden ? '???' : p.name, 11, owned ? '#ffffff' : '#7f8aa8', { strokeThickness: 2 }).setOrigin(0.5);
-    if (name.width > CELL_W - 10) name.setScale((CELL_W - 10) / name.width);
-    c.addAt([bg, img, num, name], 0); // sous le badge de niveau
+    const name = label(this, (CELL_W - 6) / 2, CELL_H - 19, hidden ? '???' : p.name, 11, owned ? '#ffffff' : '#9aa6c4', { strokeThickness: 2 }).setOrigin(0.5);
+    if (name.width > CELL_W - 14) name.setScale((CELL_W - 14) / name.width);
+    c.addAt([bg, img, num, name], 0); // sous le badge de niveau et le curseur
     bg.setInteractive({ useHandCursor: true });
     bg.on('pointerup', (ptr: Phaser.Input.Pointer) => {
       if (Math.abs(ptr.upY - ptr.downY) > 6) return; // c'était un défilement
@@ -288,55 +306,84 @@ export class CollectionScene extends Phaser.Scene {
   }
 
   private showDetail(id: string | null): void {
-    this.panel.removeAll(true);
+    const D = this.detail;
+    D.removeAll(true);
     const p = ROSTER.find((r) => r.id === id) ?? null;
-    const w = 960 - PANEL_X - 12;
-    const h = 540 - GRID_Y - 4;
-    this.panel.add(this.add.rectangle(0, 0, w, h, 0x161b28).setOrigin(0).setStrokeStyle(2, p ? RARITIES[p.rarity].color : 0x3a3f52));
+    const w = 960 - PANEL_X - 8;
+    const h = 540 - GRID_Y;
+    // Fiche façon Pokédex : boîtier rouge, écran clair pour le sprite
+    D.add(panel(this, 0, 0, w, h, 'card', UI.red));
     if (!p) {
-      this.panel.add(label(this, w / 2, h / 2, 'Choisis un Pokémon', 15, '#7f8aa8').setOrigin(0.5));
+      D.add(label(this, w / 2, h / 2, 'Choisis un Pokémon', 15, UI.textDim).setOrigin(0.5));
       return;
     }
     const owned = save.isOwned(p.id);
     const hidden = !owned && p.rarity === 'secret';
     const rar = RARITIES[p.rarity];
 
+    // voyants du Pokédex
+    const leds = this.add.graphics();
+    leds.fillStyle(UI.ink).fillCircle(20, 18, 9);
+    leds.fillStyle(0x4fc3f7).fillCircle(20, 18, 7);
+    leds.fillStyle(0xffffff, 0.8).fillCircle(17, 15, 2);
+    [0xff5252, 0xffd54f, 0x69f08a].forEach((c, i) => {
+      leds.fillStyle(UI.ink).fillCircle(38 + i * 12, 14, 4);
+      leds.fillStyle(c).fillCircle(38 + i * 12, 14, 3);
+    });
+    D.add(leds);
+    D.add(label(this, w - 12, 8, `N° ${String(p.dex).padStart(3, '0')}`, 13, '#ffffff').setOrigin(1, 0));
+
+    // écran
+    D.add(panel(this, 12, 32, w - 24, 104, 'light'));
+    const scr = this.add.graphics();
+    for (let yy = 40; yy < 130; yy += 4) scr.fillStyle(0xdfe7f2, 0.5).fillRect(18, yy, w - 36, 1);
+    scr.fillStyle(0xc8d6c0).fillEllipse(w / 2, 118, 110, 18);
+    D.add(scr);
     if (hidden) {
-      this.panel.add(label(this, w / 2, 70, '?', 80, toCss(rar.color)).setOrigin(0.5));
+      D.add(label(this, w / 2, 82, '?', 70, toCss(rar.color)).setOrigin(0.5));
     } else {
-      const img = this.add.image(w / 2, 70, creatureKey(p.id));
-      fitToSize(img, 110);
+      const img = this.add.image(w / 2, 80, creatureKey(p.id));
+      fitToSize(img, 88);
       if (!owned) img.setTintFill(0x4a5064);
-      this.panel.add(img);
+      D.add(img);
     }
-    this.panel.add(label(this, 10, 6, `N° ${String(p.dex).padStart(3, '0')}`, 12, '#9aa6c4'));
-    this.panel.add(label(this, w - 10, 6, rar.label.toUpperCase(), 12, toCss(rar.color)).setOrigin(1, 0));
-    this.panel.add(label(this, w / 2, 134, hidden ? '???' : p.name, 22).setOrigin(0.5));
+    // étiquette de rareté dans le coin de l'écran
+    const rs = SLICE.chip;
+    const rl = label(this, 0, 0, rar.label.toUpperCase(), 10, '#ffffff', { strokeThickness: 2 }).setOrigin(0.5);
+    const rw = rl.width + 14;
+    D.add(this.add.nineslice(w - 20 - rw / 2, 48, 'ui_chip', undefined, rw, 18, rs, rs, rs, rs).setTint(rar.color));
+    D.add(rl.setPosition(w - 20 - rw / 2, 47));
+
+    D.add(label(this, w / 2, 150, hidden ? '???' : p.name.toUpperCase(), 20).setOrigin(0.5));
     if (hidden) {
-      this.panel.add(label(this, w / 2, 190, 'Pokémon secret.\nObtiens-le pour découvrir\nsa fiche.', 14, '#9aa6c4', { align: 'center' }).setOrigin(0.5, 0));
+      D.add(label(this, w / 2, 200, 'Pokémon secret.\nObtiens-le pour découvrir\nsa fiche.', 14, '#f0c8cc', { align: 'center' }).setOrigin(0.5, 0));
       return;
     }
 
     // Types
-    const badgeW = 70;
+    const badgeW = 74;
     p.types.forEach((t, i) => {
       const bx = w / 2 + (i - (p.types.length - 1) / 2) * (badgeW + 6);
-      this.panel.add(this.add.rectangle(bx, 160, badgeW, 18, TYPES[t].color).setStrokeStyle(1, 0x10121a));
-      this.panel.add(label(this, bx, 160, TYPES[t].label.toUpperCase(), 11, '#10121a', { strokeThickness: 0 }).setOrigin(0.5));
+      D.add(this.add.nineslice(bx, 174, 'ui_chip', undefined, badgeW, 18, rs, rs, rs, rs).setTint(TYPES[t].color));
+      D.add(label(this, bx, 173, TYPES[t].label.toUpperCase(), 10, '#ffffff', { strokeThickness: 2 }).setOrigin(0.5));
     });
 
-    // Stats au niveau actuel (barres relatives au maximum de la collection au niveau max)
+    // Stats au niveau actuel (barres relatives au maximum du Pokédex au niveau max)
     const o = save.owned(p.id);
     const level = o?.level ?? 1;
     const stats = statsAtLevel(p.stats, level);
-    let y = 178;
+    let y = 190;
+    const bars = this.add.graphics();
+    D.add(bars);
     for (const row of STAT_ROWS) {
       const max = Math.max(...ROSTER.map((r) => statsAtLevel(r.stats, POKEMON_LEVELS.maxLevel)[row.key]));
       const v = stats[row.key];
-      this.panel.add(label(this, 10, y, row.label, 12, '#c9d3ea'));
-      this.panel.add(label(this, w - 10, y, String(v), 12).setOrigin(1, 0));
-      this.panel.add(this.add.rectangle(74, y + 8, w - 120, 8, 0x0d1018).setOrigin(0, 0.5));
-      this.panel.add(this.add.rectangle(74, y + 8, (w - 120) * (v / max), 8, row.color).setOrigin(0, 0.5));
+      D.add(label(this, 12, y, row.label, 12, '#f4e2e2'));
+      D.add(label(this, w - 12, y, String(v), 12).setOrigin(1, 0));
+      const bw = w - 128;
+      bars.fillStyle(UI.ink).fillRect(74, y + 3, bw + 4, 10);
+      bars.fillStyle(0x242b3f).fillRect(76, y + 5, bw, 6);
+      drawBarFill(bars, 76, y + 5, bw, 6, v / max, row.color);
       y += 18;
     }
 
@@ -344,25 +391,26 @@ export class CollectionScene extends Phaser.Scene {
     y += 4;
     const atk = ATTACKS[p.signature];
     const icon = attackIcon(p.signature);
-    this.panel.add(label(this, 10, y, 'ATTAQUE SIGNATURE', 11, '#9aa6c4'));
+    D.add(label(this, 12, y, 'ATTAQUE SIGNATURE', 11, '#ffcb05'));
     y += 18;
-    if (!icon.image) this.panel.add(this.add.rectangle(24, y + 12, 28, 28, 0x0d1018).setStrokeStyle(2, icon.color));
-    if (icon.image) this.panel.add(this.add.image(24, y + 12, icon.image));
-    else if (icon.texture) this.panel.add(this.add.image(24, y + 12, icon.texture).setScale(2.5).setTint(icon.color));
-    if (icon.glyph) this.panel.add(label(this, 24, y + 12, icon.glyph, 16, toCss(icon.color)).setOrigin(0.5));
-    this.panel.add(label(this, 46, y, atk.name, 14, toCss(TYPES[atk.type].color)));
-    this.panel.add(label(this, 46, y + 17, atk.description, 10, '#c9d3ea', { wordWrap: { width: w - 56 }, strokeThickness: 2 }));
-    y += 44;
+    const ss = SLICE.slot;
+    D.add(this.add.nineslice(26, y + 12, 'ui_slot', undefined, 32, 32, ss, ss, ss, ss).setTint(icon.color));
+    if (icon.image) D.add(this.add.image(26, y + 12, icon.image));
+    else if (icon.texture) D.add(this.add.image(26, y + 12, icon.texture).setScale(2.5).setTint(icon.color));
+    if (icon.glyph) D.add(label(this, 26, y + 12, icon.glyph, 16, toCss(icon.color)).setOrigin(0.5));
+    D.add(label(this, 48, y - 2, atk.name, 14, toCss(TYPES[atk.type].color)));
+    D.add(label(this, 48, y + 15, atk.description, 10, '#f4e2e2', { wordWrap: { width: w - 58 }, strokeThickness: 2 }));
+    y += 42;
 
     // Niveau et fragments
     if (!o) {
-      this.panel.add(label(this, 10, y, 'Non obtenu : à trouver dans les captures', 12, '#7f8aa8'));
+      D.add(label(this, 12, y, 'Non obtenu : à trouver au Centre de Capture', 12, '#f0c8cc'));
       return;
     }
     const cost = levelUpCost(o.level, p.rarity);
     const maxed = !cost;
     // Emblème de niveau : anneau doré, numéro au centre
-    const ex = 32;
+    const ex = 34;
     const ey = y + 24;
     const emblem = this.add.container(ex, ey);
     const eg = this.add.graphics();
@@ -374,11 +422,11 @@ export class CollectionScene extends Phaser.Scene {
     emblem.add(eg);
     emblem.add(label(this, 0, -9, 'NV', 9, '#ffe9a0', { strokeThickness: 2 }).setOrigin(0.5));
     emblem.add(label(this, 0, 4, String(o.level), 20, '#ffffff').setOrigin(0.5));
-    this.panel.add(emblem);
+    D.add(emblem);
 
     // Titre et losanges de progression (un par niveau)
-    this.panel.add(label(this, 66, y + 2, maxed ? 'NIVEAU MAX' : 'NIVEAU', 13, '#ffd54f'));
-    this.panel.add(label(this, w - 10, y + 2, `${o.level} / ${POKEMON_LEVELS.maxLevel}`, 13, '#c9d3ea').setOrigin(1, 0));
+    D.add(label(this, 66, y + 2, maxed ? 'NIVEAU MAX' : 'NIVEAU', 13, '#ffd54f'));
+    D.add(label(this, w - 10, y + 2, `${o.level} / ${POKEMON_LEVELS.maxLevel}`, 13, '#c9d3ea').setOrigin(1, 0));
     const pips = this.add.graphics();
     const step = (w - 76) / POKEMON_LEVELS.maxLevel;
     for (let k = 0; k < POKEMON_LEVELS.maxLevel; k++) {
@@ -394,33 +442,32 @@ export class CollectionScene extends Phaser.Scene {
         pips.fillStyle(maxed ? 0xffc21a : 0xffd54f).fillPoints(pts, true);
         pips.fillStyle(0xffffff, 0.7).fillRect(px - 1, py - 3, 2, 2);
       } else {
-        pips.fillStyle(0x1d2233).fillPoints(pts, true);
-        pips.lineStyle(1, 0x4a5064).strokePoints(pts, true);
+        pips.fillStyle(0x3a0c10).fillPoints(pts, true);
+        pips.lineStyle(1, 0x9a4a50).strokePoints(pts, true);
       }
     }
-    this.panel.add(pips);
+    D.add(pips);
     y += 56;
 
     // Barre de fragments avec un petit cristal
     const crystal = this.add.graphics();
     crystal.fillStyle(0xb388ff).fillPoints([{ x: 14, y: y }, { x: 20, y: y + 6 }, { x: 14, y: y + 16 }, { x: 8, y: y + 6 }], true);
     crystal.fillStyle(0xe1d5ff).fillPoints([{ x: 14, y: y + 1 }, { x: 17, y: y + 6 }, { x: 14, y: y + 6 }], true);
-    this.panel.add(crystal);
+    D.add(crystal);
     const bx0 = 28;
     const bwid = w - bx0 - 10;
     const bar = this.add.graphics();
-    bar.fillStyle(0x0d1018).fillRoundedRect(bx0, y + 1, bwid, 14, 6);
+    bar.fillStyle(UI.ink).fillRect(bx0 - 2, y - 1, bwid + 4, 18);
+    bar.fillStyle(0x242b3f).fillRect(bx0, y + 1, bwid, 14);
     if (cost) {
       const ratio = Math.min(1, o.fragments / cost.fragments);
-      if (ratio > 0) bar.fillStyle(ratio >= 1 ? 0x43c463 : 0x7e57c2).fillRoundedRect(bx0, y + 1, Math.max(12, bwid * ratio), 14, 6);
-      if (ratio > 0) bar.fillStyle(0xffffff, 0.18).fillRoundedRect(bx0 + 2, y + 2, Math.max(8, bwid * ratio - 4), 5, 3);
+      drawBarFill(bar, bx0, y + 1, bwid, 14, ratio, ratio >= 1 ? 0x43c463 : 0x7e57c2);
     } else {
-      bar.fillStyle(0xd4a017).fillRoundedRect(bx0, y + 1, bwid, 14, 6);
+      drawBarFill(bar, bx0, y + 1, bwid, 14, 1, 0xd4a017);
     }
-    bar.lineStyle(1, 0x4a5064).strokeRoundedRect(bx0, y + 1, bwid, 14, 6);
-    this.panel.add(bar);
+    D.add(bar);
     const fragText = cost ? `${o.fragments} / ${cost.fragments} fragments` : `${o.fragments} fragments`;
-    this.panel.add(label(this, bx0 + bwid / 2, y + 8, fragText, 11, '#ffffff', { strokeThickness: 2 }).setOrigin(0.5));
+    D.add(label(this, bx0 + bwid / 2, y + 8, fragText, 11, '#ffffff', { strokeThickness: 2 }).setOrigin(0.5));
     y += 22;
 
     if (this.justLeveled === p.id) {
@@ -428,7 +475,7 @@ export class CollectionScene extends Phaser.Scene {
       emblem.setScale(0.4);
       this.tweens.add({ targets: emblem, scale: 1, duration: 420, ease: 'Back.easeOut' });
       this.levelParticles.setParticleTint(0xffd54f);
-      this.levelParticles.explode(30, PANEL_X + ex, GRID_Y - 4 + ey);
+      this.levelParticles.explode(30, PANEL_X + ex, GRID_Y - 8 + ey);
       sfx.levelUp();
     }
 
@@ -439,16 +486,16 @@ export class CollectionScene extends Phaser.Scene {
         if (!save.levelUp(p.id, cost)) return;
         this.justLeveled = p.id;
         this.refresh();
-      }, bw, 34);
-      up.setAlpha(canLevel ? 1 : 0.45);
-      this.panel.add(up);
+      }, bw, 36, canLevel ? 'gold' : 'dark');
+      up.setAlpha(canLevel ? 1 : 0.7);
+      D.add(up);
     }
     const isSel = save.data.selected === p.id;
     const play = new Button(this, cost ? w - 10 - bw / 2 : w / 2, h - 24, isSel ? '✓ Choisi' : 'Jouer avec', () => {
       save.data.selected = p.id;
       save.write();
       this.refresh();
-    }, cost ? bw : w - 30, 34);
-    this.panel.add(play);
+    }, cost ? bw : w - 30, 36, isSel ? 'dark' : 'blue');
+    D.add(play);
   }
 }

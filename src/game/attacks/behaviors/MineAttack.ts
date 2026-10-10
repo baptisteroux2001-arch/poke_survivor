@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { playFx } from '../../../gfx/fx';
 import { Attack } from '../Attack';
 
 interface Mine {
@@ -60,7 +61,8 @@ export class MineAttack extends Attack {
       this.game.forEachEnemyNear(x, y, R + 24, (e) => {
         if ((e.x - x) ** 2 + (e.y - y) ** 2 <= (R + e.radius) ** 2) this.hit(e, Math.atan2(e.y - y, e.x - x));
       });
-      this.game.effects.ring(x, y, this.color, R, false);
+      playFx(this.game, 'fx_explosion', x, y, { tint: this.color, scale: R / 14, glow: true });
+      this.game.effects.burst(x, y, this.color, 8);
       this.game.effects.shake(0.003, 80);
       m.img.destroy();
     }

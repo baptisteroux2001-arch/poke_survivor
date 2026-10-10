@@ -4,8 +4,11 @@ import { Button } from '../ui/Button';
 import { label } from '../ui/text';
 import { Slider } from '../ui/Slider';
 import { setVolumes } from '../audio/mixer';
+import { menuBackdrop } from '../gfx/backdrops';
 import { sfx } from '../gfx/sfx';
+import { panel, UI } from '../gfx/uiKit';
 import { music } from '../audio/music';
+import { screenHeader } from '../ui/screen';
 
 export class SettingsScene extends Phaser.Scene {
   constructor() {
@@ -14,20 +17,22 @@ export class SettingsScene extends Phaser.Scene {
 
   create(): void {
     music.play('menu');
-    const { width, height } = this.scale;
-    this.add.rectangle(0, 0, width, height, 0x10131c).setOrigin(0);
-    label(this, width / 2, 50, 'PARAMÈTRES', 34, '#ffd84a').setOrigin(0.5);
+    const { width } = this.scale;
+    menuBackdrop(this, 0x1c2a44, 0x0b1020);
+    screenHeader(this, 'PARAMÈTRES', 0x5a6f99).setText(`${save.data.coins}`);
 
     // Son
-    label(this, width / 2, 100, 'Son', 16, '#9aa6c4').setOrigin(0.5);
     const st = save.data.settings;
+    const px = width / 2 - 330;
+    panel(this, px, 80, 660, 150, 'light');
+    label(this, px + 20, 92, '♪ SON', 16, UI.textDark, { strokeThickness: 0 });
     let lastTest = 0;
-    new Slider(this, width / 2 + 60, 140, 'Musique', st.musicVolume, (v) => {
+    new Slider(this, width / 2 + 70, 145, 'Musique', st.musicVolume, (v) => {
       st.musicVolume = v;
       setVolumes(st.musicVolume, st.sfxVolume);
       save.write();
     });
-    new Slider(this, width / 2 + 60, 185, 'Effets sonores', st.sfxVolume, (v) => {
+    new Slider(this, width / 2 + 70, 195, 'Effets sonores', st.sfxVolume, (v) => {
       st.sfxVolume = v;
       setVolumes(st.musicVolume, st.sfxVolume);
       save.write();
@@ -35,23 +40,21 @@ export class SettingsScene extends Phaser.Scene {
         lastTest = this.time.now;
         sfx.test();
       }
-    });
+    }, 260, 0x48b050);
 
     // Debug
-    label(this, width / 2, 250, 'Debug', 16, '#9aa6c4').setOrigin(0.5);
+    panel(this, px, 250, 660, 160, 'panel');
+    label(this, px + 20, 262, '⚙ DEBUG', 16, UI.textDim);
     const unlock = () => (st.debugUnlockAll ? 'Tout débloquer : OUI' : 'Tout débloquer : NON');
-    new Button(this, width / 2 - 170, 295, unlock(), () => {
+    new Button(this, width / 2 - 160, 318, unlock(), () => {
       st.debugUnlockAll = !st.debugUnlockAll;
       save.write();
       this.scene.restart();
-    }, 300);
-    new Button(this, width / 2 + 170, 295, '+1000 pièces', () => {
+    }, 290, 44, st.debugUnlockAll ? 'gold' : 'blue');
+    new Button(this, width / 2 + 160, 318, '+1000 pièces', () => {
       save.addCoins(1000);
       this.scene.restart();
-    }, 300);
-    label(this, width / 2, 332, `Tout débloquer affiche tous les Pokémon comme obtenus (la vraie collection n'est pas modifiée).\nPièces : ${save.data.coins}`, 12, '#7f8aa8', { align: 'center' }).setOrigin(0.5, 0);
-
-    new Button(this, width / 2, height - 60, '← Menu', () => this.scene.start('Menu'));
-    this.input.keyboard!.once('keydown-ESC', () => this.scene.start('Menu'));
+    }, 290, 44, 'blue');
+    label(this, width / 2, 352, "Tout débloquer affiche tous les Pokémon comme obtenus (le vrai Pokédex n'est pas modifié).", 12, UI.textDim, { align: 'center', wordWrap: { width: 620 } }).setOrigin(0.5, 0);
   }
 }

@@ -1,9 +1,12 @@
+import Phaser from 'phaser';
 import { Attack } from '../Attack';
 
-/** beam : rayon dans la direction du regard, actif pendant `duration`. */
+/** beam : rayon pixel art dans la direction du regard, actif pendant `duration`. */
 export class BeamAttack extends Attack {
   private activeUntil = 0;
   private startedAt = 0;
+  private ray: Phaser.GameObjects.TileSprite | null = null;
+  private frameTimer = 0;
 
   protected trigger(): boolean {
     this.startedAt = this.game.clock;
@@ -15,9 +18,12 @@ export class BeamAttack extends Attack {
     return this.stats.duration + this.stats.cooldown;
   }
 
-  protected tick(): void {
+  protected tick(dt: number): void {
     const now = this.game.clock;
-    if (now >= this.activeUntil) return;
+    if (now >= this.activeUntil) {
+      this.ray?.setVisible(false);
+      return;
+    }
     const p = this.game.player;
     const s = this.stats;
     const dir = this.facing();
@@ -26,12 +32,18 @@ export class BeamAttack extends Attack {
     const grow = Math.min(1, (now - this.startedAt) / 120);
     const end = Math.min(1, (this.activeUntil - now) / 120);
     const w = width * Math.min(grow, end);
-    const ex = p.x + Math.cos(dir) * len;
-    const ey = p.y + Math.sin(dir) * len;
-    const g = this.game.fxAbove;
-    g.lineStyle(w * 2.2, this.color, 0.25).lineBetween(p.x, p.y, ex, ey);
-    g.lineStyle(w, this.color, 0.8).lineBetween(p.x, p.y, ex, ey);
-    g.lineStyle(Math.max(1, w * 0.35), 0xffffff, 0.9).lineBetween(p.x, p.y, ex, ey);
+
+    if (!this.ray) {
+      this.ray = this.game.add.tileSprite(0, 0, len, 16, 'fx_beam', 0).setOrigin(0, 0.5);
+      this.ray.setTint(this.color).setBlendMode(Phaser.BlendModes.ADD).setDepth(1e7 - 20);
+    }
+    this.frameTimer += dt;
+    if (this.frameTimer > 0.06) {
+      this.frameTimer = 0;
+      this.ray.setFrame((Number(this.ray.frame.name) + 1) % 4);
+    }
+    this.ray.setVisible(true).setPosition(p.x, p.y).setRotation(dir).setScale(1, Math.max(0.1, w / 8));
+    this.ray.tilePositionX -= dt * 500;
 
     const ux = Math.cos(dir);
     const uy = Math.sin(dir);
@@ -50,5 +62,10 @@ export class BeamAttack extends Attack {
         if (this.ready(e, tick)) this.hit(e, dir, { knockMult: 0.3 });
       });
     }
+  }
+
+  destroy(): void {
+    this.ray?.destroy();
+    this.ray = null;
   }
 }

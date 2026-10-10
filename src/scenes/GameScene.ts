@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { drawBarFill, hpColor, UI } from '../gfx/uiKit';
 import { music } from '../audio/music';
 import { BONUSES, DRAW, STATUS, itemStepBonus, type AttackId } from '../config/augments.config';
 import { sfx } from '../gfx/sfx';
@@ -307,13 +308,16 @@ export class GameScene extends Phaser.Scene {
 
   private drawPlayerHp(): void {
     const p = this.player;
-    const w = 34;
-    const x = p.x - w / 2;
-    const y = p.y + GAME.creatureSize * 0.62;
+    const w = 36;
+    const x = Math.round(p.x - w / 2);
+    const y = Math.round(p.y + GAME.creatureSize * 0.62);
     const ratio = Phaser.Math.Clamp(p.hp / p.stats.maxHp, 0, 1);
-    this.hpBar.clear();
-    this.hpBar.fillStyle(0x10121a, 0.85).fillRect(x - 1, y - 1, w + 2, 6);
-    this.hpBar.fillStyle(ratio > 0.5 ? 0x5ee36b : ratio > 0.25 ? 0xffc93c : 0xff4f4f).fillRect(x, y, w * ratio, 4);
+    const g = this.hpBar.clear();
+    // cadre pixel : contour noir, rainure sombre, remplissage façon combat Pokémon
+    g.fillStyle(UI.ink).fillRect(x - 2, y - 2, w + 4, 8);
+    g.fillStyle(0x5c6a8c).fillRect(x - 1, y - 1, w + 2, 6);
+    g.fillStyle(0x242b3f).fillRect(x, y, w, 4);
+    drawBarFill(g, x, y, w, 4, ratio, hpColor(ratio));
   }
 
   // ---------------------------------------------------------------- outils pour les attaques

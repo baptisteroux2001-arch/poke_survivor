@@ -1,18 +1,21 @@
 import Phaser from 'phaser';
+import { playFx } from '../../../gfx/fx';
 import { Attack } from '../Attack';
 
 interface Swing {
   at: number;
   dir: number;
   done: boolean;
-  until: number;
 }
 
-/** cone : souffle ou coup devant le joueur ; alterné gauche/droite ou continu. */
+/** cone : souffle continu (particules de flammes) ou coups tranchants alternés devant le joueur. */
 export class ConeAttack extends Attack {
   private swings: Swing[] = [];
   private activeUntil = 0;
   private side = 1;
+  private breath: Phaser.GameObjects.Particles.ParticleEmitter | null = null;
+  /** Direction actuelle du souffle (radians), lue à chaque particule émise. */
+  private breathDir = 0;
 
   private get range(): number {
     return (this.params.range ?? 90) * this.stats.area;
@@ -35,7 +38,7 @@ export class ConeAttack extends Attack {
         dir = this.side > 0 ? base : base + Math.PI;
         this.side = -this.side;
       }
-      this.swings.push({ at: now + i * 140, dir, done: false, until: now + i * 140 + 160 });
+      this.swings.push({ at: now + i * 140, dir, done: false });
     }
     return true;
   }
@@ -46,30 +49,56 @@ export class ConeAttack extends Attack {
 
   protected tick(): void {
     const now = this.game.clock;
-    const g = this.game.fxAbove;
     const p = this.game.player;
 
-    if (this.params.continuous && now < this.activeUntil) {
+    if (this.params.continuous) {
+      const on = now < this.activeUntil;
       const dir = this.facing();
-      const flicker = 0.75 + 0.25 * Math.sin(now / 40);
-      this.drawCone(g, p.x, p.y, dir, this.range * flicker, 0.35);
-      this.drawCone(g, p.x, p.y, dir, this.range * 0.55 * flicker, 0.35, 0xffffff);
-      if (Math.random() < 0.5) {
-        const a = dir + (Math.random() * 2 - 1) * this.half;
-        const d = Math.random() * this.range;
-        this.game.effects.spark(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, this.color, 1);
+      if (on) {
+        this.breathDir = dir;
+        this.breathEmitter().setPosition(p.x, p.y).start();
+        this.hitCone(p.x, p.y, dir, this.params.tickMs ?? 200);
+      } else {
+        this.breath?.stop();
       }
-      this.hitCone(p.x, p.y, dir, this.params.tickMs ?? 200);
     }
 
     for (const sw of this.swings) {
       if (!sw.done && now >= sw.at) {
         sw.done = true;
         this.hitCone(p.x, p.y, sw.dir, 0);
+        // coup tranchant pixel art orienté dans la direction du coup
+        const s = playFx(this.game, 'fx_slash', p.x + Math.cos(sw.dir) * this.range * 0.25, p.y + Math.sin(sw.dir) * this.range * 0.25, {
+          tint: this.color,
+          scale: this.range / 23,
+          rotation: sw.dir,
+          glow: true,
+        });
+        s.setScale(this.range / 23, (this.range / 23) * (this.half / 0.6));
       }
-      if (sw.done) this.drawCone(g, p.x, p.y, sw.dir, this.range, 0.55 * ((sw.until - now) / 160));
     }
-    this.swings = this.swings.filter((sw) => !sw.done || sw.until > now);
+    this.swings = this.swings.filter((sw) => !sw.done);
+  }
+
+  private breathEmitter(): Phaser.GameObjects.Particles.ParticleEmitter {
+    if (!this.breath) {
+      this.breath = this.game.add.particles(0, 0, 'fx_flame', {
+        frame: [0, 1, 2, 3],
+        lifespan: 420,
+        // angle calculé à l'émission : le souffle suit le regard du joueur, dans l'ouverture du cône
+        angle: { onEmit: () => Phaser.Math.RadToDeg(this.breathDir + Phaser.Math.FloatBetween(-this.half, this.half) * 0.8) },
+        speed: { onEmit: () => this.range * Phaser.Math.FloatBetween(1.5, 2.1) },
+        scale: { start: 0.8 * this.stats.area, end: 2.4 * this.stats.area },
+        alpha: { start: 0.95, end: 0 },
+        rotate: { min: -20, max: 20 },
+        tint: this.color,
+        frequency: 18,
+        quantity: 2,
+        emitting: false,
+      });
+      this.breath.setDepth(1e7 - 20);
+    }
+    return this.breath;
   }
 
   private hitCone(x: number, y: number, dir: number, interval: number): void {
@@ -86,10 +115,8 @@ export class ConeAttack extends Attack {
     });
   }
 
-  private drawCone(g: Phaser.GameObjects.Graphics, x: number, y: number, dir: number, r: number, alpha: number, color = this.color): void {
-    if (alpha <= 0) return;
-    g.fillStyle(color, alpha);
-    g.slice(x, y, r, dir - this.half, dir + this.half, false);
-    g.fillPath();
+  destroy(): void {
+    this.breath?.destroy();
+    this.breath = null;
   }
 }

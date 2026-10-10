@@ -1,15 +1,10 @@
+import Phaser from 'phaser';
+import { playFx } from '../../../gfx/fx';
 import { Attack } from '../Attack';
 import type { Enemy } from '../../Enemy';
 
-interface Bolt {
-  points: { x: number; y: number }[];
-  until: number;
-}
-
 /** chain : éclair qui saute d'ennemi en ennemi (`bounces` sauts, `count` chaînes). */
 export class ChainAttack extends Attack {
-  private bolts: Bolt[] = [];
-
   protected trigger(): boolean {
     const p = this.game.player;
     const s = this.stats;
@@ -21,44 +16,32 @@ export class ChainAttack extends Attack {
       if (!first) break;
       starts.add(first.uid);
       const hits = new Set<number>();
-      const points = [{ x: p.x, y: p.y }];
       let cur: Enemy | null = first;
       let from = { x: p.x, y: p.y };
       for (let j = 0; cur && j <= s.bounces; j++) {
         hits.add(cur.uid);
-        points.push({ x: cur.x, y: cur.y });
+        this.drawBolt(from.x, from.y, cur.x, cur.y, j * 40);
         const angle = Math.atan2(cur.y - from.y, cur.x - from.x);
         from = { x: cur.x, y: cur.y };
         this.hit(cur, angle);
         cur = this.game.nearestEnemy(from.x, from.y, range, hits);
       }
-      this.bolts.push({ points, until: this.game.clock + 170 });
       fired = true;
     }
     return fired;
   }
 
-  protected tick(): void {
-    const g = this.game.fxAbove;
-    const now = this.game.clock;
-    this.bolts = this.bolts.filter((b) => b.until > now);
-    for (const b of this.bolts) {
-      const alpha = (b.until - now) / 170;
-      for (const [w, c] of [[6, this.color], [2, 0xffffff]] as const) {
-        g.lineStyle(w, c, alpha);
-        g.beginPath();
-        g.moveTo(b.points[0].x, b.points[0].y);
-        for (let i = 1; i < b.points.length; i++) {
-          const a = b.points[i - 1];
-          const z = b.points[i];
-          // petit zigzag au milieu de chaque segment
-          const mx = (a.x + z.x) / 2 + (Math.random() - 0.5) * 18;
-          const my = (a.y + z.y) / 2 + (Math.random() - 0.5) * 18;
-          g.lineTo(mx, my);
-          g.lineTo(z.x, z.y);
-        }
-        g.strokePath();
-      }
-    }
+  /** Éclair pixel art étiré entre deux points, puis petit éclat à l'arrivée. */
+  private drawBolt(x0: number, y0: number, x1: number, y1: number, delay: number): void {
+    const len = Math.hypot(x1 - x0, y1 - y0);
+    const rot = Math.atan2(y1 - y0, x1 - x0) - Math.PI / 2;
+    const show = () => {
+      const b = this.game.add.image(x0, y0, 'fx_bolt', Phaser.Math.Between(0, 2)).setOrigin(0.5, 0).setRotation(rot);
+      b.setScale(1.4, len / 64).setTint(this.color).setBlendMode(Phaser.BlendModes.ADD).setDepth(1e7 - 20);
+      this.game.tweens.add({ targets: b, alpha: 0, duration: 180, onComplete: () => b.destroy() });
+      playFx(this.game, 'fx_explosion', x1, y1, { tint: this.color, scale: 0.7, glow: true, speed: 1.6 });
+    };
+    if (delay > 0) this.game.time.delayedCall(delay, show);
+    else show();
   }
 }

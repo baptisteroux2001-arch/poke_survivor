@@ -1,10 +1,10 @@
 import Phaser from 'phaser';
-import { toCss } from '../gfx/color';
+import { SLICE } from '../gfx/uiKit';
 import { label } from './text';
 
-/** Petit bouton à bascule (filtres). */
+/** Petite puce pixel art à bascule (filtres), teintée de sa couleur. */
 export class Chip extends Phaser.GameObjects.Container {
-  private bg: Phaser.GameObjects.Rectangle;
+  private bg: Phaser.GameObjects.NineSlice;
   private text: Phaser.GameObjects.Text;
   private toggled = false;
 
@@ -18,13 +18,16 @@ export class Chip extends Phaser.GameObjects.Container {
     width?: number,
   ) {
     super(scene, x, y);
-    this.text = label(scene, 0, 0, caption, 12, '#ffffff', { strokeThickness: 2 }).setOrigin(0.5);
-    const w = width ?? this.text.width + 16;
-    this.bg = scene.add.rectangle(0, 0, w, 22, 0x1a2030).setStrokeStyle(2, color);
+    this.text = label(scene, 0, -1, caption, 12, '#ffffff', { strokeThickness: 3 }).setOrigin(0.5);
+    const w = width ?? this.text.width + 20;
+    const c = SLICE.chip;
+    this.bg = scene.add.nineslice(0, 0, 'ui_chip', undefined, w, 24, c, c, c, c).setTint(color);
     this.add([this.bg, this.text]);
-    this.setSize(w, 22);
+    this.setSize(w, 24);
     this.setInteractive({ useHandCursor: true });
     this.on('pointerup', onClick);
+    this.on('pointerover', () => this.setScale(1.05));
+    this.on('pointerout', () => this.setScale(1));
     scene.add.existing(this);
   }
 
@@ -34,8 +37,8 @@ export class Chip extends Phaser.GameObjects.Container {
 
   setOn(on: boolean): this {
     this.toggled = on;
-    this.bg.setFillStyle(on ? this.color : 0x1a2030);
-    this.text.setColor(on ? '#10121a' : toCss(0xffffff)).setStroke(on ? toCss(this.color) : '#10121a', 2);
+    this.bg.setTexture(on ? 'ui_chip_on' : 'ui_chip').setTint(this.color);
+    this.text.setColor(on ? '#10121a' : '#ffffff').setStroke(on ? '#ffffff' : '#10121a', on ? 0 : 3);
     return this;
   }
 

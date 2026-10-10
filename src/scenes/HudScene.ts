@@ -5,14 +5,18 @@ import { toCss } from '../gfx/color';
 import { attackIcon, describeModifiers, isEvolvedAttack, itemIcon, itemTotal, type Icon } from '../game/upgrades';
 import { addGlint } from '../ui/glint';
 import { label } from '../ui/text';
+import { drawBarFill, hpColor, panel, SLICE, UI } from '../gfx/uiKit';
 import type { GameScene } from './GameScene';
 
-const SLOT = 34;
-/** Cases d'attaque juste sous la barre de PV, objets en dessous. */
-const ATTACKS_Y = 56;
-const ITEMS_Y = 104;
+const SLOT = 36;
+/** Boîte du Pokémon (nom, PV, EXP) en haut à gauche, attaques dessous, objets encore dessous. */
+const BOX = { x: 8, y: 8, w: 258, h: 84 };
+const ATTACKS_Y = 100;
+const ITEMS_Y = 152;
+/** Rainure intérieure de la barre de PV (dans la texture ui_hp). */
+const HP = { x: BOX.x + 14, y: BOX.y + 30, w: 230, h: 18 };
 
-/** HUD affiché par-dessus la partie : barres, timer, objets (avec étoiles) et attaques. */
+/** HUD façon combat Pokémon : boîte du Pokémon avec PV et EXP, timer, compteurs, attaques et objets. */
 export class HudScene extends Phaser.Scene {
   private gameScene!: GameScene;
   private bars!: Phaser.GameObjects.Graphics;
@@ -23,6 +27,7 @@ export class HudScene extends Phaser.Scene {
   private coinsText!: Phaser.GameObjects.Text;
   private icons!: Phaser.GameObjects.Container;
   private tooltip!: Phaser.GameObjects.Container;
+  private shownHp = 1;
 
   constructor() {
     super('Hud');
@@ -31,12 +36,28 @@ export class HudScene extends Phaser.Scene {
   create(): void {
     this.gameScene = this.scene.get('Game') as GameScene;
     const { width } = this.scale;
+    this.shownHp = 1;
+
+    // Boîte du Pokémon
+    panel(this, BOX.x, BOX.y, BOX.w, BOX.h, 'light');
+    const name = this.gameScene.player?.def.name.toUpperCase() ?? '';
+    label(this, BOX.x + 16, BOX.y + 17, name, 16, UI.textDark, { strokeThickness: 0 }).setOrigin(0, 0.5);
+    this.levelText = label(this, BOX.x + BOX.w - 14, BOX.y + 17, '', 15, UI.textDark, { strokeThickness: 0 }).setOrigin(1, 0.5);
+    this.add.nineslice(HP.x, HP.y, 'ui_hp', undefined, HP.w, HP.h, SLICE.hp.left, SLICE.hp.right, 6, 6).setOrigin(0);
+    label(this, HP.x + 13, HP.y + 8, 'PV', 11, '#5a3a00', { strokeThickness: 0 }).setOrigin(0.5);
+    this.hpText = label(this, BOX.x + BOX.w - 14, BOX.y + 58, '', 13, UI.textDark, { strokeThickness: 0 }).setOrigin(1, 0.5);
+    label(this, BOX.x + 16, BOX.y + 72, 'EXP', 10, '#3b6fd8', { strokeThickness: 0 }).setOrigin(0, 0.5);
     this.bars = this.add.graphics();
-    this.levelText = label(this, width - 10, 3, '', 14).setOrigin(1, 0);
-    this.timer = label(this, width / 2, 22, '00:00', 26).setOrigin(0.5, 0);
-    this.hpText = label(this, 16, 30, '', 13);
-    this.killsText = label(this, width - 12, 26, '', 15, '#ffd0d0').setOrigin(1, 0);
-    this.coinsText = label(this, width - 12, 46, '', 15, '#ffd54f').setOrigin(1, 0);
+
+    // Timer au centre, compteurs à droite
+    panel(this, width / 2 - 64, 6, 128, 44, 'panel');
+    this.timer = label(this, width / 2, 27, '00:00', 26).setOrigin(0.5);
+    panel(this, width - 156, 6, 150, 44, 'panel');
+    label(this, width - 140, 27, '☠', 16, '#ff9a9a').setOrigin(0.5);
+    this.killsText = label(this, width - 128, 27, '', 15).setOrigin(0, 0.5);
+    this.add.image(width - 64, 27, 'coin').setScale(2.5);
+    this.coinsText = label(this, width - 52, 27, '', 15, '#ffd54f').setOrigin(0, 0.5);
+
     this.icons = this.add.container(0, 0);
     this.tooltip = this.add.container(0, 0).setDepth(10).setVisible(false);
     this.refreshIcons();
@@ -56,31 +77,33 @@ export class HudScene extends Phaser.Scene {
     });
   }
 
-  update(): void {
+  update(_t: number, dt: number): void {
     const g = this.gameScene;
     if (!g.player) return;
-    const { width } = this.scale;
     const p = g.player;
-
     this.bars.clear();
-    // Barre d'XP (haut de l'écran)
-    const xpRatio = Phaser.Math.Clamp(g.xp / g.xpNeeded, 0, 1);
-    this.bars.fillStyle(0x10121a, 0.9).fillRect(0, 0, width, 20);
-    this.bars.fillStyle(0x3d9bff).fillRect(2, 2, (width - 4) * xpRatio, 16);
-    this.bars.fillStyle(0xffffff, 0.25).fillRect(2, 2, (width - 4) * xpRatio, 5);
-    this.levelText.setText(`Niv. ${g.level}`);
 
-    // Barre de PV
+    // PV : la barre descend en douceur, comme dans les combats Pokémon
     const hpRatio = Phaser.Math.Clamp(p.hp / p.stats.maxHp, 0, 1);
-    this.bars.fillStyle(0x10121a, 0.9).fillRect(10, 28, 204, 20);
-    this.bars.fillStyle(0x5a1d24).fillRect(12, 30, 200, 16);
-    this.bars.fillStyle(hpRatio > 0.25 ? 0x4cd964 : 0xff4f4f).fillRect(12, 30, 200 * hpRatio, 16);
+    this.shownHp += (hpRatio - this.shownHp) * Math.min(1, dt / 120);
+    const gx = HP.x + SLICE.hp.left;
+    const gw = HP.w - SLICE.hp.left - SLICE.hp.right;
+    drawBarFill(this.bars, gx, HP.y + 4, gw, HP.h - 8, this.shownHp, hpColor(this.shownHp));
     this.hpText.setText(`${Math.ceil(Math.max(0, p.hp))} / ${p.stats.maxHp}`);
+    this.levelText.setText(`Nv.${g.level}`);
+
+    // EXP : fine barre bleue
+    const ex = BOX.x + 44;
+    const ew = BOX.w - 60;
+    const ey = BOX.y + 69;
+    this.bars.fillStyle(0x2b3550).fillRect(ex - 2, ey - 2, ew + 4, 10);
+    this.bars.fillStyle(0x1a2133).fillRect(ex, ey, ew, 6);
+    drawBarFill(this.bars, ex, ey, ew, 6, g.xp / g.xpNeeded, 0x48a8f8);
 
     const s = Math.floor(g.elapsedMs / 1000);
     this.timer.setText(`${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`);
-    this.killsText.setText(`☠ ${g.kills}`);
-    this.coinsText.setText(`¤ ${Math.floor(g.coins)}`);
+    this.killsText.setText(String(g.kills));
+    this.coinsText.setText(String(Math.floor(g.coins)));
   }
 
   private refreshIcons(): void {
@@ -93,8 +116,8 @@ export class HudScene extends Phaser.Scene {
       const x = 12 + i * (SLOT + 4);
       const id = attacks[i];
       if (!id) {
-        this.icons.add(this.add.rectangle(x, ATTACKS_Y, SLOT, SLOT, 0x10121a, 0.55).setOrigin(0).setStrokeStyle(2, 0x4a5064));
-        this.icons.add(label(this, x + SLOT / 2, ATTACKS_Y + SLOT / 2, '+', 20, '#6c7690', { strokeThickness: 0 }).setOrigin(0.5));
+        this.icons.add(this.add.nineslice(x, ATTACKS_Y, 'ui_slot', undefined, SLOT, SLOT, SLICE.slot, SLICE.slot, SLICE.slot, SLICE.slot).setOrigin(0).setTint(0x6c7690).setAlpha(0.7));
+        this.icons.add(label(this, x + SLOT / 2, ATTACKS_Y + SLOT / 2 - 1, '+', 22, '#aab4cc').setOrigin(0.5));
         this.hover(x, ATTACKS_Y, 'Case d\'attaque libre', [`${GAME.maxAttacks} attaques au maximum par partie.`]);
         continue;
       }
@@ -103,7 +126,7 @@ export class HudScene extends Phaser.Scene {
       const lvl = lo.attacks[id] ?? 1;
       this.slot(x, ATTACKS_Y, attackIcon(id, (k) => this.textures.exists(k)), evolved);
       const text = evolved ? 'MAX' : `Niv.${lvl}`;
-      this.icons.add(label(this, x + SLOT / 2, ATTACKS_Y + SLOT + 4, text, 9, evolved ? '#ffd54f' : '#c9d3ea', { strokeThickness: 2 }).setOrigin(0.5));
+      this.icons.add(label(this, x + SLOT / 2, ATTACKS_Y + SLOT + 6, text, 10, evolved ? '#ffd54f' : '#c9d3ea', { strokeThickness: 2 }).setOrigin(0.5));
       this.hover(x, ATTACKS_Y, evolved ? `${a.name} ♛` : `${a.name} (niv. ${lvl} / ${attackMaxLevel(id)})`, [a.description]);
     }
 
@@ -115,10 +138,10 @@ export class HudScene extends Phaser.Scene {
       const x = 12 + i * (SLOT + 4);
       this.slot(x, ITEMS_Y, itemIcon(id, evolved), evolved);
       if (evolved) {
-        this.icons.add(label(this, x + SLOT / 2, ITEMS_Y + SLOT + 4, '♛', 13, '#ffd54f').setOrigin(0.5));
+        this.icons.add(label(this, x + SLOT / 2, ITEMS_Y + SLOT + 6, '♛', 13, '#ffd54f').setOrigin(0.5));
       } else {
         for (let k = 0; k < ITEM_STARS; k++) {
-          this.icons.add(label(this, x + 4 + k * 6.5, ITEMS_Y + SLOT + 4, '★', 8, k < n ? '#ffd54f' : '#3a3f52', { strokeThickness: 2 }).setOrigin(0.5));
+          this.icons.add(label(this, x + 5 + k * 6.5, ITEMS_Y + SLOT + 6, '★', 9, k < n ? '#ffd54f' : '#3a3f52', { strokeThickness: 2 }).setOrigin(0.5));
         }
       }
       const name = evolved ? `${it.evolution.name} ♛` : `${it.name} ${'★'.repeat(n)}${'☆'.repeat(ITEM_STARS - n)}`;
@@ -127,7 +150,8 @@ export class HudScene extends Phaser.Scene {
   }
 
   private slot(x: number, y: number, icon: Icon, evolved: boolean): void {
-    const box = this.add.rectangle(x, y, SLOT, SLOT, evolved ? 0x3a2c08 : 0x10121a, 0.88).setOrigin(0).setStrokeStyle(2, evolved ? 0xffd54f : icon.color);
+    const box = this.add.nineslice(x, y, 'ui_slot', undefined, SLOT, SLOT, SLICE.slot, SLICE.slot, SLICE.slot, SLICE.slot).setOrigin(0);
+    box.setTint(evolved ? 0xffd54f : icon.color);
     this.icons.add(box);
     if (icon.image) this.icons.add(this.add.image(x + SLOT / 2, y + SLOT / 2, icon.image));
     else if (icon.texture) this.icons.add(this.add.image(x + SLOT / 2, y + SLOT / 2, icon.texture).setScale(2.6).setTint(icon.color));
@@ -144,11 +168,11 @@ export class HudScene extends Phaser.Scene {
     this.icons.add(zone);
     zone.on('pointerover', () => {
       this.tooltip.removeAll(true);
-      const t = label(this, 8, 6, title, 13, '#ffe066');
-      const body = label(this, 8, 26, lines.join('\n') || '—', 12, '#d7def0', { wordWrap: { width: 260 } });
-      const w = Math.max(t.width, body.width) + 16;
-      const h = 34 + body.height;
-      this.tooltip.add([this.add.rectangle(0, 0, w, h, 0x10131c, 0.95).setOrigin(0).setStrokeStyle(2, 0x8fa6d6), t, body]);
+      const t = label(this, 14, 10, title, 14, '#c62828', { strokeThickness: 0 });
+      const body = label(this, 14, 32, lines.join('\n') || '—', 12, UI.textDark, { wordWrap: { width: 260 }, strokeThickness: 0 });
+      const w = Math.max(t.width, body.width) + 28;
+      const h = 44 + body.height;
+      this.tooltip.add([panel(this, 0, 0, w, h, 'light'), t, body]);
       this.tooltip.setPosition(Math.min(x, this.scale.width - w - 8), y + SLOT + 16).setVisible(true);
     });
     zone.on('pointerout', () => this.tooltip.setVisible(false));

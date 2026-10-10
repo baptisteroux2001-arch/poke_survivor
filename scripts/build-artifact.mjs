@@ -27,7 +27,7 @@ const code = readFileSync(resolve(outDir, 'jeu.js'), 'utf8').replace(/<\/script/
 
 // Sprites des Pokémon intégrés à la page (un Artifact ne peut pas charger d'images externes).
 const sprites = Object.fromEntries(
-  ['pokemon', 'items', 'attacks'].flatMap((folder) => {
+  ['pokemon', 'items', 'attacks', 'fx'].flatMap((folder) => {
     const dir = resolve(root, 'public/sprites', folder);
     return readdirSync(dir)
       .filter((f) => f.endsWith('.png'))
@@ -35,6 +35,7 @@ const sprites = Object.fromEntries(
   }),
 );
 const html = `<title>Poké Survivor</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&display=swap">
 <style>
   /* Écran de jeu plein cadre, un seul thème sombre (choix délibéré). */
   :root { --fond: #0d0f14; --texte: #c9d3ea; --alerte: #ff6b6b; color-scheme: dark; }

@@ -1,26 +1,60 @@
 import Phaser from 'phaser';
+import { SLICE } from '../gfx/uiKit';
 import { label } from './text';
 
-/** Bouton simple : rectangle + texte, survol et clic. */
-export class Button extends Phaser.GameObjects.Container {
-  private bg: Phaser.GameObjects.Rectangle;
-  private text: Phaser.GameObjects.Text;
+export type ButtonVariant = 'red' | 'blue' | 'gold' | 'dark';
 
-  constructor(scene: Phaser.Scene, x: number, y: number, text: string, onClick: () => void, width = 240, height = 46) {
+/** Bouton pixel art façon Poké Ball : 3 états (normal, survol, appuyé). */
+export class Button extends Phaser.GameObjects.Container {
+  private bg: Phaser.GameObjects.NineSlice;
+  private text: Phaser.GameObjects.Text;
+  private variant: ButtonVariant;
+
+  constructor(
+    scene: Phaser.Scene,
+    x: number,
+    y: number,
+    text: string,
+    onClick: () => void,
+    width = 240,
+    height = 46,
+    variant: ButtonVariant = 'red',
+  ) {
     super(scene, x, y);
-    this.bg = scene.add.rectangle(0, 0, width, height, 0x263046).setStrokeStyle(3, 0x8fa6d6);
-    this.text = label(scene, 0, 0, text, height < 40 ? 16 : 20).setOrigin(0.5);
+    this.variant = variant;
+    const c = SLICE.btn;
+    this.bg = scene.add.nineslice(0, 0, `ui_btn_${variant}`, undefined, width, height, c, c, c, c + 2);
+    this.text = label(scene, 0, -2, text, height < 40 ? 15 : 19, variant === 'gold' ? '#3a2600' : '#ffffff', {
+      stroke: variant === 'gold' ? '#fff3b0' : '#1a0d10',
+      strokeThickness: variant === 'gold' ? 0 : 3,
+    }).setOrigin(0.5);
     this.add([this.bg, this.text]);
     this.setSize(width, height);
     this.setInteractive({ useHandCursor: true });
-    this.on('pointerover', () => this.bg.setFillStyle(0x3a4766));
-    this.on('pointerout', () => this.bg.setFillStyle(0x263046));
-    this.on('pointerdown', () => this.setScale(0.96));
+    this.on('pointerover', () => this.state_('hover'));
+    this.on('pointerout', () => this.state_(''));
+    this.on('pointerdown', () => this.state_('down'));
     this.on('pointerup', () => {
-      this.setScale(1);
+      this.state_('hover');
       onClick();
     });
     scene.add.existing(this);
+  }
+
+  private state_(s: '' | 'hover' | 'down'): void {
+    this.bg.setTexture(`ui_btn_${this.variant}${s ? `_${s}` : ''}`);
+    this.text.setY(s === 'down' ? 0 : -2);
+  }
+
+  /** Ajoute une petite icône (ex. pièce) à droite du texte. */
+  withIcon(texture: string, scale = 2): this {
+    const icon = this.scene.add.image(0, -2, texture).setScale(scale);
+    const gap = 6;
+    const total = this.text.width + gap + icon.displayWidth;
+    this.text.setX(-total / 2 + this.text.width / 2);
+    icon.setX(total / 2 - icon.displayWidth / 2);
+    this.add(icon);
+    return this;
   }
 
   setLabel(text: string): this {

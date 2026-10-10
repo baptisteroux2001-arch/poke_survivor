@@ -1,3 +1,5 @@
+import Phaser from 'phaser';
+import { loopFx } from '../../../gfx/fx';
 import { Attack } from '../Attack';
 
 interface Wave {
@@ -7,9 +9,10 @@ interface Wave {
   dist: number;
   until: number;
   hits: Set<number>;
+  sprite: Phaser.GameObjects.Sprite;
 }
 
-/** wave : vague qui part du joueur et balaie l'écran dans la direction du regard. */
+/** wave : vague pixel art qui part du joueur et balaie l'écran (`count` directions). */
 export class WaveAttack extends Attack {
   private waves: Wave[] = [];
 
@@ -18,7 +21,8 @@ export class WaveAttack extends Attack {
     const n = Math.max(1, this.stats.count);
     for (let i = 0; i < n; i++) {
       const dir = this.facing() + (i / n) * Math.PI * 2;
-      this.waves.push({ ox: p.x, oy: p.y, dir, dist: 0, until: this.game.clock + this.stats.duration, hits: new Set() });
+      const sprite = loopFx(this.game, 'fx_wave', p.x, p.y, { tint: this.color, rotation: dir + Math.PI / 2, glow: true });
+      this.waves.push({ ox: p.x, oy: p.y, dir, dist: 0, until: this.game.clock + this.stats.duration, hits: new Set(), sprite });
     }
     return true;
   }
@@ -28,8 +32,11 @@ export class WaveAttack extends Attack {
     const s = this.stats;
     const length = (this.params.range ?? 220) * s.area; // largeur du front de vague
     const thick = 34 * Math.sqrt(s.area);
-    const g = this.game.fxAbove;
-    this.waves = this.waves.filter((w) => w.until > now);
+    this.waves = this.waves.filter((w) => {
+      if (w.until > now) return true;
+      w.sprite.destroy();
+      return false;
+    });
     for (const w of this.waves) {
       w.dist += s.speed * dt;
       const ux = Math.cos(w.dir);
@@ -38,20 +45,9 @@ export class WaveAttack extends Attack {
       const cy = w.oy + uy * w.dist;
       const px = -uy;
       const py = ux;
-      const alpha = Math.min(1, (w.until - now) / 250);
       const hl = length / 2;
       const ht = thick / 2;
-      g.fillStyle(this.color, 0.45 * alpha);
-      g.fillPoints(
-        [
-          { x: cx - ux * ht + px * hl, y: cy - uy * ht + py * hl },
-          { x: cx + ux * ht + px * hl * 0.9, y: cy + uy * ht + py * hl * 0.9 },
-          { x: cx + ux * ht - px * hl * 0.9, y: cy + uy * ht - py * hl * 0.9 },
-          { x: cx - ux * ht - px * hl, y: cy - uy * ht - py * hl },
-        ],
-        true,
-      );
-      g.lineStyle(4, 0xffffff, 0.7 * alpha).lineBetween(cx + ux * ht + px * hl * 0.9, cy + uy * ht + py * hl * 0.9, cx + ux * ht - px * hl * 0.9, cy + uy * ht - py * hl * 0.9);
+      w.sprite.setPosition(cx, cy).setScale(length / 64, thick / 18).setAlpha(Math.min(1, (w.until - now) / 250)).setDepth(cy + 30);
 
       this.game.forEachEnemyNear(cx, cy, hl + 30, (e) => {
         if (w.hits.has(e.uid)) return;
@@ -63,5 +59,10 @@ export class WaveAttack extends Attack {
         this.hit(e, w.dir);
       });
     }
+  }
+
+  destroy(): void {
+    for (const w of this.waves) w.sprite.destroy();
+    this.waves = [];
   }
 }
