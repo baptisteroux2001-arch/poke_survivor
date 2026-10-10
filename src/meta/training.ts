@@ -21,7 +21,7 @@ export function trainingModifiers(ranks: Record<string, number> = save.data.trai
   let rerolls = 0;
   for (const id of Object.keys(TRAINING) as TrainingId[]) {
     const t: TrainingDef = TRAINING[id];
-    const r = Math.min(ranks[id] ?? 0, t.ranks);
+    const r = Math.min(ranks[id] ?? 0, t.costs.length);
     addModifiers(mods, t.perRank, r);
     rerolls += (t.rerollsPerRank ?? 0) * r;
   }

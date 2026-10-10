@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { music } from '../audio/music';
 import { BONUSES, DRAW, STATUS, itemStepBonus, type AttackId } from '../config/augments.config';
 import { sfx } from '../gfx/sfx';
 import { ECONOMY } from '../config/economy.config';
@@ -76,6 +77,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   create(): void {
+    music.play('battle');
     // La scène est réutilisée d'une partie à l'autre : tout l'état est remis à zéro ici.
     this.attacks = [];
     this.loadout = { attacks: {}, items: {} };

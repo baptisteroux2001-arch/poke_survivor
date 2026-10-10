@@ -24,6 +24,9 @@ export interface SaveData {
   settings: {
     /** Debug : affiche tous les Pokémon comme obtenus (n'écrit rien dans la collection). */
     debugUnlockAll: boolean;
+    /** Volumes de 0 à 1. */
+    musicVolume: number;
+    sfxVolume: number;
   };
 }
 
@@ -38,7 +41,7 @@ function freshSave(): SaveData {
     selected: gift?.id ?? null,
     training: {},
     gacha: { pity: 0, totalPulls: 0 },
-    settings: { debugUnlockAll: false },
+    settings: { debugUnlockAll: false, musicVolume: 0.5, sfxVolume: 0.7 },
   };
 }
 
@@ -64,6 +67,12 @@ class SaveManager {
       }
     } catch {
       // stockage bloqué ou sauvegarde illisible : on garde une sauvegarde neuve
+    }
+    // Entraînement « Aimant » retiré : on rembourse les pièces dépensées (anciens prix 25, 35, 49, 69, 96)
+    const oldMagnet = this.data.training.aimant ?? 0;
+    if (oldMagnet > 0) {
+      this.data.coins += [25, 35, 49, 69, 96].slice(0, oldMagnet).reduce((a, b) => a + b, 0);
+      delete this.data.training.aimant;
     }
     // Pokémon retirés de la config : on les ignore
     if (this.data.selected && !ROSTER.some((p) => p.id === this.data.selected)) this.data.selected = null;

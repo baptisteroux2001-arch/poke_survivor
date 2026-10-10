@@ -11,9 +11,12 @@ import { SettingsScene } from './scenes/SettingsScene';
 import { GachaScene } from './scenes/GachaScene';
 import { TrainingScene } from './scenes/TrainingScene';
 import { save } from './meta/save';
+import { setVolumes, unlockAudioOnGesture } from './audio/mixer';
 import { PauseScene } from './scenes/PauseScene';
 
 save.load();
+setVolumes(save.data.settings.musicVolume, save.data.settings.sfxVolume);
+unlockAudioOnGesture();
 
 // L'ordre compte : les scènes plus bas dans la liste s'affichent par-dessus.
 const game = new Phaser.Game({

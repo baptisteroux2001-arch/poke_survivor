@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { music } from '../audio/music';
 import { ECONOMY } from '../config/economy.config';
 import { GACHA, RARITY_ORDER } from '../config/gacha.config';
 import { RARITIES, type RarityId } from '../config/rarities.config';
@@ -40,6 +41,7 @@ export class GachaScene extends Phaser.Scene {
   }
 
   create(): void {
+    music.play('menu');
     this.busy = false;
     this.overlay = null;
     const { width, height } = this.scale;

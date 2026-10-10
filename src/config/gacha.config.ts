@@ -17,16 +17,15 @@ export const GACHA = {
   pityLegendary: 60,
   /**
    * Fragments gagnés quand on retire un Pokémon déjà obtenu (ils servent à le monter de niveau).
-   * Plus la rareté est haute, plus un doublon rapporte : chaque Pokémon progresse à peu près
-   * au même rythme, quelle que soit sa rareté.
+   * Les coûts de niveau, plus bas pour les raretés élevées, sont dans progression.config.ts.
    */
   duplicateFragments: {
-    commune: 20,
-    peu_commune: 30,
-    rare: 60,
-    epique: 120,
-    legendaire: 100,
-    secret: 250,
+    commune: 10,
+    peu_commune: 10,
+    rare: 10,
+    epique: 10,
+    legendaire: 10,
+    secret: 10,
   } satisfies Record<RarityId, number>,
 };
 

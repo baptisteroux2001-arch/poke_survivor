@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { music } from '../audio/music';
 import { getRosterEntry } from '../config/roster';
 import { creatureKey, fitToSize } from '../gfx/textures';
 import { Button } from '../ui/Button';
@@ -12,6 +13,7 @@ export class GameOverScene extends Phaser.Scene {
   }
 
   create(result: RunResult): void {
+    music.play('menu');
     const { width, height } = this.scale;
     this.add.rectangle(0, 0, width, height, 0x0d0f14).setOrigin(0);
     label(this, width / 2, 80, 'K.O. !', 54, '#ff6b6b').setOrigin(0.5);

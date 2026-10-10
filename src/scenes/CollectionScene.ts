@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { music } from '../audio/music';
 import { ATTACKS } from '../config/augments.config';
 import { RARITIES, type RarityId } from '../config/rarities.config';
 import { ROSTER, type RosterEntry } from '../config/roster';
@@ -51,6 +52,7 @@ export class CollectionScene extends Phaser.Scene {
   }
 
   create(): void {
+    music.play('menu');
     const { width, height } = this.scale;
     this.add.rectangle(0, 0, width, height, 0x10131c).setOrigin(0);
     label(this, 16, 10, 'COLLECTION', 26, '#ffd84a');
@@ -329,7 +331,7 @@ export class CollectionScene extends Phaser.Scene {
       this.panel.add(label(this, 10, y, 'Non obtenu : à trouver dans les captures', 12, '#7f8aa8'));
       return;
     }
-    const cost = levelUpCost(o.level);
+    const cost = levelUpCost(o.level, p.rarity);
     this.panel.add(label(this, 10, y, `NIVEAU ${o.level} / ${POKEMON_LEVELS.maxLevel}`, 14, '#ffd54f'));
     for (let k = 0; k < POKEMON_LEVELS.maxLevel; k++) {
       this.panel.add(this.add.rectangle(140 + k * 15, y + 9, 12, 8, k < o.level ? 0xffd54f : 0x2a3040).setOrigin(0, 0.5));

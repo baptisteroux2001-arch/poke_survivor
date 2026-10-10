@@ -244,11 +244,19 @@ describe('gacha', () => {
 });
 
 describe('niveaux des Pokémon', () => {
-  it('10 niveaux, coûts en fragments croissants', () => {
+  it('10 niveaux, coûts croissants, moins chers pour les raretés élevées', () => {
     expect(POKEMON_LEVELS.maxLevel).toBe(10);
-    expect(POKEMON_LEVELS.costs).toHaveLength(9);
-    for (let l = 1; l < 9; l++) expect(POKEMON_LEVELS.costs[l]).toBeGreaterThanOrEqual(POKEMON_LEVELS.costs[l - 1]);
-    expect(levelUpCost(10)).toBeNull();
+    const total = (r: keyof typeof POKEMON_LEVELS.costs) => POKEMON_LEVELS.costs[r].reduce((a, b) => a + b, 0);
+    for (const [r, costs] of Object.entries(POKEMON_LEVELS.costs)) {
+      expect(costs, r).toHaveLength(9);
+      for (let l = 1; l < 9; l++) expect(costs[l], r).toBeGreaterThanOrEqual(costs[l - 1]);
+    }
+    expect(total('commune')).toBeGreaterThan(total('peu_commune'));
+    expect(total('peu_commune')).toBeGreaterThan(total('rare'));
+    expect(total('rare')).toBeGreaterThan(total('epique'));
+    expect(total('epique')).toBeGreaterThan(total('secret'));
+    expect(levelUpCost(10, 'commune')).toBeNull();
+    expect(levelUpCost(1, 'commune')!.fragments).toBe(POKEMON_LEVELS.costs.commune[0]);
   });
 
   it('chaque niveau augmente les stats', () => {
@@ -265,10 +273,13 @@ describe('entraînement', () => {
     const c0 = trainingCost('attaque', 0)!;
     const c1 = trainingCost('attaque', 1)!;
     expect(c1).toBeGreaterThan(c0);
-    expect(trainingCost('attaque', TRAINING.attaque.ranks)).toBeNull();
+    expect(trainingCost('attaque', TRAINING.attaque.costs.length)).toBeNull();
   });
 
   it('les rangs donnent des bonus de stats et des relances', () => {
+    expect(TRAINING).not.toHaveProperty('aimant');
+    expect(TRAINING.chance.perRank).toEqual({ luck: 1 });
+    for (const t of Object.values(TRAINING)) for (const c of t.costs) expect(c % 10, t.name).toBe(0);
     const { mods, rerolls } = trainingModifiers({ attaque: 3, defense: 2, relance: 2 });
     expect(mods.damagePct).toBeCloseTo(0.12);
     expect(mods.defensePct).toBeCloseTo(0.1);

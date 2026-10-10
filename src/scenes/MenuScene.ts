@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { music } from '../audio/music';
 import { RARITIES } from '../config/rarities.config';
 import { getRosterEntry } from '../config/roster';
 import { toCss } from '../gfx/color';
@@ -13,6 +14,7 @@ export class MenuScene extends Phaser.Scene {
   }
 
   create(): void {
+    music.play('menu');
     const { width, height } = this.scale;
     this.add.tileSprite(0, 0, width, height, 'ground').setOrigin(0).setAlpha(0.35);
     this.add.rectangle(0, 0, width, height, 0x0d0f14, 0.55).setOrigin(0);

@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { music } from '../audio/music';
 import { TRAINING, trainingCost, type TrainingDef, type TrainingId } from '../config/training.config';
 import { toCss } from '../gfx/color';
 import { sfx } from '../gfx/sfx';
@@ -23,6 +24,7 @@ export class TrainingScene extends Phaser.Scene {
   }
 
   create(): void {
+    music.play('menu');
     const { width, height } = this.scale;
     this.add.rectangle(0, 0, width, height, 0x10161c).setOrigin(0);
     label(this, 16, 10, 'ENTRAÎNEMENT', 26, '#ffd84a');
@@ -64,12 +66,12 @@ export class TrainingScene extends Phaser.Scene {
     c.add(label(this, 58, 12, t.name, 15));
     c.add(label(this, 58, 32, t.desc, 11, '#c9d3ea', { wordWrap: { width: CARD_W - 66 }, strokeThickness: 2 }));
     // rangs
-    const pip = Math.min(14, (CARD_W - 24) / t.ranks - 3);
-    for (let k = 0; k < t.ranks; k++) {
+    const pip = Math.min(14, (CARD_W - 24) / t.costs.length - 3);
+    for (let k = 0; k < t.costs.length; k++) {
       c.add(this.add.rectangle(12 + k * (pip + 3), 74, pip, 7, k < rank ? 0xffd54f : 0x2a3040).setOrigin(0, 0.5));
     }
     const total = describeModifiers(trainingModifiers({ [id]: rank }).mods).join(', ') || (t.rerollsPerRank ? `+${rank * t.rerollsPerRank} relance(s)` : '—');
-    c.add(label(this, 12, 82, `Rang ${rank} / ${t.ranks}${rank ? `  •  ${total}` : ''}`, 11, '#9fb2d9', { strokeThickness: 2 }));
+    c.add(label(this, 12, 82, `Rang ${rank} / ${t.costs.length}${rank ? `  •  ${total}` : ''}`, 11, '#9fb2d9', { strokeThickness: 2 }));
     const btn = new Button(
       this,
       CARD_W / 2,
