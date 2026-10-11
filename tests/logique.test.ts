@@ -214,7 +214,7 @@ describe('roster', () => {
   });
 });
 
-describe('mode Infini', () => {
+describe('mode Survie', () => {
   it('les 8 cartes ont la même chance', () => {
     const w = Object.values(MAPS).map((m) => m.weight);
     expect(w).toHaveLength(8);
@@ -432,5 +432,29 @@ describe('entraînement', () => {
     expect(mods.defensePct).toBeCloseTo(0.1);
     expect(rerolls).toBe(2);
     expect(computePlayerStats(POKEMON.pikachu.stats, mods).defense).toBeCloseTo(POKEMON.pikachu.stats.defense * 1.1);
+  });
+});
+
+describe('capture : équité des tirages', () => {
+  it('dans une même rareté, chaque Pokémon a la même chance (± 8 %)', () => {
+    const cands = Object.entries(POKEMON).map(([id, p]) => ({ id, rarity: p.rarity }));
+    const rng = seededRng(2024);
+    const counts: Record<string, number> = {};
+    const perRarity: Record<string, number> = {};
+    let pity = 0;
+    for (let i = 0; i < 40000; i++) {
+      const r = drawPack(10, pity, cands, rng);
+      pity = r.pity;
+      for (const x of r.results) {
+        counts[x.id] = (counts[x.id] ?? 0) + 1;
+        perRarity[x.rarity] = (perRarity[x.rarity] ?? 0) + 1;
+      }
+    }
+    for (const rarity of Object.keys(GACHA.rates)) {
+      const ids = cands.filter((c) => c.rarity === rarity).map((c) => c.id);
+      if (!ids.length) continue;
+      const expected = perRarity[rarity] / ids.length;
+      for (const id of ids) expect(Math.abs(counts[id] / expected - 1), `${id} (${rarity})`).toBeLessThan(0.08);
+    }
   });
 });

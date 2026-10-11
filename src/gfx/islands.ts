@@ -16,7 +16,7 @@ export const ISLAND_CX = 48;
 export const ISLAND_CY = 46;
 const RX = 39;
 const RY = 19;
-const CLIFF = 7;
+const ISLAND_CLIFF = 7;
 const OUTLINE = 0x16202e;
 
 type Put = (c: number, x: number, y: number) => void;
@@ -26,10 +26,23 @@ interface Biome {
   rim: number;
   cliff: [number, number, number];
   seed: number;
+  /** Forme personnalisée (archipel de l'Océan) ; sinon une grande île irrégulière. */
+  shape?: (x: number, y: number, grow: number) => boolean;
+  /** Hauteur de la falaise (gros pixels). */
+  cliffH?: number;
   /** Détails du sol (dessinés avant le contour, sur la surface seulement). */
   floor?: (put: Put, on: (x: number, y: number) => boolean, rng: () => number) => void;
   /** Décors et monument (coordonnées absolues dans la texture). */
   decor: (d: Decor, rng: () => number) => void;
+}
+
+/** Union d'îlots elliptiques [cx, cy, rayon] (aplatis verticalement). */
+function islets(list: [number, number, number][], flat = 0.6): (x: number, y: number, grow?: number) => boolean {
+  return (x, y, grow = 0) =>
+    list.some(([cx, cy, r]) => {
+      const rr = r + grow;
+      return rr > 0 && ((x + 0.5 - cx) / rr) ** 2 + ((y + 0.5 - cy) / (rr * flat)) ** 2 <= 1;
+    });
 }
 
 const BAYER = [
@@ -106,6 +119,16 @@ class Decor {
     this.rect(0x6ab8f0, x - 3, y - 5, 2, 2);
     for (let j = 0; j < 4; j++) for (let i = -5 + j; i <= 5 - j; i++) this.put(i < 0 ? roof : shade(roof, 0.78), x + i, y - 7 - j);
     this.rect(shade(roof, 1.3), x - 5, y - 7, 11, 1);
+  }
+
+  boat(x: number, y: number, dir = 1): void {
+    // coque, mât et voile blanche
+    for (let i = -4; i <= 4; i++) this.put(i * dir > 2 ? 0x6a3a1a : 0x8a5a2a, x + i, y);
+    for (let i = -3; i <= 3; i++) this.put(0x5a3018, x + i, y + 1);
+    for (let j = 1; j <= 7; j++) this.put(0x4a2a10, x, y - j);
+    for (let j = 1; j <= 6; j++) for (let i = 1; i <= Math.floor(j * 0.7); i++) this.put(i === 1 ? 0xd8e4f0 : 0xffffff, x + i * dir, y - 8 + j);
+    this.put(0xe53935, x, y - 8);
+    for (const i of [-6, -5, 5, 6]) this.put(0xeafcff, x + i, y + 1);
   }
 
   lighthouse(x: number, y: number): void {
@@ -261,22 +284,24 @@ const BIOMES: Record<MapId, Biome> = {
     rim: 0xfff6d0,
     cliff: [0xd8b878, 0xb8985a, 0x8a7040],
     seed: 23,
+    cliffH: 3,
+    // archipel : un îlot principal et des petits îlots dans une grande mer
+    shape: islets([[48, 42, 13], [20, 52, 8], [76, 54, 9], [26, 32, 5], [72, 33, 6], [50, 62, 5]]),
     floor: (put, on) => {
-      // lagon turquoise au centre de l'atoll
-      for (let y = 0; y < 76; y++)
-        for (let x = 0; x < 96; x++) {
-          const k = ((x - 50) / 24) ** 2 + ((y - 47) / 10) ** 2;
-          if (!on(x, y) || k > 1) continue;
-          put(k > 0.78 ? 0x7adcf0 : k > 0.35 || (x + y) % 5 ? 0x3ab8e0 : 0x8ae4f8, x, y);
-        }
+      // un peu d'herbe au cœur des îlots
+      for (const [cx, cy, r] of [[46, 41, 7], [20, 51, 4], [76, 53, 5]])
+        for (let y = cy - r; y <= cy + r; y++)
+          for (let x = cx - r * 1.6; x <= cx + r * 1.6; x++) if (on(x, y) && ((x - cx) / (r * 1.6)) ** 2 + ((y - cy) / r) ** 2 <= 0.6 && (x + y) % 3) put((x + y) % 4 ? 0x7ccf5a : 0x5cb84a, x, y);
     },
     decor: (d) => {
-      d.palm(20, 47, 1);
-      d.palm(26, 54, -1);
-      d.palm(80, 46, -1);
-      d.palm(74, 55, 1);
-      d.lighthouse(50, 36);
-      d.rock(64, 40, 2);
+      d.lighthouse(52, 38);
+      d.palm(40, 44, 1);
+      d.palm(18, 51, 1);
+      d.palm(78, 53, -1);
+      d.palm(72, 34, -1);
+      d.rock(26, 33, 2);
+      d.boat(34, 62, 1);
+      d.boat(66, 24, -1);
     },
   },
   desert: {
@@ -470,8 +495,9 @@ export function generateIslands(scene: Phaser.Scene): void {
       y = Math.round(y);
       if (x >= 0 && y >= 0 && x < ISLAND_W && y < ISLAND_H) px[y][x] = c;
     };
-    const mask = islandMask(b.seed);
+    const mask = b.shape ? (x: number, y: number, g = 0) => b.shape!(x, y, g) : islandMask(b.seed);
     const top = (x: number, y: number) => mask(x, y);
+    const CLIFF = b.cliffH ?? ISLAND_CLIFF;
     // falaise : la forme décalée vers le bas, bandes de couleur
     for (let k = CLIFF; k >= 1; k--)
       for (let y = 0; y < ISLAND_H; y++)
@@ -685,20 +711,8 @@ const WORLD_STYLES: Record<MapId, WorldStyle> = {
     decor: [
       [5, (d, x, y, r) => d.palm(x, y, r() < 0.5 ? 1 : -1)],
       [2, (d, x, y) => d.rock(x, y, 2)],
-      [1, (d, x, y) => d.disc(0x3ab8e0, x, y - 2, 5, 0.5)],
     ],
-    landmarks: [
-      [12, (d, x, y) => d.lighthouse(x, y)],
-      [14, (d, x, y) => {
-        d.disc(0xd8bc78, x, y - 4, 13, 0.5);
-        d.disc(0x3ab8e0, x, y - 4, 11, 0.45);
-        d.disc(0x8ae4f8, x - 3, y - 5, 4, 0.3);
-      }],
-      [14, (d, x, y) => {
-        d.disc(0xd8bc78, x, y - 4, 12, 0.5);
-        d.disc(0x3ab8e0, x, y - 4, 10, 0.45);
-      }],
-    ],
+    landmarks: [[12, (d, x, y) => d.lighthouse(x, y)]],
   },
   desert: {
     road: [0xc89848, 0xb08038, 0x7a5a26],
@@ -818,32 +832,58 @@ export function generateWorldMap(scene: Phaser.Scene, map: MapId, stages: [numbe
   };
   const rng = seededRng(b.seed * 31 + 5);
   const ph = [rng() * 6, rng() * 6, rng() * 6];
-  const mask = (x: number, y: number, grow = 0) => {
-    const dx = x + 0.5 - W_CX;
-    const dy = (y + 0.5 - W_CY) * (W_RX / W_RY);
-    const a = Math.atan2(dy, dx);
-    const r = W_RX * (1 + 0.06 * Math.sin(3 * a + ph[0]) + 0.04 * Math.sin(5 * a + ph[1]) + 0.025 * Math.sin(11 * a + ph[2])) + grow;
-    return dx * dx + dy * dy <= r * r;
+  const pts = stages.map(([sx, sy]) => [sx / 2, sy / 2] as [number, number]);
+  const laneDist = (x: number, y: number) => {
+    let m = Infinity;
+    for (let i = 1; i < pts.length; i++) m = Math.min(m, segDist(x, y, pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]));
+    return m;
   };
+  // Océan : un archipel (une petite île par étape, plus grandes pour le mini-boss et l'arène, et des îlots
+  // décoratifs) dans une grande mer ; ailleurs, une grande île.
+  const archipelago = map === 'ocean';
+  let mask: (x: number, y: number, grow?: number) => boolean;
+  /** Îlots décoratifs de l'archipel (sans étape). */
+  const extras: [number, number, number][] = [];
+  if (archipelago) {
+    const list: [number, number, number][] = pts.map(([x, y], i) => [x, y + 2, i === pts.length - 1 ? 21 : i === 4 ? 15 : 11]);
+    for (let k = 0; k < 200 && list.length < pts.length + 8; k++) {
+      const r = 6 + Math.floor(rng() * 6);
+      const x = 18 + rng() * (W - 36);
+      const y = 16 + rng() * (H - 36);
+      if (laneDist(x, y) < r + 9) continue;
+      if (list.some(([lx, ly, lr]) => Math.hypot(x - lx, (y - ly) * 1.6) < r + lr + 8)) continue;
+      list.push([x, y, r]);
+      extras.push([x, y, r]);
+    }
+    mask = islets(list, 0.62);
+  } else
+    mask = (x: number, y: number, grow = 0) => {
+      const dx = x + 0.5 - W_CX;
+      const dy = (y + 0.5 - W_CY) * (W_RX / W_RY);
+      const a = Math.atan2(dy, dx);
+      const r = W_RX * (1 + 0.06 * Math.sin(3 * a + ph[0]) + 0.04 * Math.sin(5 * a + ph[1]) + 0.025 * Math.sin(11 * a + ph[2])) + grow;
+      return dx * dx + dy * dy <= r * r;
+    };
+  const CL = archipelago ? 4 : W_CLIFF;
 
   // mer : bleu tramé, vaguelettes, hauts-fonds et écume autour de l'île
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++) {
       let c = (BAYER[y & 3][x & 3] + ((x * 7 + y * 13) % 5)) % 9 === 0 ? 0x4c9ce2 : 0x3f8fd8;
-      if (mask(x, y - W_CLIFF / 2, 10) || mask(x, y, 9)) c = (x + y) % 2 ? 0x6cc4f0 : 0x5ab4e8;
-      if ((mask(x, y - W_CLIFF + 1, 3) || mask(x, y, 3)) && (x + y) % 3 !== 0) c = 0xeafcff;
+      if (mask(x, y - CL / 2, archipelago ? 6 : 10) || mask(x, y, archipelago ? 5 : 9)) c = (x + y) % 2 ? 0x6cc4f0 : 0x5ab4e8;
+      if ((mask(x, y - CL + 1, 2) || mask(x, y, 2)) && (x + y) % 3 !== 0) c = 0xeafcff;
       put(c, x, y);
     }
   for (let k = 0; k < 60; k++) {
     const x = Math.floor(rng() * W);
     const y = Math.floor(rng() * H);
-    if (mask(x, y, 12) || mask(x, y - W_CLIFF, 12)) continue;
+    if (mask(x, y, 12) || mask(x, y - CL, 12) || (archipelago && laneDist(x, y) < 4)) continue;
     for (const [dx, dy] of [[0, 0], [1, -1], [2, -1], [3, 0]]) put(0xb8e4ff, x + dx, y + dy);
   }
   // falaise
-  for (let k = W_CLIFF; k >= 1; k--)
+  for (let k = CL; k >= 1; k--)
     for (let y = 0; y < H; y++)
-      for (let x = 0; x < W; x++) if (mask(x, y - k) && !mask(x, y)) put(k > W_CLIFF - 2 ? b.cliff[2] : (x + k) % 9 === 0 ? b.cliff[2] : k < 4 ? b.cliff[0] : b.cliff[1], x, y);
+      for (let x = 0; x < W; x++) if (mask(x, y - k) && !mask(x, y)) put(k > CL - 2 ? b.cliff[2] : (x + k) % 9 === 0 ? b.cliff[2] : k < 4 ? b.cliff[0] : b.cliff[1], x, y);
   // sol tramé + liseré
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++) {
@@ -861,8 +901,22 @@ export function generateWorldMap(scene: Phaser.Scene, map: MapId, stages: [numbe
     if (mask(x, y, -3)) put(st.specks[k % st.specks.length], x, y);
   }
 
+  // Océan : routes maritimes en pointillés sur l'eau, d'île en île
+  if (archipelago)
+    for (let i = 1; i < pts.length; i++) {
+      const [ax, ay] = pts[i - 1];
+      const [bx, by] = pts[i];
+      const len = Math.hypot(bx - ax, by - ay);
+      for (let t = 0; t <= len; t += 0.5) {
+        const x = ax + ((bx - ax) * t) / len;
+        const y = ay + ((by - ay) * t) / len;
+        if (mask(x, y, 1) || Math.floor(t / 3) % 2) continue;
+        put(0xffffff, x, y);
+        put(0xc8ecff, x, y + 1);
+      }
+    }
+
   // route entre les étapes (bord sombre, chemin, bande claire)
-  const pts = stages.map(([sx, sy]) => [sx / 2, sy / 2] as [number, number]);
   const near = (x: number, y: number, r: number) => {
     for (let i = 1; i < pts.length; i++) if (segDist(x, y, pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]) < r) return true;
     return false;
@@ -903,6 +957,28 @@ export function generateWorldMap(scene: Phaser.Scene, map: MapId, stages: [numbe
     taken.push([x, y, 5]);
   }
   for (const [x, y, i] of placed) draws.push([y, () => st.decor[i][1](d, x, y, rng)]);
+  if (archipelago) {
+    // îlots décoratifs : un phare sur le plus grand, palmiers et rochers sur les autres
+    const big = extras.reduce((m, e, i) => (e[2] > extras[m][2] ? i : m), 0);
+    extras.forEach(([x, y, r], i) => {
+      const cx = Math.round(x);
+      const cy = Math.round(y + 2);
+      if (i === big) draws.push([cy, () => d.lighthouse(cx, cy)]);
+      else {
+        draws.push([cy, () => d.palm(cx - 1, cy, i % 2 ? 1 : -1)]);
+        if (r >= 8) draws.push([cy + 2, () => d.rock(cx + 5, cy + 2, 2)]);
+        if (r >= 10) draws.push([cy - 1, () => d.palm(cx - 6, cy - 1, 1)]);
+      }
+    });
+  }
+  if (archipelago)
+    for (const i of [2, 5, 8]) {
+      const [ax, ay] = pts[i - 1];
+      const [bx, by] = pts[i];
+      const mx = (ax + bx) / 2 + (by - ay) * 0.12;
+      const my = (ay + by) / 2 - (bx - ax) * 0.12;
+      if (!mask(mx, my, 3)) draws.push([my, () => d.boat(Math.round(mx), Math.round(my), bx > ax ? 1 : -1)]);
+    }
   draws.sort((a, c) => a[0] - c[0]);
   for (const [, draw] of draws) draw();
   const has = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H && deco[y][x] !== null;
@@ -920,4 +996,197 @@ export function generateWorldMap(scene: Phaser.Scene, map: MapId, stages: [numbe
     }
   tex.refresh();
   return key;
+}
+
+// ====================================================================== arènes (boss du monde, étape 10)
+
+export const GYM_W = 44;
+export const GYM_H = 38;
+/** Pied de l'arène (centre du seuil) dans la texture. */
+export const GYM_BX = 22;
+export const GYM_BY = 35;
+
+/** Pignon / toit triangulaire ombré (moitié gauche claire). */
+function roof(d: Decor, x: number, y: number, half: number, h: number, light: number, dark: number): void {
+  for (let j = 0; j < h; j++) {
+    const w = Math.round((j / Math.max(1, h - 1)) * half);
+    for (let i = -w; i <= w; i++) d.rect(i <= 0 ? light : dark, x + i, y - h + 1 + j, 1, 1);
+  }
+}
+
+/** Porte et Poké Ball au fronton, communes à toutes les arènes. */
+function gymDoor(d: Decor, x: number, y: number, frame: number, ballY: number): void {
+  d.rect(frame, x - 4, y - 9, 9, 9);
+  d.rect(0x1a1420, x - 3, y - 8, 7, 8);
+  d.rect(0x3a2a48, x - 3, y - 8, 7, 1);
+  d.rect(0xffe9a0, x - 1, y - 5, 3, 5);
+  d.disc(0x1a1420, x, ballY, 3.3);
+  d.disc(0xf5f5f5, x, ballY, 2.6);
+  d.rect(0xe53935, x - 2, ballY - 2, 5, 2);
+  d.rect(0xe53935, x - 1, ballY - 3, 3, 1);
+  d.rect(0x1a1420, x - 3, ballY, 7, 1);
+  d.rect(0xffffff, x, ballY, 1, 1);
+}
+
+const GYMS: Record<MapId, (d: Decor, x: number, y: number) => void> = {
+  // cabane de la forêt : murs de rondins, grand toit de feuillage, fleurs et lierre
+  prairie: (d, x, y) => {
+    d.rect(0x8a5a2a, x - 14, y - 2, 29, 2);
+    d.rect(0xb8824a, x - 12, y - 14, 25, 12);
+    for (let j = 0; j < 12; j += 3) d.rect(0x8a5a2a, x - 12, y - 14 + j, 25, 1);
+    d.rect(0x6a4220, x + 10, y - 14, 3, 12);
+    for (const [cx, cy, r] of [[-10, -17, 6], [0, -20, 8], [10, -17, 6], [-5, -24, 5], [6, -24, 5], [0, -28, 4]])
+      [0x1f5e2a, 0x2e8b3a, 0x4fb04a].forEach((c, k) => d.disc(c, x + cx - k * 0.6, y + cy - k * 0.8, r - k * 1.4));
+    for (const fx of [-11, -8, 8, 11]) {
+      d.rect(0x6a3a1a, x + fx - 1, y - 4, 3, 2);
+      d.rect(fx % 2 ? 0xff8ab0 : 0xffe066, x + fx, y - 5, 1, 1);
+    }
+    for (let j = 0; j < 9; j++) d.rect(0x3c8a3a, x - 12 + (j % 2), y - 14 + j, 1, 1);
+    gymDoor(d, x, y - 2, 0x6a4220, y - 18);
+  },
+  // arène marine : pilotis sur l'eau, murs blancs, grand dôme de verre, vague peinte
+  ocean: (d, x, y) => {
+    for (const px of [-12, -6, 6, 12]) d.rect(0x6a4a2a, x + px, y - 3, 2, 4);
+    d.rect(0xa87a4a, x - 16, y - 4, 33, 2);
+    d.rect(0xf4f6fb, x - 13, y - 15, 27, 11);
+    d.rect(0xd0d8e8, x + 10, y - 15, 4, 11);
+    d.rect(0x2a7ad8, x - 13, y - 15, 27, 2);
+    for (let i = -12; i <= 12; i++) d.rect(Math.sin(i * 0.7) > 0 ? 0x4ab0f0 : 0x8ad8ff, x + i, y - 9 + Math.round(Math.sin(i * 0.7)), 1, 1);
+    d.disc(0x2a6ab0, x, y - 16, 10, 0.75);
+    d.disc(0x6ac8f8, x - 0.5, y - 16.5, 9, 0.7);
+    d.disc(0xb8ecff, x - 3, y - 19, 3, 0.7);
+    d.rect(0x2a6ab0, x - 10, y - 16, 21, 1);
+    gymDoor(d, x, y - 4, 0x2a7ad8, y - 20);
+  },
+  // temple du soleil : pyramide à degrés en grès, disque solaire doré
+  desert: (d, x, y) => {
+    const tiers: [number, number, number][] = [[18, 6, 0xe8b860], [14, 6, 0xf0c878], [10, 6, 0xf6d898]];
+    let top = y;
+    for (const [half, h, c] of tiers) {
+      d.rect(c, x - half, top - h, half * 2 + 1, h);
+      d.rect(0xb07c3a, x + half - 2, top - h, 3, h);
+      d.rect(0xfff0c0, x - half, top - h, half * 2 + 1, 1);
+      top -= h;
+    }
+    d.disc(0xb07800, x, top - 5, 5);
+    d.disc(0xffcb05, x, top - 5, 4);
+    d.disc(0xfff3b0, x - 1, top - 6, 1.5);
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2;
+      d.rect(0xffcb05, Math.round(x + Math.cos(a) * 7), Math.round(top - 5 + Math.sin(a) * 7), 1, 1);
+    }
+    for (const px of [-15, 15]) d.rect(0xc89848, x + px, y - 10, 2, 10);
+    gymDoor(d, x, y, 0x8a5a26, y - 15);
+  },
+  // centrale : bâtiment de métal, bandes de danger, grand éclair, antennes
+  centrale: (d, x, y) => {
+    d.rect(0x5a6478, x - 15, y - 18, 31, 18);
+    d.rect(0x46506a, x + 11, y - 18, 5, 18);
+    for (let i = -15; i <= 15; i++) d.rect(Math.floor((i + 15) / 3) % 2 ? 0xffd600 : 0x1a1a1a, x + i, y - 20, 1, 2);
+    for (const wx of [-12, -8, 6, 10]) d.rect(0x7fe0ff, x + wx, y - 15, 3, 4);
+    const bolt = [[1, 0], [0, 1], [-1, 2], [-2, 3], [-1, 3], [0, 3], [1, 3], [0, 4], [-1, 5], [-2, 6]];
+    for (const [bx, by] of bolt) d.rect(0xffe600, x + bx * 1, y - 32 + by * 1.2, 2, 2);
+    for (const ax of [-12, 12]) {
+      d.rect(0x2a3040, x + ax, y - 28, 1, 8);
+      d.rect(0xff3030, x + ax, y - 29, 1, 1);
+    }
+    gymDoor(d, x, y, 0x3a4256, y - 23);
+  },
+  // forteresse de pierre : murs de blocs, créneaux, gros rocher au sommet
+  roche: (d, x, y) => {
+    d.rect(0x8a8276, x - 15, y - 16, 31, 16);
+    for (let j = 0; j < 16; j += 4) for (let i = (j / 4) % 2 ? 0 : 3; i < 31; i += 6) d.rect(0x6a6258, x - 15 + i, y - 16 + j, 1, 4);
+    for (let j = 0; j < 16; j += 4) d.rect(0x6a6258, x - 15, y - 16 + j, 31, 1);
+    d.rect(0x5e584e, x + 12, y - 16, 4, 16);
+    for (let i = -15; i <= 13; i += 5) d.rect(0x9a948a, x + i, y - 19, 3, 3);
+    d.disc(0x5e5a58, x, y - 25, 6, 0.8);
+    d.disc(0x8a8682, x - 1, y - 26, 5, 0.75);
+    d.disc(0xb8b4ae, x - 3, y - 28, 1.5);
+    gymDoor(d, x, y, 0x5a3a20, y - 17);
+  },
+  // arène volcanique : obsidienne, toit rouge, braseros, lave au pied
+  volcan: (d, x, y) => {
+    d.rect(0xff7a1a, x - 17, y - 1, 35, 1);
+    d.rect(0xffb02a, x - 15, y, 31, 1);
+    d.rect(0x2e2226, x - 14, y - 16, 29, 15);
+    d.rect(0x1e161a, x + 11, y - 16, 4, 15);
+    for (let j = 0; j < 15; j += 5) d.rect(0x4a3a3e, x - 14, y - 16 + j, 29, 1);
+    roof(d, x, y - 16, 17, 10, 0xd84a3a, 0x9a2a1e);
+    d.rect(0xffb02a, x - 17, y - 17, 35, 1);
+    for (const bx of [-17, 17]) {
+      d.rect(0x3a2a20, x + bx - 1, y - 9, 3, 9);
+      d.rect(0x5a3a28, x + bx - 2, y - 10, 5, 1);
+      for (const [fx, fy, c] of [[0, -11, 0xffb02a], [-1, -12, 0xff7a1a], [1, -12, 0xffe066], [0, -13, 0xff5a1a], [0, -14, 0xffd24a]] as [number, number, number][]) d.rect(c, x + bx + fx, y + fy, 1, 1);
+    }
+    gymDoor(d, x, y - 1, 0x5a1e14, y - 21);
+  },
+  // manoir hanté : murs violets, deux flèches tordues, fenêtres jaunes, fantôme au fronton
+  tour: (d, x, y) => {
+    d.rect(0x5a4a7a, x - 13, y - 17, 27, 17);
+    d.rect(0x46385e, x + 10, y - 17, 4, 17);
+    roof(d, x, y - 17, 15, 8, 0x7a52a8, 0x5a3a86);
+    for (const sx of [-14, 14]) {
+      d.rect(0x4a3e68, x + sx - 2, y - 26, 5, 26);
+      for (let j = 0; j < 9; j++) d.rect(sx < 0 ? 0x7a52a8 : 0x5a3a86, x + sx - Math.max(0, 2 - Math.floor(j / 3)) + Math.round(sx < 0 ? -j * 0.2 : j * 0.2), y - 34 + j, Math.max(1, 1 + Math.floor(j / 3) * 2 - 1) + 1, 1);
+      d.rect(0xffe066, x + sx, y - 22, 1, 2);
+    }
+    for (const wx of [-9, 8]) d.rect(0xffe066, x + wx, y - 13, 2, 3);
+    // petit fantôme
+    d.disc(0xf0eaff, x, y - 21, 2.6);
+    d.rect(0xf0eaff, x - 2, y - 21, 5, 3);
+    d.rect(0x2a2038, x - 1, y - 22, 1, 1);
+    d.rect(0x2a2038, x + 1, y - 22, 1, 1);
+    gymDoor(d, x, y, 0x2a2038, y - 26);
+  },
+  // temple du dragon : pagode aux toits recourbés, piliers rouges, cornes
+  antre: (d, x, y) => {
+    d.rect(0x3e6468, x - 13, y - 15, 27, 15);
+    for (const px of [-12, -6, 6, 11]) d.rect(0xc62828, x + px, y - 15, 2, 15);
+    const pagoda = (yy: number, half: number) => {
+      d.rect(0x1e3a3e, x - half, yy, half * 2 + 1, 2);
+      d.rect(0x2e5a5e, x - half + 2, yy - 2, half * 2 - 3, 2);
+      d.rect(0x1e3a3e, x - half - 1, yy - 1, 2, 1);
+      d.rect(0x1e3a3e, x + half, yy - 1, 2, 1);
+      d.rect(0x6ac8c8, x - half, yy, half * 2 + 1, 1);
+    };
+    pagoda(y - 17, 17);
+    d.rect(0x3e6468, x - 8, y - 23, 17, 5);
+    pagoda(y - 24, 12);
+    d.rect(0xffcb05, x, y - 31, 1, 4);
+    for (const hx of [-5, 5]) {
+      d.rect(0xe8dcc0, x + hx, y - 29, 1, 3);
+      d.rect(0xe8dcc0, x + hx + (hx < 0 ? -1 : 1), y - 31, 1, 2);
+    }
+    gymDoor(d, x, y, 0x8a1a1a, y - 21);
+  },
+};
+
+/** Arène de chaque monde (étape 10), en pixel art avec contour : `gym_<carte>`. */
+export function generateGyms(scene: Phaser.Scene): void {
+  for (const [map, draw] of Object.entries(GYMS) as [MapId, (d: Decor, x: number, y: number) => void][]) {
+    const key = `gym_${map}`;
+    if (scene.textures.exists(key)) continue;
+    const px: (number | null)[][] = Array.from({ length: GYM_H }, () => Array<number | null>(GYM_W).fill(null));
+    const d = new Decor((c, x, y) => {
+      x = Math.round(x);
+      y = Math.round(y);
+      if (x >= 0 && y >= 0 && x < GYM_W && y < GYM_H) px[y][x] = c;
+    });
+    // marches de pierre communes
+    d.rect(0x8a8a96, GYM_BX - 7, GYM_BY, 15, 1);
+    d.rect(0xb8b8c4, GYM_BX - 6, GYM_BY - 1, 13, 1);
+    draw(d, GYM_BX, GYM_BY - 1);
+    const has = (x: number, y: number) => x >= 0 && y >= 0 && x < GYM_W && y < GYM_H && px[y][x] !== null;
+    const tex = scene.textures.createCanvas(key, GYM_W * P, GYM_H * P);
+    if (!tex) continue;
+    const ctx = tex.getContext();
+    for (let y = 0; y < GYM_H; y++)
+      for (let x = 0; x < GYM_W; x++) {
+        const c = px[y][x] ?? (has(x - 1, y) || has(x + 1, y) || has(x, y - 1) || has(x, y + 1) ? OUTLINE : null);
+        if (c === null) continue;
+        ctx.fillStyle = toCss(c);
+        ctx.fillRect(x * P, y * P, P, P);
+      }
+    tex.refresh();
+  }
 }

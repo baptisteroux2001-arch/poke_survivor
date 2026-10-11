@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { music } from '../audio/music';
 import { ADVENTURE, LEAGUE, WORLDS, leagueReward, stageReward } from '../config/adventure.config';
 import type { EnemyId } from '../config/enemies.config';
-import { MAPS } from '../config/maps.config';
+import { MAPS, type MapId } from '../config/maps.config';
 import { getPokemon } from '../config/pokemon.config';
 import { getRosterEntry } from '../config/roster';
 import { GAME } from '../config/game.config';
@@ -13,7 +13,7 @@ import { sfx } from '../gfx/sfx';
 import { creatureKey, fitToSize } from '../gfx/textures';
 import { generateLeagueRooms, MASTER_H, MASTER_W, ROOM_DAIS_DY, ROOM_H, ROOM_W, ROOM_WALL } from '../gfx/leagueRooms';
 import { ensureGlowTexture } from '../gfx/attackFx';
-import { generateIslands, generateWorldMap, generateLeagueIsland, ISLAND_CX, ISLAND_CY, ISLAND_H, ISLAND_W, LEAGUE_ISL_CX, LEAGUE_ISL_CY, LEAGUE_ISL_H, LEAGUE_ISL_W } from '../gfx/islands';
+import { generateGyms, generateIslands, generateWorldMap, GYM_BX, GYM_BY, GYM_H, GYM_W, generateLeagueIsland, ISLAND_CX, ISLAND_CY, ISLAND_H, ISLAND_W, LEAGUE_ISL_CX, LEAGUE_ISL_CY, LEAGUE_ISL_H, LEAGUE_ISL_W } from '../gfx/islands';
 import { panel, UI } from '../gfx/uiKit';
 import {
   badges,
@@ -270,11 +270,12 @@ export class AdventureScene extends Phaser.Scene {
     for (let s = 1; s <= this.count && !this.isLeague; s++) {
       const { x, y } = this.points[s - 1];
       const state = this.cleared(s) ? 'cleared' : this.unlocked(s) ? 'open' : 'locked';
-      if (s === ADVENTURE.finalStage) this.gym(c, x, y, WORLDS[this.view - 1].badge.color, state);
+      if (s === ADVENTURE.finalStage) this.gym(c, x, y, WORLDS[this.view - 1].map, state);
       else this.townMarker(c, x, y, s === ADVENTURE.miniStage ? 11 : 8, state, s === ADVENTURE.miniStage);
-      const tagY = s === ADVENTURE.finalStage ? y - 34 : y - 20;
+      const tagY = s === ADVENTURE.finalStage ? y - 58 : y - 20;
       c.add(label(this, x, tagY, `${this.view}-${s}`, 11, state === 'locked' ? '#9aa6c4' : '#ffffff', { stroke: '#10121a', strokeThickness: 3 }).setOrigin(0.5));
-      const hit = this.add.zone(x, y, 48, 48).setInteractive({ useHandCursor: true });
+      const fin = s === ADVENTURE.finalStage;
+      const hit = this.add.zone(x, fin ? y - 14 : y, fin ? 80 : 48, fin ? 76 : 48).setInteractive({ useHandCursor: true });
       hit.on('pointerup', () => this.select(s, true));
       c.add(hit);
     }
@@ -330,7 +331,9 @@ export class AdventureScene extends Phaser.Scene {
   private select(s: number, sound: boolean): void {
     this.selected = s;
     const p = this.points[s - 1];
-    this.cursor.setPosition(p.x, p.y);
+    // arène : le Pokémon attend devant la porte, sur le chemin
+    const atGym = !this.isLeague && s === ADVENTURE.finalStage;
+    this.cursor.setPosition(p.x, atGym ? p.y + 24 : p.y);
     const r = this.rooms[s - 1];
     if (r && this.roomFrame) {
       this.roomFrame.clear();
@@ -447,23 +450,19 @@ export class AdventureScene extends Phaser.Scene {
     if (state === 'open') this.tweens.add({ targets: g, alpha: 0.45, duration: 420, yoyo: true, repeat: -1 });
   }
 
-  /** Arène du boss de fin (étape 10) : bâtiment au toit de la couleur du badge. */
-  private gym(c: Phaser.GameObjects.Container, x: number, y: number, roof: number, state: 'cleared' | 'open' | 'locked'): void {
-    const g = this.add.graphics();
-    const r = state === 'locked' ? 0x6a6e80 : roof;
-    g.fillStyle(UI.ink).fillRect(x - 20, y - 14, 40, 30);
-    g.fillStyle(0xf4ecd8).fillRect(x - 18, y - 4, 36, 18);
-    g.fillStyle(r).fillRect(x - 19, y - 13, 38, 10);
-    g.fillStyle(0xffffff, 0.35).fillRect(x - 19, y - 13, 38, 2);
-    g.fillStyle(0x3a2a10).fillRect(x - 4, y + 4, 8, 10);
-    g.fillStyle(0x5b9bd5).fillRect(x - 15, y, 7, 6).fillRect(x + 8, y, 7, 6);
-    // Poké Ball sur le toit
-    g.fillStyle(UI.ink).fillCircle(x, y - 8, 5);
-    g.fillStyle(0xffffff).fillCircle(x, y - 8, 4);
-    g.fillStyle(UI.red).slice(x, y - 8, 4, Math.PI, 0, false).fillPath();
-    c.add(g);
-    if (state === 'cleared') c.add(label(this, x + 20, y - 16, '★', 14, '#ffcb05', { strokeThickness: 3 }).setOrigin(0.5));
-    if (state === 'open') this.tweens.add({ targets: g, alpha: 0.6, duration: 420, yoyo: true, repeat: -1 });
+  /** Arène du boss de fin (étape 10), à la thématique du monde (texture `gym_<carte>`). */
+  private gym(c: Phaser.GameObjects.Container, x: number, y: number, map: MapId, state: 'cleared' | 'open' | 'locked'): void {
+    generateGyms(this);
+    ensureGlowTexture(this);
+    const img = this.add.image(x, y + 16, `gym_${map}`).setOrigin(GYM_BX / GYM_W, GYM_BY / GYM_H);
+    c.add(img);
+    if (state === 'locked') img.setTint(0x7a8094);
+    if (state === 'cleared') c.add(label(this, x + 30, y - 46, '★', 16, '#ffcb05', { strokeThickness: 3 }).setOrigin(0.5));
+    if (state === 'open') {
+      const glow = this.add.image(x, y - 6, 'vfx_glow').setTint(0xfff3b0).setBlendMode(Phaser.BlendModes.ADD).setScale(2.2).setAlpha(0.25);
+      c.addAt(glow, c.getIndex(img));
+      this.tweens.add({ targets: glow, alpha: 0.6, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    }
   }
 
   /**
