@@ -2,7 +2,6 @@ import Phaser from 'phaser';
 import { music } from '../audio/music';
 import { DIFFICULTIES, DIFFICULTY_IDS, type DifficultyId } from '../config/difficulty.config';
 import { MAPS, MAP_IDS } from '../config/maps.config';
-import { BOSSES } from '../config/waves.config';
 import { menuBackdrop } from '../gfx/backdrops';
 import { toCss } from '../gfx/color';
 import { sfx } from '../gfx/sfx';
@@ -85,9 +84,8 @@ export class SetupScene extends Phaser.Scene {
       this.add.rectangle(x - pw / 2, y + ph / 2 - 22, pw, 22, 0x000000, 0.55).setOrigin(0);
       label(this, x, y + ph / 2 - 11, m.name.toUpperCase(), 14, toCss(m.color)).setOrigin(0.5);
     });
-    label(this, width / 2, my + ph + 42, `Mini-boss toutes les ${BOSSES.mini.everyMinutes} min  •  Boss toutes les ${BOSSES.boss.everyMinutes} min  •  Coffres à ramasser`, 12, UI.textDim).setOrigin(0.5);
 
-    new Button(this, width / 2, height - 36, '▶  C\'EST PARTI !', () => this.start(), 280, 48, 'red');
+    new Button(this, width / 2, height - 36, '▶  JOUER', () => this.start(), 280, 48, 'red');
     const kb = this.input.keyboard!;
     kb.on('keydown-LEFT', () => this.step(-1));
     kb.on('keydown-Q', () => this.step(-1));
