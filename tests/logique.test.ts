@@ -147,6 +147,25 @@ describe('level-up', () => {
     const choices = pickChoices({ attacks, items }, 3, CTX, seededRng(1));
     expect(choices.every((c) => c.kind === 'bonus')).toBe(true);
     expect(choices).toHaveLength(3);
+    // des pièces, et des bonus de stat passifs différents
+    expect(choices[0]).toEqual({ kind: 'bonus', id: 'pieces' });
+    const stats = choices.slice(1).map((c) => (c.kind === 'bonus' ? c.id : ''));
+    expect(new Set(stats).size).toBe(2);
+    for (const id of stats) expect(BONUSES[id as keyof typeof BONUSES].mods).toBeDefined();
+  });
+
+  it('les bonus sortent rarement avant, un peu plus avec de la Chance', () => {
+    const lo = { attacks: { flammeche: 1 }, items: {} } as Loadout;
+    const rate = (luck: number) => {
+      const rng = seededRng(7);
+      let n = 0;
+      for (let i = 0; i < 3000; i++) n += pickChoices(lo, 3, { luck }, rng).filter((c) => c.kind === 'bonus').length;
+      return n / 9000;
+    };
+    const base = rate(0);
+    expect(base).toBeGreaterThan(0);
+    expect(base).toBeLessThan(0.03);
+    expect(rate(6)).toBeGreaterThan(base * 2);
   });
 });
 
@@ -244,6 +263,7 @@ describe('configuration', () => {
       for (const icon of [it.icon, it.evolution.icon]) expect(existsSync(`public/sprites/items/${icon}.png`), icon).toBe(true);
     }
     expect(Object.keys(BONUSES).length).toBeGreaterThanOrEqual(3);
+    for (const b of Object.values(BONUSES)) expect(existsSync(`public/sprites/items/${b.icon}.png`), b.icon).toBe(true);
     expect(POKEMON).toHaveProperty(GAME.starterId);
   });
 });

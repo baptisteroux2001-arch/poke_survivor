@@ -16,12 +16,18 @@ interface Dot {
 
 export type EnemyRank = 'normal' | 'mini' | 'boss';
 
-/** Comportement d'un mini-boss / boss : poursuite, visée puis charge, onde de projectiles. */
+/**
+ * Comportement d'un mini-boss / boss : il poursuit le joueur et lance ses attaques à tour de rôle.
+ * - corps à corps : visée + charge (« aim », « dash ») ou élan sur place (« windup »), puis frappe ;
+ * - zone n°1 : cercles au sol qui explosent (« cast ») ;
+ * - zone n°2 (boss) : onde de projectiles (« nova »).
+ */
 export interface BossBrain {
-  phase: 'chase' | 'aim' | 'dash' | 'cast';
+  phase: 'chase' | 'aim' | 'dash' | 'windup' | 'cast' | 'nova';
   /** Temps restant dans la phase (ms). */
   t: number;
-  nextCharge: number;
+  nextMelee: number;
+  nextZone: number;
   nextNova: number;
   dirX: number;
   dirY: number;
@@ -105,7 +111,7 @@ export class Enemy extends Phaser.GameObjects.Sprite {
   }
 
   /** Transforme l'ennemi qui vient d'apparaître en mini-boss ou boss. */
-  makeBoss(rank: 'mini' | 'boss', hp: number, damage: number, sizeMult: number, speedMult: number, xp: number, now: number, firstCharge: number, firstNova: number): this {
+  makeBoss(rank: 'mini' | 'boss', hp: number, damage: number, sizeMult: number, speedMult: number, xp: number, now: number, r: { meleeEveryMs: number; zoneEveryMs: number; novaEveryMs: number }): this {
     this.boss = true;
     this.rank = rank;
     this.maxHp = this.hp = Math.max(1, Math.round(hp));
@@ -115,7 +121,15 @@ export class Enemy extends Phaser.GameObjects.Sprite {
     this.setScale(this.scaleX * sizeMult);
     this.margin *= sizeMult;
     this.radius = Math.max(14, (Math.min(this.displayWidth, this.displayHeight) - this.margin * 2) * 0.36);
-    this.brain = { phase: 'chase', t: 0, nextCharge: now + firstCharge, nextNova: firstNova > 0 ? now + firstNova : Infinity, dirX: 1, dirY: 0 };
+    this.brain = {
+      phase: 'chase',
+      t: 0,
+      nextMelee: now + r.meleeEveryMs * 0.5,
+      nextZone: now + r.zoneEveryMs * 0.45,
+      nextNova: r.novaEveryMs > 0 ? now + r.novaEveryMs * 0.8 : Infinity,
+      dirX: 1,
+      dirY: 0,
+    };
     this.tintKey = '';
     this.refreshTint(now);
     return this;

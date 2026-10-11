@@ -1108,28 +1108,51 @@ export function evolutionOf(id: AttackId): AttackId | undefined {
   return EVOLUTIONS.find((e) => e.from === id)?.to;
 }
 
-// ============================================================ BONUS PONCTUELS
+// ============================================================ BONUS DE LEVEL-UP
 
-export type BonusId = 'potion' | 'super_bonbon' | 'bourse' | 'relance';
+/**
+ * Bonus proposés au level-up : des pièces, ou un bonus de stat passif pour le reste de la partie
+ * (mêmes stats que les objets). Ils remplissent les choix quand tout est au niveau max, et peuvent
+ * aussi sortir avant, rarement (plus souvent avec de la Chance : voir DRAW.bonusWeight).
+ */
+export type BonusId =
+  | 'pieces'
+  | 'force'
+  | 'carapace'
+  | 'vitalite'
+  | 'celerite'
+  | 'agilite'
+  | 'precision'
+  | 'puissance'
+  | 'regeneration'
+  | 'chance'
+  | 'savoir'
+  | 'portee';
 
 export interface BonusDef {
   name: string;
-  desc: string;
+  /** Icône d'objet (public/sprites/items/<icon>.png). */
   icon: string;
   color: number;
-  /** Poids de tirage quand il reste d'autres choix (0 = seulement quand tout est au max). */
-  weight: number;
-  heal?: number;
-  levels?: number;
+  /** Pièces gagnées tout de suite. */
   coins?: number;
-  rerolls?: number;
+  /** Bonus de stat passif, pour le reste de la partie (cumulable). */
+  mods?: Partial<Modifiers>;
 }
 
 export const BONUSES: Record<BonusId, BonusDef> = {
-  potion: { name: 'Potion', desc: 'Soigne 30 % des PV', icon: '✚', color: 0xba68c8, weight: 0.12, heal: 0.3 },
-  super_bonbon: { name: 'Super Bonbon', desc: '+1 niveau immédiat', icon: '◆', color: 0x7e57c2, weight: 0.05, levels: 1 },
-  bourse: { name: 'Bourse', desc: '+25 pièces', icon: '¤', color: 0xffd54f, weight: 0.08, coins: 25 },
-  relance: { name: 'Relance', desc: '+1 relance des choix (cumulable)', icon: '↻', color: 0x4fc3f7, weight: 0.06, rerolls: 1 },
+  pieces: { name: 'Bourse', icon: 'piece_rune', color: 0xffd54f, coins: 30 },
+  force: { name: 'Force', icon: 'bandeau_choix', color: 0xe53935, mods: { damagePct: 0.05 } },
+  carapace: { name: 'Carapace', icon: 'evoluroc', color: 0xab47bc, mods: { defensePct: 0.06 } },
+  vitalite: { name: 'Vitalité', icon: 'baie_sitrus', color: 0xffb300, mods: { maxHpPct: 0.08 } },
+  celerite: { name: 'Célérité', icon: 'vive_griffe', color: 0xffca28, mods: { cooldownPct: 0.04 } },
+  agilite: { name: 'Agilité', icon: 'mouchoir_choix', color: 0x4dd0e1, mods: { moveSpeedPct: 0.05 } },
+  precision: { name: 'Précision', icon: 'lentilscope', color: 0xff7043, mods: { critChance: 0.03 } },
+  puissance: { name: 'Puissance', icon: 'ceinture_pro', color: 0x8d6e63, mods: { critDamagePct: 0.12 } },
+  regeneration: { name: 'Régénération', icon: 'restes', color: 0x66bb6a, mods: { regen: 0.3 } },
+  chance: { name: 'Veine', icon: 'trefle', color: 0x43a047, mods: { luck: 1 } },
+  savoir: { name: 'Savoir', icon: 'oeuf_chance', color: 0xfff9c4, mods: { xpGainPct: 0.06 } },
+  portee: { name: 'Portée', icon: 'poudre_claire', color: 0x90caf9, mods: { areaPct: 0.06 } },
 };
 
 // ============================================================ TIRAGE AU LEVEL-UP
@@ -1149,6 +1172,12 @@ export const DRAW = {
   itemNewFalloff: 0.7,
   /** Chaque point de chance multiplie ce poids pour les « bons » choix (améliorations, évolutions). */
   luckMultPerPoint: 0.15,
+  /**
+   * Bonus de level-up quand il reste d'autres choix : poids de chaque bonus (très faible),
+   * multiplié par (1 + Chance × bonusLuckMult).
+   */
+  bonusWeight: 0.03,
+  bonusLuckMult: 0.5,
   /** Relances disponibles au début de la partie (la boutique pourra en ajouter). */
   startingRerolls: 0,
 };

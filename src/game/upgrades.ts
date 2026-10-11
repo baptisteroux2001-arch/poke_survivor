@@ -99,17 +99,25 @@ function optionWeight(o: UpgradeOption, ctx: DrawContext, ownedItems: number): n
     case 'item-evolve':
       return w.itemUp * DRAW.evolutionWeightMult * luck;
     case 'bonus':
-      return BONUSES[o.id].weight;
+      return DRAW.bonusWeight * (1 + ctx.luck * DRAW.bonusLuckMult);
   }
 }
 
-/** Tire `count` choix différents. Plus rien à améliorer : bonus ponctuels. */
+/**
+ * Tire `count` choix différents. Les bonus (pièces, stats passives) sortent rarement tant qu'il reste
+ * des choses à améliorer ; quand tout est au max : les pièces + des bonus de stat au hasard.
+ */
 export function pickChoices(lo: Loadout, count: number, ctx: DrawContext, rng: Rng = Math.random): UpgradeOption[] {
   const picked: UpgradeOption[] = [];
-  const pool: UpgradeOption[] = [
-    ...availableOptions(lo),
-    ...(Object.keys(BONUSES) as BonusId[]).filter((id) => BONUSES[id].weight > 0).map((id) => ({ kind: 'bonus', id }) as UpgradeOption),
-  ];
+  const regular = availableOptions(lo);
+  const bonusIds = Object.keys(BONUSES) as BonusId[];
+  if (regular.length === 0) {
+    const stats = bonusIds.filter((id) => id !== 'pieces');
+    const out: UpgradeOption[] = [{ kind: 'bonus', id: 'pieces' }];
+    while (out.length < count && stats.length) out.push({ kind: 'bonus', id: stats.splice(Math.floor(rng() * stats.length), 1)[0] });
+    return out;
+  }
+  const pool: UpgradeOption[] = [...regular, ...bonusIds.map((id) => ({ kind: 'bonus', id }) as UpgradeOption)];
   const ownedItems = Object.keys(lo.items).length;
   const weights = pool.map((o) => optionWeight(o, ctx, ownedItems));
 
@@ -129,7 +137,7 @@ export function pickChoices(lo: Loadout, count: number, ctx: DrawContext, rng: R
     picked.push(pool.splice(index, 1)[0]);
     weights.splice(index, 1);
   }
-  for (const id of Object.keys(BONUSES) as BonusId[]) {
+  for (const id of bonusIds) {
     if (picked.length >= count) break;
     if (!picked.some((o) => o.kind === 'bonus' && o.id === id)) picked.push({ kind: 'bonus', id });
   }
@@ -294,7 +302,14 @@ export function describeOption(o: UpgradeOption): OptionView {
     }
     case 'bonus': {
       const b = BONUSES[o.id];
-      return { title: b.name, tag: 'BONUS', desc: b.desc, icon: { color: b.color, glyph: b.icon } };
+      const desc = b.coins ? `+${b.coins} pièces` : describeModifiers({ ...emptyModifiers(), ...b.mods }).join('\n');
+      return {
+        title: b.name,
+        tag: b.coins ? 'PIÈCES' : 'BONUS PASSIF',
+        desc,
+        icon: { color: b.color, image: `item_${b.icon}` },
+        note: b.coins ? undefined : 'Pour le reste de la partie (cumulable)',
+      };
     }
   }
 }

@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { drawBarFill, hpColor, UI } from '../gfx/uiKit';
 import { music } from '../audio/music';
-import { BONUSES, DRAW, STATUS, itemStepBonus, type AttackId } from '../config/augments.config';
+import { BONUSES, DRAW, STATUS, itemStepBonus, type AttackId, type BonusId } from '../config/augments.config';
 import { sfx } from '../gfx/sfx';
 import { ECONOMY } from '../config/economy.config';
 import { GAME } from '../config/game.config';
@@ -14,6 +14,7 @@ import { difficultyMultiplier, getDifficulty, type DifficultyDef, type Difficult
 import { weightedPick } from '../utils/random';
 import { EnemyShot } from '../game/EnemyShot';
 import { outlinedTexture } from '../gfx/outline';
+import { playFx } from '../gfx/fx';
 import { creatureKey } from '../gfx/textures';
 import type { EnemyId } from '../config/enemies.config';
 import { TYPES } from '../config/types.config';
@@ -72,6 +73,10 @@ export class GameScene extends Phaser.Scene {
   private shots!: Phaser.GameObjects.Group;
   private decor!: Phaser.GameObjects.TileSprite;
   private enemyTextures = new Map<EnemyId, string>();
+  /** Bonus de stat passifs pris au level-up (nombre de fois par bonus). */
+  runBonuses: Partial<Record<BonusId, number>> = {};
+  /** Zones au sol des boss qui vont exploser. */
+  private zones: { x: number; y: number; r: number; t: number; total: number; damage: number; color: number }[] = [];
   /** Flèches au bord de l'écran vers les boss et les coffres hors de vue. */
   private indicators!: Phaser.GameObjects.Graphics;
   private lastGem: Pickup | null = null;
@@ -130,6 +135,8 @@ export class GameScene extends Phaser.Scene {
     this.healShown = 0;
     this.healTimer = 0;
     this.coinsBanked = false;
+    this.zones = [];
+    this.runBonuses = {};
 
     const { width, height } = this.scale;
     this.ground = this.add.tileSprite(0, 0, width, height, `ground_${this.mapId}`).setOrigin(0).setScrollFactor(0).setDepth(-1e7);
@@ -206,6 +213,7 @@ export class GameScene extends Phaser.Scene {
     for (const b of this.bullets.getChildren() as Bullet[]) if (b.active) b.step(this, dt);
     this.updatePickups(dt);
     this.updateShots(dt);
+    this.updateZones(dt * 1000);
     this.drawIndicators();
     this.effects.update(dt);
     this.showHeals(dt);
@@ -286,29 +294,45 @@ export class GameScene extends Phaser.Scene {
 
   /**
    * Comportement d'un mini-boss / boss. Renvoie la vitesse à appliquer, ou null pour la poursuite normale.
-   * Poursuite → visée (s'arrête, clignote, ligne rouge au sol) → charge en ligne droite → poursuite.
-   * Le boss lance aussi une onde de projectiles à intervalles réguliers.
+   * Une attaque à la fois, chacune avec son temps de recharge :
+   * - corps à corps (tous) : s'il est loin, visée (ligne rouge) puis charge ; s'il est près, élan sur place
+   *   (cercle rouge) ; puis il frappe le sol autour de lui ;
+   * - zone n°1 (tous) : cercles rouges au sol autour du joueur, qui explosent après un délai ;
+   * - zone n°2 (boss) : onde de projectiles tout autour.
    */
   private bossStep(e: Enemy, dtMs: number, now: number, ux: number, uy: number, sf: number): [number, number] | null {
     const b = e.brain!;
     const r = BOSSES[e.rank === 'boss' ? 'boss' : 'mini'];
+    const p = this.player;
     // aura au sol
     const aura = e.rank === 'boss' ? 0xff3355 : 0xff9a3c;
     this.fxBelow.fillStyle(aura, 0.22 + 0.08 * Math.sin(now / 160)).fillEllipse(e.x, e.y + e.radius * 0.7, e.radius * 2.8, e.radius * 1);
+    const slamR = e.radius * r.slamRadiusMult;
+    const blink = () => {
+      if (Math.floor(b.t / 140) !== Math.floor((b.t + dtMs) / 140)) e.hitFlash();
+    };
     switch (b.phase) {
-      case 'chase':
+      case 'chase': {
+        const dist = Math.hypot(p.x - e.x, p.y - e.y);
         if (now >= b.nextNova) {
-          b.phase = 'cast';
+          b.phase = 'nova';
           b.t = 650;
           this.effects.ring(e.x, e.y, TYPES[e.types[0]].color, e.radius * 2.2, false);
           return [0, 0];
         }
-        if (now >= b.nextCharge) {
-          b.phase = 'aim';
+        if (now >= b.nextZone) {
+          b.phase = 'cast';
+          b.t = 450;
+          return [0, 0];
+        }
+        if (now >= b.nextMelee) {
+          // près : élan sur place ; loin : visée puis charge
+          b.phase = dist < slamR * 1.3 ? 'windup' : 'aim';
           b.t = r.aimMs;
           return [0, 0];
         }
         return null;
+      }
       case 'aim': {
         b.dirX = ux;
         b.dirY = uy;
@@ -316,8 +340,8 @@ export class GameScene extends Phaser.Scene {
         const a = 0.18 + 0.14 * Math.sin(now / 50);
         this.fxBelow.lineStyle(e.radius * 1.3, 0xff2a2a, a).lineBetween(e.x, e.y, e.x + ux * len, e.y + uy * len);
         this.fxBelow.lineStyle(2, 0xff6a6a, 0.6).lineBetween(e.x, e.y, e.x + ux * len, e.y + uy * len);
-        if (Math.floor(b.t / 140) !== Math.floor((b.t - dtMs) / 140)) e.hitFlash();
         b.t -= dtMs;
+        blink();
         if (b.t <= 0) {
           b.phase = 'dash';
           b.t = r.dashMs;
@@ -327,17 +351,45 @@ export class GameScene extends Phaser.Scene {
       }
       case 'dash': {
         b.t -= dtMs;
-        if (b.t <= 0) {
-          b.phase = 'chase';
-          b.nextCharge = now + r.chargeEveryMs;
-        }
         if (Math.random() < 0.5) this.effects.spark(e.x - b.dirX * e.radius, e.y + e.radius * 0.6, 0xd8c8a8, 1);
+        // arrivé sur le joueur (ou fin de la charge) : frappe
+        if (b.t <= 0 || Math.hypot(p.x - e.x, p.y - e.y) < e.radius + p.radius) {
+          this.bossSlam(e, slamR, r.slamDamageMult);
+          b.phase = 'chase';
+          b.nextMelee = now + r.meleeEveryMs;
+          return [0, 0];
+        }
         const v = e.speed * r.dashSpeedMult * Math.max(0, sf);
         return [b.dirX * v, b.dirY * v];
       }
+      case 'windup': {
+        // cercle rouge qui se remplit autour du boss
+        const k = 1 - Math.max(0, b.t) / r.aimMs;
+        this.fxBelow.fillStyle(0xff2a2a, 0.14).fillCircle(e.x, e.y, slamR);
+        this.fxBelow.fillStyle(0xff2a2a, 0.22).fillCircle(e.x, e.y, slamR * k);
+        this.fxBelow.lineStyle(2, 0xff6a6a, 0.8).strokeCircle(e.x, e.y, slamR);
+        b.t -= dtMs;
+        blink();
+        if (b.t <= 0) {
+          this.bossSlam(e, slamR, r.slamDamageMult);
+          b.phase = 'chase';
+          b.nextMelee = now + r.meleeEveryMs;
+        }
+        return [0, 0];
+      }
       case 'cast': {
         b.t -= dtMs;
-        if (Math.floor(b.t / 110) !== Math.floor((b.t + dtMs) / 110)) e.hitFlash();
+        blink();
+        if (b.t <= 0) {
+          this.bossZones(e, r.zoneCount, r.zoneRadius, r.zoneDelayMs, e.damage * r.zoneDamageMult);
+          b.phase = 'chase';
+          b.nextZone = now + r.zoneEveryMs;
+        }
+        return [0, 0];
+      }
+      case 'nova': {
+        b.t -= dtMs;
+        blink();
         if (b.t <= 0) {
           b.phase = 'chase';
           b.nextNova = now + r.novaEveryMs;
@@ -346,6 +398,62 @@ export class GameScene extends Phaser.Scene {
         return [0, 0];
       }
     }
+  }
+
+  /** Frappe au sol du boss : touche le joueur s'il est dans le cercle. */
+  private bossSlam(e: Enemy, radius: number, damageMult: number): void {
+    const p = this.player;
+    const color = TYPES[e.types[0]].color;
+    playFx(this, 'fx_explosion', e.x, e.y + e.radius * 0.3, { tint: color, scale: radius / 14, depth: e.y + 1 });
+    this.effects.ring(e.x, e.y, 0xffffff, radius);
+    this.effects.burst(e.x, e.y + e.radius * 0.5, 0xd8c8a8, 24);
+    this.effects.shake(0.01, 220);
+    sfx.boom(true);
+    if (Math.hypot(p.x - e.x, p.y - e.y) < radius + p.radius && p.invuln <= 0) this.hurtPlayer(Math.round(e.damage * damageMult));
+  }
+
+  /** Zones au sol autour du joueur : cercles rouges qui se remplissent, puis explosent. */
+  private bossZones(e: Enemy, count: number, radius: number, delayMs: number, damage: number): void {
+    const p = this.player;
+    const color = TYPES[e.types[0]].color;
+    for (let i = 0; i < count; i++) {
+      // la 1re vise le joueur, les autres l'entourent (là où il risque d'aller)
+      const a = Math.random() * Math.PI * 2;
+      const d = i === 0 ? 0 : radius * Phaser.Math.FloatBetween(1.2, 2.6);
+      const lead = i === 0 ? 0 : 40;
+      this.zones.push({
+        x: p.x + Math.cos(a) * d + p.facingX * lead * (p.moving ? 1 : 0),
+        y: p.y + Math.sin(a) * d + p.facingY * lead * (p.moving ? 1 : 0),
+        r: radius,
+        t: delayMs + i * 90,
+        total: delayMs + i * 90,
+        damage: Math.max(1, Math.round(damage)),
+        color,
+      });
+    }
+    this.effects.ring(e.x, e.y, color, e.radius * 2, false);
+    sfx.charge(0.5, 700);
+  }
+
+  /** Avance les zones au sol des boss : dessin, puis explosion. */
+  private updateZones(dtMs: number): void {
+    const p = this.player;
+    const g = this.fxBelow;
+    this.zones = this.zones.filter((z) => {
+      z.t -= dtMs;
+      if (z.t > 0) {
+        const k = 1 - z.t / z.total;
+        g.fillStyle(0xff2a2a, 0.12).fillCircle(z.x, z.y, z.r);
+        g.fillStyle(0xff2a2a, 0.25).fillCircle(z.x, z.y, z.r * k);
+        g.lineStyle(2, 0xff6a6a, 0.6 + 0.4 * Math.sin(z.t / 60)).strokeCircle(z.x, z.y, z.r);
+        return true;
+      }
+      playFx(this, 'fx_explosion', z.x, z.y, { tint: z.color, scale: z.r / 14, depth: z.y });
+      this.effects.ring(z.x, z.y, z.color, z.r, false);
+      this.effects.shake(0.004, 90);
+      if (Math.hypot(p.x - z.x, p.y - z.y) < z.r + p.radius * 0.5 && p.invuln <= 0) this.hurtPlayer(z.damage);
+      return false;
+    });
   }
 
   /** Onde de projectiles en cercle autour du boss. */
@@ -849,10 +957,12 @@ export class GameScene extends Phaser.Scene {
       }
       case 'bonus': {
         const b = BONUSES[o.id];
-        if (b.heal) this.healPlayer(p.stats.maxHp * b.heal);
-        if (b.coins) this.coins += b.coins;
-        if (b.rerolls) this.rerolls += b.rerolls;
-        for (let i = 0; i < (b.levels ?? 0); i++) this.gainLevel();
+        if (b.coins) this.coins += b.coins * this.difficulty.coinMult;
+        if (b.mods) {
+          addModifiers(p.mods, b.mods);
+          p.refreshStats();
+          this.runBonuses[o.id] = (this.runBonuses[o.id] ?? 0) + 1;
+        }
         break;
       }
     }

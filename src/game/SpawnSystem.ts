@@ -89,10 +89,11 @@ export class SpawnSystem {
     const p = this.game.player;
     const angle = this.spawnAngle();
     e.spawn(id, p.x + Math.cos(angle) * SPAWN.spawnDistance * 0.8, p.y + Math.sin(angle) * SPAWN.spawnDistance * 0.8, 1, 1, this.game.enemyTexture(id));
-    const k = this.game.difficultyMult;
-    const hp = r.hp * k * this.difficulty.bossHpMult;
-    const dmg = r.damage * k * this.difficulty.bossDamageMult;
-    e.makeBoss(rank, hp, dmg, r.sizeMult, r.speedMult, r.xp, this.game.clock, r.chargeEveryMs * 0.6, r.novaEveryMs * 0.5);
+    // pas de multiplicateur de temps : × bossGrowth à chaque nouvelle apparition (mini-boss et boss séparément)
+    const growth = Math.pow(this.difficulty.bossGrowth, n);
+    const hp = r.hp * growth * this.difficulty.bossHpMult;
+    const dmg = r.damage * growth * this.difficulty.bossDamageMult;
+    e.makeBoss(rank, hp, dmg, r.sizeMult, r.speedMult, r.xp, this.game.clock, r);
     this.game.events.emit('boss-spawn', e);
     return e;
   }

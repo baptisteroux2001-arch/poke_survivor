@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { ATTACKS, ITEMS, ITEM_STARS, attackMaxLevel, type AttackId, type ItemId } from '../config/augments.config';
+import { ATTACKS, BONUSES, ITEMS, ITEM_STARS, attackMaxLevel, type AttackId, type BonusId, type ItemId } from '../config/augments.config';
 import { attackIcon, describeModifiers, isEvolvedAttack, itemIcon, itemTotal } from '../game/upgrades';
 import { panel } from '../gfx/uiKit';
 import { Button } from '../ui/Button';
@@ -62,6 +62,14 @@ export class PauseScene extends Phaser.Scene {
       label(this, 542, y, evolved ? `${a.name} ♛ (évolution max)` : `${a.name}  niv. ${lvl} / ${attackMaxLevel(id)}`, 14, evolved ? '#ffd54f' : '#ffffff');
       label(this, 542, y + 19, a.description, 11, '#c9d3ea', { wordWrap: { width: 380 }, strokeThickness: 2 });
     });
+
+    // Bonus de stat passifs pris au level-up
+    const bonuses = Object.entries(game.runBonuses) as [BonusId, number][];
+    if (bonuses.length) {
+      label(this, 510, height - 132, 'BONUS PASSIFS', 13, '#ffcb05');
+      const txt = bonuses.map(([id, n]) => `${BONUSES[id].name}${n > 1 ? ` ×${n}` : ''}`).join('  •  ');
+      label(this, 510, height - 112, txt, 12, '#c9d3ea', { wordWrap: { width: 410 }, strokeThickness: 2 });
+    }
 
     new Button(this, width / 2 - 130, height - 40, '▶ Reprendre', () => this.resumeGame(), 240, 46, 'blue');
     new Button(this, width / 2 + 130, height - 40, 'Abandonner', () => game.abandon(), 240, 46, 'red');
