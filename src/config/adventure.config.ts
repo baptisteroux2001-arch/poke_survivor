@@ -104,17 +104,23 @@ export function adventureMult(g: number, round = 1): { hp: number; damage: numbe
   };
 }
 
-/** Pièces gagnées pour une étape (1re victoire ou partie rejouée). */
+/** Arrondit une récompense à un chiffre rond : à la dizaine sous 200, à 50 près au-dessus. */
+export function roundReward(n: number): number {
+  const step = n < 200 ? 10 : 50;
+  return Math.max(step, Math.round(n / step) * step);
+}
+
+/** Pièces gagnées pour une étape (1re victoire ou partie rejouée), toujours un chiffre rond. */
 export function stageReward(world: number, stage: number, firstClear: boolean): number {
   const R = ADVENTURE.rewards;
   const g = stageIndex(world, stage);
   let coins = R.base + R.perStage * g;
   if (stage === ADVENTURE.miniStage) coins *= R.miniMult;
   if (stage === ADVENTURE.finalStage) coins *= R.finalMult;
-  return Math.round(firstClear ? coins : coins * R.replayMult);
+  return roundReward(firstClear ? coins : coins * R.replayMult);
 }
 
 export function leagueReward(level: number, firstClear: boolean): number {
   const r = LEAGUE.levels[level - 1]?.reward ?? 0;
-  return Math.round(firstClear ? r : r * ADVENTURE.rewards.replayMult);
+  return roundReward(firstClear ? r : r * ADVENTURE.rewards.replayMult);
 }

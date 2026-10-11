@@ -5,7 +5,7 @@ import { ENEMIES } from '../src/config/enemies.config';
 import { GAME } from '../src/config/game.config';
 import { BOSSES } from '../src/config/waves.config';
 import { MAPS } from '../src/config/maps.config';
-import { ADVENTURE, LEAGUE, WORLDS, adventureMult, stageIndex, stageReward } from '../src/config/adventure.config';
+import { ADVENTURE, LEAGUE, WORLDS, adventureMult, leagueReward, stageIndex, stageReward } from '../src/config/adventure.config';
 import { badges, isLeagueUnlocked, isStageUnlocked, nextStage, recordStageClear } from '../src/meta/adventure';
 import { save } from '../src/meta/save';
 import { DIFFICULTIES, STEP_MINUTES, difficultyMultiplier } from '../src/config/difficulty.config';
@@ -280,6 +280,15 @@ describe('mode Aventure', () => {
     expect(stageReward(2, 1, true)).toBeGreaterThan(stageReward(1, 1, true));
     expect(stageReward(1, 10, true)).toBeGreaterThan(stageReward(1, 9, true));
     expect(stageReward(1, 1, false)).toBeLessThan(stageReward(1, 1, true));
+  });
+  it('les récompenses sont des chiffres ronds', () => {
+    const all: number[] = [];
+    for (let w = 1; w <= 8; w++) for (let st = 1; st <= 10; st++) all.push(stageReward(w, st, true), stageReward(w, st, false));
+    for (let l = 1; l <= 5; l++) all.push(leagueReward(l, true), leagueReward(l, false));
+    for (const r of all) {
+      expect(r % 10).toBe(0);
+      if (r >= 200) expect(r % 50).toBe(0);
+    }
   });
   it('déblocage : 1-1 dès le début, étape par étape, badge au boss, Ligue avec les 8 badges', () => {
     save.data.adventure = { cleared: {} };
