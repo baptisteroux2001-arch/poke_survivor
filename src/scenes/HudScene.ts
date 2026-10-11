@@ -20,6 +20,11 @@ const ITEMS_Y = 152;
 /** Rainure intérieure de la barre de PV (dans la texture ui_hp). */
 const HP = { x: BOX.x + 14, y: BOX.y + 30, w: 230, h: 18 };
 
+/** « ×1,2 » */
+function fmtMult(k: number): string {
+  return `×${String(Math.round(k * 100) / 100).replace('.', ',')}`;
+}
+
 /**
  * Disposition des objets : la plus grande case qui permet de tout faire tenir
  * dans la largeur de la boîte du Pokémon, sur 2 lignes au maximum.
@@ -52,6 +57,9 @@ export class HudScene extends Phaser.Scene {
   private bossName!: Phaser.GameObjects.Text;
   private bossBar!: Phaser.GameObjects.Graphics;
   private tracked: Enemy | null = null;
+  /** Multiplicateur de difficulté affiché à côté du timer. */
+  private multText!: Phaser.GameObjects.Text;
+  private shownMult = 1;
 
   constructor() {
     super('Hud');
@@ -76,6 +84,11 @@ export class HudScene extends Phaser.Scene {
     // Timer au centre, compteurs à droite
     panel(this, width / 2 - 64, 6, 128, 44, 'panel');
     this.timer = label(this, width / 2, 27, '00:00', 26).setOrigin(0.5);
+    // multiplicateur de difficulté (monte toutes les 3 minutes)
+    panel(this, width / 2 + 70, 10, 70, 36, 'panel');
+    this.multText = label(this, width / 2 + 105, 28, '×1', 15, toCss(this.gameScene.difficulty.color)).setOrigin(0.5);
+    this.shownMult = this.gameScene.difficultyMult;
+    this.multText.setText(fmtMult(this.shownMult));
     panel(this, width - 156, 6, 150, 44, 'panel');
     label(this, width - 140, 27, '☠', 16, '#ff9a9a').setOrigin(0.5);
     this.killsText = label(this, width - 128, 27, '', 15).setOrigin(0, 0.5);
@@ -144,6 +157,30 @@ export class HudScene extends Phaser.Scene {
     this.killsText.setText(String(g.kills));
     this.coinsText.setText(String(Math.floor(g.coins)));
     this.updateBossBar();
+    const k = g.difficultyMult;
+    if (k !== this.shownMult) {
+      this.shownMult = k;
+      this.multText.setText(fmtMult(k));
+      this.difficultyUp(k);
+    }
+  }
+
+  /** Annonce : le multiplicateur de difficulté vient de monter. */
+  private difficultyUp(k: number): void {
+    const { width } = this.scale;
+    const color = toCss(this.gameScene.difficulty.color);
+    const t = label(this, width / 2, 150, `DIFFICULTÉ ${fmtMult(k)} !`, 28, color, { stroke: '#10121a', strokeThickness: 7 }).setOrigin(0.5).setScale(0);
+    this.tweens.chain({
+      targets: t,
+      tweens: [
+        { scale: 1.2, duration: 200, ease: 'Back.easeOut' },
+        { scale: 1, duration: 120 },
+        { alpha: 0, y: 130, delay: 1300, duration: 400 },
+      ],
+      onComplete: () => t.destroy(),
+    });
+    this.tweens.add({ targets: this.multText, scale: 1.5, duration: 160, yoyo: true, repeat: 2 });
+    sfx.bossAlarm(false);
   }
 
   /** Bannière d'arrivée : nom de la carte et difficulté. */

@@ -10,7 +10,7 @@ import { save } from '../meta/save';
 import { trainingModifiers } from '../meta/training';
 import { BOSSES, SPAWN } from '../config/waves.config';
 import { MAPS, MAP_IDS, getMap, type MapDef, type MapId } from '../config/maps.config';
-import { getDifficulty, type DifficultyDef, type DifficultyId } from '../config/difficulty.config';
+import { difficultyMultiplier, getDifficulty, type DifficultyDef, type DifficultyId } from '../config/difficulty.config';
 import { weightedPick } from '../utils/random';
 import { EnemyShot } from '../game/EnemyShot';
 import { outlinedTexture } from '../gfx/outline';
@@ -601,6 +601,11 @@ export class GameScene extends Phaser.Scene {
   }
 
   // ---------------------------------------------------------------- outils pour les attaques
+
+  /** Multiplicateur de difficulté actuel (monte toutes les 3 minutes). */
+  get difficultyMult(): number {
+    return difficultyMultiplier(this.difficulty, this.elapsedMs / 60000);
+  }
 
   /** Texture (contournée) d'un Pokémon sauvage sur cette carte. */
   enemyTexture(id: EnemyId): string {

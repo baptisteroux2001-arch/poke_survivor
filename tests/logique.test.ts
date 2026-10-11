@@ -3,9 +3,9 @@ import { ATTACKS, BONUSES, EVOLUTIONS, ITEMS, ITEM_STARS, attackMaxLevel, evolut
 import { POKEMON } from '../src/config/pokemon.config';
 import { ENEMIES } from '../src/config/enemies.config';
 import { GAME } from '../src/config/game.config';
-import { BOSSES, SPAWN, timeGrowth } from '../src/config/waves.config';
+import { BOSSES } from '../src/config/waves.config';
 import { MAPS } from '../src/config/maps.config';
-import { DIFFICULTIES } from '../src/config/difficulty.config';
+import { DIFFICULTIES, STEP_MINUTES, difficultyMultiplier } from '../src/config/difficulty.config';
 import { TYPES, TYPE_MULT_MAX, typeMultiplier } from '../src/config/types.config';
 import { computeAttackStats } from '../src/game/attacks/attackStats';
 import { computeHit } from '../src/game/damage';
@@ -193,24 +193,24 @@ describe('mode Infini', () => {
       expect(moyen[k]).toBeLessThan(difficile[k]);
     }
   });
-  it('les ennemis deviennent toujours plus forts avec le temps, et plus en Moyen / Difficile', () => {
-    let prev = timeGrowth(0);
-    for (let m = 1; m <= 40; m++) {
-      const g = timeGrowth(m);
-      expect(g.hp).toBeGreaterThan(prev.hp);
-      expect(g.damage).toBeGreaterThan(prev.damage);
-      // la hausse ne ralentit pas quand les apparitions plafonnent
-      expect(g.hp - prev.hp).toBeGreaterThanOrEqual(SPAWN.hpGrowthPerMinute);
-      prev = g;
-    }
+  it('le multiplicateur de difficulté monte toutes les 3 minutes, sans limite', () => {
     const { facile, moyen, difficile } = DIFFICULTIES;
-    for (const m of [0, 5, 10, 20]) {
-      const g = timeGrowth(m);
-      expect(g.hp * facile.hpMult).toBeLessThan(g.hp * moyen.hpMult);
-      expect(g.hp * moyen.hpMult).toBeLessThan(g.hp * difficile.hpMult);
+    expect(STEP_MINUTES).toBe(3);
+    expect(difficultyMultiplier(facile, 0)).toBe(1);
+    expect(difficultyMultiplier(facile, 2.9)).toBe(1);
+    expect(difficultyMultiplier(facile, 3)).toBe(1.1);
+    expect(difficultyMultiplier(facile, 6)).toBe(1.2);
+    expect(difficultyMultiplier(moyen, 3)).toBe(1.2);
+    expect(difficultyMultiplier(moyen, 6)).toBe(1.4);
+    expect(difficultyMultiplier(difficile, 3)).toBe(1.3);
+    expect(difficultyMultiplier(difficile, 6)).toBe(1.6);
+    expect(difficultyMultiplier(facile, 60)).toBe(3);
+    // toujours plus dur : avec le temps, et de Facile à Difficile
+    for (let m = 0; m < 60; m += 3) {
+      for (const d of [facile, moyen, difficile]) expect(difficultyMultiplier(d, m + 3)).toBeGreaterThan(difficultyMultiplier(d, m));
+      expect(difficultyMultiplier(facile, m) * facile.hpMult).toBeLessThan(difficultyMultiplier(moyen, m) * moyen.hpMult);
+      expect(difficultyMultiplier(moyen, m) * moyen.hpMult).toBeLessThan(difficultyMultiplier(difficile, m) * difficile.hpMult);
     }
-    expect(facile.hpMult).toBe(1);
-    expect(facile.damageMult).toBe(1);
   });
   it('le boss est plus fort que le mini-boss et arrive deux fois moins souvent', () => {
     expect(BOSSES.boss.hp).toBeGreaterThan(BOSSES.mini.hp);

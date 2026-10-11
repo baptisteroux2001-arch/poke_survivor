@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { music } from '../audio/music';
-import { DIFFICULTIES, DIFFICULTY_IDS, type DifficultyId } from '../config/difficulty.config';
+import { DIFFICULTIES, DIFFICULTY_IDS, STEP_MINUTES, type DifficultyId } from '../config/difficulty.config';
 import { MAPS, MAP_IDS } from '../config/maps.config';
 import { menuBackdrop } from '../gfx/backdrops';
 import { toCss } from '../gfx/color';
@@ -12,7 +12,7 @@ import { screenHeader } from '../ui/screen';
 import { label } from '../ui/text';
 
 const CARD_W = 270;
-const CARD_H = 196;
+const CARD_H = 218;
 
 /** Préparation du mode Infini : choix de la difficulté, aperçu des cartes possibles (tirées au hasard). */
 export class SetupScene extends Phaser.Scene {
@@ -36,7 +36,7 @@ export class SetupScene extends Phaser.Scene {
     this.cards = DIFFICULTY_IDS.map((id, i) => {
       const d = DIFFICULTIES[id];
       const x = width / 2 + (i - 1) * (CARD_W + 18);
-      const box = this.add.container(x, 192);
+      const box = this.add.container(x, 198);
       box.add(panel(this, -CARD_W / 2, -CARD_H / 2, CARD_W, CARD_H, 'panel'));
       const band = this.add.graphics();
       band.fillStyle(d.color).fillRect(-CARD_W / 2 + 8, -CARD_H / 2 + 8, CARD_W - 16, 28);
@@ -50,12 +50,13 @@ export class SetupScene extends Phaser.Scene {
         ['PV des boss', pct(d.bossHpMult)],
         ['Dégâts des boss', pct(d.bossDamageMult)],
         ['Pièces gagnées', pct(d.coinMult)],
+        [`Hausse / ${STEP_MINUTES} min`, `+${String(d.stepBonus).replace('.', ',')}`],
       ];
       rows.forEach(([k, v], r) => {
-        const y = -CARD_H / 2 + 54 + r * 24;
+        const y = -CARD_H / 2 + 54 + r * 23;
         box.add(label(this, -CARD_W / 2 + 18, y, k, 13, UI.textDim).setOrigin(0, 0.5));
-        const good = r === 4 ? v !== 'normal' && Number(v.slice(1).replace(',', '.')) > 1 : v !== 'normal' && Number(v.slice(1).replace(',', '.')) < 1;
-        box.add(label(this, CARD_W / 2 - 18, y, v, 13, v === 'normal' ? UI.text : good ? '#69f08a' : '#ff8a80').setOrigin(1, 0.5));
+        const good = r === 5 ? false : r === 4 ? v !== 'normal' && Number(v.slice(1).replace(',', '.')) > 1 : v !== 'normal' && Number(v.slice(1).replace(',', '.')) < 1;
+        box.add(label(this, CARD_W / 2 - 18, y, v, 13, r === 5 ? '#ffcb05' : v === 'normal' ? UI.text : good ? '#69f08a' : '#ff8a80').setOrigin(1, 0.5));
       });
       const cursor = this.add.graphics();
       cursor.lineStyle(3, UI.ink).strokeRect(-CARD_W / 2 - 5, -CARD_H / 2 - 5, CARD_W + 10, CARD_H + 10);
