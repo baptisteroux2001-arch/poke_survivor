@@ -248,7 +248,7 @@ export class HudScene extends Phaser.Scene {
     const d = g.difficulty;
     const sub = g.adventure
       ? label(this, 0, 42, `Aventure  •  ${g.adventure.title}`, 16, '#ffcb05').setOrigin(0.5)
-      : label(this, 0, 42, `Mode Infini  •  ${d.label}`, 16, toCss(d.color)).setOrigin(0.5);
+      : label(this, 0, 42, `Survie  •  ${d.label}`, 16, toCss(d.color)).setOrigin(0.5);
     box.add([name, sub]);
     this.tweens.chain({
       targets: box,

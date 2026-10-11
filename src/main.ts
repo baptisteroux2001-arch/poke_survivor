@@ -22,18 +22,19 @@ save.load();
 applyAudioSettings(save.data.settings);
 unlockAudioOnGesture();
 
-/** Attend la police pixel art (au plus 2,5 s, sinon police de secours). */
 /**
- * Chiffres de « Jersey 10 » (ceux de Pixelify Sans se confondent : 5 / S, 2 / 8), agrandis de 30 %
- * pour avoir la même hauteur que les lettres. Police « Chiffres », limitée à 0-9.
+ * Glyphes de remplacement pour les caractères ambigus de Pixelify Sans, ajoutés comme polices
+ * limitées à quelques caractères (placées avant Pixelify Sans dans FONT, voir ui/text.ts) :
+ *  - « Chiffres » : chiffres de « Jersey 10 » (5 / S, 2 / 8 se confondaient), agrandis de 30 % ;
+ *  - « LettreC » : C majuscule de « VT323 » (le C ressemblait à un O), agrandi de 10 %.
  */
-async function loadDigits(): Promise<void> {
+async function loadGlyphs(family: string, text: string, name: string, sizeAdjust: string): Promise<void> {
   const find = (css: string) => /url\("?(https:[^")]+)"?\)/.exec(css)?.[1];
   let url: string | undefined;
   // 1) depuis la feuille de style Google Fonts incluse dans la page (index.html)
   for (let k = 0; k < 20 && !url; k++) {
     for (const sheet of Array.from(document.styleSheets)) {
-      if (!sheet.href?.includes('Jersey')) continue;
+      if (!sheet.href?.includes(family.replace(/ /g, '+'))) continue;
       try {
         for (const rule of Array.from(sheet.cssRules)) url ??= find(rule.cssText);
       } catch {
@@ -43,16 +44,18 @@ async function loadDigits(): Promise<void> {
     if (!url) await new Promise((r) => setTimeout(r, 100));
   }
   // 2) sinon, on la télécharge
-  url ??= find(await (await fetch('https://fonts.googleapis.com/css2?family=Jersey+10&text=0123456789')).text());
+  url ??= find(await (await fetch(`https://fonts.googleapis.com/css2?family=${family.replace(/ /g, '+')}&text=${text}`)).text());
   if (!url) return;
-  const face = new FontFace('Chiffres', `url(${url})`, { sizeAdjust: '130%' } as FontFaceDescriptors);
+  const face = new FontFace(name, `url(${url})`, { sizeAdjust } as FontFaceDescriptors);
   document.fonts.add(await face.load());
 }
 
+/** Attend la police pixel art (au plus 2,5 s, sinon police de secours). */
 async function fontsReady(): Promise<void> {
   try {
     await Promise.race([
-      Promise.all([document.fonts.load('16px "Pixelify Sans"'), document.fonts.load('bold 16px "Pixelify Sans"'), loadDigits().catch(() => undefined)]),
+      Promise.all([document.fonts.load('16px "Pixelify Sans"'), document.fonts.load('bold 16px "Pixelify Sans"'), loadGlyphs('Jersey 10', '0123456789', 'Chiffres', '130%').catch(() => undefined),
+        loadGlyphs('VT323', 'C', 'LettreC', '110%').catch(() => undefined)]),
       new Promise((r) => setTimeout(r, 2500)),
     ]);
   } catch {

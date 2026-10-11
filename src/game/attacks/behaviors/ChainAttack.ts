@@ -39,6 +39,10 @@ export class ChainAttack extends Attack {
       const b = this.game.add.image(x0, y0, 'fx_bolt', Phaser.Math.Between(0, 2)).setOrigin(0.5, 0).setRotation(rot);
       b.setScale(1.4, len / 64).setTint(this.color).setBlendMode(Phaser.BlendModes.ADD).setDepth(1e7 - 20);
       this.game.tweens.add({ targets: b, alpha: 0, duration: 180, onComplete: () => b.destroy() });
+      const core = this.game.add.image(x0, y0, 'fx_bolt', Phaser.Math.Between(0, 2)).setOrigin(0.5, 0).setRotation(rot);
+      core.setScale(0.6, len / 64).setBlendMode(Phaser.BlendModes.ADD).setDepth(1e7 - 19);
+      this.game.tweens.add({ targets: core, alpha: 0, duration: 120, onComplete: () => core.destroy() });
+      this.game.vfx.impact(x1, y1, this.color, 1.2);
       playFx(this.game, 'fx_explosion', x1, y1, { tint: this.color, scale: 0.7, glow: true, speed: 1.6 });
     };
     if (delay > 0) this.game.time.delayedCall(delay, show);

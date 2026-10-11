@@ -1,9 +1,12 @@
 import Phaser from 'phaser';
 import { Attack } from '../Attack';
+import { projectileTexture } from '../../../gfx/attackFx';
 
 /** orbital : objets qui tournent autour du joueur (actifs `duration` ms, puis recharge, sauf si `continuous`). */
 export class OrbitalAttack extends Attack {
   private items: Phaser.GameObjects.Image[] = [];
+  private halos: Phaser.GameObjects.Image[] = [];
+  private trailT = 0;
   private angle = 0;
   private activeUntil = 0;
   private time = 0;
@@ -34,6 +37,9 @@ export class OrbitalAttack extends Attack {
     const hitR = 11 * s.area;
     const tick = this.params.tickMs ?? 450;
     const fade = this.alwaysOn ? 1 : Phaser.Math.Clamp((this.activeUntil - this.game.clock) / 200, 0, 1);
+    this.trailT -= dt;
+    const emit = this.trailT <= 0;
+    if (emit) this.trailT = 0.04;
 
     this.items.forEach((img, i) => {
       let a = this.angle + (i / n) * Math.PI * 2;
@@ -44,20 +50,29 @@ export class OrbitalAttack extends Attack {
       }
       const x = p.x + Math.cos(a) * r;
       const y = p.y + Math.sin(a) * r;
-      img.setPosition(x, y).setRotation(a + Math.PI / 2).setDepth(y + 10).setAlpha(fade).setScale(2 * s.area);
+      img.setPosition(x, y).setRotation(a + Math.PI / 2).setDepth(y + 10).setAlpha(fade).setScale(1.5 * s.area);
+      this.halos[i].setPosition(x, y).setDepth(y + 9).setAlpha(0.45 * fade).setScale(0.8 * s.area);
+      if (emit) this.game.vfx.trail(x, y, this.color);
       this.game.forEachEnemyNear(x, y, hitR + 24, (e) => {
         const rr = hitR + e.radius;
         if ((e.x - x) ** 2 + (e.y - y) ** 2 > rr * rr) return;
-        if (this.ready(e, tick)) this.hit(e, Math.atan2(e.y - p.y, e.x - p.x));
+        if (this.ready(e, tick)) {
+          this.hit(e, Math.atan2(e.y - p.y, e.x - p.x));
+          this.game.vfx.impact((x + e.x) / 2, (y + e.y) / 2, this.color, 0.7);
+        }
       });
     });
   }
 
   private syncItems(n: number): void {
     while (this.items.length < n) {
-      this.items.push(this.game.add.image(0, 0, `spr_${this.params.sprite ?? 'blade'}`).setTint(this.color));
+      this.halos.push(this.game.vfx.halo(this.color));
+      this.items.push(this.game.add.image(0, 0, projectileTexture(this.game, this.params.sprite ?? 'blade', this.color)));
     }
-    while (this.items.length > n) this.items.pop()!.destroy();
+    while (this.items.length > n) {
+      this.items.pop()!.destroy();
+      this.halos.pop()!.destroy();
+    }
   }
 
   destroy(): void {

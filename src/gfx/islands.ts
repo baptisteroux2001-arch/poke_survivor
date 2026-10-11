@@ -1,0 +1,631 @@
+import Phaser from 'phaser';
+import type { MapId } from '../config/maps.config';
+import { seededRng } from '../utils/random';
+import { toCss } from './color';
+import { P } from './uiKit';
+
+/**
+ * Îles de la carte de la région, une par monde, en pixel art (gros pixels de P×P) : `isl_<carte>`.
+ * Chaque île : hauts-fonds et écume, falaise en relief, sol tramé du biome, quelques décors bien espacés
+ * et un grand monument à l'arrière. Contour sombre commun pour un rendu net et lisible.
+ */
+export const ISLAND_W = 96;
+export const ISLAND_H = 76;
+/** Centre de la surface de l'île dans la texture (en gros pixels). */
+export const ISLAND_CX = 48;
+export const ISLAND_CY = 46;
+const RX = 39;
+const RY = 19;
+const CLIFF = 7;
+const OUTLINE = 0x16202e;
+
+type Put = (c: number, x: number, y: number) => void;
+
+interface Biome {
+  ground: [number, number, number];
+  rim: number;
+  cliff: [number, number, number];
+  seed: number;
+  /** Détails du sol (dessinés avant le contour, sur la surface seulement). */
+  floor?: (put: Put, on: (x: number, y: number) => boolean, rng: () => number) => void;
+  /** Décors et monument (coordonnées absolues dans la texture). */
+  decor: (d: Decor, rng: () => number) => void;
+}
+
+const BAYER = [
+  [0, 8, 2, 10],
+  [12, 4, 14, 6],
+  [3, 11, 1, 9],
+  [15, 7, 13, 5],
+];
+const dither = (x: number, y: number) => (BAYER[y & 3][x & 3] + 0.5) / 16;
+
+/** Petits dessins réutilisables, posés par leur base (pied au sol). */
+class Decor {
+  constructor(private readonly put: Put) {}
+
+  rect(c: number, x: number, y: number, w: number, h: number): void {
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this.put(c, x + i, y + j);
+  }
+
+  disc(c: number, cx: number, cy: number, r: number, sy = 1): void {
+    for (let y = Math.floor(cy - r * sy); y <= Math.ceil(cy + r * sy); y++)
+      for (let x = Math.floor(cx - r); x <= Math.ceil(cx + r); x++) if ((x - cx) ** 2 + ((y - cy) / sy) ** 2 <= r * r) this.put(c, x, y);
+  }
+
+  tree(x: number, y: number, pal = [0x1f5e2a, 0x2e8b3a, 0x4fb04a, 0x8ad46a]): void {
+    this.rect(0x5a3a22, x, y - 3, 2, 3);
+    this.disc(pal[0], x + 1, y - 7, 4.6);
+    this.disc(pal[1], x + 0.5, y - 7.5, 4);
+    this.disc(pal[2], x, y - 8.5, 2.8);
+    this.put(pal[3], x - 1, y - 10);
+    this.put(pal[3], x, y - 10);
+  }
+
+  pine(x: number, y: number, h = 11, pal = [0x173e24, 0x23603a, 0x3c8a4c]): void {
+    this.rect(0x4a2e1a, x, y - 2, 1, 2);
+    for (let j = 0; j < h; j++) {
+      const half = Math.floor(((j % 4) + j * 0.6) / 1.6);
+      for (let i = -half; i <= half; i++) this.put(i < 0 ? pal[2] : i === 0 ? pal[1] : pal[0], x + i, y - 2 - h + j);
+    }
+  }
+
+  palm(x: number, y: number, lean = 1): void {
+    for (let j = 0; j < 9; j++) this.put(j % 2 ? 0x8a5a2a : 0xa8743a, x + Math.round((lean * j * j) / 40), y - j);
+    const tx = x + Math.round((lean * 64) / 40);
+    const ty = y - 9;
+    for (const [dx, dy] of [[-4, 1], [-3, 0], [-2, -1], [-1, -1], [1, -1], [2, -1], [3, 0], [4, 1], [-2, 1], [2, 1], [0, -2], [-5, 2], [5, 2]]) this.put(dy < 0 ? 0x5cc04a : 0x2e8b3a, tx + dx, ty + dy);
+    this.put(0x6a3a1a, tx - 1, ty + 1);
+    this.put(0x6a3a1a, tx + 1, ty + 1);
+  }
+
+  cactus(x: number, y: number, h = 8): void {
+    this.rect(0x2e7d32, x, y - h, 3, h);
+    this.rect(0x66bb6a, x, y - h, 1, h);
+    this.rect(0x2e7d32, x - 2, y - h + 3, 2, 1);
+    this.rect(0x2e7d32, x - 2, y - h + 1, 1, 3);
+    this.rect(0x2e7d32, x + 3, y - h + 4, 2, 1);
+    this.rect(0x2e7d32, x + 4, y - h + 2, 1, 3);
+    this.put(0xffe066, x + 1, y - h - 1);
+  }
+
+  rock(x: number, y: number, r = 3, pal = [0x5e5a58, 0x8a8682, 0xb8b4ae]): void {
+    this.disc(pal[0], x, y - r * 0.6, r, 0.7);
+    this.disc(pal[1], x - 0.5, y - r * 0.7, r * 0.75, 0.7);
+    this.put(pal[2], Math.round(x - r * 0.4), Math.round(y - r));
+  }
+
+  flowers(x: number, y: number, rng: () => number, n = 6, cols = [0xff8ab0, 0xffe066, 0xffffff]): void {
+    for (let k = 0; k < n; k++) this.put(cols[k % cols.length], x + Math.round((rng() - 0.5) * 10), y + Math.round((rng() - 0.5) * 4));
+  }
+
+  house(x: number, y: number, roof = 0xd84a3a): void {
+    this.rect(0xf4ead8, x - 4, y - 6, 9, 6);
+    this.rect(0xd8c8b0, x + 3, y - 6, 2, 6);
+    this.rect(0x6a3a1a, x, y - 3, 2, 3);
+    this.rect(0x6ab8f0, x - 3, y - 5, 2, 2);
+    for (let j = 0; j < 4; j++) for (let i = -5 + j; i <= 5 - j; i++) this.put(i < 0 ? roof : shade(roof, 0.78), x + i, y - 7 - j);
+    this.rect(shade(roof, 1.3), x - 5, y - 7, 11, 1);
+  }
+
+  lighthouse(x: number, y: number): void {
+    for (let j = 0; j < 16; j++) {
+      const half = 2 + (j > 10 ? 1 : 0);
+      const c = Math.floor(j / 3) % 2 ? 0xe53935 : 0xf5f5f5;
+      for (let i = -half + (j < 4 ? 0 : 0); i <= half; i++) this.put(i > 1 ? shade(c, 0.8) : c, x + i, y - 16 + j);
+    }
+    this.rect(0x3a3a48, x - 3, y - 20, 7, 4);
+    this.rect(0xfff176, x - 2, y - 19, 5, 2);
+    this.rect(0xe53935, x - 2, y - 22, 5, 2);
+    this.put(0x3a3a48, x, y - 23);
+  }
+
+  pyramid(x: number, y: number, w = 13): void {
+    for (let j = 0; j < w; j++) for (let i = -j; i <= j; i++) this.put(i <= 0 ? (j % 3 === 2 ? 0xd8b060 : 0xf0cc78) : j % 3 === 2 ? 0xa87830 : 0xc89040, x + i, y - w + j);
+    this.rect(0x5a3a1a, x - 1, y - 3, 3, 3);
+  }
+
+  plant(x: number, y: number): void {
+    // centrale électrique : murs jaunes, toit rouge, grandes vitres, cheminée et éclair
+    this.rect(0xf2c230, x - 10, y - 10, 20, 10);
+    this.rect(0xc8981a, x + 6, y - 10, 4, 10);
+    this.rect(0xd8483a, x - 11, y - 12, 22, 2);
+    this.rect(0xff7a6a, x - 11, y - 12, 22, 1);
+    for (let i = 0; i < 4; i++) this.rect(0x4ab0f0, x - 8 + i * 4, y - 8, 2, 3);
+    this.rect(0x3a3a48, x - 2, y - 4, 4, 4);
+    this.rect(0x5a6070, x + 4, y - 19, 3, 7);
+    this.rect(0xe0e4ec, x + 4, y - 19, 3, 1);
+    this.disc(0xb0b4c0, x + 6, y - 22, 1.6);
+    for (const [dx, dy] of [[1, 0], [0, 1], [-1, 2], [0, 2], [1, 2], [0, 3], [-1, 4]]) this.put(0x2a2a38, x - 6 + dx, y - 20 + dy);
+    for (const [dx, dy] of [[1, 0], [0, 1], [-1, 2], [0, 2], [1, 2], [0, 3], [-1, 4]]) this.put(0xffe600, x - 7 + dx, y - 21 + dy);
+  }
+
+  pylon(x: number, y: number): void {
+    for (let j = 0; j < 12; j++) {
+      const half = Math.floor((12 - j) / 5);
+      this.put(0x2a3040, x - half, y - j);
+      this.put(0x2a3040, x + half, y - j);
+      if (j % 3 === 0) for (let i = -half; i <= half; i++) this.put(0x4a5468, x + i, y - j);
+    }
+    this.rect(0x2a3040, x - 3, y - 10, 7, 1);
+    this.put(0xffd600, x - 3, y - 11);
+    this.put(0xffd600, x + 3, y - 11);
+  }
+
+  mountain(x: number, y: number, w: number, h: number, snow = true): void {
+    for (let j = 0; j < h; j++) {
+      const half = Math.round((j / h) * w);
+      for (let i = -half; i <= half; i++) {
+        let c = i <= 0 ? 0x9a948c : 0x6e6862;
+        if (snow && j < h * 0.32) c = i <= 0 ? 0xffffff : 0xc8d0dc;
+        this.put(c, x + i, y - h + j);
+      }
+    }
+  }
+
+  volcano(x: number, y: number): void {
+    const h = 21;
+    for (let j = 0; j < h; j++) {
+      const half = 3 + Math.round((j / h) * 17);
+      for (let i = -half; i <= half; i++) {
+        const u = (i + half) / (2 * half);
+        put3(this, u < 0.35 ? 0xa86a48 : u < 0.7 ? 0x844e36 : 0x5e3626, x + i, y - h + j);
+      }
+    }
+    // cratère et lave
+    this.rect(0x3a1e16, x - 3, y - h, 7, 1);
+    this.rect(0xff7a1a, x - 2, y - h, 5, 1);
+    this.rect(0xffe066, x - 1, y - h, 3, 1);
+    for (let j = 1; j < h - 1; j++) {
+      const lx = x + Math.round(Math.sin(j * 0.5) * 1.5) + Math.floor(j / 5);
+      this.put(j % 3 ? 0xff7a1a : 0xffc02a, lx, y - h + j);
+      if (j > 6) this.put(0xd84a1a, lx + 1, y - h + j);
+    }
+    // fumée
+    this.disc(0x6a6070, x - 1, y - h - 3, 2.4);
+    this.disc(0x8a8290, x + 2, y - h - 7, 3);
+    this.disc(0xb0a8b4, x, y - h - 12, 2.6);
+  }
+
+  hauntedTower(x: number, y: number): void {
+    this.rect(0x5a4a7a, x - 4, y - 20, 8, 20);
+    this.rect(0x46385e, x + 2, y - 20, 2, 20);
+    for (let j = 0; j < 7; j++) for (let i = -5 + Math.floor(j * 0.7); i <= 5 - Math.floor(j * 0.7); i++) this.put(i < 0 ? 0x7a52a8 : 0x5a3a86, x + i, y - 21 - j);
+    this.put(0xc8a8ff, x, y - 29);
+    for (const wy of [16, 10, 4]) this.rect(0xffe066, x - 1, y - wy - 2, 2, 2);
+    this.rect(0x2a2038, x - 1, y - 3, 3, 3);
+  }
+
+  grave(x: number, y: number): void {
+    this.rect(0x9a9aa8, x - 1, y - 4, 3, 4);
+    this.rect(0xc8c8d4, x - 1, y - 4, 1, 4);
+    this.put(0x9a9aa8, x - 2, y - 3);
+    this.put(0x9a9aa8, x + 2, y - 3);
+  }
+
+  crystal(x: number, y: number, h: number, pal = [0x1b8a9a, 0x3ad0d8, 0xb8fbff]): void {
+    for (let j = 0; j < h; j++) {
+      const half = Math.min(2, Math.floor((j + 1) / 2.5));
+      for (let i = -half; i <= half; i++) this.put(i < 0 ? pal[2] : i === 0 ? pal[1] : pal[0], x + i, y - h + j);
+    }
+  }
+
+  cave(x: number, y: number): void {
+    this.disc(0x3a4a56, x, y - 3, 9, 0.75);
+    this.disc(0x52646e, x - 1, y - 4, 7.5, 0.7);
+    this.disc(0x0e1418, x, y - 1, 4, 0.9);
+    this.put(0xff5a3a, x - 1, y - 2);
+    this.put(0xff5a3a, x + 2, y - 2);
+  }
+}
+
+function put3(d: Decor, c: number, x: number, y: number): void {
+  d.rect(c, x, y, 1, 1);
+}
+
+function shade(c: number, f: number): number {
+  const ch = (s: number) => Math.min(255, Math.round(((c >> s) & 255) * f));
+  return (ch(16) << 16) | (ch(8) << 8) | ch(0);
+}
+
+const BIOMES: Record<MapId, Biome> = {
+  prairie: {
+    ground: [0x7ccf5a, 0x5cb84a, 0x469a3c],
+    rim: 0xb8ec8a,
+    cliff: [0x9a6a3e, 0x7a5030, 0x5a3820],
+    seed: 11,
+    floor: (put, on, rng) => {
+      // chemin de terre
+      for (let t = 0; t < 1; t += 0.01) {
+        const x = Math.round(20 + t * 52);
+        const y = Math.round(52 - Math.sin(t * Math.PI) * 8);
+        for (const [dx, dy] of [[0, 0], [1, 0], [0, 1]]) if (on(x + dx, y + dy)) put(0xd8b878, x + dx, y + dy);
+      }
+      for (let k = 0; k < 30; k++) {
+        const x = Math.floor(rng() * 96);
+        const y = Math.floor(rng() * 76);
+        if (on(x, y)) put([0xff8ab0, 0xffe066, 0xffffff][k % 3], x, y);
+      }
+    },
+    decor: (d) => {
+      d.tree(22, 44);
+      d.tree(28, 50);
+      d.tree(70, 43);
+      d.tree(76, 49);
+      d.house(50, 38);
+      d.tree(40, 40, [0x1f5e2a, 0x2e8b3a, 0x4fb04a, 0x8ad46a]);
+    },
+  },
+  ocean: {
+    ground: [0xf4e2a4, 0xe8d090, 0xd8bc78],
+    rim: 0xfff6d0,
+    cliff: [0xd8b878, 0xb8985a, 0x8a7040],
+    seed: 23,
+    floor: (put, on) => {
+      // lagon turquoise au centre de l'atoll
+      for (let y = 0; y < 76; y++)
+        for (let x = 0; x < 96; x++) {
+          const k = ((x - 50) / 24) ** 2 + ((y - 47) / 10) ** 2;
+          if (!on(x, y) || k > 1) continue;
+          put(k > 0.78 ? 0x7adcf0 : k > 0.35 || (x + y) % 5 ? 0x3ab8e0 : 0x8ae4f8, x, y);
+        }
+    },
+    decor: (d) => {
+      d.palm(20, 47, 1);
+      d.palm(26, 54, -1);
+      d.palm(80, 46, -1);
+      d.palm(74, 55, 1);
+      d.lighthouse(50, 36);
+      d.rock(64, 40, 2);
+    },
+  },
+  desert: {
+    ground: [0xf6d88a, 0xecc470, 0xd8a858],
+    rim: 0xfff0c0,
+    cliff: [0xd09a50, 0xb07c3a, 0x8a5c26],
+    seed: 37,
+    floor: (put, on) => {
+      // dunes en arcs
+      for (const [cx, cy, r] of [[30, 52, 9], [62, 54, 11], [46, 44, 7], [76, 44, 6]])
+        for (let a = Math.PI * 1.1; a < Math.PI * 1.9; a += 0.04) {
+          const x = Math.round(cx + Math.cos(a) * r);
+          const y = Math.round(cy + Math.sin(a) * r * 0.45);
+          if (on(x, y)) put(0xc89848, x, y);
+          if (on(x, y - 1)) put(0xfff0c0, x, y - 1);
+        }
+    },
+    decor: (d) => {
+      d.pyramid(50, 38, 13);
+      d.cactus(24, 50);
+      d.cactus(73, 52, 7);
+      d.rock(32, 42, 2, [0x8a6a4a, 0xb08a5a, 0xd8b080]);
+      d.rock(68, 41, 2, [0x8a6a4a, 0xb08a5a, 0xd8b080]);
+    },
+  },
+  centrale: {
+    ground: [0x8a94a6, 0x747e92, 0x5e687c],
+    rim: 0xc0c8d8,
+    cliff: [0x5a6070, 0x464c5c, 0x30343f],
+    seed: 41,
+    floor: (put, on) => {
+      // dalles métalliques et câbles électriques
+      for (let y = 0; y < 76; y++)
+        for (let x = 0; x < 96; x++) {
+          if (!on(x, y)) continue;
+          if (x % 8 === 0 || y % 6 === 0) put(0x5a6478, x, y);
+          if (y === 52 && x > 16 && x < 80) put(x % 4 < 2 ? 0xffd600 : 0x2a2a2a, x, y);
+        }
+    },
+    decor: (d) => {
+      d.plant(48, 41);
+      d.pylon(22, 50);
+      d.pylon(76, 49);
+      d.pylon(30, 42);
+    },
+  },
+  roche: {
+    ground: [0xb4ac9c, 0x9a9282, 0x7e766a],
+    rim: 0xd8d0c0,
+    cliff: [0x7a7268, 0x5e5850, 0x443f3a],
+    seed: 53,
+    floor: (put, on, rng) => {
+      for (let k = 0; k < 7; k++) {
+        let x = Math.floor(18 + rng() * 60);
+        let y = Math.floor(36 + rng() * 20);
+        for (let s = 0; s < 6; s++) {
+          if (on(x, y)) put(0x6e665a, x, y);
+          x += rng() < 0.5 ? 1 : 0;
+          y += rng() < 0.5 ? 1 : -1;
+        }
+      }
+    },
+    decor: (d) => {
+      d.mountain(40, 42, 11, 17);
+      d.mountain(58, 40, 9, 14);
+      d.mountain(26, 48, 6, 9, false);
+      d.rock(70, 52, 3);
+      d.rock(76, 46, 2);
+      d.rock(32, 55, 2);
+    },
+  },
+  volcan: {
+    ground: [0x6a4e44, 0x543c34, 0x40302a],
+    rim: 0x9a7262,
+    cliff: [0x3a2a26, 0x2a1e1c, 0x1c1414],
+    seed: 67,
+    floor: (put, on, rng) => {
+      // fissures de lave
+      for (let k = 0; k < 6; k++) {
+        let x = Math.floor(18 + rng() * 60);
+        let y = Math.floor(40 + rng() * 16);
+        for (let s = 0; s < 7; s++) {
+          if (on(x, y)) put(s % 2 ? 0xff7a1a : 0xffb02a, x, y);
+          x += 1;
+          y += rng() < 0.5 ? 1 : -1;
+        }
+      }
+    },
+    decor: (d) => {
+      d.volcano(48, 44);
+      d.rock(22, 50, 3, [0x2a1e1c, 0x4a3a34, 0x6a5248]);
+      d.rock(76, 52, 3, [0x2a1e1c, 0x4a3a34, 0x6a5248]);
+      d.rock(70, 44, 2, [0x2a1e1c, 0x4a3a34, 0x6a5248]);
+    },
+  },
+  tour: {
+    ground: [0x7a6a96, 0x645682, 0x4e446a],
+    rim: 0xa898c4,
+    cliff: [0x4a3e5e, 0x3a3048, 0x281f34],
+    seed: 79,
+    floor: (put, on, rng) => {
+      for (let k = 0; k < 40; k++) {
+        const x = Math.floor(rng() * 96);
+        const y = Math.floor(rng() * 76);
+        if (on(x, y)) put(0x9a8ab8, x, y);
+      }
+    },
+    decor: (d) => {
+      d.hauntedTower(50, 42);
+      d.grave(26, 48);
+      d.grave(33, 53);
+      d.grave(66, 52);
+      d.grave(73, 47);
+      d.pine(20, 54, 8, [0x2a2038, 0x3a2e4e, 0x524468]);
+      d.pine(80, 55, 8, [0x2a2038, 0x3a2e4e, 0x524468]);
+    },
+  },
+  antre: {
+    ground: [0x4e7a7e, 0x3e6468, 0x2e4e52],
+    rim: 0x7aaeb0,
+    cliff: [0x2e4448, 0x223438, 0x162426],
+    seed: 83,
+    floor: (put, on, rng) => {
+      for (let k = 0; k < 24; k++) {
+        const x = Math.floor(rng() * 96);
+        const y = Math.floor(rng() * 76);
+        if (on(x, y)) put(0x6ac8c8, x, y);
+      }
+    },
+    decor: (d) => {
+      d.cave(48, 42);
+      d.crystal(30, 50, 9);
+      d.crystal(34, 52, 6);
+      d.crystal(68, 50, 10);
+      d.crystal(73, 53, 6);
+      d.crystal(58, 40, 7, [0x6a2a9a, 0xa860e0, 0xe8c8ff]);
+      d.rock(24, 44, 2, [0x223438, 0x3e5a5e, 0x6a9094]);
+    },
+  },
+};
+
+/** Forme de l'île : ellipse aux bords irréguliers (stable pour une graine donnée). */
+function islandMask(seed: number): (x: number, y: number, grow?: number) => boolean {
+  const rng = seededRng(seed);
+  const ph = [rng() * 6, rng() * 6, rng() * 6];
+  return (x, y, grow = 0) => {
+    const dx = x + 0.5 - ISLAND_CX;
+    const dy = (y + 0.5 - ISLAND_CY) * (RX / RY);
+    const a = Math.atan2(dy, dx);
+    const r = RX * (1 + 0.09 * Math.sin(3 * a + ph[0]) + 0.06 * Math.sin(5 * a + ph[1]) + 0.035 * Math.sin(9 * a + ph[2])) + grow;
+    return dx * dx + dy * dy <= r * r;
+  };
+}
+
+export function generateIslands(scene: Phaser.Scene): void {
+  // petit nuage de brume (îles pas encore découvertes)
+  if (!scene.textures.exists('rg_cloud')) {
+    const t = scene.textures.createCanvas('rg_cloud', 30 * P, 13 * P);
+    if (t) {
+      const ctx = t.getContext();
+      const blobs: [number, number, number][] = [[7, 8, 5], [14, 6, 6.5], [22, 8, 5.5]];
+      for (let y = 0; y < 13; y++)
+        for (let x = 0; x < 30; x++) {
+          const inside = blobs.some(([bx, by, r]) => (x - bx) ** 2 + (y - by) ** 2 <= r * r) && y < 12;
+          if (!inside) continue;
+          ctx.fillStyle = toCss(y < 6 ? 0xffffff : y < 9 ? 0xe4ecf8 : 0xc4d0e4);
+          ctx.fillRect(x * P, y * P, P, P);
+        }
+      t.refresh();
+    }
+  }
+  for (const [map, b] of Object.entries(BIOMES) as [MapId, Biome][]) {
+    const key = `isl_${map}`;
+    if (scene.textures.exists(key)) continue;
+    const tex = scene.textures.createCanvas(key, ISLAND_W * P, ISLAND_H * P);
+    if (!tex) continue;
+    const ctx = tex.getContext();
+    const px: (number | null)[][] = Array.from({ length: ISLAND_H }, () => Array<number | null>(ISLAND_W).fill(null));
+    const put: Put = (c, x, y) => {
+      x = Math.round(x);
+      y = Math.round(y);
+      if (x >= 0 && y >= 0 && x < ISLAND_W && y < ISLAND_H) px[y][x] = c;
+    };
+    const mask = islandMask(b.seed);
+    const top = (x: number, y: number) => mask(x, y);
+    // falaise : la forme décalée vers le bas, bandes de couleur
+    for (let k = CLIFF; k >= 1; k--)
+      for (let y = 0; y < ISLAND_H; y++)
+        for (let x = 0; x < ISLAND_W; x++) if (mask(x, y - k) && !top(x, y)) put(k > CLIFF - 2 ? b.cliff[2] : (x + k) % 7 === 0 ? b.cliff[2] : k < 3 ? b.cliff[0] : b.cliff[1], x, y);
+    // surface tramée (plus claire en haut à gauche), liseré clair au bord arrière
+    for (let y = 0; y < ISLAND_H; y++)
+      for (let x = 0; x < ISLAND_W; x++) {
+        if (!top(x, y)) continue;
+        const t = ((x - ISLAND_CX) / RX) * 0.35 + ((y - ISLAND_CY) / RY) * 0.5 + 0.5;
+        const p = Phaser.Math.Clamp(t, 0, 1) * 2;
+        const i = Math.floor(p);
+        let c = b.ground[Math.min(2, p - i > dither(x, y) ? i + 1 : i)];
+        if (!top(x, y - 1) || !top(x, y - 2)) c = b.rim;
+        put(c, x, y);
+      }
+    const rng = seededRng(b.seed * 7);
+    b.floor?.(put, top, rng);
+    b.decor(new Decor(put), rng);
+    // contour sombre net autour de tout ce qui est dessiné
+    const filled = (x: number, y: number) => x >= 0 && y >= 0 && x < ISLAND_W && y < ISLAND_H && px[y][x] !== null;
+    const out: [number, number][] = [];
+    for (let y = 0; y < ISLAND_H; y++)
+      for (let x = 0; x < ISLAND_W; x++) if (!filled(x, y) && (filled(x - 1, y) || filled(x + 1, y) || filled(x, y - 1) || filled(x, y + 1))) out.push([x, y]);
+    for (const [x, y] of out) px[y][x] = OUTLINE;
+    // hauts-fonds et écume autour (sous le contour)
+    for (let y = 0; y < ISLAND_H; y++)
+      for (let x = 0; x < ISLAND_W; x++) {
+        if (px[y][x] !== null) continue;
+        const inFoam = mask(x, y - CLIFF + 1, 2.2) || mask(x, y, 2.2);
+        const inShallow = mask(x, y - CLIFF / 2, 6) || mask(x, y, 5);
+        if (inFoam && (x + y) % 3 !== 0) px[y][x] = 0xeafcff;
+        else if (inShallow) px[y][x] = (x + y) % 2 ? 0x6cc4f0 : 0x5ab4e8;
+      }
+    for (let y = 0; y < ISLAND_H; y++)
+      for (let x = 0; x < ISLAND_W; x++) {
+        const c = px[y][x];
+        if (c === null) continue;
+        ctx.fillStyle = toCss(c);
+        ctx.fillRect(x * P, y * P, P, P);
+      }
+    tex.refresh();
+  }
+}
+
+/** Île volante de la Ligue : `isl_ligue` (palais au sommet d'un rocher suspendu dans les nuages). */
+export const LEAGUE_ISL_W = 92;
+export const LEAGUE_ISL_H = 74;
+/** Point d'ancrage (centre du plateau) dans la texture. */
+export const LEAGUE_ISL_CX = 46;
+export const LEAGUE_ISL_CY = 42;
+
+export function generateLeagueIsland(scene: Phaser.Scene): void {
+  const key = 'isl_ligue';
+  if (scene.textures.exists(key)) return;
+  const W = LEAGUE_ISL_W;
+  const H = LEAGUE_ISL_H;
+  const cx = LEAGUE_ISL_CX;
+  const tex = scene.textures.createCanvas(key, W * P, H * P);
+  if (!tex) return;
+  const ctx = tex.getContext();
+  const px: (number | null)[][] = Array.from({ length: H }, () => Array<number | null>(W).fill(null));
+  const put: Put = (c, x, y) => {
+    x = Math.round(x);
+    y = Math.round(y);
+    if (x >= 0 && y >= 0 && x < W && y < H) px[y][x] = c;
+  };
+  const d = new Decor(put);
+  const rng = seededRng(99);
+
+  // rocher en pointe, strates
+  for (let y = 42; y < 72; y++) {
+    const t = (y - 42) / 30;
+    const half = 30 * (1 - t) ** 1.25 + 1;
+    const wob = Math.sin(y * 0.9) * 1.2;
+    for (let x = Math.round(cx - half + wob); x <= Math.round(cx + half + wob); x++) {
+      const u = (x - (cx - half)) / (2 * half);
+      let c = u < 0.3 ? 0x9a8068 : u < 0.7 ? 0x7a6250 : 0x58463a;
+      if (y % 6 === 0 && u > 0.1) c = 0x4a3a30;
+      put(c, x, y);
+    }
+  }
+  // cascade qui tombe du plateau
+  for (let y = 43; y < 68; y++) {
+    put(y % 3 ? 0x8ad8ff : 0xffffff, cx + 14 + Math.floor((y - 43) / 9), y);
+    put(0x5ab0f0, cx + 15 + Math.floor((y - 43) / 9), y);
+  }
+  // plateau herbeux
+  d.disc(0x3a7a34, cx, 43, 32, 0.28);
+  d.disc(0x6cc05a, cx, 41.5, 31, 0.26);
+  for (let x = cx - 28; x <= cx + 28; x++) if (rng() < 0.3) put(0x9ae07a, x, Math.round(41.5 - Math.sqrt(Math.max(0, 1 - ((x - cx) / 31) ** 2)) * 31 * 0.26) + 1);
+
+  // escalier et tapis rouge
+  for (let k = 0; k < 4; k++) d.rect(k % 2 ? 0xd8dce8 : 0xf4f6fb, cx - 8 - k * 2, 36 + k, 17 + k * 4, 1);
+  d.rect(0xd84a3a, cx - 2, 33, 5, 7);
+  // terrasse
+  d.rect(0xc8ccda, cx - 24, 33, 49, 3);
+  d.rect(0xf4f6fb, cx - 24, 33, 49, 1);
+  // corps du palais : marbre et colonnes
+  d.rect(0xf4f6fb, cx - 20, 19, 41, 14);
+  d.rect(0xd8dcea, cx + 14, 19, 7, 14);
+  for (let k = 0; k < 9; k++) {
+    const x = cx - 18 + k * 4.5;
+    d.rect(0xc4cadc, x, 21, 2, 11);
+    d.rect(0xffffff, x, 21, 1, 11);
+  }
+  d.rect(0xffcb05, cx - 21, 18, 43, 2);
+  d.rect(0xb07800, cx - 21, 19, 43, 1);
+  // porte en arche lumineuse
+  d.rect(0x2a2040, cx - 3, 25, 7, 8);
+  d.rect(0x3a2a58, cx - 2, 24, 5, 1);
+  d.rect(0xffe9a0, cx - 1, 27, 3, 6);
+  // fronton violet en gradins
+  for (let j = 0; j < 7; j++) d.rect(j % 2 ? 0x6a46b0 : 0x7e57c2, cx - 22 + j * 3, 17 - j, 45 - j * 6, 1);
+  for (let j = 0; j < 7; j++) put(0xb09ae8, cx - 22 + j * 3, 17 - j);
+  // dôme doré et Poké Ball
+  d.disc(0xb07800, cx, 9, 6, 0.75);
+  d.disc(0xffcb05, cx - 0.5, 8.5, 5.2, 0.7);
+  d.disc(0xfff3b0, cx - 2, 7, 1.6);
+  d.disc(0xf5f5f5, cx, 11.5, 2.4);
+  d.rect(0xe53935, cx - 2, 10, 5, 1);
+  d.rect(0xe53935, cx - 1, 9, 3, 1);
+  put(0x1a1420, cx, 11);
+  d.rect(0x3a2a10, cx, 0, 1, 4);
+  put(0xffcb05, cx, 0);
+  // tours latérales à toit pointu et bannières
+  for (const sx of [-1, 1]) {
+    const tx = cx + sx * 26;
+    d.rect(0xf4f6fb, tx - 3, 14, 7, 21);
+    d.rect(0xd8dcea, tx + 2, 14, 2, 21);
+    d.rect(0xffcb05, tx - 3, 14, 7, 1);
+    for (let j = 0; j < 8; j++) for (let i = -4 + Math.floor(j / 2); i <= 4 - Math.floor(j / 2); i++) put(i < 0 ? 0x7e57c2 : 0x5a3a96, tx + i, 13 - j);
+    d.rect(0x3a2a10, tx, 2, 1, 4);
+    d.rect(0xe53935, tx + 1, 2, 4, 2);
+    put(0xffcb05, tx + 4, 3);
+    d.rect(0xffe066, tx - 1, 18, 2, 3);
+    d.rect(0xffe066, tx - 1, 25, 2, 3);
+    // bannière suspendue
+    d.rect(0xe53935, tx - 1, 29, 3, 4);
+    put(0xffcb05, tx, 30);
+  }
+
+  // contour
+  const filled = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H && px[y][x] !== null;
+  const out: [number, number][] = [];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (!filled(x, y) && (filled(x - 1, y) || filled(x + 1, y) || filled(x, y - 1) || filled(x, y + 1))) out.push([x, y]);
+  for (const [x, y] of out) px[y][x] = OUTLINE;
+
+  // nuages autour du rocher (devant, sans contour)
+  const cloud = (ccx: number, ccy: number, r: number) => {
+    for (let y = Math.floor(ccy - r); y <= ccy + r; y++)
+      for (let x = Math.floor(ccx - r * 1.6); x <= ccx + r * 1.6; x++) {
+        const k = ((x - ccx) / (r * 1.6)) ** 2 + ((y - ccy) / r) ** 2;
+        if (k > 1 || x < 0 || y < 0 || x >= W || y >= H) continue;
+        px[y][x] = y < ccy - r * 0.3 ? 0xffffff : k > 0.7 ? 0xb8cce8 : 0xe4eefa;
+      }
+  };
+  for (const [ccx, ccy, r] of [[12, 52, 6], [22, 58, 7], [36, 66, 5], [62, 64, 6], [74, 56, 7], [84, 50, 5], [52, 69, 4]]) cloud(ccx, ccy, r);
+
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const c = px[y][x];
+      if (c === null) continue;
+      ctx.fillStyle = toCss(c);
+      ctx.fillRect(x * P, y * P, P, P);
+    }
+  tex.refresh();
+}

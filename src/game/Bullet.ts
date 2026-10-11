@@ -54,12 +54,22 @@ export class Bullet extends Phaser.GameObjects.Image {
   attachTimer = 0;
   /** uid des ennemis déjà touchés. */
   hits = new Set<number>();
+  /** Halo lumineux sous le projectile et minuterie de la traînée. */
+  private halo: Phaser.GameObjects.Image | null = null;
+  private trailT = 0;
 
   fire(owner: Attack, spec: BulletSpec): this {
     this.owner = owner;
     this.spec = spec;
-    this.setTexture(spec.texture).setTint(spec.tint);
-    this.setPosition(spec.x, spec.y).setActive(true).setVisible(true).setAlpha(1).setScale(2 * spec.area).setRotation(spec.angle);
+    this.setTexture(spec.texture);
+    // textures « pj_ » déjà colorées ; les autres sont teintées à la couleur du type
+    if (spec.texture.startsWith('pj_')) this.clearTint();
+    else this.setTint(spec.tint);
+    this.setPosition(spec.x, spec.y).setActive(true).setVisible(true).setAlpha(1).setScale((spec.texture.startsWith('pj_') ? 1.5 : 2) * spec.area).setRotation(spec.angle);
+    const game = this.scene as GameScene;
+    this.halo ??= game.vfx.halo(spec.tint);
+    this.halo.setTint(spec.tint).setScale(0.75 * spec.area).setAlpha(0.45).setVisible(true).setPosition(spec.x, spec.y);
+    this.trailT = 0;
     this.speed = spec.speed;
     this.vx = Math.cos(spec.angle) * spec.speed;
     this.vy = Math.sin(spec.angle) * spec.speed;
@@ -78,6 +88,7 @@ export class Bullet extends Phaser.GameObjects.Image {
 
   kill(): void {
     this.setActive(false).setVisible(false);
+    this.halo?.setVisible(false);
     this.attached = null;
     this.target = null;
   }
@@ -114,6 +125,12 @@ export class Bullet extends Phaser.GameObjects.Image {
     if (this.spec.spin) this.rotation += this.spec.spin * dt;
     else this.rotation = Math.atan2(this.vy, this.vx);
     this.setDepth(this.y + 20);
+    this.halo?.setPosition(this.x, this.y).setDepth(this.y + 19);
+    this.trailT -= dt;
+    if (this.trailT <= 0) {
+      this.trailT = 0.035;
+      game.vfx.trail(this.x, this.y, this.spec.tint);
+    }
 
     this.collide(game);
   }
@@ -138,6 +155,7 @@ export class Bullet extends Phaser.GameObjects.Image {
       if ((e.x - this.x) ** 2 + (e.y - this.y) ** 2 > r * r) return;
       this.hits.add(e.uid);
       this.owner.hit(e, Math.atan2(this.vy, this.vx), { mult: game.player.stats.projDamageMult });
+      game.vfx.impact((this.x + e.x) / 2, (this.y + e.y) / 2, this.spec.tint, 0.8);
       if (!this.active) return true;
 
       if (this.spec.attach && e.active) {
@@ -182,6 +200,7 @@ export class Bullet extends Phaser.GameObjects.Image {
       return;
     }
     this.setPosition(e.x, e.y - e.radius * 0.4).setDepth(e.y + 1);
+    this.halo?.setPosition(this.x, this.y).setDepth(e.y);
     this.attachTimer += dt * 1000;
     const tick = this.spec.attachTickMs ?? 500;
     if (this.attachTimer >= tick) {

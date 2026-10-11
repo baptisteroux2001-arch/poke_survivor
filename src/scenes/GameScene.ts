@@ -34,6 +34,7 @@ import { addModifiers, damageTaken, xpToNext } from '../game/stats';
 import { pickChoices, type Loadout, type UpgradeOption } from '../game/upgrades';
 import { RES, VIEW } from '../ui/view';
 import { codesOf, onAction, type ActionId } from '../meta/keybinds';
+import { AttackFx } from '../gfx/attackFx';
 
 /** Couleur de l'aura au sol de chaque rang de boss. */
 const BOSS_AURA: Record<BossRankId, number> = { micro: 0xffe066, mini: 0xff9a3c, boss: 0xff3355, champion: 0xd050ff };
@@ -82,6 +83,8 @@ export class GameScene extends Phaser.Scene {
   player!: Player;
   enemies!: Phaser.GameObjects.Group;
   effects!: Effects;
+  /** Halos, traînées et éclats des attaques. */
+  vfx!: AttackFx;
   /** Dessins éphémères sous les créatures (zones au sol) et au-dessus (rayons, éclairs, souffles). */
   fxBelow!: Phaser.GameObjects.Graphics;
   fxAbove!: Phaser.GameObjects.Graphics;
@@ -96,7 +99,7 @@ export class GameScene extends Phaser.Scene {
   rerolls = 0;
   /** Relances gratuites restantes pour le level-up en cours (Trèfle à Quatre Feuilles). */
   freeRerolls = 0;
-  /** Mode de jeu, et étape d'Aventure en cours (null en mode Infini). */
+  /** Mode de jeu, et étape d'Aventure en cours (null en mode Survie). */
   mode: 'infinite' | 'adventure' = 'infinite';
   adventure: AdventureInfo | null = null;
   /** Aventure : manche en cours (1 à ADVENTURE.rounds). */
@@ -178,7 +181,7 @@ export class GameScene extends Phaser.Scene {
       }
       this.difficultyId = 'facile';
     } else {
-      // Mode Infini : carte au hasard (même chance pour chacune), difficulté choisie avant la partie
+      // Mode Survie : carte au hasard (même chance pour chacune), difficulté choisie avant la partie
       this.difficultyId = data?.difficulty ?? save.data.settings.difficulty;
       this.mapId = data?.map ?? weightedPick(MAP_IDS, (id) => MAPS[id].weight) ?? 'prairie';
     }
@@ -235,6 +238,7 @@ export class GameScene extends Phaser.Scene {
     this.cameras.main.setRoundPixels(true);
     this.hpBar = this.add.graphics().setDepth(1e7 - 5);
     this.effects = new Effects(this);
+    this.vfx = new AttackFx(this);
     const adv = this.adventure;
     this.spawner = new SpawnSystem(
       this,

@@ -35,7 +35,7 @@ export interface SaveData {
     sfxMuted: boolean;
     /** Touches personnalisées (code de touche par action, voir meta/keybinds). */
     keys: Partial<Record<string, number>>;
-    /** Dernière difficulté choisie pour le mode Infini. */
+    /** Dernière difficulté choisie pour le mode Survie. */
     difficulty: DifficultyId;
   };
 }

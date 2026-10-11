@@ -24,6 +24,8 @@ export class AuraAttack extends Attack {
     const p = this.game.player;
     const sprite = loopFx(this.game, 'fx_ring', p.x, p.y, { tint: this.color, glow: true, scale: 0.05 });
     this.rings.push({ start: this.game.clock, hits: new Set(), sprite });
+    this.game.vfx.flash(p.x, p.y, this.color, 30, 260);
+    this.game.vfx.ring(p.x, p.y, this.color, this.radius, PULSE_MS + 80, 4);
     const heal = this.params.heal ?? 0;
     if (heal > 0) this.game.healPlayer(this.game.player.stats.maxHp * heal);
     return true;

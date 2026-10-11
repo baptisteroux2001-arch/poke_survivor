@@ -16,7 +16,7 @@ import { onAction } from '../meta/keybinds';
 const CARD_W = 270;
 const CARD_H = 238;
 
-/** Préparation du mode Infini : choix de la difficulté, aperçu des cartes possibles (tirées au hasard). */
+/** Préparation du mode Survie : choix de la difficulté, aperçu des cartes possibles (tirées au hasard). */
 export class SetupScene extends Phaser.Scene {
   private choice: DifficultyId = 'facile';
   private cards: { id: DifficultyId; box: Phaser.GameObjects.Container; cursor: Phaser.GameObjects.Graphics }[] = [];
@@ -31,7 +31,7 @@ export class SetupScene extends Phaser.Scene {
     const { width, height } = VIEW;
     this.choice = save.data.settings.difficulty;
     menuBackdrop(this, 0x163a2a, 0x08140e);
-    screenHeader(this, 'MODE INFINI', 0x2e9a4e, 'Survis le plus longtemps possible').setText(`${save.data.coins}`);
+    screenHeader(this, 'SURVIE', 0x2e9a4e, 'Survis le plus longtemps possible').setText(`${save.data.coins}`);
 
     // Difficultés
     label(this, width / 2, 60, 'DIFFICULTÉ', 15, '#ffcb05').setOrigin(0.5);
@@ -53,7 +53,7 @@ export class SetupScene extends Phaser.Scene {
         ['PV des boss', pct(d.bossHpMult)],
         ['Dégâts des boss', pct(d.bossDamageMult)],
         ['Pièces gagnées', pct(d.coinMult)],
-        [`Ennemis / ${STEP_MINUTES} min`, `+${String(d.stepBonus).replace('.', ',')}`],
+        [`Difficulté / ${STEP_MINUTES} min`, `+${String(d.stepBonus).replace('.', ',')}`],
         ['Boss à chaque retour', `×${String(d.bossGrowth).replace('.', ',')}`],
       ];
       rows.forEach(([k, v], r) => {

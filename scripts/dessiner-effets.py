@@ -159,19 +159,37 @@ def puddle(im, f, n):
 
 # ---------------------------------------------------------------- coup tranchant en arc (fouets, poings)
 def slash(im, f, n):
+    """Croissant épais et effilé aux pointes : tranchant blanc à l'extérieur, dégradé vers l'intérieur,
+    traînée tramée derrière ; la dernière image se dissipe."""
     c = im.width / 2
     t = (f + 1) / n
+    span = 0.35 + 0.85 * min(1, t * 1.25)
     for y in range(im.height):
         for x in range(im.width):
             dx, dy = x + 0.5 - c, y + 0.5 - c
             d = math.hypot(dx, dy)
             a = math.atan2(dy, dx)
-            span = 1.1 * t
-            if abs(a) < span and 15 < d < 23 - abs(a) * 4:
-                col = W if d > 19 else L
-                if f == n - 1 and (x + y) % 2:
-                    continue
-                im.putpixel((x, y), col)
+            if abs(a) > span:
+                continue
+            taper = 1 - (abs(a) / span) ** 2
+            outer = 22.5
+            thick = 1.5 + 6.5 * taper
+            if not (outer - thick <= d <= outer):
+                # traînée tramée à l'intérieur du croissant
+                if outer - thick - 4 <= d < outer - thick and (x + y) % 2 == 0 and taper > 0.3:
+                    im.putpixel((x, y), M)
+                continue
+            k = (outer - d) / thick
+            col = W if k < 0.3 else L if k < 0.65 else M
+            if f == n - 1 and (x + y) % 2:
+                continue
+            im.putpixel((x, y), col)
+    # étincelles au bout de l'arc
+    if 0 < f < n - 1:
+        for sgn in (-1, 1):
+            a = sgn * span
+            put(im, c + math.cos(a) * 21, c + math.sin(a) * 21, W)
+            put(im, c + math.cos(a * 1.08) * 23, c + math.sin(a * 1.08) * 23, L)
 
 
 # ---------------------------------------------------------------- tronçon de rayon (se répète)
@@ -193,17 +211,35 @@ def beam(im, f, n):
 
 # ---------------------------------------------------------------- vague (crête d'écume)
 def wave(im, f, n):
+    """Front de vague : crête d'écume blanche qui ondule, corps en bandes de clair, reflets,
+    arrière tramé qui s'efface (la vague avance vers le haut de l'image)."""
     w, h = im.width, im.height
     for x in range(w):
         t = x / w
-        crest = h * (0.35 + 0.25 * math.sin(t * math.pi * 2 + f * 0.8))
+        crest = h * (0.28 + 0.18 * math.sin(t * math.pi * 2 + f * 0.8) + 0.05 * math.sin(t * math.pi * 6 - f * 1.3))
         for y in range(h):
-            if y >= crest:
-                im.putpixel((x, y), M if y > crest + 6 else L)
-        put(im, x, crest, W)
-        if (x + f * 3) % 7 == 0:
-            put(im, x, crest - 2, W)
-            put(im, x + 1, crest - 1, L)
+            if y < crest:
+                continue
+            k = (y - crest) / max(1, h - crest)
+            if k < 0.12:
+                col = W
+            elif k < 0.3:
+                col = L
+            elif k < 0.6:
+                col = M
+            else:
+                # arrière de la vague : trame de plus en plus clairsemée
+                if (x + y + f) % 2 or (k > 0.85 and (x + 2 * y) % 4):
+                    continue
+                col = D
+            im.putpixel((x, y), col)
+        # écume au-dessus de la crête et reflets dans le corps
+        if (x + f * 3) % 6 == 0:
+            put(im, x, crest - 1, W)
+            put(im, x + 1, crest - 2, L)
+        if (x * 5 + f * 7) % 13 == 0:
+            put(im, x, crest + (h - crest) * 0.45, L)
+            put(im, x + 1, crest + (h - crest) * 0.45, L)
 
 
 # ---------------------------------------------------------------- cible d'avertissement

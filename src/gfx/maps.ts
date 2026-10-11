@@ -5,7 +5,7 @@ import { toCss } from './color';
 import { P } from './uiKit';
 
 /**
- * Pixel art des cartes du mode Infini, généré au démarrage :
+ * Pixel art des cartes du mode Survie, généré au démarrage :
  * - `ground_<carte>` : tuile de sol qui se répète (64×64 gros pixels) ;
  * - `decor_<carte>` : grande tuile transparente avec quelques éléments (cactus, rochers, lave…)
  *   posée par-dessus, pour casser la répétition du sol ;

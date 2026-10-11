@@ -6,6 +6,8 @@ export class BeamAttack extends Attack {
   private activeUntil = 0;
   private startedAt = 0;
   private ray: Phaser.GameObjects.TileSprite | null = null;
+  private core: Phaser.GameObjects.TileSprite | null = null;
+  private glows: Phaser.GameObjects.Image[] = [];
   private frameTimer = 0;
 
   protected trigger(): boolean {
@@ -22,6 +24,8 @@ export class BeamAttack extends Attack {
     const now = this.game.clock;
     if (now >= this.activeUntil) {
       this.ray?.setVisible(false);
+      this.core?.setVisible(false);
+      for (const g of this.glows) g.setVisible(false);
       return;
     }
     const p = this.game.player;
@@ -35,7 +39,11 @@ export class BeamAttack extends Attack {
 
     if (!this.ray) {
       this.ray = this.game.add.tileSprite(0, 0, len, 16, 'fx_beam', 0).setOrigin(0, 0.5);
-      this.ray.setTint(this.color).setBlendMode(Phaser.BlendModes.ADD).setDepth(1e7 - 20);
+      this.ray.setTint(this.color).setDepth(1e7 - 20);
+      this.core = this.game.add.tileSprite(0, 0, len, 16, 'fx_beam', 0).setOrigin(0, 0.5);
+      this.core.setBlendMode(Phaser.BlendModes.ADD).setDepth(1e7 - 19).setAlpha(0.55);
+      this.glows = [this.game.vfx.halo(this.color, 1, 0.8), this.game.vfx.halo(this.color, 1, 0.6)];
+      for (const g of this.glows) g.setDepth(1e7 - 21);
     }
     this.frameTimer += dt;
     if (this.frameTimer > 0.06) {
@@ -44,6 +52,15 @@ export class BeamAttack extends Attack {
     }
     this.ray.setVisible(true).setPosition(p.x, p.y).setRotation(dir).setScale(1, Math.max(0.1, w / 8));
     this.ray.tilePositionX -= dt * 500;
+    this.core!.setVisible(true).setPosition(p.x, p.y).setRotation(dir).setScale(1, Math.max(0.05, w / 30));
+    this.core!.tilePositionX -= dt * 700;
+    const pulse = 1 + 0.12 * Math.sin(now / 45);
+    this.glows[0].setVisible(true).setPosition(p.x + Math.cos(dir) * 8, p.y + Math.sin(dir) * 8).setScale(((w * 2.6) / 48) * pulse);
+    this.glows[1].setVisible(true).setPosition(p.x + Math.cos(dir) * len, p.y + Math.sin(dir) * len).setScale(((w * 2) / 48) * pulse);
+    if (Math.random() < 0.6) {
+      const t = Math.random() * len;
+      this.game.vfx.trail(p.x + Math.cos(dir) * t, p.y + Math.sin(dir) * t, this.color);
+    }
 
     const ux = Math.cos(dir);
     const uy = Math.sin(dir);
@@ -67,5 +84,9 @@ export class BeamAttack extends Attack {
   destroy(): void {
     this.ray?.destroy();
     this.ray = null;
+    this.core?.destroy();
+    this.core = null;
+    for (const g of this.glows) g.destroy();
+    this.glows = [];
   }
 }

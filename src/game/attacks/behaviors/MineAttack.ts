@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { playFx } from '../../../gfx/fx';
 import { Attack } from '../Attack';
+import { projectileTexture } from '../../../gfx/attackFx';
 
 interface Mine {
   img: Phaser.GameObjects.Image;
@@ -21,11 +22,14 @@ export class MineAttack extends Attack {
       const a = Math.random() * Math.PI * 2;
       const d = 20 + Math.random() * scatter;
       const img = this.game.add
-        .image(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, `spr_${this.params.sprite ?? 'rock'}`)
-        .setTint(this.color)
-        .setScale(0.5);
+        .image(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, projectileTexture(this.game, this.params.sprite ?? 'rock', this.color))
+        .setScale(0.4);
       img.setDepth(img.y - 500);
-      this.game.tweens.add({ targets: img, scale: 2.2, duration: 200, ease: 'Back.easeOut' });
+      this.game.tweens.add({ targets: img, scale: 1.6, duration: 200, ease: 'Back.easeOut' });
+      // halo qui pulse quand le piège est armé
+      const halo = this.game.vfx.halo(this.color, 0.7, 0).setPosition(img.x, img.y).setDepth(img.depth - 1);
+      this.game.tweens.add({ targets: halo, alpha: { from: 0.15, to: 0.5 }, duration: 520, yoyo: true, repeat: -1, delay: 350 });
+      img.once(Phaser.GameObjects.Events.DESTROY, () => halo.destroy());
       this.mines.push({ img, armAt: now + 350, until: now + s.duration });
     }
     const max = this.params.maxActive ?? 12;
@@ -62,6 +66,8 @@ export class MineAttack extends Attack {
         if ((e.x - x) ** 2 + (e.y - y) ** 2 <= (R + e.radius) ** 2) this.hit(e, Math.atan2(e.y - y, e.x - x));
       });
       playFx(this.game, 'fx_explosion', x, y, { tint: this.color, scale: R / 14, glow: true });
+      this.game.vfx.flash(x, y, this.color, R);
+      this.game.vfx.ring(x, y, this.color, R * 1.1);
       this.game.effects.burst(x, y, this.color, 8);
       this.game.effects.shake(0.003, 80);
       m.img.destroy();

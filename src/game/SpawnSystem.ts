@@ -12,7 +12,7 @@ export interface SpawnRules {
   /** Multiplicateurs actuels des PV et dégâts des Pokémon sauvages. */
   hp(): number;
   damage(): number;
-  /** Mode Infini : mini-boss / boss automatiques toutes les 5 / 10 min, avec cette difficulté. */
+  /** Mode Survie : mini-boss / boss automatiques toutes les 5 / 10 min, avec cette difficulté. */
   autoBosses?: DifficultyDef;
   /**
    * Aventure : pas d'apparitions continues, seulement des vagues de taille fixe (startWave).
@@ -23,7 +23,7 @@ export interface SpawnRules {
 
 /**
  * Fait apparaître les Pokémon sauvages de la carte autour du joueur, de plus en plus vite.
- * En mode Infini, ajoute un mini-boss toutes les 5 minutes et un boss toutes les 10 minutes ;
+ * En mode Survie, ajoute un mini-boss toutes les 5 minutes et un boss toutes les 10 minutes ;
  * en Aventure, les boss sont appelés par les manches (voir GameScene).
  */
 export class SpawnSystem {
@@ -116,7 +116,7 @@ export class SpawnSystem {
     return e.spawn(id, p.x + Math.cos(angle) * d, p.y + Math.sin(angle) * d, hp, dmg, this.game.enemyTexture(id));
   }
 
-  /** Mode Infini : mini-boss ou boss de la carte, × bossGrowth de la difficulté à chaque apparition. */
+  /** Mode Survie : mini-boss ou boss de la carte, × bossGrowth de la difficulté à chaque apparition. */
   spawnBoss(rank: 'mini' | 'boss'): Enemy | null {
     const diff = this.rules.autoBosses;
     if (!diff) return null;

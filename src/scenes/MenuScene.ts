@@ -3,7 +3,7 @@ import { music } from '../audio/music';
 import { ENEMIES } from '../config/enemies.config';
 import { RARITIES } from '../config/rarities.config';
 import { getRosterEntry } from '../config/roster';
-import { generateBackdrops } from '../gfx/backdrops';
+import { titleBackdrop } from '../gfx/titleBackdrop';
 import { sfx } from '../gfx/sfx';
 import { creatureKey, fitToSize } from '../gfx/textures';
 import { panel, SLICE, UI } from '../gfx/uiKit';
@@ -20,7 +20,7 @@ interface Entry {
 
 const ENTRIES: Entry[] = [
   { text: 'AVENTURE', scene: 'Adventure' },
-  { text: 'MODE INFINI', scene: 'Setup' },
+  { text: 'SURVIE', scene: 'Setup' },
   { text: 'POKÉDEX', scene: 'Collection' },
   { text: 'CAPTURE', scene: 'Gacha' },
   { text: 'ENTRAÎNEMENT', scene: 'Training' },
@@ -40,40 +40,23 @@ export class MenuScene extends Phaser.Scene {
   create(): void {
     setupView(this);
     music.play('menu');
-    generateBackdrops(this);
     const { width, height } = VIEW;
 
-    // --- décor en couches (parallaxe)
-    this.add.image(0, 0, 'bg_sky').setOrigin(0);
-    const clouds = [0, 1, 2].map((i) =>
-      this.add.image(120 + i * 330, 60 + i * 28, 'bg_cloud').setAlpha(0.85).setScale(1 + (i % 2) * 0.5),
-    );
-    const far = this.add.tileSprite(0, height - 300, width, 180, 'bg_mount_far').setOrigin(0);
-    const near = this.add.tileSprite(0, height - 250, width, 160, 'bg_mount_near').setOrigin(0);
-    // horde de Pokémon sauvages en silhouette, qui avance à l'horizon
+    // --- décor au coucher du soleil (parallaxe), horde de Pokémon sauvages en silhouette sur la crête
+    const { horizon } = titleBackdrop(this);
     const ids = Object.keys(ENEMIES);
-    const horde = this.add.container(0, 0);
+    const horde = this.add.container(0, 0).setDepth(-91);
     for (let k = 0; k < 18; k++) {
       const id = ids[k % ids.length];
-      const s = this.add.image(k * 62 + Phaser.Math.Between(-12, 12), height - 172 + Phaser.Math.Between(-6, 6), creatureKey(id));
+      const s = this.add.image(k * 62 + Phaser.Math.Between(-12, 12), horizon - 2 + Phaser.Math.Between(-4, 4), creatureKey(id)).setOrigin(0.5, 1);
       fitToSize(s, Phaser.Math.Between(22, 30));
-      s.setTintFill(0x140c26).setAlpha(0.9);
+      s.setTintFill(0x1a1236).setAlpha(0.92);
       horde.add(s);
       this.tweens.add({ targets: s, y: s.y - 3, duration: 260 + k * 7, yoyo: true, repeat: -1 });
     }
-    const meadow = this.add.tileSprite(0, height - 160, width, 160, 'bg_meadow').setOrigin(0);
-    this.add.rectangle(0, height - 162, width, 4, 0x1e4a28).setOrigin(0);
-
     this.events.on(Phaser.Scenes.Events.UPDATE, (_t: number, dt: number) => {
-      far.tilePositionX += dt * 0.004;
-      near.tilePositionX += dt * 0.01;
-      meadow.tilePositionX += dt * 0.03;
-      horde.x -= dt * 0.012;
+      horde.x -= dt * 0.016;
       if (horde.x < -62 * 6) horde.x += 62 * 6;
-      clouds.forEach((c, i) => {
-        c.x -= dt * (0.006 + i * 0.003);
-        if (c.x < -60) c.x = width + 60;
-      });
     });
 
     // --- logo

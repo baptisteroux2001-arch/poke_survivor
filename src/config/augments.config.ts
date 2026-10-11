@@ -120,8 +120,8 @@ export const DEFAULT_STATS: AttackStats = {
 
 /** Réglages propres à un comportement (non modifiés par les niveaux). */
 export interface AttackParams {
-  /** projectile : cible visée. */
-  target?: 'nearest' | 'facing' | 'random';
+  /** projectile : cible visée (`spread` : chaque projectile vise un ennemi proche différent). */
+  target?: 'nearest' | 'facing' | 'random' | 'spread';
   /** projectile : écart entre les projectiles d'une salve (degrés). */
   spread?: number;
   /** orbital : distance au joueur ; aura, trail, strike, mine : rayon de base de la zone (× area). */
@@ -215,11 +215,11 @@ export const ATTACKS = {
   // ---------------------------------------------------------------- Eau
   bulles_d_o: {
     name: "Bulles d'O",
-    description: "Bulles qui rebondissent sur les bords de l'écran. Ralentissent.",
+    description: "Bulles lancées sur les ennemis proches, qui rebondissent sur les bords de l'écran. Ralentissent.",
     type: 'eau',
     behavior: 'bounce',
     base: { damage: 8, cooldown: 1500, speed: 230, duration: 4000, pierce: 4, bounces: 2, area: 1.1, statusChance: 0.6, knockback: 60 },
-    params: { target: 'random', sprite: 'bubble' },
+    params: { target: 'spread', sprite: 'bubble' },
     status: 'ralentissement',
     levels: [
       { desc: '+1 bulle', add: { count: 1 } },
@@ -732,7 +732,7 @@ export const ATTACKS = {
     type: 'eau',
     behavior: 'bounce',
     base: { damage: 18, cooldown: 1100, count: 5, speed: 200, duration: 6000, pierce: 30, bounces: 6, area: 2.2, statusChance: 1, knockback: 0 },
-    params: { target: 'random', pull: 140, sprite: 'gust' },
+    params: { target: 'spread', pull: 140, sprite: 'gust' },
     status: 'ralentissement',
     levels: [],
     learnable: false,

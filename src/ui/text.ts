@@ -3,10 +3,10 @@ import { RES } from './view';
 
 /**
  * Police pixel art (Google Fonts), avec une police système de secours.
- * Les chiffres viennent de « Chiffres » (Jersey 10 agrandie, chargée dans main.ts) : ceux de
- * Pixelify Sans se confondent (5 et S, 2 et 8) ; tout le reste reste en Pixelify Sans.
+ * Les chiffres viennent de « Chiffres » (Jersey 10) et le C majuscule de « LettreC » (VT323), chargées
+ * dans main.ts : ceux de Pixelify Sans se confondent (5 et S, 2 et 8, C et O). Le reste est en Pixelify Sans.
  */
-export const FONT = '"Chiffres", "Pixelify Sans", "Trebuchet MS", "Segoe UI", Verdana, sans-serif';
+export const FONT = '"Chiffres", "LettreC", "Pixelify Sans", "Trebuchet MS", "Segoe UI", Verdana, sans-serif';
 
 /** Texte avec contour, lisible sur n'importe quel fond. */
 export function label(

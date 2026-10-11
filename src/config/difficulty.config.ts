@@ -1,5 +1,5 @@
 /**
- * Difficultés du mode Infini : multiplient les PV et les dégâts des ennemis
+ * Difficultés du mode Survie : multiplient les PV et les dégâts des ennemis
  * (Pokémon sauvages d'un côté, mini-boss et boss de l'autre). Facile = stats normales,
  * Moyen et Difficile les augmentent. Plus c'est dur, plus les pièces rapportent.
  *

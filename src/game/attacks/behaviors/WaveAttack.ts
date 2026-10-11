@@ -21,7 +21,7 @@ export class WaveAttack extends Attack {
     const n = Math.max(1, this.stats.count);
     for (let i = 0; i < n; i++) {
       const dir = this.facing() + (i / n) * Math.PI * 2;
-      const sprite = loopFx(this.game, 'fx_wave', p.x, p.y, { tint: this.color, rotation: dir + Math.PI / 2, glow: true });
+      const sprite = loopFx(this.game, 'fx_wave', p.x, p.y, { tint: this.color, rotation: dir + Math.PI / 2 });
       this.waves.push({ ox: p.x, oy: p.y, dir, dist: 0, until: this.game.clock + this.stats.duration, hits: new Set(), sprite });
     }
     return true;
@@ -48,6 +48,10 @@ export class WaveAttack extends Attack {
       const hl = length / 2;
       const ht = thick / 2;
       w.sprite.setPosition(cx, cy).setScale(length / 64, thick / 18).setAlpha(Math.min(1, (w.until - now) / 250)).setDepth(cy + 30);
+      for (let k = 0; k < 2; k++) {
+        const o = Phaser.Math.FloatBetween(-hl, hl);
+        this.game.vfx.trail(cx + px * o + ux * ht * 0.4, cy + py * o + uy * ht * 0.4, k ? 0xffffff : this.color);
+      }
 
       this.game.forEachEnemyNear(cx, cy, hl + 30, (e) => {
         if (w.hits.has(e.uid)) return;

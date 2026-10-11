@@ -11,7 +11,7 @@ export interface SpawnEntry {
 
 export interface MapDef {
   name: string;
-  /** Chance relative d'être tirée au début d'une partie Infinie. */
+  /** Chance relative d'être tirée au début d'une partie de Survie. */
   weight: number;
   /** Couleur du titre de la carte (bannière d'arrivée, aperçus). */
   color: number;
@@ -29,7 +29,7 @@ export interface MapDef {
   bosses: EnemyId[];
 }
 
-/** Cartes du mode Infini (une est tirée au hasard selon `weight` : même chance pour chacune). */
+/** Cartes du mode Survie (une est tirée au hasard selon `weight` : même chance pour chacune). */
 export const MAPS = {
   prairie: {
     name: 'Prairie',

@@ -72,9 +72,12 @@ export class ConeAttack extends Attack {
           tint: this.color,
           scale: this.range / 23,
           rotation: sw.dir,
-          glow: true,
         });
         s.setScale(this.range / 23, (this.range / 23) * (this.half / 0.6));
+        for (let k = 0; k <= 6; k++) {
+          const a = sw.dir - this.half + (k / 6) * this.half * 2;
+          this.game.vfx.trail(p.x + Math.cos(a) * this.range * 0.75, p.y + Math.sin(a) * this.range * 0.75, this.color, 2);
+        }
       }
     }
     this.swings = this.swings.filter((sw) => !sw.done);

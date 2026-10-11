@@ -66,6 +66,7 @@ export class StrikeAttack extends Attack {
         st.meteor ??= loopFx(this.game, 'fx_meteor', st.x, st.y, { tint: this.color, scale: 1 + st.r / 60, glow: true });
         const h = (1 - k) * 260;
         st.meteor.setPosition(st.x - h * 0.5, st.y - h);
+        this.game.vfx.trail(st.meteor.x, st.meteor.y, this.color, 2);
       }
       if (now >= st.at) this.impact(st);
     }
@@ -85,7 +86,12 @@ export class StrikeAttack extends Attack {
       const b = this.game.add.image(st.x, st.y, 'fx_bolt', Phaser.Math.Between(0, 2)).setOrigin(0.5, 1);
       b.setScale(2, (st.y - top) / 64).setTint(this.color).setBlendMode(Phaser.BlendModes.ADD).setDepth(1e7 - 20);
       this.game.tweens.add({ targets: b, alpha: 0, duration: 200, onComplete: () => b.destroy() });
+      const core = this.game.add.image(st.x, st.y, 'fx_bolt', Phaser.Math.Between(0, 2)).setOrigin(0.5, 1);
+      core.setScale(0.9, (st.y - top) / 64).setBlendMode(Phaser.BlendModes.ADD).setDepth(1e7 - 19);
+      this.game.tweens.add({ targets: core, alpha: 0, duration: 140, onComplete: () => core.destroy() });
     }
+    this.game.vfx.flash(st.x, st.y, this.color, st.r * 1.2);
+    this.game.vfx.ring(st.x, st.y, this.color, st.r * 1.3);
     playFx(this.game, 'fx_explosion', st.x, st.y, { tint: this.color, scale: st.r / 14, glow: true });
     this.game.effects.burst(st.x, st.y, this.color, 8);
     this.game.effects.shake(0.002, 60);
