@@ -36,7 +36,7 @@ export const TRAINING = {
   critique: { name: 'Chance de critique', desc: '+2 % chance de critique', perRank: { critChance: 0.02 }, costs: PRIX_10_CHER, icon: 'lentilscope', color: 0xff7043 },
   degats_critiques: { name: 'Dégâts critiques', desc: '+10 % dégâts critiques', perRank: { critDamagePct: 0.1 }, costs: PRIX_10_CHER, icon: 'ceinture_pro', color: 0x8d6e63 },
   regeneration: { name: 'Régénération', desc: '+0,1 PV / seconde', perRank: { regen: 0.1 }, costs: PRIX_5, icon: 'restes', color: 0x66bb6a },
-  chance: { name: 'Chance', desc: '+1 chance : meilleurs choix au level-up et plus de butin', perRank: { luck: 1 }, costs: PRIX_5, icon: 'trefle', color: 0x43a047 },
+  chance: { name: 'Chance', desc: '+1 chance : meilleurs choix et plus de butin', perRank: { luck: 1 }, costs: PRIX_5, icon: 'trefle', color: 0x43a047 },
   experience: { name: 'Expérience', desc: '+5 % XP', perRank: { xpGainPct: 0.05 }, costs: PRIX_5, icon: 'oeuf_chance', color: 0xfff9c4 },
   fortune: { name: 'Fortune', desc: '+5 % pièces', perRank: { coinGainPct: 0.05 }, costs: PRIX_5, icon: 'piece_rune', color: 0xffd54f },
   relance: { name: 'Relance', desc: '+1 relance des choix par partie', perRank: {}, rerollsPerRank: 1, costs: PRIX_3, glyph: '↻', color: 0x4fc3f7 },

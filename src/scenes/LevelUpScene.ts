@@ -5,6 +5,7 @@ import { describeOption, type UpgradeOption } from '../game/upgrades';
 import { addGlint } from '../ui/glint';
 import { label } from '../ui/text';
 import type { GameScene } from './GameScene';
+import { setupView, VIEW } from '../ui/view';
 
 interface LevelUpData {
   level: number;
@@ -27,9 +28,10 @@ export class LevelUpScene extends Phaser.Scene {
   }
 
   create(data: LevelUpData): void {
+    setupView(this);
     this.chosen = false;
     this.cards = [];
-    const { width, height } = this.scale;
+    const { width, height } = VIEW;
     this.add.rectangle(0, 0, width, height, 0x05060a, 0.62).setOrigin(0);
     const flash = this.add.rectangle(0, 0, width, height, 0xfff3b0, 0.55).setOrigin(0);
     this.tweens.add({ targets: flash, alpha: 0, duration: 350 });
@@ -58,7 +60,7 @@ export class LevelUpScene extends Phaser.Scene {
   private showChoices(choices: UpgradeOption[]): void {
     for (const c of this.cards) c.destroy();
     this.choices = choices;
-    const { width, height } = this.scale;
+    const { width, height } = VIEW;
     const n = choices.length;
     const cardW = n >= 4 ? 210 : 250;
     const gap = n >= 4 ? 16 : 26;

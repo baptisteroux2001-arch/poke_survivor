@@ -16,6 +16,7 @@ import { Button } from '../ui/Button';
 import { Chip } from '../ui/Chip';
 import { screenHeader } from '../ui/screen';
 import { label } from '../ui/text';
+import { setupView, VIEW } from '../ui/view';
 
 type OwnedFilter = 'tous' | 'possedes' | 'manquants';
 
@@ -60,6 +61,7 @@ export class CollectionScene extends Phaser.Scene {
   }
 
   create(): void {
+    setupView(this);
     music.play('menu');
     menuBackdrop(this, 0x6e1418, 0x1e070b);
     // Échap ferme d'abord la fenêtre des filtres
@@ -79,10 +81,10 @@ export class CollectionScene extends Phaser.Scene {
       if (!this.filterPanel) this.scrollTo(this.scrollY + dy * 0.6);
     });
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
-      if (!this.filterPanel && p.x < PANEL_X && p.y > GRID_Y) this.dragStart = { y: p.y, scroll: this.scrollY };
+      if (!this.filterPanel && p.worldX < PANEL_X && p.worldY > GRID_Y) this.dragStart = { y: p.worldY, scroll: this.scrollY };
     });
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
-      if (this.dragStart && p.isDown) this.scrollTo(this.dragStart.scroll - (p.y - this.dragStart.y));
+      if (this.dragStart && p.isDown) this.scrollTo(this.dragStart.scroll - (p.worldY - this.dragStart.y));
     });
     this.input.on('pointerup', () => (this.dragStart = null));
 
@@ -104,7 +106,7 @@ export class CollectionScene extends Phaser.Scene {
       this.filterPanel = null;
       return;
     }
-    const { width, height } = this.scale;
+    const { width, height } = VIEW;
     const box = this.add.container(0, 0).setDepth(100);
     this.filterPanel = box;
     const shade = this.add.rectangle(0, 0, width, height, 0x05060a, 0.6).setOrigin(0).setInteractive();
@@ -298,7 +300,7 @@ export class CollectionScene extends Phaser.Scene {
     c.addAt([bg, img, num, name], 0); // sous le badge de niveau et le curseur
     bg.setInteractive({ useHandCursor: true });
     bg.on('pointerup', (ptr: Phaser.Input.Pointer) => {
-      if (Math.abs(ptr.upY - ptr.downY) > 6) return; // c'était un défilement
+      if (Math.abs(ptr.upY - ptr.downY) > 12) return; // c'était un défilement
       this.selectedId = p.id;
       this.refresh();
     });

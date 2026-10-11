@@ -5,6 +5,7 @@ import { panel } from '../gfx/uiKit';
 import { Button } from '../ui/Button';
 import { label } from '../ui/text';
 import type { GameScene } from './GameScene';
+import { setupView, VIEW } from '../ui/view';
 
 /** Pause : reprise, abandon, et récapitulatif des objets et attaques. */
 export class PauseScene extends Phaser.Scene {
@@ -13,7 +14,8 @@ export class PauseScene extends Phaser.Scene {
   }
 
   create(): void {
-    const { width, height } = this.scale;
+    setupView(this);
+    const { width, height } = VIEW;
     const game = this.scene.get('Game') as GameScene;
     this.add.rectangle(0, 0, width, height, 0x05060a, 0.72).setOrigin(0);
     label(this, width / 2, 40, 'PAUSE', 40, '#ffcb05', { stroke: '#2a4fa0', strokeThickness: 8 }).setOrigin(0.5);

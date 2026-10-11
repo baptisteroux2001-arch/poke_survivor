@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { seededRng } from '../utils/random';
 import { toCss } from './color';
 import { P } from './uiKit';
+import { VIEW } from '../ui/view';
 
 /**
  * Décors pixel art générés au démarrage (en « gros pixels » de P×P) :
@@ -134,7 +135,7 @@ export function generateBackdrops(scene: Phaser.Scene): void {
  * Renvoie le motif (pour l'animer si besoin).
  */
 export function menuBackdrop(scene: Phaser.Scene, top: number, bottom: number): Phaser.GameObjects.TileSprite {
-  const { width, height } = scene.scale;
+  const { width, height } = VIEW;
   const g = scene.add.graphics();
   const bands = 12;
   for (let i = 0; i < bands; i++) {

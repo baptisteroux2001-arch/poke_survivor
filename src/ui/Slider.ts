@@ -34,7 +34,7 @@ export class Slider extends Phaser.GameObjects.Container {
       return [b, t];
     };
     const hit = scene.add.rectangle(0, 0, trackW + 20, 30, 0xffffff, 0.001).setInteractive({ useHandCursor: true, draggable: true });
-    const fromPointer = (p: Phaser.Input.Pointer) => this.set((p.x - (this.x - trackW / 2)) / trackW, true);
+    const fromPointer = (p: Phaser.Input.Pointer) => this.set((p.worldX - (this.x - trackW / 2)) / trackW, true);
     hit.on('pointerdown', fromPointer);
     hit.on('drag', fromPointer);
     this.add([cap, this.bar, this.knob, this.valueText, ...step('−', -trackW / 2 - 28, -0.1), ...step('+', trackW / 2 + 28, 0.1), hit]);

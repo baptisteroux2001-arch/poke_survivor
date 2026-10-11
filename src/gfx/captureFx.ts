@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { P } from './uiKit';
 import { label } from '../ui/text';
+import { VIEW } from '../ui/view';
 
 /** Arc-en-ciel utilisé par les effets « Secret ». */
 export const RAINBOW = [0xff3355, 0xff9933, 0xffe14d, 0x5cd65c, 0x3d9bff, 0xb44dff];
@@ -69,7 +70,7 @@ export class CaptureFx {
 
   /** Flash plein écran. */
   flash(color: number, alpha: number, duration: number, depth = 90): void {
-    const { width, height } = this.scene.scale;
+    const { width, height } = VIEW;
     const r = this.scene.add.rectangle(0, 0, width, height, color, alpha).setOrigin(0).setDepth(depth);
     this.scene.tweens.add({ targets: r, alpha: 0, duration, ease: 'Quad.easeOut', onComplete: () => r.destroy() });
   }
@@ -132,7 +133,7 @@ export class CaptureFx {
 
   /** Pluie de confettis depuis le haut de l'écran pendant `duration` ms. */
   confetti(colors: Colors, duration: number, density = 1, depth = 74): void {
-    const { width } = this.scene.scale;
+    const { width } = VIEW;
     const e = this.scene.add.particles(0, -10, 'cfx_conf', {
       x: { min: 0, max: width },
       speedY: { min: 90, max: 220 },
@@ -183,7 +184,7 @@ export class CaptureFx {
   }
 
   /** Grand titre qui claque au centre (ÉPIQUE !, LÉGENDAIRE !…). `rainbow` colore chaque lettre. */
-  banner(text: string, y: number, color: string, size: number, hold: number, rainbow = false, depth = 95, x = this.scene.scale.width / 2): void {
+  banner(text: string, y: number, color: string, size: number, hold: number, rainbow = false, depth = 95, x = VIEW.width / 2): void {
     const box = this.scene.add.container(x, y).setDepth(depth);
     if (rainbow) {
       // une lettre = un texte, qui ondule et change de couleur
@@ -222,7 +223,7 @@ export class CaptureFx {
 
   /** Parasites : barres colorées qui clignotent sur l'écran pendant `duration` ms. */
   glitch(duration: number, depth = 92): void {
-    const { width, height } = this.scene.scale;
+    const { width, height } = VIEW;
     const g = this.scene.add.graphics().setDepth(depth);
     this.track(g);
     const timer = this.scene.time.addEvent({

@@ -11,6 +11,7 @@ import { buyTraining, trainingModifiers, trainingRank } from '../meta/training';
 import { Button } from '../ui/Button';
 import { screenHeader } from '../ui/screen';
 import { label } from '../ui/text';
+import { setupView, VIEW } from '../ui/view';
 
 const COLS = 4;
 const CARD_W = 228;
@@ -27,6 +28,7 @@ export class TrainingScene extends Phaser.Scene {
   }
 
   create(): void {
+    setupView(this);
     music.play('menu');
     menuBackdrop(this, 0x3a1f12, 0x120a10);
     this.coinsText = screenHeader(this, 'ENTRAÎNEMENT', 0xe0702a, 'Bonus permanents pour tous tes Pokémon');
@@ -38,7 +40,7 @@ export class TrainingScene extends Phaser.Scene {
     this.coinsText.setText(`${save.data.coins}`);
     this.grid.removeAll(true);
     const ids = Object.keys(TRAINING) as TrainingId[];
-    const x0 = (this.scale.width - (COLS * CARD_W + (COLS - 1) * GAP)) / 2;
+    const x0 = (VIEW.width - (COLS * CARD_W + (COLS - 1) * GAP)) / 2;
     ids.forEach((id, i) => this.card(id, x0 + (i % COLS) * (CARD_W + GAP), 60 + Math.floor(i / COLS) * (CARD_H + GAP)));
   }
 
@@ -56,7 +58,7 @@ export class TrainingScene extends Phaser.Scene {
     if (t.icon && this.textures.exists(`item_${t.icon}`)) c.add(this.add.image(30, 32, `item_${t.icon}`).setScale(1.5));
     else c.add(label(this, 30, 32, t.glyph ?? '+', 22, toCss(t.color)).setOrigin(0.5));
     c.add(label(this, 58, 12, t.name.toUpperCase(), 14, maxed ? '#ffe27a' : UI.text));
-    c.add(label(this, 58, 32, t.desc, 11, '#c9d3ea', { wordWrap: { width: CARD_W - 68 }, strokeThickness: 2 }));
+    c.add(label(this, 58, 32, t.desc, 12, '#c9d3ea', { wordWrap: { width: CARD_W - 68 }, strokeThickness: 2 }));
     // rangs : petites cases pixel
     const n = t.costs.length;
     const pip = Math.min(16, Math.floor((CARD_W - 24 - (n - 1) * 3) / n));
@@ -69,7 +71,10 @@ export class TrainingScene extends Phaser.Scene {
     }
     c.add(g);
     const total = describeModifiers(trainingModifiers({ [id]: rank }).mods).join(', ') || (t.rerollsPerRank ? `+${rank * t.rerollsPerRank} relance(s)` : '—');
-    c.add(label(this, 12, 84, `Rang ${rank}/${n}${rank ? `  •  ${total}` : ''}`, 11, UI.textDim, { strokeThickness: 2 }));
+    // rang et bonus total : réduits si besoin pour rester dans la carte
+    const rankText = label(this, 12, 84, `Rang ${rank}/${n}${rank ? `  •  ${total}` : ''}`, 12, UI.textDim, { strokeThickness: 2 });
+    rankText.setScale(Math.min(1, (CARD_W - 24) / rankText.width));
+    c.add(rankText);
     const btn = new Button(
       this,
       CARD_W / 2,

@@ -36,13 +36,14 @@ const sprites = Object.fromEntries(
 );
 const html = `<title>Poké Survivor</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&display=swap">
+<link rel="stylesheet" crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Jersey+10&text=0123456789&display=swap">
 <style>
   /* Écran de jeu plein cadre, un seul thème sombre (choix délibéré). */
   :root { --fond: #0d0f14; --texte: #c9d3ea; --alerte: #ff6b6b; color-scheme: dark; }
   html, body { height: 100%; }
   body { margin: 0; background: var(--fond); color: var(--texte); overflow: hidden; font: 15px "Trebuchet MS", Verdana, sans-serif; }
   #jeu { width: 100%; height: 100%; }
-  #jeu canvas { image-rendering: pixelated; outline: none; }
+  #jeu canvas { image-rendering: auto; outline: none; }
   #erreur { padding: 24px 16px; color: var(--alerte); }
 </style>
 <div id="jeu"></div>

@@ -16,6 +16,7 @@ import { getMap } from '../config/maps.config';
 /** Le boss le plus important est suivi par la barre de vie. */
 const RANK_ORDER: Record<string, number> = { normal: 0, micro: 1, mini: 2, boss: 3, champion: 4 };
 import { sfx } from '../gfx/sfx';
+import { setupView, VIEW } from '../ui/view';
 
 const SLOT = 36;
 /** Boîte du Pokémon (nom, PV, EXP) en haut à gauche, attaques dessous, objets encore dessous. */
@@ -71,8 +72,9 @@ export class HudScene extends Phaser.Scene {
   }
 
   create(): void {
+    setupView(this);
     this.gameScene = this.scene.get('Game') as GameScene;
-    const { width } = this.scale;
+    const { width } = VIEW;
     this.shownHp = 1;
 
     // Boîte du Pokémon
@@ -113,7 +115,7 @@ export class HudScene extends Phaser.Scene {
 
     // Bord rouge discret quand le joueur est touché
     const hurt = this.add.graphics().setAlpha(0);
-    for (let i = 0; i < 6; i++) hurt.lineStyle(14, 0xff2a2a, 0.5 - i * 0.08).strokeRect(i * 10, i * 10, width - i * 20, this.scale.height - i * 20);
+    for (let i = 0; i < 6; i++) hurt.lineStyle(14, 0xff2a2a, 0.5 - i * 0.08).strokeRect(i * 10, i * 10, width - i * 20, VIEW.height - i * 20);
     const onHurt = () => {
       hurt.setAlpha(1);
       this.tweens.add({ targets: hurt, alpha: 0, duration: 260 });
@@ -178,7 +180,7 @@ export class HudScene extends Phaser.Scene {
       const A = ADVENTURE;
       this.timer.setText(`MANCHE ${g.round}/${A.rounds}`);
       const k = g.round >= A.rounds ? 1 : (g.elapsedMs % (A.roundSeconds * 1000)) / (A.roundSeconds * 1000);
-      const bx = this.scale.width / 2 - 50;
+      const bx = VIEW.width / 2 - 50;
       this.bars.fillStyle(0x10121a).fillRect(bx - 1, 38, 102, 6);
       drawBarFill(this.bars, bx, 39, 100, 4, k, g.round >= A.rounds ? 0xff3355 : 0xffcb05);
     } else {
@@ -197,7 +199,7 @@ export class HudScene extends Phaser.Scene {
 
   /** Annonce : le multiplicateur de difficulté vient de monter. */
   private difficultyUp(k: number): void {
-    const { width } = this.scale;
+    const { width } = VIEW;
     const color = toCss(this.gameScene.difficulty.color);
     const t = label(this, width / 2, 150, `DIFFICULTÉ ${fmtMult(k)} !`, 28, color, { stroke: '#10121a', strokeThickness: 7 }).setOrigin(0.5).setScale(0);
     this.tweens.chain({
@@ -215,7 +217,7 @@ export class HudScene extends Phaser.Scene {
 
   /** Aventure : nouvelle manche. */
   private roundUp(r: number): void {
-    const { width } = this.scale;
+    const { width } = VIEW;
     const last = r >= ADVENTURE.rounds;
     const t = label(this, width / 2, 136, last ? 'MANCHE FINALE !' : `MANCHE ${r}`, last ? 26 : 18, last ? '#ff6a7e' : '#ffcb05', { stroke: '#10121a', strokeThickness: 6 }).setOrigin(0.5).setAlpha(0);
     this.tweens.chain({
@@ -231,7 +233,7 @@ export class HudScene extends Phaser.Scene {
 
   /** Aventure : boss de l'étape vaincu. */
   private stageClear(): void {
-    const { width, height } = this.scale;
+    const { width, height } = VIEW;
     const t = label(this, width / 2, height / 2 - 60, 'VICTOIRE !', 64, '#ffcb05', { stroke: '#2a4fa0', strokeThickness: 12 }).setOrigin(0.5).setScale(0);
     this.tweens.add({ targets: t, scale: 1, duration: 420, ease: 'Back.easeOut' });
   }
@@ -239,7 +241,7 @@ export class HudScene extends Phaser.Scene {
   /** Bannière d'arrivée : nom de la carte et difficulté. */
   private mapIntro(): void {
     const g = this.gameScene;
-    const { width, height } = this.scale;
+    const { width, height } = VIEW;
     const box = this.add.container(width / 2, height / 2 - 70).setAlpha(0);
     const name = label(this, 0, 0, g.map.name.toUpperCase(), 52, toCss(g.map.color), { stroke: '#10121a', strokeThickness: 10 }).setOrigin(0.5);
     name.setScale(Math.min(1, (width - 80) / name.width));
@@ -262,7 +264,7 @@ export class HudScene extends Phaser.Scene {
   private bossArrives(e: Enemy): void {
     const big = e.rank === 'boss' || e.rank === 'champion';
     if (!this.tracked?.active || RANK_ORDER[e.rank] >= RANK_ORDER[this.tracked.rank]) this.tracked = e;
-    const { width, height } = this.scale;
+    const { width, height } = VIEW;
     sfx.bossAlarm(big);
     // bandeaux rouges qui clignotent en haut et en bas
     const bands = this.add.graphics();
@@ -286,7 +288,7 @@ export class HudScene extends Phaser.Scene {
   }
 
   private bossDefeated(e: Enemy): void {
-    const { width, height } = this.scale;
+    const { width, height } = VIEW;
     const big = e.rank === 'boss' || e.rank === 'champion';
     const t = label(this, width / 2, height / 2 - 90, `${BOSSES[e.rank as BossRankId].label} VAINCU !`, big ? 40 : 30, '#ffcb05', { stroke: '#2a4fa0', strokeThickness: 8 }).setOrigin(0.5).setScale(0);
     this.tweens.chain({
@@ -403,7 +405,7 @@ export class HudScene extends Phaser.Scene {
       const w = Math.max(t.width, body.width) + 28;
       const h = 44 + body.height;
       this.tooltip.add([panel(this, 0, 0, w, h, 'light'), t, body]);
-      this.tooltip.setPosition(Math.min(x, this.scale.width - w - 8), y + size + 16).setVisible(true);
+      this.tooltip.setPosition(Math.min(x, VIEW.width - w - 8), y + size + 16).setVisible(true);
     });
     zone.on('pointerout', () => this.tooltip.setVisible(false));
   }

@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { GAME } from '../config/game.config';
 import { FONT } from '../ui/text';
+import { RES } from '../ui/view';
 
 export type NumberKind = 'normal' | 'fort' | 'faible' | 'crit' | 'player' | 'heal' | 'dot';
 
@@ -39,7 +40,7 @@ export class Effects {
     this.emitter.setDepth(TOP - 1);
     for (let i = 0; i < 70; i++) {
       const text = scene.add
-        .text(0, 0, '', { fontFamily: FONT, fontStyle: 'bold', fontSize: '14px', color: '#fff', stroke: '#10121a', strokeThickness: 3 })
+        .text(0, 0, '', { fontFamily: FONT, fontStyle: 'bold', fontSize: '14px', color: '#fff', stroke: '#10121a', strokeThickness: 3, resolution: RES })
         .setOrigin(0.5)
         .setDepth(TOP)
         .setVisible(false);

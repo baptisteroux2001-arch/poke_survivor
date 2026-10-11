@@ -9,6 +9,7 @@ import { sfx } from '../gfx/sfx';
 import { panel, UI } from '../gfx/uiKit';
 import { music } from '../audio/music';
 import { screenHeader } from '../ui/screen';
+import { setupView, VIEW } from '../ui/view';
 
 export class SettingsScene extends Phaser.Scene {
   constructor() {
@@ -16,8 +17,9 @@ export class SettingsScene extends Phaser.Scene {
   }
 
   create(): void {
+    setupView(this);
     music.play('menu');
-    const { width } = this.scale;
+    const { width } = VIEW;
     menuBackdrop(this, 0x1c2a44, 0x0b1020);
     screenHeader(this, 'PARAMÈTRES', 0x5a6f99).setText(`${save.data.coins}`);
 

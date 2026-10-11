@@ -16,6 +16,7 @@ import { pokeballIcon, screenHeader } from '../ui/screen';
 import { label } from '../ui/text';
 import { addGlint } from '../ui/glint';
 import { CaptureFx, hue, RAINBOW } from '../gfx/captureFx';
+import { RES, setupView, VIEW } from '../ui/view';
 
 interface Shown extends PullResult {
   isNew: boolean;
@@ -79,13 +80,14 @@ export class GachaScene extends Phaser.Scene {
   }
 
   create(): void {
+    setupView(this);
     music.play('menu');
     this.busy = false;
     this.overlay = null;
     this.fading = [];
     this.ballFx = new CaptureFx(this);
     this.cardFx = new CaptureFx(this);
-    const { width, height } = this.scale;
+    const { width, height } = VIEW;
     menuBackdrop(this, 0x2c1c56, 0x0c0818);
     // rayons lumineux qui tournent derrière la Poké Ball
     const rays = this.add.graphics({ x: BALL_X, y: BALL_Y });
@@ -164,7 +166,7 @@ export class GachaScene extends Phaser.Scene {
     this.crack.clear();
     this.lid.setAngle(-75);
     this.ball.setPosition(BALL_X, BALL_Y).setAngle(0);
-    this.cameras.main.setZoom(1);
+    this.cameras.main.setZoom(RES);
     this.showResults(this.pending, true);
   }
 
@@ -229,7 +231,7 @@ export class GachaScene extends Phaser.Scene {
   }
 
   private refresh(): void {
-    const { width } = this.scale;
+    const { width } = VIEW;
     this.coinsText.setText(`${save.data.coins}`);
     const left = pullsBeforePity(save.data.gacha.pity);
     this.pityText.setText(`Légendaire garanti dans ${left} capture${left > 1 ? 's' : ''}`);
@@ -422,7 +424,7 @@ export class GachaScene extends Phaser.Scene {
     if (tier >= 4) fx.confetti(secret ? RAINBOW : [color, 0xfff3b0, 0xffffff], 1300, 1.5, 41);
     if (secret) {
       const cam = this.cameras.main;
-      this.tweens.chain({ targets: cam, tweens: [{ zoom: 1.12, duration: 120, ease: 'Quad.easeOut' }, { zoom: 1, duration: 420, ease: 'Quad.easeInOut' }] });
+      this.tweens.chain({ targets: cam, tweens: [{ zoom: RES * 1.12, duration: 120, ease: 'Quad.easeOut' }, { zoom: RES, duration: 420, ease: 'Quad.easeInOut' }] });
     }
     this.time.delayedCall(380, this.live(() => {
       fx.flash(tier >= 4 ? 0xffffff : color, tier >= 3 ? 0.8 : 0.45, tier >= 3 ? 900 : 500, 45);
@@ -436,7 +438,7 @@ export class GachaScene extends Phaser.Scene {
 
   /** Résultats : les cartes sortent de la Poké Ball face cachée, puis se retournent de la moins rare à la plus rare. */
   private showResults(shown: Shown[], instant = false): void {
-    const { width, height } = this.scale;
+    const { width, height } = VIEW;
     const o = this.add.container(0, 0).setDepth(50);
     this.overlay = o;
     const shade = this.add.rectangle(0, 0, width, height, 0x05040a, 0.84).setOrigin(0).setInteractive();
@@ -697,7 +699,7 @@ export class GachaScene extends Phaser.Scene {
         };
         T(450, beat);
         T(1070, beat);
-        const { width } = this.scale;
+        const { width } = VIEW;
         const q = fx.track(label(this, width / 2, st.bannerY, '? ? ?', 44, '#ffffff', { strokeThickness: 8 }).setOrigin(0.5).setDepth(94).setAlpha(0));
         T(1700, () => {
           fx.glitch(1150);
@@ -731,7 +733,7 @@ export class GachaScene extends Phaser.Scene {
           fx.flash(0xffffff, 1, 650, 90);
           RAINBOW.forEach((rc, i) => this.time.delayedCall(140 + i * 90, this.live(() => fx.flash(rc, 0.3, 260, 89))));
           const cam = this.cameras.main;
-          this.tweens.chain({ targets: cam, tweens: [{ zoom: 1.14, duration: 120, ease: 'Quad.easeOut' }, { zoom: 1, duration: 500, ease: 'Quad.easeInOut' }] });
+          this.tweens.chain({ targets: cam, tweens: [{ zoom: RES * 1.14, duration: 120, ease: 'Quad.easeOut' }, { zoom: RES, duration: 500, ease: 'Quad.easeInOut' }] });
           cam.shake(700, 0.02);
           this.flip(
             c,
@@ -772,7 +774,7 @@ export class GachaScene extends Phaser.Scene {
 
   /** Où révéler une grosse carte : au centre de l'écran (agrandie), sauf si c'est déjà la carte unique au centre. */
   private stage(c: CardSlot): { x: number; y: number; scale: number; bannerY: number } {
-    const { width, height } = this.scale;
+    const { width, height } = VIEW;
     if (c.big) return { x: c.x, y: c.y, scale: 1, bannerY: c.y - c.h / 2 - 40 };
     return { x: width / 2, y: height / 2 + 30, scale: 1.45, bannerY: 74 };
   }
@@ -795,7 +797,7 @@ export class GachaScene extends Phaser.Scene {
     this.button.setFillStyle(0xf5f5f5);
     this.glow.setFillStyle(0xffffff);
     this.ball.setPosition(BALL_X, BALL_Y).setAngle(0);
-    this.cameras.main.setZoom(1);
+    this.cameras.main.setZoom(RES);
     this.startIdle();
     this.refresh();
   }

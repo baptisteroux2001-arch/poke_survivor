@@ -11,6 +11,7 @@ import { panel, UI } from '../gfx/uiKit';
 import { Button } from '../ui/Button';
 import { label } from '../ui/text';
 import type { RunResult } from './GameScene';
+import { setupView, VIEW } from '../ui/view';
 
 /** Écran de fin de partie perdue (K.O.) ou abandonnée. */
 export class GameOverScene extends Phaser.Scene {
@@ -19,8 +20,9 @@ export class GameOverScene extends Phaser.Scene {
   }
 
   create(result: RunResult): void {
+    setupView(this);
     music.play('menu');
-    const { width, height } = this.scale;
+    const { width, height } = VIEW;
     menuBackdrop(this, 0x3a1020, 0x0c0610);
     label(this, width / 2, 62, 'K.O. !', 58, '#ff5a4e', { stroke: '#3a0a10', strokeThickness: 10 }).setOrigin(0.5);
 

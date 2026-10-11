@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { panel, UI } from '../gfx/uiKit';
 import { Button } from './Button';
 import { label } from './text';
+import { VIEW } from './view';
 
 /** Petite Poké Ball pixel art (Graphics), centrée en (x, y). */
 export function pokeballIcon(scene: Phaser.Scene, x: number, y: number, r = 9): Phaser.GameObjects.Graphics {
@@ -42,7 +43,7 @@ export function screenHeader(
   back: () => void = () => scene.scene.start('Menu'),
   backLabel = '◀ Menu',
 ): Phaser.GameObjects.Text {
-  const { width } = scene.scale;
+  const { width } = VIEW;
   titleBar(scene, title, color, subtitle);
   const coins = coinsBadge(scene, width - 128, 10);
   new Button(scene, width - 62, 27, backLabel, back, 108, 36, 'dark');

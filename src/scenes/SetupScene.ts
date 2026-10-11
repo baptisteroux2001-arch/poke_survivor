@@ -10,6 +10,7 @@ import { save } from '../meta/save';
 import { Button } from '../ui/Button';
 import { screenHeader } from '../ui/screen';
 import { label } from '../ui/text';
+import { setupView, VIEW } from '../ui/view';
 
 const CARD_W = 270;
 const CARD_H = 238;
@@ -24,8 +25,9 @@ export class SetupScene extends Phaser.Scene {
   }
 
   create(): void {
+    setupView(this);
     music.play('menu');
-    const { width, height } = this.scale;
+    const { width, height } = VIEW;
     this.choice = save.data.settings.difficulty;
     menuBackdrop(this, 0x163a2a, 0x08140e);
     screenHeader(this, 'MODE INFINI', 0x2e9a4e, 'Survis le plus longtemps possible').setText(`${save.data.coins}`);

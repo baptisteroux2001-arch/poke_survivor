@@ -10,6 +10,7 @@ import { panel, SLICE, UI } from '../gfx/uiKit';
 import { save } from '../meta/save';
 import { coinsBadge } from '../ui/screen';
 import { label } from '../ui/text';
+import { setupView, VIEW } from '../ui/view';
 
 interface Entry {
   text: string;
@@ -36,9 +37,10 @@ export class MenuScene extends Phaser.Scene {
   }
 
   create(): void {
+    setupView(this);
     music.play('menu');
     generateBackdrops(this);
-    const { width, height } = this.scale;
+    const { width, height } = VIEW;
 
     // --- décor en couches (parallaxe)
     this.add.image(0, 0, 'bg_sky').setOrigin(0);

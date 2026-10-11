@@ -16,6 +16,7 @@ import { generateBackdrops } from '../gfx/backdrops';
 import { generateMapTextures } from '../gfx/maps';
 import { generateBadges } from '../gfx/badges';
 import { generateTownMapIcons } from '../gfx/townmap';
+import { setupView, VIEW } from '../ui/view';
 
 /** Version Artifact : les sprites sont intégrés à la page (chemin → data URI). */
 declare global {
@@ -34,7 +35,8 @@ export class BootScene extends Phaser.Scene {
   }
 
   preload(): void {
-    const { width, height } = this.scale;
+    setupView(this);
+    const { width, height } = VIEW;
     const text = label(this, width / 2, height / 2, 'Chargement…', 20).setOrigin(0.5);
     this.load.on(Phaser.Loader.Events.PROGRESS, (v: number) => text.setText(`Chargement… ${Math.round(v * 100)} %`));
 

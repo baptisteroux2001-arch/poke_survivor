@@ -13,6 +13,7 @@ import { isLeagueLevelUnlocked, isStageUnlocked } from '../meta/adventure';
 import { Button } from '../ui/Button';
 import { label } from '../ui/text';
 import type { GameStart, RunResult } from './GameScene';
+import { setupView, VIEW } from '../ui/view';
 
 /** Victoire d'une étape d'Aventure : récompenses, badge gagné, étape suivante. */
 export class StageClearScene extends Phaser.Scene {
@@ -21,8 +22,9 @@ export class StageClearScene extends Phaser.Scene {
   }
 
   create(result: RunResult): void {
+    setupView(this);
     music.play('menu');
-    const { width, height } = this.scale;
+    const { width, height } = VIEW;
     const adv = result.adventure!;
     menuBackdrop(this, 0x3a3410, 0x0c0a06);
     const fx = new CaptureFx(this);

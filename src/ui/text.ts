@@ -1,7 +1,12 @@
 import Phaser from 'phaser';
+import { RES } from './view';
 
-/** Police pixel art (Google Fonts), avec une police système de secours. */
-export const FONT = '"Pixelify Sans", "Trebuchet MS", "Segoe UI", Verdana, sans-serif';
+/**
+ * Police pixel art (Google Fonts), avec une police système de secours.
+ * Les chiffres viennent de « Chiffres » (Jersey 10 agrandie, chargée dans main.ts) : ceux de
+ * Pixelify Sans se confondent (5 et S, 2 et 8) ; tout le reste reste en Pixelify Sans.
+ */
+export const FONT = '"Chiffres", "Pixelify Sans", "Trebuchet MS", "Segoe UI", Verdana, sans-serif';
 
 /** Texte avec contour, lisible sur n'importe quel fond. */
 export function label(
@@ -20,6 +25,8 @@ export function label(
     color,
     stroke: '#10121a',
     strokeThickness: Math.max(2, Math.round(size / 5)),
+    // texte dessiné à la résolution interne : net malgré le zoom des caméras
+    resolution: RES,
     ...extra,
   });
 }
