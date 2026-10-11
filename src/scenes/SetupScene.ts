@@ -17,7 +17,7 @@ const CARD_H = 196;
 
 /** Préparation du mode Infini : choix de la difficulté, aperçu des cartes possibles (tirées au hasard). */
 export class SetupScene extends Phaser.Scene {
-  private choice: DifficultyId = 'moyen';
+  private choice: DifficultyId = 'facile';
   private cards: { id: DifficultyId; box: Phaser.GameObjects.Container; cursor: Phaser.GameObjects.Graphics }[] = [];
 
   constructor() {
@@ -71,7 +71,7 @@ export class SetupScene extends Phaser.Scene {
 
     // Cartes possibles
     const my = 330;
-    label(this, width / 2, my, `CARTE TIRÉE AU HASARD  —  ${Math.round(100 / MAP_IDS.length)} % chacune`, 15, '#ffcb05').setOrigin(0.5);
+    label(this, width / 2, my, 'CARTES', 15, '#ffcb05').setOrigin(0.5);
     const pw = 190;
     const ph = 88;
     MAP_IDS.forEach((id, i) => {

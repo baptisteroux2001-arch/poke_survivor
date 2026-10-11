@@ -44,7 +44,7 @@ function freshSave(): SaveData {
     selected: gift?.id ?? null,
     training: {},
     gacha: { pity: 0, totalPulls: 0 },
-    settings: { debugUnlockAll: false, musicVolume: 0.5, sfxVolume: 0.7, difficulty: 'moyen' },
+    settings: { debugUnlockAll: false, musicVolume: 0.5, sfxVolume: 0.7, difficulty: 'facile' },
   };
 }
 
@@ -77,7 +77,7 @@ class SaveManager {
       this.data.coins += [25, 35, 49, 69, 96].slice(0, oldMagnet).reduce((a, b) => a + b, 0);
       delete this.data.training.aimant;
     }
-    if (!(this.data.settings.difficulty in DIFFICULTIES)) this.data.settings.difficulty = 'moyen';
+    if (!(this.data.settings.difficulty in DIFFICULTIES)) this.data.settings.difficulty = 'facile';
     // Pokémon retirés de la config : on les ignore
     if (this.data.selected && !ROSTER.some((p) => p.id === this.data.selected)) this.data.selected = null;
     this.data.selected ??= Object.keys(this.data.owned).find((id) => ROSTER.some((p) => p.id === id)) ?? ROSTER[0]?.id ?? null;

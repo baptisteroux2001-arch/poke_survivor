@@ -131,19 +131,68 @@ function grounds(scene: Phaser.Scene): void {
     }
   });
 
-  // Volcan : basalte sombre et fissures de lave
-  canvas(scene, 'ground_volcan', S, S, (put) => {
+  // Volcan : basalte sombre parcouru d'un réseau continu de veines de lave.
+  // Les veines suivent les frontières de « cellules » (Voronoï) sur une tuile qui boucle,
+  // déformées par des ondulations pour ne pas être droites ; leur épaisseur varie d'une veine à l'autre.
+  const V = 192;
+  canvas(scene, 'ground_volcan', V, V, (put) => {
     const rng = seededRng(13);
-    put(0x3a2a2a, 0, 0, S, S);
-    speckle(put, rng, S, 300, [0x4a3634, 0x2e2121, 0x43302d]);
-    for (let i = 0; i < 5; i++) {
-      // halo sombre rougeoyant puis lave
-      const len = 16 + Math.floor(rng() * 18);
-      const seed = rng() * 1e6;
-      crack(put, seededRng(seed), S, len, 0x5a2a1a);
-      crack(put, seededRng(seed), S, len, 0, [0xff7a1a, 0xffc04a]);
+    // germes des cellules, bien espacés (sinon deux germes collés font une flaque de lave)
+    const seeds: [number, number][] = [];
+    const wrapD = (ax: number, ay: number, bx: number, by: number) => {
+      const dx = Math.min(Math.abs(ax - bx), V - Math.abs(ax - bx));
+      const dy = Math.min(Math.abs(ay - by), V - Math.abs(ay - by));
+      return Math.hypot(dx, dy);
+    };
+    for (let tries = 0; seeds.length < 22 && tries < 2000; tries++) {
+      const p: [number, number] = [rng() * V, rng() * V];
+      if (seeds.every(([sx, sy]) => wrapD(p[0], p[1], sx, sy) > 30)) seeds.push(p);
     }
-    speckle(put, rng, S, 18, [0x6a2a1a]);
+    // épaisseur propre à chaque paire de cellules (certaines veines sont refroidies)
+    const widthOf = (i: number, j: number) => {
+      const h = Math.sin((Math.min(i, j) * 31 + Math.max(i, j) * 17) * 12.9898) * 43758.5453;
+      const f = h - Math.floor(h);
+      return f < 0.2 ? 0 : 0.5 + f * 1.1;
+    };
+    const wrap = (d: number) => {
+      const a = Math.abs(d) % V;
+      return Math.min(a, V - a);
+    };
+    const T = (Math.PI * 2) / V;
+    for (let y = 0; y < V; y++) {
+      for (let x = 0; x < V; x++) {
+        // ondulations qui bouclent avec la tuile
+        const wx = x + 3.2 * Math.sin(y * T * 3 + 1.3) + 1.6 * Math.sin(y * T * 7 + x * T * 2);
+        const wy = y + 3.2 * Math.sin(x * T * 2 + 0.4) + 1.6 * Math.sin(x * T * 5 - y * T * 3);
+        let d1 = Infinity;
+        let d2 = Infinity;
+        let i1 = 0;
+        let i2 = 0;
+        seeds.forEach(([sx, sy], i) => {
+          const d = Math.hypot(wrap(wx - sx), wrap(wy - sy));
+          if (d < d1) {
+            d2 = d1;
+            i2 = i1;
+            d1 = d;
+            i1 = i;
+          } else if (d < d2) {
+            d2 = d;
+            i2 = i;
+          }
+        });
+        const edge = (d2 - d1) / 2; // distance à la frontière
+        const w = widthOf(i1, i2);
+        const n = rng();
+        let c = n < 0.12 ? 0x4a3634 : n < 0.22 ? 0x2e2121 : n < 0.27 ? 0x43302d : 0x3a2a2a;
+        if (w === 0) {
+          if (edge < 0.7) c = 0x1f1515; // fissure refroidie
+        } else if (edge < w * 0.4) c = n < 0.3 ? 0xfff1b0 : 0xffc04a;
+        else if (edge < w) c = 0xff7a1a;
+        else if (edge < w + 0.9) c = 0xc0391b;
+        else if (edge < w + 2) c = n < 0.5 ? 0x5a2a1a : 0x4a2420; // lueur sur la roche
+        put(c, x, y);
+      }
+    }
   });
 }
 

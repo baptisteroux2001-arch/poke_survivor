@@ -57,7 +57,7 @@ export class GameScene extends Phaser.Scene {
   freeRerolls = 0;
   /** Carte tirée au hasard et difficulté choisie. */
   mapId: MapId = 'prairie';
-  difficultyId: DifficultyId = 'moyen';
+  difficultyId: DifficultyId = 'facile';
   map!: MapDef;
   difficulty!: DifficultyDef;
 
