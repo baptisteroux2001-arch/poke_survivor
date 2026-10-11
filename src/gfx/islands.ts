@@ -432,6 +432,16 @@ function islandMask(seed: number): (x: number, y: number, grow?: number) => bool
 }
 
 export function generateIslands(scene: Phaser.Scene): void {
+  // vaguelette de la mer
+  if (!scene.textures.exists('rg_wave')) {
+    const t = scene.textures.createCanvas('rg_wave', 7 * P, 3 * P);
+    if (t) {
+      const ctx = t.getContext();
+      ctx.fillStyle = toCss(0xeaffff);
+      for (const [x, y, w] of [[0, 2, 1], [1, 1, 2], [3, 0, 1], [4, 1, 2], [6, 2, 1]]) ctx.fillRect(x * P, y * P, w * P, P);
+      t.refresh();
+    }
+  }
   // petit nuage de brume (îles pas encore découvertes)
   if (!scene.textures.exists('rg_cloud')) {
     const t = scene.textures.createCanvas('rg_cloud', 30 * P, 13 * P);
@@ -628,4 +638,286 @@ export function generateLeagueIsland(scene: Phaser.Scene): void {
       ctx.fillRect(x * P, y * P, P, P);
     }
   tex.refresh();
+}
+
+// ====================================================================== carte d'un monde (vue des étapes)
+
+/** Carte d'un monde : 302×227 gros pixels (= 604×454), la grande île du biome au milieu de la mer. */
+export const WORLD_W = 302;
+export const WORLD_H = 227;
+const W_CX = 151;
+const W_CY = 116;
+const W_RX = 138;
+const W_RY = 96;
+const W_CLIFF = 9;
+
+interface WorldStyle {
+  road: [number, number, number];
+  /** Petits détails du sol (taches, fleurs…), tirés au hasard. */
+  specks: number[];
+  /** Décors posés au hasard (loin de la route) : poids et dessin. */
+  decor: [number, (d: Decor, x: number, y: number, rng: () => number) => void][];
+  /** Grands monuments : rayon d'encombrement et dessin, posés sur les premiers emplacements libres de LANDMARK_SPOTS. */
+  landmarks?: [number, (d: Decor, x: number, y: number) => void][];
+}
+
+const DARK_ROCK = [0x2a1e1c, 0x4a3a34, 0x6a5248];
+const SAND_ROCK = [0x8a6a4a, 0xb08a5a, 0xd8b080];
+const TEAL_ROCK = [0x223438, 0x3e5a5e, 0x6a9094];
+
+const WORLD_STYLES: Record<MapId, WorldStyle> = {
+  prairie: {
+    road: [0xe8cc8a, 0xd0b070, 0x8a6a3a],
+    specks: [0x8ad86a, 0x3e8a36, 0xff8ab0, 0xffe066, 0xffffff],
+    decor: [
+      [6, (d, x, y) => d.tree(x, y)],
+      [2, (d, x, y, r) => d.flowers(x, y, r, 7)],
+      [1, (d, x, y) => d.rock(x, y, 2)],
+    ],
+    landmarks: [
+      [10, (d, x, y) => d.house(x, y)],
+      [10, (d, x, y) => d.house(x, y, 0x3a7ad8)],
+    ],
+  },
+  ocean: {
+    road: [0xfff4d4, 0xe8d8a8, 0xa8885a],
+    specks: [0xfff6d0, 0xd8bc78, 0xffffff, 0xf0a0b0],
+    decor: [
+      [5, (d, x, y, r) => d.palm(x, y, r() < 0.5 ? 1 : -1)],
+      [2, (d, x, y) => d.rock(x, y, 2)],
+      [1, (d, x, y) => d.disc(0x3ab8e0, x, y - 2, 5, 0.5)],
+    ],
+    landmarks: [
+      [12, (d, x, y) => d.lighthouse(x, y)],
+      [14, (d, x, y) => {
+        d.disc(0xd8bc78, x, y - 4, 13, 0.5);
+        d.disc(0x3ab8e0, x, y - 4, 11, 0.45);
+        d.disc(0x8ae4f8, x - 3, y - 5, 4, 0.3);
+      }],
+      [14, (d, x, y) => {
+        d.disc(0xd8bc78, x, y - 4, 12, 0.5);
+        d.disc(0x3ab8e0, x, y - 4, 10, 0.45);
+      }],
+    ],
+  },
+  desert: {
+    road: [0xc89848, 0xb08038, 0x7a5a26],
+    specks: [0xfff0c0, 0xd8a858, 0xc89848],
+    decor: [
+      [4, (d, x, y, r) => d.cactus(x, y, 6 + Math.floor(r() * 4))],
+      [2, (d, x, y) => d.rock(x, y, 2, SAND_ROCK)],
+      [2, (d, x, y) => {
+        for (let a = Math.PI * 1.1; a < Math.PI * 1.9; a += 0.06) {
+          d.rect(0xc89848, Math.round(x + Math.cos(a) * 8), Math.round(y + Math.sin(a) * 3.5), 1, 1);
+          d.rect(0xfff0c0, Math.round(x + Math.cos(a) * 8), Math.round(y + Math.sin(a) * 3.5) - 1, 1, 1);
+        }
+      }],
+    ],
+    landmarks: [
+      [14, (d, x, y) => d.pyramid(x, y, 13)],
+      [10, (d, x, y) => d.pyramid(x, y, 8)],
+    ],
+  },
+  centrale: {
+    road: [0xc0c8d8, 0x9aa4b8, 0x3a4252],
+    specks: [0x5a6478, 0xa0aab8],
+    decor: [
+      [4, (d, x, y) => d.pylon(x, y)],
+      [1, (d, x, y) => {
+        d.rect(0x3a4256, x - 4, y - 5, 9, 5);
+        d.rect(0x5a6478, x - 4, y - 5, 9, 1);
+        d.rect(0xffd600, x - 1, y - 3, 3, 1);
+      }],
+    ],
+    landmarks: [
+      [14, (d, x, y) => d.plant(x, y)],
+      [14, (d, x, y) => d.plant(x, y)],
+    ],
+  },
+  roche: {
+    road: [0xd0c8b8, 0xb0a898, 0x5e5850],
+    specks: [0x6e665a, 0xc8c0b0, 0x8a8276],
+    decor: [
+      [3, (d, x, y) => d.rock(x, y, 3)],
+      [2, (d, x, y, r) => d.mountain(x, y, 6 + Math.floor(r() * 4), 9 + Math.floor(r() * 5), r() < 0.5)],
+    ],
+    landmarks: [
+      [16, (d, x, y) => d.mountain(x, y, 16, 24)],
+      [14, (d, x, y) => d.mountain(x, y, 12, 18)],
+    ],
+  },
+  volcan: {
+    road: [0x9a8a86, 0x7a6a66, 0x2a1e1c],
+    specks: [0xff7a1a, 0x40302a, 0x6a5248],
+    decor: [
+      [3, (d, x, y) => d.rock(x, y, 3, DARK_ROCK)],
+      [2, (d, x, y) => {
+        d.disc(0x2a1e1c, x, y - 1, 5, 0.5);
+        d.disc(0xff7a1a, x, y - 1, 4, 0.45);
+        d.disc(0xffd24a, x - 1, y - 2, 1.6, 0.6);
+      }],
+    ],
+    landmarks: [
+      [18, (d, x, y) => d.volcano(x, y)],
+      [16, (d, x, y) => d.volcano(x, y)],
+    ],
+  },
+  tour: {
+    road: [0xb8a8c8, 0x9a8ab0, 0x3a3048],
+    specks: [0x9a8ab8, 0x4e446a, 0x8a7aa8],
+    decor: [
+      [4, (d, x, y) => d.grave(x, y)],
+      [3, (d, x, y) => d.pine(x, y, 9, [0x2a2038, 0x3a2e4e, 0x524468])],
+    ],
+    landmarks: [[12, (d, x, y) => d.hauntedTower(x, y)]],
+  },
+  antre: {
+    road: [0x9ac8c8, 0x7aa8a8, 0x223438],
+    specks: [0x6ac8c8, 0x2e4e52, 0x5a8a8e],
+    decor: [
+      [4, (d, x, y, r) => d.crystal(x, y, 5 + Math.floor(r() * 6), r() < 0.25 ? [0x6a2a9a, 0xa860e0, 0xe8c8ff] : undefined)],
+      [2, (d, x, y) => d.rock(x, y, 3, TEAL_ROCK)],
+    ],
+    landmarks: [[14, (d, x, y) => d.cave(x, y)]],
+  },
+};
+
+/** Emplacements candidats des grands monuments (gros pixels), du plus beau au moins bon. */
+const LANDMARK_SPOTS: [number, number][] = [
+  [236, 74], [62, 84], [250, 196], [52, 160], [150, 40], [196, 112], [110, 100], [160, 206], [214, 54], [90, 200], [272, 130], [36, 120],
+];
+
+/** Distance d'un point à un segment. */
+function segDist(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const t = Phaser.Math.Clamp(((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy || 1), 0, 1);
+  return Math.hypot(px - (ax + dx * t), py - (ay + dy * t));
+}
+
+/**
+ * Grande carte d'un monde : mer, île du biome (falaise, sol tramé, détails), route qui relie les étapes,
+ * décors posés loin de la route. `stages` = positions des étapes en pixels de mise en page (0-604, 0-454).
+ * Texture `wld_<carte>`.
+ */
+export function generateWorldMap(scene: Phaser.Scene, map: MapId, stages: [number, number][]): string {
+  const key = `wld_${map}`;
+  if (scene.textures.exists(key)) return key;
+  const b = BIOMES[map];
+  const st = WORLD_STYLES[map];
+  const W = WORLD_W;
+  const H = WORLD_H;
+  const tex = scene.textures.createCanvas(key, W * P, H * P);
+  if (!tex) return key;
+  const ctx = tex.getContext();
+  const px: number[][] = Array.from({ length: H }, () => Array<number>(W).fill(0));
+  const put: Put = (c, x, y) => {
+    x = Math.round(x);
+    y = Math.round(y);
+    if (x >= 0 && y >= 0 && x < W && y < H) px[y][x] = c;
+  };
+  const rng = seededRng(b.seed * 31 + 5);
+  const ph = [rng() * 6, rng() * 6, rng() * 6];
+  const mask = (x: number, y: number, grow = 0) => {
+    const dx = x + 0.5 - W_CX;
+    const dy = (y + 0.5 - W_CY) * (W_RX / W_RY);
+    const a = Math.atan2(dy, dx);
+    const r = W_RX * (1 + 0.06 * Math.sin(3 * a + ph[0]) + 0.04 * Math.sin(5 * a + ph[1]) + 0.025 * Math.sin(11 * a + ph[2])) + grow;
+    return dx * dx + dy * dy <= r * r;
+  };
+
+  // mer : bleu tramé, vaguelettes, hauts-fonds et écume autour de l'île
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      let c = (BAYER[y & 3][x & 3] + ((x * 7 + y * 13) % 5)) % 9 === 0 ? 0x4c9ce2 : 0x3f8fd8;
+      if (mask(x, y - W_CLIFF / 2, 10) || mask(x, y, 9)) c = (x + y) % 2 ? 0x6cc4f0 : 0x5ab4e8;
+      if ((mask(x, y - W_CLIFF + 1, 3) || mask(x, y, 3)) && (x + y) % 3 !== 0) c = 0xeafcff;
+      put(c, x, y);
+    }
+  for (let k = 0; k < 60; k++) {
+    const x = Math.floor(rng() * W);
+    const y = Math.floor(rng() * H);
+    if (mask(x, y, 12) || mask(x, y - W_CLIFF, 12)) continue;
+    for (const [dx, dy] of [[0, 0], [1, -1], [2, -1], [3, 0]]) put(0xb8e4ff, x + dx, y + dy);
+  }
+  // falaise
+  for (let k = W_CLIFF; k >= 1; k--)
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W; x++) if (mask(x, y - k) && !mask(x, y)) put(k > W_CLIFF - 2 ? b.cliff[2] : (x + k) % 9 === 0 ? b.cliff[2] : k < 4 ? b.cliff[0] : b.cliff[1], x, y);
+  // sol tramé + liseré
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      if (!mask(x, y)) continue;
+      const t = ((x - W_CX) / W_RX) * 0.3 + ((y - W_CY) / W_RY) * 0.45 + 0.5;
+      const p = Phaser.Math.Clamp(t, 0, 1) * 2;
+      const i = Math.floor(p);
+      let c = b.ground[Math.min(2, p - i > dither(x, y) ? i + 1 : i)];
+      if (!mask(x, y - 1) || !mask(x, y - 2)) c = b.rim;
+      put(c, x, y);
+    }
+  for (let k = 0; k < 900; k++) {
+    const x = Math.floor(rng() * W);
+    const y = Math.floor(rng() * H);
+    if (mask(x, y, -3)) put(st.specks[k % st.specks.length], x, y);
+  }
+
+  // route entre les étapes (bord sombre, chemin, bande claire)
+  const pts = stages.map(([sx, sy]) => [sx / 2, sy / 2] as [number, number]);
+  const near = (x: number, y: number, r: number) => {
+    for (let i = 1; i < pts.length; i++) if (segDist(x, y, pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]) < r) return true;
+    return false;
+  };
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      if (!mask(x, y)) continue;
+      if (near(x, y, 2)) put((x + y) % 7 === 0 ? st.road[1] : st.road[0], x, y);
+      else if (near(x, y, 3.6)) put(st.road[2], x, y);
+    }
+
+  // grands éléments puis décors au hasard, loin de la route et des étapes (calque à part, pour le contour)
+  const deco: (number | null)[][] = Array.from({ length: H }, () => Array<number | null>(W).fill(null));
+  const d = new Decor((c, x, y) => {
+    x = Math.round(x);
+    y = Math.round(y);
+    if (x >= 0 && y >= 0 && x < W && y < H) deco[y][x] = c;
+  });
+  const taken: [number, number, number][] = pts.map(([x, y]) => [x, y, 12]);
+  const free = (x: number, y: number, r: number) => mask(x, y, -6) && !near(x, y, r * 0.6 + 6) && taken.every(([tx, ty, tr]) => Math.hypot(x - tx, y - ty) > tr + r);
+  // tout est dessiné de l'arrière vers l'avant (par y croissant)
+  const draws: [number, () => void][] = [];
+  for (const [r, draw] of st.landmarks ?? []) {
+    const spot = LANDMARK_SPOTS.find(([x, y]) => free(x, y, r));
+    if (!spot) continue;
+    taken.push([spot[0], spot[1], r + 8]);
+    draws.push([spot[1], () => draw(d, spot[0], spot[1])]);
+  }
+  const total = st.decor.reduce((n, [w]) => n + w, 0);
+  const placed: [number, number, number][] = [];
+  for (let k = 0; k < 400 && placed.length < 46; k++) {
+    const x = Math.round(W_CX + (rng() * 2 - 1) * W_RX);
+    const y = Math.round(W_CY + (rng() * 2 - 1) * W_RY);
+    if (!free(x, y, 5)) continue;
+    let pick = rng() * total;
+    const idx = st.decor.findIndex(([w]) => (pick -= w) < 0);
+    placed.push([x, y, Math.max(0, idx)]);
+    taken.push([x, y, 5]);
+  }
+  for (const [x, y, i] of placed) draws.push([y, () => st.decor[i][1](d, x, y, rng)]);
+  draws.sort((a, c) => a[0] - c[0]);
+  for (const [, draw] of draws) draw();
+  const has = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H && deco[y][x] !== null;
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const c = deco[y][x];
+      if (c !== null) px[y][x] = c;
+      else if (has(x - 1, y) || has(x + 1, y) || has(x, y - 1) || has(x, y + 1)) px[y][x] = OUTLINE;
+    }
+
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      ctx.fillStyle = toCss(px[y][x]);
+      ctx.fillRect(x * P, y * P, P, P);
+    }
+  tex.refresh();
+  return key;
 }

@@ -13,8 +13,7 @@ import { sfx } from '../gfx/sfx';
 import { creatureKey, fitToSize } from '../gfx/textures';
 import { generateLeagueRooms, MASTER_H, MASTER_W, ROOM_DAIS_DY, ROOM_H, ROOM_W, ROOM_WALL } from '../gfx/leagueRooms';
 import { ensureGlowTexture } from '../gfx/attackFx';
-import { generateIslands, generateLeagueIsland, ISLAND_CX, ISLAND_CY, ISLAND_H, ISLAND_W, LEAGUE_ISL_CX, LEAGUE_ISL_CY, LEAGUE_ISL_H, LEAGUE_ISL_W } from '../gfx/islands';
-import { paintTownMap } from '../gfx/townmap';
+import { generateIslands, generateWorldMap, generateLeagueIsland, ISLAND_CX, ISLAND_CY, ISLAND_H, ISLAND_W, LEAGUE_ISL_CX, LEAGUE_ISL_CY, LEAGUE_ISL_H, LEAGUE_ISL_W } from '../gfx/islands';
 import { panel, UI } from '../gfx/uiKit';
 import {
   badges,
@@ -56,21 +55,21 @@ const REGION_POS: [number, number][] = [
   [126, 192],
 ];
 const LEAGUE_POS: [number, number] = [456, 78];
-/** Pastille d'un monde : devant l'île, à cheval sur la falaise. */
+/** Marqueur carré d'un monde : devant l'île, à cheval sur la falaise. */
 const NODE_DY = 36;
 
-/** Positions des 10 étapes d'un monde (zone 604×454), en serpentin. */
+/** Positions des 10 étapes d'un monde (zone 604×454), en serpentin sur la grande île. */
 const STAGE_POS: [number, number][] = [
-  [62, 392],
-  [160, 412],
-  [262, 372],
-  [238, 290],
-  [128, 246],
-  [150, 150],
+  [140, 350],
+  [234, 384],
+  [330, 350],
+  [306, 270],
+  [190, 250],
+  [150, 160],
   [262, 108],
-  [372, 160],
-  [468, 220],
-  [548, 116],
+  [372, 168],
+  [470, 248],
+  [500, 140],
 ];
 
 /** Mode Aventure : carte de la région (mondes, Ligue), carte de chaque monde (10 étapes), boîte à badges. */
@@ -123,15 +122,15 @@ export class AdventureScene extends Phaser.Scene {
     const c = this.add.container(0, 0);
     c.setMask(this.make.graphics({}, false).fillRect(X, Y, W, H).createGeometryMask());
 
-    // la mer, avec ses vaguelettes et quelques nuages
+    generateIslands(this);
+    generateLeagueIsland(this);
+    // la mer, avec ses vaguelettes
     const sea = this.add.graphics();
     c.add(sea);
     sea.fillStyle(0x3f8fd8).fillRect(X, Y, W, H);
     for (let k = 0; k < 520; k++) sea.fillStyle(k % 2 ? 0x4c9ce2 : 0x3584cc, 0.8).fillRect(X + Math.floor(Math.random() * (W / 4)) * 4, Y + Math.floor(Math.random() * (H / 4)) * 4, 4, 4);
-    for (let k = 0; k < 46; k++) c.add(this.add.image(X + 10 + Math.random() * (W - 20), Y + 10 + Math.random() * (H - 20), 'tm_wave').setAlpha(0.6));
+    for (let k = 0; k < 46; k++) c.add(this.add.image(X + 10 + Math.random() * (W - 20), Y + 10 + Math.random() * (H - 20), 'rg_wave').setAlpha(0.6));
 
-    generateIslands(this);
-    generateLeagueIsland(this);
     const unlocked = WORLDS.map((_, i) => isWorldUnlocked(i + 1));
     const leagueOpen = isLeagueUnlocked();
 
@@ -157,13 +156,11 @@ export class AdventureScene extends Phaser.Scene {
     dots([nodes[nodes.length - 1], { x: nodes[nodes.length - 1].x, y: Y + 112 }, { x: leagueNode.x - 40, y: Y + 112 }, leagueNode], leagueOpen, true);
 
     // les îles des mondes
-    let current = 1;
     WORLDS.forEach((w, i) => {
       const n = i + 1;
       const [px, py] = REGION_POS[i];
       const open = unlocked[i];
       const done = badges().includes(n);
-      if (open && !done) current = Math.max(current, n);
       const img = this.add.image(X + px, Y + py, `isl_${w.map}`).setOrigin(ISLAND_CX / ISLAND_W, ISLAND_CY / ISLAND_H);
       c.add(img);
       if (!open) {
@@ -175,7 +172,7 @@ export class AdventureScene extends Phaser.Scene {
           this.tweens.add({ targets: fog, x: fog.x + 6, duration: 2200 + i * 150, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
         }
       }
-      this.worldNode(c, nodes[i].x, nodes[i].y, done ? 'cleared' : open ? 'open' : 'locked', n === current && open && !done);
+      this.townMarker(c, nodes[i].x, nodes[i].y, 10, done ? 'cleared' : open ? 'open' : 'locked');
       // plaque du nom sous l'île
       const name = `${n}. ${MAPS[w.map].name.toUpperCase()}`;
       const sub = done ? '★ Badge' : open ? `${worldProgress(n)}/${ADVENTURE.stagesPerWorld}` : 'Fermé';
@@ -192,55 +189,14 @@ export class AdventureScene extends Phaser.Scene {
       if (!leagueOpen) fly.setTint(0x8890a8);
       c.add(fly);
       this.tweens.add({ targets: fly, y: Y + py - 5, duration: 1800, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-      this.worldNode(c, leagueNode.x, leagueNode.y, isCleared(leagueKey(LEAGUE.levels.length)) ? 'cleared' : leagueOpen ? 'open' : 'locked', leagueOpen && badges().length === WORLDS.length && !isCleared(leagueKey(LEAGUE.levels.length)));
+      this.townMarker(c, leagueNode.x, leagueNode.y, 11, isCleared(leagueKey(LEAGUE.levels.length)) ? 'cleared' : leagueOpen ? 'open' : 'locked');
       this.plaque(c, X + px + 168, Y + py - 4, 'LIGUE POKÉMON', leagueOpen ? `${leagueProgress()}/${LEAGUE.levels.length}` : `${WORLDS.length} badges requis`, leagueOpen, isCleared(leagueKey(LEAGUE.levels.length)));
       const hit = this.add.zone(X + px, Y + py, 180, 140).setInteractive({ useHandCursor: leagueOpen });
       hit.on('pointerup', () => this.openWorld(LEAGUE_VIEW));
       c.add(hit);
-      if (leagueOpen && badges().length === WORLDS.length) current = LEAGUE_VIEW;
     }
-
-    // le Pokémon du joueur à côté de la pastille du monde en cours
-    const at = current === LEAGUE_VIEW ? leagueNode : nodes[current - 1];
-    this.avatar(c, at.x - 26, at.y + 8);
 
     label(this, VIEW.width / 2, VIEW.height - 6, 'Clique sur une île  •  Le boss de l’étape 10 donne le badge', 12, UI.textDim).setOrigin(0.5, 1);
-  }
-
-  /** Pastille ronde d'un monde : fermé (cadenas), ouvert (Poké Ball), terminé (badge doré). */
-  private worldNode(c: Phaser.GameObjects.Container, x: number, y: number, state: 'cleared' | 'open' | 'locked', current: boolean): void {
-    const g = this.add.graphics();
-    c.add(g);
-    if (current) {
-      const ring = this.add.graphics();
-      ring.lineStyle(3, UI.gold).strokeCircle(0, 0, 13);
-      ring.setPosition(x, y);
-      c.add(ring);
-      this.tweens.add({ targets: ring, scale: 1.6, alpha: 0, duration: 1100, repeat: -1, ease: 'Cubic.easeOut' });
-    }
-    g.fillStyle(0x000000, 0.3).fillEllipse(x, y + 10, 22, 6);
-    g.fillStyle(UI.ink).fillCircle(x, y, 12);
-    if (state === 'locked') {
-      g.fillStyle(0x8a90a4).fillCircle(x, y, 10);
-      g.fillStyle(0xa8aec0).fillCircle(x - 1, y - 1, 8);
-      g.lineStyle(2, UI.ink).strokeCircle(x, y - 3, 3.5);
-      g.fillStyle(UI.ink).fillRect(x - 5, y - 2, 10, 8);
-      g.fillStyle(0xd8dce8).fillRect(x - 4, y - 1, 8, 6);
-      g.fillStyle(UI.ink).fillRect(x - 1, y + 1, 2, 3);
-    } else if (state === 'cleared') {
-      g.fillStyle(0xb07800).fillCircle(x, y, 10);
-      g.fillStyle(UI.gold).fillCircle(x - 0.5, y - 0.5, 8.5);
-      g.fillStyle(0xfff3b0).fillCircle(x - 3, y - 3, 2.5);
-      const star = label(this, x, y, '★', 14, '#7a4a00', { strokeThickness: 0 }).setOrigin(0.5);
-      c.add(star);
-    } else {
-      g.fillStyle(0xf5f5f5).fillCircle(x, y, 10);
-      g.fillStyle(UI.red).slice(x, y, 10, Math.PI, 0, false).fillPath();
-      g.fillStyle(0xff8a80).fillCircle(x - 4, y - 5, 2);
-      g.fillStyle(UI.ink).fillRect(x - 10, y - 1.5, 20, 3);
-      g.fillStyle(UI.ink).fillCircle(x, y, 4);
-      g.fillStyle(0xffffff).fillCircle(x, y, 2.5);
-    }
   }
 
   /** Plaque lisible avec le nom d'un monde et sa progression. */
@@ -298,8 +254,16 @@ export class AdventureScene extends Phaser.Scene {
     if (this.isLeague) this.buildLeagueRooms(c, X, Y, W, H);
     else {
       this.points = STAGE_POS.map(([px, py]) => ({ x: X + px, y: Y + py }));
-      paintTownMap(this, c, WORLDS[this.view - 1].map, X, Y, W, H, this.points, 7 + this.view * 13);
-      this.drawRoute(c, this.points, (i) => this.unlocked(i + 2));
+      c.add(this.add.image(X, Y, generateWorldMap(this, WORLDS[this.view - 1].map, STAGE_POS)).setOrigin(0));
+      // tronçons de route pas encore ouverts : assombris
+      const lock = this.add.graphics();
+      c.add(lock);
+      for (let i = 1; i < this.points.length; i++) {
+        if (this.unlocked(i + 1)) continue;
+        const a = this.points[i - 1];
+        const b = this.points[i];
+        lock.lineStyle(9, 0x10121a, 0.45).lineBetween(a.x, a.y, b.x, b.y);
+      }
     }
 
     // étapes
@@ -468,28 +432,6 @@ export class AdventureScene extends Phaser.Scene {
   }
 
   // ------------------------------------------------------------------ éléments de carte
-
-  /** Route façon « Carte de la Ville » : bordure sombre, chemin clair (grisé quand c'est encore fermé). */
-  private drawRoute(c: Phaser.GameObjects.Container, pts: { x: number; y: number }[], segOpen: (i: number) => boolean): void {
-    const g = this.add.graphics();
-    c.add(g);
-    for (let i = 1; i < pts.length; i++) {
-      const a = pts[i - 1];
-      const b = pts[i];
-      g.lineStyle(11, 0x3a2a10).lineBetween(a.x, a.y, b.x, b.y);
-      g.fillStyle(0x3a2a10).fillCircle(b.x, b.y, 5.5);
-    }
-    for (let i = 1; i < pts.length; i++) {
-      const a = pts[i - 1];
-      const b = pts[i];
-      const open = segOpen(i - 1);
-      g.lineStyle(6, open ? 0xf0dca0 : 0x9a9488).lineBetween(a.x, a.y, b.x, b.y);
-      g.fillStyle(open ? 0xf0dca0 : 0x9a9488).fillCircle(b.x, b.y, 3);
-      // petits pointillés le long de la route
-      const steps = Math.floor(Math.hypot(b.x - a.x, b.y - a.y) / 12);
-      for (let k = 1; k < steps; k++) g.fillStyle(open ? 0xd8bc78 : 0x7a7468).fillRect(a.x + ((b.x - a.x) * k) / steps - 1, a.y + ((b.y - a.y) * k) / steps - 1, 2, 2);
-    }
-  }
 
   /** Marqueur de ville carré (rouge = gagné, blanc qui clignote = à jouer, gris = fermé). */
   private townMarker(c: Phaser.GameObjects.Container, x: number, y: number, half: number, state: 'cleared' | 'open' | 'locked', special = false): void {

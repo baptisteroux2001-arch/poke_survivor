@@ -16,7 +16,6 @@ import { generateBackdrops } from '../gfx/backdrops';
 import { generateMapTextures } from '../gfx/maps';
 import { generateBadges } from '../gfx/badges';
 import { generateTrophies } from '../gfx/trophies';
-import { generateTownMapIcons } from '../gfx/townmap';
 import { setupView, VIEW } from '../ui/view';
 
 /** Version Artifact : les sprites sont intégrés à la page (chemin → data URI). */
@@ -79,7 +78,6 @@ export class BootScene extends Phaser.Scene {
     generateMapTextures(this);
     generateBadges(this);
     generateTrophies(this);
-    generateTownMapIcons(this);
     createFxAnims(this);
     this.preparePokemonSprites();
     for (const p of ROSTER) {
