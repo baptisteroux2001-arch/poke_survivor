@@ -57,14 +57,14 @@ describe('stats', () => {
     expect(computePlayerStats(base, mods).maxHp).toBe(Math.round(base.hp * 1.3));
   });
 
-  it('Dé Pipé donne +1 projectile aux niveaux 1, 3 et 5 seulement', () => {
+  it('Dé Pipé donne +1 projectile à chaque étoile', () => {
     const mods = emptyModifiers();
     const counts: number[] = [];
     for (let l = 1; l <= 5; l++) {
       addModifiers(mods, itemStepBonus('de_pipe', l));
       counts.push(computePlayerStats(POKEMON.salameche.stats, mods).projectileBonus);
     }
-    expect(counts).toEqual([1, 1, 2, 2, 3]);
+    expect(counts).toEqual([1, 2, 3, 4, 5]);
   });
 
   it('la défense puis l\'armure réduisent les dégâts, jamais sous 1', () => {
@@ -140,7 +140,8 @@ describe('level-up', () => {
   it("l'évolution max d'un objet s'ajoute aux 5 étoiles", () => {
     expect(itemTotal('bandeau_choix', 5).damagePct).toBeCloseTo(0.5);
     expect(itemTotal('bandeau_choix', 6).damagePct).toBeCloseTo(0.9);
-    expect(itemTotal('de_pipe', 6).projectileBonus).toBe(5);
+    expect(itemTotal('de_pipe', 5).projectileBonus).toBe(5);
+    expect(itemTotal('de_pipe', 6).projectileBonus).toBe(7);
     expect(describeModifiers(itemTotal('bandeau_choix', 6))).toEqual(['+90 % dégâts']);
   });
 
@@ -287,8 +288,16 @@ describe('mode Aventure', () => {
     for (let l = 1; l <= 5; l++) all.push(leagueReward(l, true), leagueReward(l, false));
     for (const r of all) {
       expect(r % 10).toBe(0);
-      if (r >= 200) expect(r % 50).toBe(0);
+      if (r >= 500) expect(r % 50).toBe(0);
     }
+  });
+  it('les pièces augmentent de monde en monde et d\'étape en étape, plus pour les boss', () => {
+    for (let w = 1; w <= 8; w++) {
+      for (let st = 2; st <= 10; st++) if (st !== 6) expect(stageReward(w, st, true)).toBeGreaterThan(stageReward(w, st - 1, true));
+      expect(stageReward(w, 5, true)).toBeGreaterThan(stageReward(w, 9, true));
+      if (w > 1) for (let st = 1; st <= 10; st++) expect(stageReward(w, st, true)).toBeGreaterThan(stageReward(w - 1, st, true));
+    }
+    expect([1, 2, 3, 4, 5].map((l) => leagueReward(l, true))).toEqual([600, 800, 1000, 1200, 1800]);
   });
   it('déblocage : 1-1 dès le début, étape par étape, badge au boss, Ligue avec les 8 badges', () => {
     save.data.adventure = { cleared: {} };

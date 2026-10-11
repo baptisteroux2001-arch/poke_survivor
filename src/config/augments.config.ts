@@ -1003,7 +1003,7 @@ export const ITEMS = {
     evolution: { name: 'Prisme Lumière', desc: '+40 % durée des effets', bonus: { durationPct: 0.4 }, icon: 'prisme_lumiere' },
   },
   de_pipe: {
-    name: 'Dé Pipé', desc: '+1 projectile aux étoiles 1, 3 et 5', stars: [{ projectileBonus: 1 }, {}, { projectileBonus: 1 }, {}, { projectileBonus: 1 }], icon: 'de_pipe', color: 0xeceff1,
+    name: 'Dé Pipé', desc: '+1 projectile', perStar: { projectileBonus: 1 }, icon: 'de_pipe', color: 0xeceff1,
     evolution: { name: 'Dé Truqué', desc: '+2 projectiles', bonus: { projectileBonus: 2 }, icon: 'de_truque' },
   },
   balle_rebond: {

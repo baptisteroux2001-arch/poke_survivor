@@ -14,6 +14,17 @@ export const ADVENTURE = {
   rounds: 20,
   roundSeconds: 15,
   microRound: 10,
+  /**
+   * Pokémon sauvages par manche (nombre fixe, ils ne réapparaissent pas une fois vaincus) :
+   * waveBase + wavePerRound × (manche − 1). Manche 20 : aucun, seulement le boss.
+   */
+  waveBase: 10,
+  wavePerRound: 3,
+  /** Ils arrivent par petits groupes pendant cette part de la manche. */
+  waveSpawnWindow: 0.7,
+  waveGroup: { min: 2, max: 5 },
+  /** Les espèces plus fortes de la carte arrivent au fil des manches (1 manche ≈ 0,45 « minute » de la carte). */
+  minutesPerRound: 0.45,
   stagesPerWorld: 10,
   miniStage: 5,
   finalStage: 10,
@@ -33,8 +44,11 @@ export const ADVENTURE = {
     champion: { hp: 16000, damage: 55 },
   },
 
-  /** Pièces pour une étape gagnée (1re fois) : base + perStage × g ; × miniMult / finalMult ; rejouer : × replayMult. */
-  rewards: { base: 30, perStage: 8, miniMult: 1.5, finalMult: 2.5, replayMult: 0.4 },
+  /**
+   * Pièces pour une étape gagnée (1re fois) : base + perWorld × (monde − 1) + perStage × (étape − 1),
+   * × miniMult à l'étape du mini-boss, × finalMult à celle du boss ; rejouer : × replayMult.
+   */
+  rewards: { base: 30, perWorld: 30, perStage: 10, miniMult: 2, finalMult: 3, replayMult: 0.4 },
 };
 
 export interface WorldDef {
@@ -82,17 +96,23 @@ export const LEAGUE = {
   firstStage: 84,
   stepPerLevel: 4,
   levels: [
-    { title: 'Conseil 4 — Glace', map: 'ocean', guard: 'lokhlass', champion: 'artikodin', reward: 400 },
-    { title: 'Conseil 4 — Foudre', map: 'centrale', guard: 'elektek', champion: 'electhor', reward: 450 },
-    { title: 'Conseil 4 — Feu', map: 'volcan', guard: 'arcanin', champion: 'sulfura', reward: 500 },
-    { title: 'Conseil 4 — Psy', map: 'tour', guard: 'alakazam', champion: 'mewtwo', reward: 600 },
-    { title: 'Maître de la Ligue', map: 'prairie', guard: 'dracolosse', champion: 'mew', reward: 1200 },
+    { title: 'Conseil 4 — Glace', map: 'ocean', guard: 'lokhlass', champion: 'artikodin', reward: 600 },
+    { title: 'Conseil 4 — Foudre', map: 'centrale', guard: 'elektek', champion: 'electhor', reward: 800 },
+    { title: 'Conseil 4 — Feu', map: 'volcan', guard: 'arcanin', champion: 'sulfura', reward: 1000 },
+    { title: 'Conseil 4 — Psy', map: 'tour', guard: 'alakazam', champion: 'mewtwo', reward: 1200 },
+    { title: 'Maître de la Ligue', map: 'prairie', guard: 'dracolosse', champion: 'mew', reward: 1800 },
   ] as LeagueLevel[],
 };
 
 /** Index global de difficulté d'une étape (monde 1-8, étape 1-10). */
 export function stageIndex(world: number, stage: number): number {
   return (world - 1) * ADVENTURE.stagesPerWorld + (stage - 1);
+}
+
+/** Nombre de Pokémon sauvages d'une manche (0 à la dernière : seulement le boss). */
+export function waveSize(round: number): number {
+  if (round >= ADVENTURE.rounds) return 0;
+  return ADVENTURE.waveBase + ADVENTURE.wavePerRound * (round - 1);
 }
 
 /** Multiplicateurs PV / dégâts des ennemis pour un index global (et une manche). */
@@ -104,17 +124,16 @@ export function adventureMult(g: number, round = 1): { hp: number; damage: numbe
   };
 }
 
-/** Arrondit une récompense à un chiffre rond : à la dizaine sous 200, à 50 près au-dessus. */
+/** Arrondit une récompense à un chiffre rond : à la dizaine sous 500, à 50 près au-dessus. */
 export function roundReward(n: number): number {
-  const step = n < 200 ? 10 : 50;
+  const step = n < 500 ? 10 : 50;
   return Math.max(step, Math.round(n / step) * step);
 }
 
 /** Pièces gagnées pour une étape (1re victoire ou partie rejouée), toujours un chiffre rond. */
 export function stageReward(world: number, stage: number, firstClear: boolean): number {
   const R = ADVENTURE.rewards;
-  const g = stageIndex(world, stage);
-  let coins = R.base + R.perStage * g;
+  let coins = R.base + R.perWorld * (world - 1) + R.perStage * (stage - 1);
   if (stage === ADVENTURE.miniStage) coins *= R.miniMult;
   if (stage === ADVENTURE.finalStage) coins *= R.finalMult;
   return roundReward(firstClear ? coins : coins * R.replayMult);

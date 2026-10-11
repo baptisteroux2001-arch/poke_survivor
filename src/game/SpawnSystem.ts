@@ -14,6 +14,11 @@ export interface SpawnRules {
   damage(): number;
   /** Mode Infini : mini-boss / boss automatiques toutes les 5 / 10 min, avec cette difficulté. */
   autoBosses?: DifficultyDef;
+  /**
+   * Aventure : pas d'apparitions continues, seulement des vagues de taille fixe (startWave).
+   * `poolMinutes` dit quelles espèces de la carte sont déjà arrivées.
+   */
+  waves?: { poolMinutes: () => number; group: { min: number; max: number } };
 }
 
 /**
@@ -27,6 +32,8 @@ export class SpawnSystem {
   private nextBossMinute = BOSSES.mini.everyMinutes;
   private miniCount = 0;
   private bossCount = 0;
+  /** Vague en cours (Aventure) : Pokémon encore à faire venir, et rythme. */
+  private wave = { left: 0, timer: 0, interval: 0 };
 
   constructor(
     private readonly game: GameScene,
@@ -38,7 +45,34 @@ export class SpawnSystem {
     return this.game.elapsedMs / 60000;
   }
 
+  /** Aventure : lance une vague de `count` Pokémon, qui arrivent par groupes pendant `windowMs`. */
+  startWave(count: number, windowMs: number): void {
+    const g = this.rules.waves?.group ?? { min: 3, max: 3 };
+    const groups = Math.max(1, Math.ceil(count / ((g.min + g.max) / 2)));
+    this.wave = { left: count, timer: 0, interval: windowMs / groups };
+  }
+
+  /** Pokémon de la vague pas encore arrivés. */
+  get waveLeft(): number {
+    return this.wave.left;
+  }
+
   update(deltaMs: number): void {
+    if (this.rules.waves) {
+      // Aventure : uniquement la vague en cours, rien d'autre (pas de réapparition)
+      const w = this.wave;
+      w.timer -= deltaMs;
+      while (w.left > 0 && w.timer <= 0) {
+        w.timer += w.interval;
+        const g = this.rules.waves.group;
+        const n = Math.min(w.left, Phaser.Math.Between(g.min, g.max));
+        w.left -= n;
+        const angle = this.spawnAngle();
+        const id = this.pickEnemy();
+        for (let i = 0; i < n; i++) this.spawn(id, angle + Phaser.Math.FloatBetween(-0.25, 0.25));
+      }
+      return;
+    }
     const m = this.minutes;
     if (this.rules.autoBosses && m >= this.nextBossMinute) {
       const rank = this.nextBossMinute % BOSSES.boss.everyMinutes === 0 ? 'boss' : 'mini';
@@ -66,7 +100,7 @@ export class SpawnSystem {
   }
 
   private pickEnemy(): EnemyId {
-    const m = this.minutes;
+    const m = this.rules.waves ? this.rules.waves.poolMinutes() : this.minutes;
     const pool = this.map.pool.filter((e) => m >= e.fromMinute);
     return weightedPick(pool, (e) => e.weight)?.enemy ?? this.map.pool[0].enemy;
   }

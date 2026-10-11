@@ -11,7 +11,7 @@ import { trainingModifiers } from '../meta/training';
 import { BOSSES, SPAWN, type BossRankId } from '../config/waves.config';
 import { MAPS, MAP_IDS, getMap, type MapDef, type MapId } from '../config/maps.config';
 import { difficultyMultiplier, getDifficulty, type DifficultyDef, type DifficultyId } from '../config/difficulty.config';
-import { ADVENTURE, LEAGUE, WORLDS, adventureMult, stageIndex } from '../config/adventure.config';
+import { ADVENTURE, LEAGUE, WORLDS, adventureMult, stageIndex, waveSize } from '../config/adventure.config';
 import { recordLeagueClear, recordStageClear } from '../meta/adventure';
 import { weightedPick } from '../utils/random';
 import { EnemyShot } from '../game/EnemyShot';
@@ -239,9 +239,14 @@ export class GameScene extends Phaser.Scene {
       this,
       this.map,
       adv
-        ? { hp: () => adventureMult(adv.g, this.round).hp, damage: () => adventureMult(adv.g, this.round).damage }
+        ? {
+            hp: () => adventureMult(adv.g, this.round).hp,
+            damage: () => adventureMult(adv.g, this.round).damage,
+            waves: { poolMinutes: () => (this.round - 1) * ADVENTURE.minutesPerRound, group: ADVENTURE.waveGroup },
+          }
         : { hp: () => this.difficultyMult * this.difficulty.hpMult, damage: () => this.difficultyMult * this.difficulty.damageMult, autoBosses: this.difficulty },
     );
+    if (adv) this.startRoundWave();
 
     this.addAttack(this.player.def.signature);
 
@@ -1167,10 +1172,16 @@ export class GameScene extends Phaser.Scene {
     const r = Math.min(A.rounds, Math.floor(this.elapsedMs / (A.roundSeconds * 1000)) + 1);
     while (this.round < r) {
       this.round++;
+      this.startRoundWave();
       this.events.emit('round', this.round);
       if (this.round === A.microRound) this.spawnAdventureBoss(false);
       if (this.round === A.rounds) this.stageBoss = this.spawnAdventureBoss(true);
     }
+  }
+
+  /** Vague de la manche : nombre fixe de Pokémon (aucun à la dernière manche, seulement le boss). */
+  private startRoundWave(): void {
+    this.spawner.startWave(waveSize(this.round), ADVENTURE.roundSeconds * 1000 * ADVENTURE.waveSpawnWindow);
   }
 
   private spawnAdventureBoss(final: boolean): Enemy | null {
