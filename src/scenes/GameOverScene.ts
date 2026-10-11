@@ -3,6 +3,9 @@ import { music } from '../audio/music';
 import { getRosterEntry } from '../config/roster';
 import { creatureKey, fitToSize } from '../gfx/textures';
 import { menuBackdrop } from '../gfx/backdrops';
+import { MAPS } from '../config/maps.config';
+import { getDifficulty } from '../config/difficulty.config';
+import { toCss } from '../gfx/color';
 import { panel, UI } from '../gfx/uiKit';
 import { Button } from '../ui/Button';
 import { label } from '../ui/text';
@@ -22,7 +25,7 @@ export class GameOverScene extends Phaser.Scene {
 
     const id = result.creatureId;
     const name = getRosterEntry(id)?.name ?? '';
-    label(this, width / 2, 112, `${name} est K.O. !`, 16, '#f0c8cc').setOrigin(0.5);
+    label(this, width / 2, 103, `${name} est K.O. !`, 16, '#f0c8cc').setOrigin(0.5);
     // Pokémon couché sur sa plateforme de combat
     const plat = this.add.graphics();
     plat.fillStyle(0x1e4a28).fillEllipse(width / 2, 192, 150, 34);
@@ -32,6 +35,9 @@ export class GameOverScene extends Phaser.Scene {
     panel(this, width / 2 - 220, 222, 440, 158, 'light');
 
     const s = Math.floor(result.timeMs / 1000);
+    const map = MAPS[result.mapId];
+    const diff = getDifficulty(result.difficulty);
+    label(this, width / 2, 124, `${map.name}  •  ${diff.label}`, 14, toCss(map.color)).setOrigin(0.5);
     const lines = [
       `Pièces ramassées : ${result.coins}`,
       `Temps survécu : ${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s`,

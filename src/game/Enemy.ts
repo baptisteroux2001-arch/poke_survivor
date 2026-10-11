@@ -13,6 +13,19 @@ interface Dot {
   dps: number;
 }
 
+export type EnemyRank = 'normal' | 'mini' | 'boss';
+
+/** Comportement d'un mini-boss / boss : poursuite, visée puis charge, onde de projectiles. */
+export interface BossBrain {
+  phase: 'chase' | 'aim' | 'dash' | 'cast';
+  /** Temps restant dans la phase (ms). */
+  t: number;
+  nextCharge: number;
+  nextNova: number;
+  dirX: number;
+  dirY: number;
+}
+
 /** Ordre de priorité des teintes quand plusieurs statuts sont actifs. */
 const TINT_ORDER: StatusId[] = ['gel', 'paralysie', 'brulure', 'poison', 'ralentissement', 'peur'];
 
@@ -23,6 +36,10 @@ export class Enemy extends Phaser.GameObjects.Sprite {
   def: EnemyDef = getEnemy('roucool');
   types: readonly TypeId[] = ['normal'];
   boss = false;
+  rank: EnemyRank = 'normal';
+  brain: BossBrain | null = null;
+  /** XP de la gemme lâchée. */
+  xp = 1;
   /** L'image regarde vers la gauche. */
   facesLeft = false;
   hp = 0;
@@ -56,6 +73,9 @@ export class Enemy extends Phaser.GameObjects.Sprite {
     this.def = getEnemy(id);
     this.types = this.def.types ?? POKEMON[id].types;
     this.boss = false;
+    this.rank = 'normal';
+    this.brain = null;
+    this.xp = this.def.xp;
     this.maxHp = Math.max(1, Math.round(this.def.hp * hpMult));
     this.hp = this.maxHp;
     this.damage = Math.max(1, Math.round(this.def.damage * damageMult));
@@ -74,6 +94,22 @@ export class Enemy extends Phaser.GameObjects.Sprite {
     this.radius = Math.max(8, Math.min(this.displayWidth, this.displayHeight) * 0.38);
     this.setPosition(x, y).setActive(true).setVisible(true).setAlpha(1).setAngle(0);
     this.refreshTint(0);
+    return this;
+  }
+
+  /** Transforme l'ennemi qui vient d'apparaître en mini-boss ou boss. */
+  makeBoss(rank: 'mini' | 'boss', hp: number, damage: number, sizeMult: number, speedMult: number, xp: number, now: number, firstCharge: number, firstNova: number): this {
+    this.boss = true;
+    this.rank = rank;
+    this.maxHp = this.hp = Math.max(1, Math.round(hp));
+    this.damage = Math.max(1, Math.round(damage));
+    this.speed = this.def.speed * speedMult;
+    this.xp = xp;
+    this.setScale(this.scaleX * sizeMult);
+    this.radius = Math.max(14, Math.min(this.displayWidth, this.displayHeight) * 0.36);
+    this.brain = { phase: 'chase', t: 0, nextCharge: now + firstCharge, nextNova: firstNova > 0 ? now + firstNova : Infinity, dirX: 1, dirY: 0 };
+    this.tintKey = '';
+    this.refreshTint(now);
     return this;
   }
 
@@ -167,7 +203,8 @@ export class Enemy extends Phaser.GameObjects.Sprite {
     }
     if (key === this.tintKey) return;
     this.tintKey = key;
-    this.setTint(key === 'none' ? GAME.enemyTint : STATUS[key].tint);
+    // les boss gardent leurs vraies couleurs
+    this.setTint(key === 'none' ? (this.boss ? 0xffffff : GAME.enemyTint) : STATUS[key].tint);
   }
 
   private hasStatus(id: StatusId, now: number): boolean {

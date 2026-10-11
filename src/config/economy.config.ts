@@ -11,4 +11,19 @@ export const ECONOMY = {
   coinValue: 1,
   /** Chaque point de Trèfle ajoute ce bonus à la chance de pièce. */
   coinDropChancePerLuck: 0.015,
+
+  /** Coffres lâchés de temps en temps par les Pokémon sauvages (toujours par les mini-boss et boss). */
+  chest: {
+    dropChance: 0.0035,
+    /** Bonus de chance par point de Chance. */
+    dropChancePerLuck: 0.0004,
+    /** Coffres au sol en même temps (au-delà, plus de nouveaux coffres). */
+    maxOnMap: 4,
+    /** Contenu : poids relatifs. */
+    rewards: { coins: 40, xp: 35, magnet: 25 },
+    /** Pièces : entre min et max (avant les multiplicateurs de pièces). */
+    coins: { min: 8, max: 20 },
+    /** XP : une gemme valant cette fraction de l'XP du niveau en cours. */
+    xpFraction: 0.6,
+  },
 };

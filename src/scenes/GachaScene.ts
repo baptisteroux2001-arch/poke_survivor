@@ -52,7 +52,7 @@ export class GachaScene extends Phaser.Scene {
   private lid!: Phaser.GameObjects.Container;
   private button!: Phaser.GameObjects.Arc;
   private glow!: Phaser.GameObjects.Arc;
-  private idle!: Phaser.Tweens.Tween;
+  private idle: Phaser.Tweens.Tween | null = null;
   private busy = false;
   private overlay: Phaser.GameObjects.Container | null = null;
   private buttons: Button[] = [];
@@ -66,6 +66,11 @@ export class GachaScene extends Phaser.Scene {
   private crack!: Phaser.GameObjects.Graphics;
   /** Effets de la charge qui s'effacent à l'ouverture. */
   private fading: Phaser.GameObjects.GameObject[] = [];
+  /** Numéro de l'animation en cours : « Passer » l'incrémente, ce qui annule tous les rappels en attente. */
+  private gen = 0;
+  /** Tirage en cours d'animation (pour l'afficher directement si on passe). */
+  private pending: Shown[] | null = null;
+  private skipButton!: Button;
   /** Tremblement de la Poké Ball pendant les parasites (Secret). */
   private ballJitter: Phaser.Time.TimerEvent | null = null;
 
@@ -123,7 +128,44 @@ export class GachaScene extends Phaser.Scene {
     ];
     label(this, width / 2 + 140, 468, `1 ${RARITIES[GACHA.tenPullMinRarity].label} garanti`, 12, toCss(RARITIES[GACHA.tenPullMinRarity].color)).setOrigin(0.5);
     label(this, width / 2, height - 22, 'Un Pokémon déjà obtenu donne des fragments, pour le monter de niveau dans le Pokédex.', 12, '#a89cd0').setOrigin(0.5);
+    this.skipButton = new Button(this, width - 84, height - 30, 'Passer ▶▶', () => this.skip(), 140, 38, 'dark').setDepth(300).setVisible(false);
+    this.input.keyboard!.on('keydown-SPACE', () => this.busy && this.skip());
     this.refresh();
+  }
+
+  /** Enveloppe un rappel d'animation : il ne s'exécute pas si l'animation a été passée entre-temps. */
+  private live<A extends unknown[]>(fn: (...a: A) => void): (...a: A) => void {
+    const g = this.gen;
+    return (...a: A) => {
+      if (g === this.gen) fn(...a);
+    };
+  }
+
+  private startIdle(): void {
+    this.idle?.remove();
+    this.ball.setPosition(BALL_X, BALL_Y);
+    this.idle = this.tweens.add({ targets: this.ball, y: BALL_Y - 8, duration: 1200, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+  }
+
+  /** Passe l'animation : coupe tout et affiche directement les cartes retournées. */
+  private skip(): void {
+    if (!this.busy || !this.pending) return;
+    this.gen++;
+    this.tweens.killTweensOf([this.ball, this.lid, this.dim, this.glow, this.cameras.main, ...this.fading]);
+    this.ballJitter?.remove();
+    this.ballJitter = null;
+    this.ballFx.clear();
+    this.cardFx.clear();
+    for (const f of this.fading) f.destroy();
+    this.fading = [];
+    this.overlay?.destroy();
+    this.overlay = null;
+    this.dim.setAlpha(0);
+    this.crack.clear();
+    this.lid.setAngle(-75);
+    this.ball.setPosition(BALL_X, BALL_Y).setAngle(0);
+    this.cameras.main.setZoom(1);
+    this.showResults(this.pending, true);
   }
 
   /** Panneau des taux : pierre de couleur, nom, barre et pourcentage pour chaque rareté. */
@@ -183,7 +225,7 @@ export class GachaScene extends Phaser.Scene {
     const shine = this.add.circle(-4, -4, 5, 0xffffff);
     this.crack = this.add.graphics();
     this.ball = this.add.container(BALL_X, BALL_Y, [bottom, this.lid, ring, this.button, shine, this.crack]).setDepth(25);
-    this.idle = this.tweens.add({ targets: this.ball, y: BALL_Y - 8, duration: 1200, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    this.startIdle();
   }
 
   private refresh(): void {
@@ -227,6 +269,8 @@ export class GachaScene extends Phaser.Scene {
     });
     save.write();
     this.refresh();
+    this.pending = shown;
+    this.skipButton.setVisible(true);
     this.animateOpening(shown);
   }
 
@@ -243,8 +287,8 @@ export class GachaScene extends Phaser.Scene {
     const color = RARITIES[best].color;
     const tease = secret ? RARITIES.legendaire.color : color;
     const fx = this.ballFx;
-    const T = (ms: number, fn: () => void) => this.time.delayedCall(ms, fn);
-    this.idle.pause();
+    const T = (ms: number, fn: () => void) => this.time.delayedCall(ms, this.live(fn));
+    this.idle?.pause();
     this.ball.setPosition(BALL_X, BALL_Y).setAngle(0);
     let t = 0;
 
@@ -380,18 +424,18 @@ export class GachaScene extends Phaser.Scene {
       const cam = this.cameras.main;
       this.tweens.chain({ targets: cam, tweens: [{ zoom: 1.12, duration: 120, ease: 'Quad.easeOut' }, { zoom: 1, duration: 420, ease: 'Quad.easeInOut' }] });
     }
-    this.time.delayedCall(380, () => {
+    this.time.delayedCall(380, this.live(() => {
       fx.flash(tier >= 4 ? 0xffffff : color, tier >= 3 ? 0.8 : 0.45, tier >= 3 ? 900 : 500, 45);
-      if (secret) RAINBOW.forEach((c, i) => this.time.delayedCall(120 + i * 90, () => fx.flash(c, 0.3, 260, 46)));
+      if (secret) RAINBOW.forEach((c, i) => this.time.delayedCall(120 + i * 90, this.live(() => fx.flash(c, 0.3, 260, 46))));
       if (tier < 3) sfx.levelUp();
       for (const f of this.fading) this.tweens.add({ targets: f, alpha: 0, duration: 500 });
       this.tweens.add({ targets: this.dim, alpha: 0, duration: 500 });
       this.showResults(shown);
-    });
+    }));
   }
 
   /** Résultats : les cartes sortent de la Poké Ball face cachée, puis se retournent de la moins rare à la plus rare. */
-  private showResults(shown: Shown[]): void {
+  private showResults(shown: Shown[], instant = false): void {
     const { width, height } = this.scale;
     const o = this.add.container(0, 0).setDepth(50);
     this.overlay = o;
@@ -414,22 +458,42 @@ export class GachaScene extends Phaser.Scene {
     this.focusShade = this.add.rectangle(0, 0, width, height, 0x000000, 1).setOrigin(0).setAlpha(0);
     o.add(this.focusShade);
 
+    const hint = label(this, width / 2, height - 18, 'Clic ou Espace pour continuer', 13, '#9aa6c4').setOrigin(0.5).setAlpha(0);
+    o.add(hint);
+    const finish = () => {
+      hint.setAlpha(1);
+      this.busy = false;
+      this.pending = null;
+      this.skipButton.setVisible(false);
+      // petit délai : la touche qui a fait « Passer » ne doit pas aussi fermer l'écran
+      this.time.delayedCall(150, () => {
+        shade.once('pointerup', () => this.closeResults());
+        this.input.keyboard!.once('keydown-SPACE', () => this.closeResults());
+        this.input.keyboard!.once('keydown-ENTER', () => this.closeResults());
+      });
+    };
+
+    if (instant) {
+      // animation passée : toutes les cartes retournées, avec leur halo
+      for (const c of cards) {
+        c.back.setScale(0, 1);
+        c.front.setScale(1);
+        const col = RARITIES[c.r.rarity].color;
+        if (c.tier >= 2) this.halo(c, c.tier >= 5 ? 0xffffff : col, 0.2 + c.tier * 0.05);
+        if (c.tier >= 3) this.cardFx.rays(0, 0, c.tier >= 5 ? RAINBOW : col, { count: 12, radius: c.w * 0.9, alpha: 0.35, spin: 6000, parent: c.under });
+        if (c.tier >= 5) c.frontPanel.setTint(0xff9ad5);
+      }
+      sfx.levelUp();
+      finish();
+      return;
+    }
+
     // distribution : les cartes jaillissent de la Poké Ball
     cards.forEach((c, i) => {
       c.slot.setPosition(BALL_X, BALL_Y).setScale(0.15).setAlpha(0).setAngle(Phaser.Math.Between(-40, 40));
       this.tweens.add({ targets: c.slot, x: c.x, y: c.y, scale: 1, alpha: 1, angle: 0, delay: i * 70, duration: 340, ease: 'Back.easeOut', onStart: () => sfx.pick() });
     });
-    const hint = label(this, width / 2, height - 18, 'Clic ou Espace pour continuer', 13, '#9aa6c4').setOrigin(0.5).setAlpha(0);
-    o.add(hint);
-    this.time.delayedCall(cards.length * 70 + 500, () =>
-      this.revealFrom(cards, 0, () => {
-        hint.setAlpha(1);
-        this.busy = false;
-        shade.once('pointerup', () => this.closeResults());
-        this.input.keyboard!.once('keydown-SPACE', () => this.closeResults());
-        this.input.keyboard!.once('keydown-ENTER', () => this.closeResults());
-      }),
-    );
+    this.time.delayedCall(cards.length * 70 + 500, this.live(() => this.revealFrom(cards, 0, finish)));
   }
 
   private revealFrom(cards: CardSlot[], i: number, done: () => void): void {
@@ -467,6 +531,7 @@ export class GachaScene extends Phaser.Scene {
 
   /** Retourne une carte ; `pop` = grossissement au moment où elle apparaît, avant de revenir à l'échelle `base`. */
   private flip(c: CardSlot, pop = 1, onFlipped?: () => void, base = 1): void {
+    const g = this.gen;
     this.tweens.chain({
       tweens: [
         { targets: c.back, scaleX: 0, duration: 110, ease: 'Quad.easeIn' },
@@ -480,6 +545,7 @@ export class GachaScene extends Phaser.Scene {
               c.slot.setScale(base * pop);
               this.tweens.add({ targets: c.slot, scale: base, duration: 480, ease: 'Back.easeOut' });
             }
+            if (g !== this.gen) return;
             if (onFlipped) onFlipped();
             else sfx.pick();
           },
@@ -515,7 +581,7 @@ export class GachaScene extends Phaser.Scene {
   private reveal(c: CardSlot, next: () => void): void {
     const fx = this.cardFx;
     const col = RARITIES[c.r.rarity].color;
-    const T = (ms: number, fn: () => void) => this.time.delayedCall(ms, () => this.overlay && fn());
+    const T = (ms: number, fn: () => void) => this.time.delayedCall(ms, this.live(() => this.overlay && fn()));
     switch (c.tier) {
       case 0: {
         this.flip(c);
@@ -663,7 +729,7 @@ export class GachaScene extends Phaser.Scene {
           q.destroy();
           c.slot.setX(st.x);
           fx.flash(0xffffff, 1, 650, 90);
-          RAINBOW.forEach((rc, i) => this.time.delayedCall(140 + i * 90, () => fx.flash(rc, 0.3, 260, 89)));
+          RAINBOW.forEach((rc, i) => this.time.delayedCall(140 + i * 90, this.live(() => fx.flash(rc, 0.3, 260, 89))));
           const cam = this.cameras.main;
           this.tweens.chain({ targets: cam, tweens: [{ zoom: 1.14, duration: 120, ease: 'Quad.easeOut' }, { zoom: 1, duration: 500, ease: 'Quad.easeInOut' }] });
           cam.shake(700, 0.02);
@@ -730,7 +796,7 @@ export class GachaScene extends Phaser.Scene {
     this.glow.setFillStyle(0xffffff);
     this.ball.setPosition(BALL_X, BALL_Y).setAngle(0);
     this.cameras.main.setZoom(1);
-    this.idle.resume();
+    this.startIdle();
     this.refresh();
   }
 }

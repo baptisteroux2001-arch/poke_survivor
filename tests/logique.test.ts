@@ -3,7 +3,9 @@ import { ATTACKS, BONUSES, EVOLUTIONS, ITEMS, ITEM_STARS, attackMaxLevel, evolut
 import { POKEMON } from '../src/config/pokemon.config';
 import { ENEMIES } from '../src/config/enemies.config';
 import { GAME } from '../src/config/game.config';
-import { SPAWN } from '../src/config/waves.config';
+import { BOSSES } from '../src/config/waves.config';
+import { MAPS } from '../src/config/maps.config';
+import { DIFFICULTIES } from '../src/config/difficulty.config';
 import { TYPES, TYPE_MULT_MAX, typeMultiplier } from '../src/config/types.config';
 import { computeAttackStats } from '../src/game/attacks/attackStats';
 import { computeHit } from '../src/game/damage';
@@ -178,6 +180,26 @@ describe('roster', () => {
   });
 });
 
+describe('mode Infini', () => {
+  it('les 4 cartes ont la même chance (25 %)', () => {
+    const w = Object.values(MAPS).map((m) => m.weight);
+    expect(w).toHaveLength(4);
+    for (const x of w) expect(x / w.reduce((a, b) => a + b, 0)).toBeCloseTo(0.25);
+  });
+  it('la difficulté monte de Facile à Difficile', () => {
+    const { facile, moyen, difficile } = DIFFICULTIES;
+    for (const k of ['hpMult', 'damageMult', 'bossHpMult', 'bossDamageMult'] as const) {
+      expect(facile[k]).toBeLessThan(moyen[k]);
+      expect(moyen[k]).toBeLessThan(difficile[k]);
+    }
+  });
+  it('le boss est plus fort que le mini-boss et arrive deux fois moins souvent', () => {
+    expect(BOSSES.boss.hp).toBeGreaterThan(BOSSES.mini.hp);
+    expect(BOSSES.boss.damage).toBeGreaterThan(BOSSES.mini.damage);
+    expect(BOSSES.boss.everyMinutes).toBe(BOSSES.mini.everyMinutes * 2);
+  });
+});
+
 describe('configuration', () => {
   it('les références entre fichiers de config sont valides', () => {
     for (const c of Object.values(POKEMON)) {
@@ -185,7 +207,11 @@ describe('configuration', () => {
       for (const t of c.types) expect(TYPES).toHaveProperty(t);
     }
     for (const id of Object.keys(ENEMIES)) expect(POKEMON, `ennemi ${id}`).toHaveProperty(id);
-    for (const e of SPAWN.pool) expect(ENEMIES).toHaveProperty(e.enemy);
+    for (const m of Object.values(MAPS)) {
+      for (const e of m.pool) expect(ENEMIES).toHaveProperty(e.enemy);
+      for (const b of [...m.miniBosses, ...m.bosses]) expect(ENEMIES).toHaveProperty(b);
+      expect(m.pool.some((e) => e.fromMinute === 0)).toBe(true);
+    }
     for (const evo of EVOLUTIONS) {
       expect(ATTACKS).toHaveProperty(evo.from);
       expect(ATTACKS[evo.to].learnable).toBe(false);

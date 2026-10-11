@@ -1,3 +1,4 @@
+import { DIFFICULTIES, type DifficultyId } from '../config/difficulty.config';
 import { ROSTER } from '../config/roster';
 
 const KEY = 'poke-survivor-save';
@@ -27,6 +28,8 @@ export interface SaveData {
     /** Volumes de 0 à 1. */
     musicVolume: number;
     sfxVolume: number;
+    /** Dernière difficulté choisie pour le mode Infini. */
+    difficulty: DifficultyId;
   };
 }
 
@@ -41,7 +44,7 @@ function freshSave(): SaveData {
     selected: gift?.id ?? null,
     training: {},
     gacha: { pity: 0, totalPulls: 0 },
-    settings: { debugUnlockAll: false, musicVolume: 0.5, sfxVolume: 0.7 },
+    settings: { debugUnlockAll: false, musicVolume: 0.5, sfxVolume: 0.7, difficulty: 'moyen' },
   };
 }
 
@@ -74,6 +77,7 @@ class SaveManager {
       this.data.coins += [25, 35, 49, 69, 96].slice(0, oldMagnet).reduce((a, b) => a + b, 0);
       delete this.data.training.aimant;
     }
+    if (!(this.data.settings.difficulty in DIFFICULTIES)) this.data.settings.difficulty = 'moyen';
     // Pokémon retirés de la config : on les ignore
     if (this.data.selected && !ROSTER.some((p) => p.id === this.data.selected)) this.data.selected = null;
     this.data.selected ??= Object.keys(this.data.owned).find((id) => ROSTER.some((p) => p.id === id)) ?? ROSTER[0]?.id ?? null;

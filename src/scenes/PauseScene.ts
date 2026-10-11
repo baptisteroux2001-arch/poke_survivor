@@ -17,6 +17,7 @@ export class PauseScene extends Phaser.Scene {
     const game = this.scene.get('Game') as GameScene;
     this.add.rectangle(0, 0, width, height, 0x05060a, 0.72).setOrigin(0);
     label(this, width / 2, 40, 'PAUSE', 40, '#ffcb05', { stroke: '#2a4fa0', strokeThickness: 8 }).setOrigin(0.5);
+    label(this, width / 2, 64, `${game.map.name}  •  ${game.difficulty.label}`, 13, '#c9d3ea').setOrigin(0.5);
     panel(this, 20, 74, 450, height - 154, 'panel');
     panel(this, 490, 74, 450, height - 154, 'panel');
 

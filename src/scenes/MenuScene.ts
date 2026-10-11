@@ -17,7 +17,7 @@ interface Entry {
 }
 
 const ENTRIES: Entry[] = [
-  { text: 'JOUER', scene: 'Game' },
+  { text: 'JOUER', scene: 'Setup' },
   { text: 'POKÉDEX', scene: 'Collection' },
   { text: 'CAPTURE', scene: 'Gacha' },
   { text: 'ENTRAÎNEMENT', scene: 'Training' },

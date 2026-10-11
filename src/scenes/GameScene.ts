@@ -8,7 +8,11 @@ import { GAME } from '../config/game.config';
 import { getRosterEntry } from '../config/roster';
 import { save } from '../meta/save';
 import { trainingModifiers } from '../meta/training';
-import { SPAWN } from '../config/waves.config';
+import { BOSSES, SPAWN } from '../config/waves.config';
+import { MAPS, MAP_IDS, getMap, type MapDef, type MapId } from '../config/maps.config';
+import { getDifficulty, type DifficultyDef, type DifficultyId } from '../config/difficulty.config';
+import { weightedPick } from '../utils/random';
+import { EnemyShot } from '../game/EnemyShot';
 import { TYPES } from '../config/types.config';
 import { Effects } from '../gfx/effects';
 import type { Attack, HitOptions } from '../game/attacks/Attack';
@@ -25,6 +29,8 @@ import { pickChoices, type Loadout, type UpgradeOption } from '../game/upgrades'
 
 export interface RunResult {
   creatureId: string;
+  mapId: MapId;
+  difficulty: DifficultyId;
   timeMs: number;
   level: number;
   kills: number;
@@ -49,9 +55,21 @@ export class GameScene extends Phaser.Scene {
   rerolls = 0;
   /** Relances gratuites restantes pour le level-up en cours (Trèfle à Quatre Feuilles). */
   freeRerolls = 0;
+  /** Carte tirée au hasard et difficulté choisie. */
+  mapId: MapId = 'prairie';
+  difficultyId: DifficultyId = 'moyen';
+  map!: MapDef;
+  difficulty!: DifficultyDef;
 
   private bullets!: Phaser.GameObjects.Group;
   private pickups!: Phaser.GameObjects.Group;
+  /** Coffres et aimants (à part, pour ne jamais manquer de place à cause des gemmes). */
+  private specials!: Phaser.GameObjects.Group;
+  /** Projectiles des boss. */
+  private shots!: Phaser.GameObjects.Group;
+  private decor!: Phaser.GameObjects.TileSprite;
+  /** Flèches au bord de l'écran vers les boss et les coffres hors de vue. */
+  private indicators!: Phaser.GameObjects.Graphics;
   private lastGem: Pickup | null = null;
   private grid = new SpatialGrid<Enemy>(48);
   private spawner!: SpawnSystem;
@@ -77,8 +95,13 @@ export class GameScene extends Phaser.Scene {
     return this.elapsedMs;
   }
 
-  create(): void {
+  create(data?: { map?: MapId; difficulty?: DifficultyId }): void {
     music.play('battle');
+    // Mode Infini : carte au hasard (25 % chacune), difficulté choisie avant la partie
+    this.difficultyId = data?.difficulty ?? save.data.settings.difficulty;
+    this.mapId = data?.map ?? weightedPick(MAP_IDS, (id) => MAPS[id].weight) ?? 'prairie';
+    this.map = getMap(this.mapId);
+    this.difficulty = getDifficulty(this.difficultyId);
     // La scène est réutilisée d'une partie à l'autre : tout l'état est remis à zéro ici.
     this.attacks = [];
     this.loadout = { attacks: {}, items: {} };
@@ -100,13 +123,18 @@ export class GameScene extends Phaser.Scene {
     this.coinsBanked = false;
 
     const { width, height } = this.scale;
-    this.ground = this.add.tileSprite(0, 0, width, height, 'ground').setOrigin(0).setScrollFactor(0).setDepth(-1e7);
+    this.ground = this.add.tileSprite(0, 0, width, height, `ground_${this.mapId}`).setOrigin(0).setScrollFactor(0).setDepth(-1e7);
+    this.decor = this.add.tileSprite(0, 0, width, height, `decor_${this.mapId}`).setOrigin(0).setScrollFactor(0).setDepth(-1e7 + 1);
+    this.createAmbient();
     this.fxBelow = this.add.graphics().setDepth(-1e6);
     this.fxAbove = this.add.graphics().setDepth(1e7 - 10).setBlendMode(Phaser.BlendModes.ADD);
 
     this.enemies = this.add.group({ classType: Enemy, maxSize: SPAWN.maxEnemies });
     this.bullets = this.add.group({ classType: Bullet, maxSize: 600 });
     this.pickups = this.add.group({ classType: Pickup, maxSize: GAME.gems.max });
+    this.specials = this.add.group({ classType: Pickup, maxSize: 40 });
+    this.shots = this.add.group({ classType: EnemyShot, maxSize: 300 });
+    this.indicators = this.add.graphics().setScrollFactor(0).setDepth(1e7 - 3);
 
     const chosen = getRosterEntry(save.data.selected ?? '')?.id ?? GAME.starterId;
     const training = trainingModifiers();
@@ -116,7 +144,7 @@ export class GameScene extends Phaser.Scene {
     this.cameras.main.setRoundPixels(true);
     this.hpBar = this.add.graphics().setDepth(1e7 - 5);
     this.effects = new Effects(this);
-    this.spawner = new SpawnSystem(this);
+    this.spawner = new SpawnSystem(this, this.map, this.difficulty);
 
     this.addAttack(this.player.def.signature);
 
@@ -152,6 +180,7 @@ export class GameScene extends Phaser.Scene {
     p.move(dt, this.keys);
     if (p.stats.regen > 0) p.hp = Math.min(p.stats.maxHp, p.hp + p.stats.regen * dt);
     this.ground.setTilePosition(this.cameras.main.scrollX, this.cameras.main.scrollY);
+    this.decor.setTilePosition(this.cameras.main.scrollX, this.cameras.main.scrollY);
     this.lifestealTimer -= dt;
     if (this.lifestealTimer <= 0) {
       this.lifestealTimer = 1;
@@ -167,6 +196,8 @@ export class GameScene extends Phaser.Scene {
     for (const a of this.attacks) a.update(delta);
     for (const b of this.bullets.getChildren() as Bullet[]) if (b.active) b.step(this, dt);
     this.updatePickups(dt);
+    this.updateShots(dt);
+    this.drawIndicators();
     this.effects.update(dt);
     this.showHeals(dt);
     this.drawPlayerHp();
@@ -191,10 +222,17 @@ export class GameScene extends Phaser.Scene {
       const sf = e.speedFactor(now);
       let vx = (dx / d) * e.speed * sf;
       let vy = (dy / d) * e.speed * sf;
+      if (e.brain) {
+        const v = this.bossStep(e, dt * 1000, now, dx / d, dy / d, sf);
+        if (v) {
+          vx = v[0];
+          vy = v[1];
+        }
+      }
 
-      // Séparation : les ennemis se repoussent pour ne pas former une seule boule.
+      // Séparation : les ennemis se repoussent pour ne pas former une seule boule (les boss foncent dans le tas).
       let n = 0;
-      this.grid.forEachNear(e.x, e.y, e.radius * 2, (o) => {
+      if (!e.boss) this.grid.forEachNear(e.x, e.y, e.radius * 2, (o) => {
         if (o === e) return;
         const ox = e.x - o.x;
         const oy = e.y - o.y;
@@ -237,6 +275,155 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  /**
+   * Comportement d'un mini-boss / boss. Renvoie la vitesse à appliquer, ou null pour la poursuite normale.
+   * Poursuite → visée (s'arrête, clignote, ligne rouge au sol) → charge en ligne droite → poursuite.
+   * Le boss lance aussi une onde de projectiles à intervalles réguliers.
+   */
+  private bossStep(e: Enemy, dtMs: number, now: number, ux: number, uy: number, sf: number): [number, number] | null {
+    const b = e.brain!;
+    const r = BOSSES[e.rank === 'boss' ? 'boss' : 'mini'];
+    // aura au sol
+    const aura = e.rank === 'boss' ? 0xff3355 : 0xff9a3c;
+    this.fxBelow.fillStyle(aura, 0.22 + 0.08 * Math.sin(now / 160)).fillEllipse(e.x, e.y + e.radius * 0.7, e.radius * 2.8, e.radius * 1);
+    switch (b.phase) {
+      case 'chase':
+        if (now >= b.nextNova) {
+          b.phase = 'cast';
+          b.t = 650;
+          this.effects.ring(e.x, e.y, TYPES[e.types[0]].color, e.radius * 2.2, false);
+          return [0, 0];
+        }
+        if (now >= b.nextCharge) {
+          b.phase = 'aim';
+          b.t = r.aimMs;
+          return [0, 0];
+        }
+        return null;
+      case 'aim': {
+        b.dirX = ux;
+        b.dirY = uy;
+        const len = e.speed * r.dashSpeedMult * (r.dashMs / 1000);
+        const a = 0.18 + 0.14 * Math.sin(now / 50);
+        this.fxBelow.lineStyle(e.radius * 1.3, 0xff2a2a, a).lineBetween(e.x, e.y, e.x + ux * len, e.y + uy * len);
+        this.fxBelow.lineStyle(2, 0xff6a6a, 0.6).lineBetween(e.x, e.y, e.x + ux * len, e.y + uy * len);
+        if (Math.floor(b.t / 140) !== Math.floor((b.t - dtMs) / 140)) e.hitFlash();
+        b.t -= dtMs;
+        if (b.t <= 0) {
+          b.phase = 'dash';
+          b.t = r.dashMs;
+          sfx.dash();
+        }
+        return [0, 0];
+      }
+      case 'dash': {
+        b.t -= dtMs;
+        if (b.t <= 0) {
+          b.phase = 'chase';
+          b.nextCharge = now + r.chargeEveryMs;
+        }
+        if (Math.random() < 0.5) this.effects.spark(e.x - b.dirX * e.radius, e.y + e.radius * 0.6, 0xd8c8a8, 1);
+        const v = e.speed * r.dashSpeedMult * Math.max(0, sf);
+        return [b.dirX * v, b.dirY * v];
+      }
+      case 'cast': {
+        b.t -= dtMs;
+        if (Math.floor(b.t / 110) !== Math.floor((b.t + dtMs) / 110)) e.hitFlash();
+        if (b.t <= 0) {
+          b.phase = 'chase';
+          b.nextNova = now + r.novaEveryMs;
+          this.bossNova(e, r.novaShots, r.novaSpeed, e.damage * r.novaDamageMult);
+        }
+        return [0, 0];
+      }
+    }
+  }
+
+  /** Onde de projectiles en cercle autour du boss. */
+  private bossNova(e: Enemy, n: number, speed: number, damage: number): void {
+    const color = TYPES[e.types[0]].color;
+    const off = Math.random() * Math.PI * 2;
+    for (let k = 0; k < n; k++) {
+      const a = off + (k / n) * Math.PI * 2;
+      (this.shots.get() as EnemyShot | null)?.fire(e.x, e.y, Math.cos(a) * speed, Math.sin(a) * speed, Math.max(1, Math.round(damage)), color);
+    }
+    this.effects.ring(e.x, e.y, color, e.radius * 3);
+    this.effects.shake(0.004, 120);
+    sfx.boom(false);
+  }
+
+  private updateShots(dt: number): void {
+    const p = this.player;
+    const r2 = (p.radius + 7) ** 2;
+    for (const s of this.shots.getChildren() as EnemyShot[]) {
+      if (!s.active) continue;
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.life -= dt;
+      s.rotation += dt * 6;
+      if (s.life <= 0) {
+        s.kill();
+        continue;
+      }
+      if ((s.x - p.x) ** 2 + (s.y - p.y) ** 2 < r2) {
+        if (p.invuln <= 0) this.hurtPlayer(s.damage);
+        s.kill();
+      }
+    }
+  }
+
+  /** Flèches au bord de l'écran vers les boss et les coffres qui ne sont pas visibles. */
+  private drawIndicators(): void {
+    const g = this.indicators.clear();
+    const cam = this.cameras.main;
+    const v = cam.worldView;
+    const { width, height } = this.scale;
+    const cx = width / 2;
+    const cy = height / 2;
+    const arrow = (tx: number, ty: number, color: number, size: number) => {
+      if (v.contains(tx, ty)) return;
+      const dx = tx - (v.x + v.width / 2);
+      const dy = ty - (v.y + v.height / 2);
+      const m = 26;
+      const k = Math.min((cx - m) / Math.max(1e-6, Math.abs(dx)), (cy - m) / Math.max(1e-6, Math.abs(dy)));
+      const x = cx + dx * k;
+      const y = cy + dy * k;
+      const a = Math.atan2(dy, dx);
+      const pt = (r: number, da: number) => ({ x: x + Math.cos(a + da) * r, y: y + Math.sin(a + da) * r });
+      const tri = [pt(size, 0), pt(size * 0.8, 2.5), pt(size * 0.8, -2.5)];
+      g.fillStyle(UI.ink).fillTriangle(tri[0].x, tri[0].y, tri[1].x, tri[1].y, tri[2].x, tri[2].y);
+      const tri2 = [pt(size - 3, 0), pt(size * 0.8 - 3, 2.5), pt(size * 0.8 - 3, -2.5)];
+      g.fillStyle(color).fillTriangle(tri2[0].x, tri2[0].y, tri2[1].x, tri2[1].y, tri2[2].x, tri2[2].y);
+    };
+    for (const e of this.enemies.getChildren() as Enemy[]) if (e.active && e.boss) arrow(e.x, e.y, e.rank === 'boss' ? 0xff3355 : 0xff9a3c, e.rank === 'boss' ? 16 : 13);
+    for (const c of this.specials.getChildren() as Pickup[]) if (c.active && c.kind === 'chest') arrow(c.x, c.y, 0xffcb05, 11);
+  }
+
+  /** Ambiance de la carte : particules qui flottent à l'écran et légère teinte. */
+  private createAmbient(): void {
+    const { width, height } = this.scale;
+    const zone = (x: number, y: number, w: number, h: number) => ({ type: 'random' as const, source: new Phaser.Geom.Rectangle(x, y, w, h) as Phaser.Types.GameObjects.Particles.RandomZoneSource });
+    let cfg: Phaser.Types.GameObjects.Particles.ParticleEmitterConfig;
+    let overlay: [number, number] | null = null;
+    switch (this.map.ambient) {
+      case 'sable':
+        cfg = { emitZone: zone(-60, 0, 40, height), speedX: { min: 260, max: 400 }, speedY: { min: -8, max: 24 }, lifespan: 3200, frequency: 28, scaleX: { min: 2, max: 3.5 }, scaleY: 0.6, alpha: { start: 0.55, end: 0 }, tint: [0xf4e2b0, 0xe2c27a, 0xffffff] };
+        overlay = [0xffc060, 0.05];
+        break;
+      case 'poussiere':
+        cfg = { emitZone: zone(0, 0, width, height), speedX: { min: 6, max: 30 }, speedY: { min: 4, max: 18 }, lifespan: 4000, frequency: 140, scale: { min: 0.8, max: 1.6 }, alpha: { start: 0, end: 0.5, ease: 'Sine.easeInOut' }, tint: [0xd8d0c8, 0xb8aea4] };
+        break;
+      case 'braises':
+        cfg = { emitZone: zone(0, height * 0.3, width, height * 0.8), speedX: { min: -24, max: 24 }, speedY: { min: -120, max: -40 }, lifespan: 3200, frequency: 45, scale: { start: 1.6, end: 0.2 }, alpha: { start: 1, end: 0 }, tint: [0xff7a1a, 0xffc04a, 0xff3d00] };
+        overlay = [0xff3300, 0.06];
+        break;
+      default:
+        cfg = { emitZone: zone(0, 0, width, height), speedX: { min: -12, max: 12 }, speedY: { min: -14, max: 6 }, lifespan: 4200, frequency: 220, scale: { min: 0.8, max: 1.3 }, alpha: { start: 0, end: 0.7, ease: 'Sine.easeInOut' }, tint: [0xfff3b0, 0xffffff] };
+    }
+    this.add.particles(0, 0, 'px', cfg).setScrollFactor(0).setDepth(1e7 - 40);
+    if (overlay) this.add.rectangle(0, 0, width, height, overlay[0], overlay[1]).setOrigin(0).setScrollFactor(0).setDepth(1e7 - 41).setBlendMode(Phaser.BlendModes.ADD);
+  }
+
   private checkContact(): void {
     const p = this.player;
     if (p.invuln > 0) return;
@@ -268,13 +455,22 @@ export class GameScene extends Phaser.Scene {
     const p = this.player;
     const magnet2 = p.stats.magnetRadius ** 2;
     const pick2 = GAME.player.pickupRadius ** 2;
-    for (const g of this.pickups.getChildren() as Pickup[]) {
+    const chest2 = (GAME.player.pickupRadius + 12) ** 2;
+    const all = [...(this.pickups.getChildren() as Pickup[]), ...(this.specials.getChildren() as Pickup[])];
+    for (const g of all) {
       if (!g.active) continue;
       const dx = p.x - g.x;
       const dy = p.y - g.y;
       const d2 = dx * dx + dy * dy;
+      if (g.kind === 'chest') {
+        // un coffre ne vient pas tout seul : il faut marcher dessus
+        if (Math.random() < dt * 3) this.effects.spark(g.x + Phaser.Math.Between(-10, 10), g.y - Phaser.Math.Between(0, 14), 0xffe066, 1);
+        if (d2 < chest2) this.openChest(g);
+        continue;
+      }
       if (d2 < pick2) {
-        if (g.kind === 'coin') this.coins += g.value * p.stats.coinMult;
+        if (g.kind === 'coin') this.coins += g.value * p.stats.coinMult * this.difficulty.coinMult;
+        else if (g.kind === 'magnet') this.activateMagnet();
         else {
           this.gainXp(g.value);
           if (Math.random() < p.stats.gemVacuumChance) this.vacuumGems();
@@ -295,6 +491,77 @@ export class GameScene extends Phaser.Scene {
         g.y += (dy / d) * step;
       }
     }
+  }
+
+  /** Coffre : s'ouvre et lâche des pièces, une grosse gemme d'XP ou un aimant. */
+  private dropChest(x: number, y: number): void {
+    (this.specials.get() as Pickup | null)?.drop('chest', x, y, 0);
+  }
+
+  private openChest(c: Pickup): void {
+    const { x, y } = c;
+    c.kill();
+    const C = ECONOMY.chest;
+    const img = this.add.image(x, y - 2, 'chest_open').setScale(2).setDepth(y);
+    this.tweens.chain({
+      targets: img,
+      tweens: [
+        { scale: 2.7, duration: 110, ease: 'Quad.easeOut' },
+        { scale: 2, duration: 160, ease: 'Back.easeOut' },
+        { alpha: 0, delay: 600, duration: 300 },
+      ],
+      onComplete: () => img.destroy(),
+    });
+    this.effects.burst(x, y - 8, 0xffd54f, 26);
+    this.effects.ring(x, y, 0xffe066, 60, false);
+    sfx.chest();
+    const reward = weightedPick(Object.entries(C.rewards), ([, w]) => w)?.[0] ?? 'coins';
+    if (reward === 'coins') {
+      const n = Phaser.Math.Between(C.coins.min, C.coins.max) + Math.round(this.player.stats.luck * 0.5);
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2;
+        const coin = this.pickups.get() as Pickup | null;
+        if (!coin) {
+          this.coins += ECONOMY.coinValue * this.player.stats.coinMult * this.difficulty.coinMult;
+          continue;
+        }
+        coin.drop('coin', x + Math.cos(a) * 10, y + Math.sin(a) * 10, ECONOMY.coinValue);
+        coin.attracted = true;
+        coin.speed = -260 - Math.random() * 120; // jaillissent puis reviennent vers le joueur
+      }
+      this.effects.number(x, y - 34, `+${n} pièces`, 'crit');
+    } else if (reward === 'xp') {
+      const value = Math.ceil(this.xpNeeded * C.xpFraction);
+      const gem = this.pickups.get() as Pickup | null;
+      if (gem) {
+        gem.drop('xp', x, y - 6, value);
+        gem.attracted = true;
+        gem.speed = -200;
+      } else this.gainXp(value);
+      this.effects.number(x, y - 34, 'EXP !', 'heal');
+    } else {
+      const m = this.specials.get() as Pickup | null;
+      if (m) {
+        const a = Math.random() * Math.PI * 2;
+        m.drop('magnet', x, y, 0);
+        this.tweens.add({ targets: m, x: x + Math.cos(a) * 46, y: y + Math.sin(a) * 30 - 6, duration: 380, ease: 'Quad.easeOut' });
+      } else this.activateMagnet();
+      this.effects.number(x, y - 34, 'AIMANT !', 'fort');
+    }
+  }
+
+  /** Aimant : tout le butin lâché sur la carte (gemmes et pièces) fonce vers le joueur. */
+  private activateMagnet(): void {
+    const p = this.player;
+    for (const g of [...(this.pickups.getChildren() as Pickup[]), ...(this.specials.getChildren() as Pickup[])]) {
+      if (!g.active || (g.kind !== 'xp' && g.kind !== 'coin')) continue;
+      g.attracted = true;
+      g.speed = Math.max(g.speed, 250);
+    }
+    this.effects.ring(p.x, p.y, 0xff5252, 220);
+    this.effects.number(p.x, p.y - 40, 'TOUT LE BUTIN ARRIVE !', 'crit');
+    this.cameras.main.flash(180, 255, 120, 120);
+    sfx.magnet();
   }
 
   /** Aimant Polaire : toutes les gemmes de l'écran foncent vers le joueur. */
@@ -411,11 +678,41 @@ export class GameScene extends Phaser.Scene {
   private killEnemy(e: Enemy): void {
     if (!e.active) return;
     this.kills++;
+    const p = this.player;
+    if (e.boss) {
+      // mini-boss / boss : coffre garanti, grosse gemme, pluie de pièces
+      const r = BOSSES[e.rank === 'boss' ? 'boss' : 'mini'];
+      this.effects.burst(e.x, e.y, TYPES[e.types[0]].color, 60);
+      this.effects.ring(e.x, e.y, 0xffd54f, e.radius * 4);
+      this.effects.shake(0.012, 380);
+      sfx.boom(true);
+      this.dropGem(e.x, e.y, e.xp);
+      this.dropChest(e.x + 20, e.y + 10);
+      for (let i = 0; i < r.coins; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const coin = this.pickups.get() as Pickup | null;
+        if (!coin) break;
+        coin.drop('coin', e.x + Math.cos(a) * 8, e.y + Math.sin(a) * 8, ECONOMY.coinValue);
+        coin.attracted = true;
+        coin.speed = -300 - Math.random() * 200;
+      }
+      this.events.emit('boss-defeated', e);
+      e.kill();
+      return;
+    }
     this.effects.burst(e.x, e.y, TYPES[e.types[0]].color, 10);
-    this.dropGem(e.x, e.y, e.def.xp);
-    const coinChance = ECONOMY.coinDropChance + this.player.stats.luck * ECONOMY.coinDropChancePerLuck;
+    this.dropGem(e.x, e.y, e.xp);
+    const coinChance = ECONOMY.coinDropChance + p.stats.luck * ECONOMY.coinDropChancePerLuck;
     if (Math.random() < coinChance) (this.pickups.get() as Pickup | null)?.drop('coin', e.x + 6, e.y, ECONOMY.coinValue);
+    const C = ECONOMY.chest;
+    if (Math.random() < C.dropChance + p.stats.luck * C.dropChancePerLuck && this.chestsOnMap() < C.maxOnMap) this.dropChest(e.x, e.y);
     e.kill();
+  }
+
+  private chestsOnMap(): number {
+    let n = 0;
+    for (const c of this.specials.getChildren() as Pickup[]) if (c.active && c.kind === 'chest') n++;
+    return n;
   }
 
   private dropGem(x: number, y: number, value: number): void {
@@ -445,7 +742,7 @@ export class GameScene extends Phaser.Scene {
       this.coinsBanked = true;
       save.addCoins(Math.floor(this.coins));
     }
-    return { creatureId: this.player.creatureId, timeMs: this.elapsedMs, level: this.level, kills: this.kills, coins: Math.floor(this.coins) };
+    return { creatureId: this.player.creatureId, mapId: this.mapId, difficulty: this.difficultyId, timeMs: this.elapsedMs, level: this.level, kills: this.kills, coins: Math.floor(this.coins) };
   }
 
   // ---------------------------------------------------------------- progression

@@ -1,0 +1,105 @@
+import type { EnemyId } from './enemies.config';
+
+export interface SpawnEntry {
+  enemy: EnemyId;
+  /** Poids relatif dans le tirage. */
+  weight: number;
+  /** Minute à partir de laquelle il peut apparaître. */
+  fromMinute: number;
+}
+
+export interface MapDef {
+  name: string;
+  /** Chance relative d'être tirée au début d'une partie Infinie. */
+  weight: number;
+  /** Couleur du titre de la carte (bannière d'arrivée, aperçus). */
+  color: number;
+  /** Ambiance : particules qui flottent à l'écran. */
+  ambient: 'pollen' | 'sable' | 'poussiere' | 'braises';
+  /** Pokémon sauvages de la carte. */
+  pool: SpawnEntry[];
+  /** Mini-boss (toutes les 5 min) et boss (toutes les 10 min), pris dans l'ordre puis en boucle. */
+  miniBosses: EnemyId[];
+  bosses: EnemyId[];
+}
+
+/** Cartes du mode Infini (une est tirée au hasard selon `weight` : 25 % chacune). */
+export const MAPS = {
+  prairie: {
+    name: 'Prairie',
+    weight: 1,
+    color: 0x7cc77c,
+    ambient: 'pollen',
+    pool: [
+      { enemy: 'roucool', weight: 6, fromMinute: 0 },
+      { enemy: 'magicarpe', weight: 4, fromMinute: 0 },
+      { enemy: 'tentacool', weight: 4, fromMinute: 1 },
+      { enemy: 'voltorbe', weight: 3, fromMinute: 2 },
+      { enemy: 'fantominus', weight: 3, fromMinute: 3 },
+      { enemy: 'machoc', weight: 3, fromMinute: 4 },
+      { enemy: 'racaillou', weight: 2, fromMinute: 5 },
+      { enemy: 'roucoups', weight: 3, fromMinute: 7 },
+    ],
+    miniBosses: ['roucarnage', 'tentacruel'],
+    bosses: ['ronflex', 'florizarre'],
+  },
+  desert: {
+    name: 'Désert',
+    weight: 1,
+    color: 0xf0c86a,
+    ambient: 'sable',
+    pool: [
+      { enemy: 'goupix', weight: 6, fromMinute: 0 },
+      { enemy: 'abra', weight: 4, fromMinute: 0 },
+      { enemy: 'racaillou', weight: 3, fromMinute: 1 },
+      { enemy: 'machoc', weight: 4, fromMinute: 2 },
+      { enemy: 'insecateur', weight: 3, fromMinute: 3 },
+      { enemy: 'kadabra', weight: 3, fromMinute: 5 },
+      { enemy: 'machopeur', weight: 2, fromMinute: 7 },
+    ],
+    miniBosses: ['feunard', 'insecateur'],
+    bosses: ['dracolosse', 'alakazam'],
+  },
+  roche: {
+    name: 'Roche',
+    weight: 1,
+    color: 0xb8aea4,
+    ambient: 'poussiere',
+    pool: [
+      { enemy: 'racaillou', weight: 6, fromMinute: 0 },
+      { enemy: 'roucool', weight: 4, fromMinute: 0 },
+      { enemy: 'machoc', weight: 4, fromMinute: 1 },
+      { enemy: 'minidraco', weight: 3, fromMinute: 2 },
+      { enemy: 'fantominus', weight: 3, fromMinute: 3 },
+      { enemy: 'gravalanch', weight: 2, fromMinute: 5 },
+      { enemy: 'spectrum', weight: 2, fromMinute: 6 },
+      { enemy: 'machopeur', weight: 2, fromMinute: 8 },
+    ],
+    miniBosses: ['ptera', 'mackogneur'],
+    bosses: ['grolem', 'ectoplasma'],
+  },
+  volcan: {
+    name: 'Volcan',
+    weight: 1,
+    color: 0xff7a2a,
+    ambient: 'braises',
+    pool: [
+      { enemy: 'salameche', weight: 5, fromMinute: 0 },
+      { enemy: 'goupix', weight: 5, fromMinute: 0 },
+      { enemy: 'caninos', weight: 4, fromMinute: 1 },
+      { enemy: 'voltorbe', weight: 3, fromMinute: 2 },
+      { enemy: 'reptincel', weight: 3, fromMinute: 3 },
+      { enemy: 'magmar', weight: 2, fromMinute: 5 },
+      { enemy: 'electrode', weight: 2, fromMinute: 6 },
+    ],
+    miniBosses: ['arcanin', 'magmar'],
+    bosses: ['dracaufeu', 'sulfura'],
+  },
+} as const satisfies Record<string, MapDef>;
+
+export type MapId = keyof typeof MAPS;
+export const MAP_IDS = Object.keys(MAPS) as MapId[];
+
+export function getMap(id: MapId): MapDef {
+  return MAPS[id];
+}

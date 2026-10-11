@@ -123,6 +123,26 @@ export const sfx = {
     sweep(90, 45, 0, 0.14, 'sine', 0.25);
     sweep(80, 40, 0.18, 0.14, 'sine', 0.18);
   },
+  /** Alerte : un mini-boss ou un boss arrive. */
+  bossAlarm(big = false): void {
+    for (let i = 0; i < (big ? 4 : 2); i++) {
+      tone(big ? 440 : 523, i * 0.36, 0.16, 'square', 0.05);
+      tone(big ? 330 : 392, i * 0.36 + 0.18, 0.16, 'square', 0.05);
+    }
+  },
+  /** Charge d'un boss (souffle rapide). */
+  dash(): void {
+    noise(0, 0.25, 700, 0.08, 'bandpass');
+    sweep(300, 120, 0, 0.25, 'sawtooth', 0.03);
+  },
+  /** Ouverture d'un coffre. */
+  chest(): void {
+    [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, i * 0.06, 0.14, 'square', 0.045));
+  },
+  /** Aimant ramassé : tout le butin arrive. */
+  magnet(): void {
+    sweep(200, 1400, 0, 0.45, 'square', 0.03);
+  },
   /** Petit son pour tester le volume dans les paramètres. */
   test(): void {
     tone(660, 0, 0.1, 'square', 0.06);

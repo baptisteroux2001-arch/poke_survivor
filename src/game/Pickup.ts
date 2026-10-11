@@ -9,9 +9,9 @@ export function gemTier(value: number): number {
   return tier;
 }
 
-export type PickupKind = 'xp' | 'coin';
+export type PickupKind = 'xp' | 'coin' | 'chest' | 'magnet';
 
-/** Objet ramassable : gemme d'XP ou pièce. */
+/** Objet ramassable : gemme d'XP, pièce, coffre ou aimant. */
 export class Pickup extends Phaser.GameObjects.Image {
   kind: PickupKind = 'xp';
   value = 1;
@@ -34,7 +34,7 @@ export class Pickup extends Phaser.GameObjects.Image {
   }
 
   private refreshTexture(): void {
-    this.setTexture(this.kind === 'coin' ? 'coin' : `gem_${gemTier(this.value)}`);
+    this.setTexture(this.kind === 'xp' ? `gem_${gemTier(this.value)}` : this.kind);
   }
 
   kill(): void {

@@ -7,6 +7,10 @@ import { addGlint } from '../ui/glint';
 import { label } from '../ui/text';
 import { drawBarFill, hpColor, panel, SLICE, UI } from '../gfx/uiKit';
 import type { GameScene } from './GameScene';
+import type { Enemy } from '../game/Enemy';
+import { getPokemon } from '../config/pokemon.config';
+import { BOSSES } from '../config/waves.config';
+import { sfx } from '../gfx/sfx';
 
 const SLOT = 36;
 /** Boîte du Pokémon (nom, PV, EXP) en haut à gauche, attaques dessous, objets encore dessous. */
@@ -28,6 +32,11 @@ export class HudScene extends Phaser.Scene {
   private icons!: Phaser.GameObjects.Container;
   private tooltip!: Phaser.GameObjects.Container;
   private shownHp = 1;
+  /** Barre de vie du boss suivi (en haut, sous le timer). */
+  private bossBox!: Phaser.GameObjects.Container;
+  private bossName!: Phaser.GameObjects.Text;
+  private bossBar!: Phaser.GameObjects.Graphics;
+  private tracked: Enemy | null = null;
 
   constructor() {
     super('Hud');
@@ -69,12 +78,27 @@ export class HudScene extends Phaser.Scene {
       hurt.setAlpha(1);
       this.tweens.add({ targets: hurt, alpha: 0, duration: 260 });
     };
+    // Barre de vie du boss
+    this.bossBox = this.add.container(width / 2, 74).setVisible(false);
+    this.bossBox.add(panel(this, -190, -18, 380, 40, 'panel'));
+    this.bossName = label(this, -176, -8, '', 12, '#ffd0d0').setOrigin(0, 0.5);
+    this.bossBar = this.add.graphics();
+    this.bossBox.add([this.bossName, this.bossBar]);
+
+    const onBoss = (e: Enemy) => this.bossArrives(e);
+    const onBossDown = (e: Enemy) => this.bossDefeated(e);
     this.gameScene.events.on('loadout-changed', this.refreshIcons, this);
     this.gameScene.events.on('player-hurt', onHurt);
+    this.gameScene.events.on('boss-spawn', onBoss);
+    this.gameScene.events.on('boss-defeated', onBossDown);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.gameScene.events.off('loadout-changed', this.refreshIcons, this);
       this.gameScene.events.off('player-hurt', onHurt);
+      this.gameScene.events.off('boss-spawn', onBoss);
+      this.gameScene.events.off('boss-defeated', onBossDown);
     });
+
+    this.mapIntro();
   }
 
   update(_t: number, dt: number): void {
@@ -104,6 +128,88 @@ export class HudScene extends Phaser.Scene {
     this.timer.setText(`${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`);
     this.killsText.setText(String(g.kills));
     this.coinsText.setText(String(Math.floor(g.coins)));
+    this.updateBossBar();
+  }
+
+  /** Bannière d'arrivée : nom de la carte et difficulté. */
+  private mapIntro(): void {
+    const g = this.gameScene;
+    const { width, height } = this.scale;
+    const box = this.add.container(width / 2, height / 2 - 70).setAlpha(0);
+    const name = label(this, 0, 0, g.map.name.toUpperCase(), 52, toCss(g.map.color), { stroke: '#10121a', strokeThickness: 10 }).setOrigin(0.5);
+    const d = g.difficulty;
+    const sub = label(this, 0, 42, `Mode Infini  •  ${d.label}`, 16, toCss(d.color)).setOrigin(0.5);
+    box.add([name, sub]);
+    this.tweens.chain({
+      targets: box,
+      tweens: [
+        { alpha: 1, y: height / 2 - 80, duration: 400, ease: 'Quad.easeOut' },
+        { alpha: 0, y: height / 2 - 100, delay: 1800, duration: 500, ease: 'Quad.easeIn' },
+      ],
+      onComplete: () => box.destroy(),
+    });
+  }
+
+  /** Alerte quand un mini-boss ou un boss arrive. */
+  private bossArrives(e: Enemy): void {
+    const big = e.rank === 'boss';
+    if (!this.tracked?.active || big) this.tracked = e;
+    const { width, height } = this.scale;
+    sfx.bossAlarm(big);
+    // bandeaux rouges qui clignotent en haut et en bas
+    const bands = this.add.graphics();
+    bands.fillStyle(big ? 0xff1a3a : 0xff7a1a, 0.35).fillRect(0, 0, width, 16).fillRect(0, height - 16, width, 16);
+    this.tweens.add({ targets: bands, alpha: 0.2, duration: 220, yoyo: true, repeat: 6, onComplete: () => bands.destroy() });
+    const box = this.add.container(width / 2, height / 2 - 90).setScale(0);
+    const t = label(this, 0, 0, `⚠ ${BOSSES[big ? 'boss' : 'mini'].label} ⚠`, big ? 46 : 36, big ? '#ff5a6e' : '#ffae5a', { stroke: '#2a0a10', strokeThickness: 9 }).setOrigin(0.5);
+    const n = label(this, 0, big ? 40 : 34, getPokemon(e.enemyId).name.toUpperCase(), 20, '#ffffff').setOrigin(0.5);
+    box.add([t, n]);
+    this.tweens.chain({
+      targets: box,
+      tweens: [
+        { scale: 1.15, duration: 200, ease: 'Back.easeOut' },
+        { scale: 1, duration: 120 },
+        { alpha: 0, delay: 1600, duration: 400 },
+      ],
+      onComplete: () => box.destroy(),
+    });
+    this.tweens.add({ targets: t, alpha: 0.4, duration: 180, yoyo: true, repeat: 5 });
+  }
+
+  private bossDefeated(e: Enemy): void {
+    const { width, height } = this.scale;
+    const big = e.rank === 'boss';
+    const t = label(this, width / 2, height / 2 - 90, big ? 'BOSS VAINCU !' : 'MINI-BOSS VAINCU !', big ? 40 : 30, '#ffcb05', { stroke: '#2a4fa0', strokeThickness: 8 }).setOrigin(0.5).setScale(0);
+    this.tweens.chain({
+      targets: t,
+      tweens: [
+        { scale: 1.2, duration: 220, ease: 'Back.easeOut' },
+        { scale: 1, duration: 120 },
+        { alpha: 0, y: t.y - 30, delay: 1400, duration: 400 },
+      ],
+      onComplete: () => t.destroy(),
+    });
+    sfx.evolve();
+  }
+
+  /** Barre de vie du boss suivi ; passe au suivant s'il en reste un en vie. */
+  private updateBossBar(): void {
+    if (!this.tracked?.active || !this.tracked.boss) {
+      this.tracked = null;
+      for (const e of this.gameScene.enemies.getChildren() as Enemy[]) {
+        if (e.active && e.boss && (!this.tracked || e.rank === 'boss')) this.tracked = e;
+      }
+    }
+    const e = this.tracked;
+    this.bossBox.setVisible(!!e);
+    if (!e) return;
+    const big = e.rank === 'boss';
+    this.bossName.setText(`${big ? 'BOSS' : 'MINI-BOSS'} — ${getPokemon(e.enemyId).name.toUpperCase()}`).setColor(big ? '#ff9aa8' : '#ffc890');
+    const g = this.bossBar.clear();
+    const w = 352;
+    g.fillStyle(UI.ink).fillRect(-178, 0, w + 4, 12);
+    g.fillStyle(0x242b3f).fillRect(-176, 2, w, 8);
+    drawBarFill(g, -176, 2, w, 8, e.hp / e.maxHp, big ? 0xff3355 : 0xff9a3c);
   }
 
   private refreshIcons(): void {
