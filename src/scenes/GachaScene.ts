@@ -14,10 +14,29 @@ import { drawBarFill, panel, UI } from '../gfx/uiKit';
 import { Button } from '../ui/Button';
 import { pokeballIcon, screenHeader } from '../ui/screen';
 import { label } from '../ui/text';
+import { addGlint } from '../ui/glint';
+import { CaptureFx, hue, RAINBOW } from '../gfx/captureFx';
 
 interface Shown extends PullResult {
   isNew: boolean;
   fragments: number;
+}
+
+/** Une carte de résultat : dos, face, et une couche « sous la carte » pour les rayons et halos. */
+interface CardSlot {
+  r: Shown;
+  tier: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  big: boolean;
+  slot: Phaser.GameObjects.Container;
+  under: Phaser.GameObjects.Container;
+  back: Phaser.GameObjects.Container;
+  backPanel: Phaser.GameObjects.NineSlice;
+  front: Phaser.GameObjects.Container;
+  frontPanel: Phaser.GameObjects.NineSlice;
 }
 
 const BALL_X = 480;
@@ -33,11 +52,22 @@ export class GachaScene extends Phaser.Scene {
   private lid!: Phaser.GameObjects.Container;
   private button!: Phaser.GameObjects.Arc;
   private glow!: Phaser.GameObjects.Arc;
-  private particles!: Phaser.GameObjects.Particles.ParticleEmitter;
   private idle!: Phaser.Tweens.Tween;
   private busy = false;
   private overlay: Phaser.GameObjects.Container | null = null;
   private buttons: Button[] = [];
+  private ballFx!: CaptureFx;
+  private cardFx!: CaptureFx;
+  /** Pénombre de la scène pendant les grosses ouvertures. */
+  private dim!: Phaser.GameObjects.Rectangle;
+  /** Voile qui isole la carte révélée (Légendaire, Secret). */
+  private focusShade!: Phaser.GameObjects.Rectangle;
+  /** Fissures sur la Poké Ball (Secret). */
+  private crack!: Phaser.GameObjects.Graphics;
+  /** Effets de la charge qui s'effacent à l'ouverture. */
+  private fading: Phaser.GameObjects.GameObject[] = [];
+  /** Tremblement de la Poké Ball pendant les parasites (Secret). */
+  private ballJitter: Phaser.Time.TimerEvent | null = null;
 
   constructor() {
     super('Gacha');
@@ -47,6 +77,9 @@ export class GachaScene extends Phaser.Scene {
     music.play('menu');
     this.busy = false;
     this.overlay = null;
+    this.fading = [];
+    this.ballFx = new CaptureFx(this);
+    this.cardFx = new CaptureFx(this);
     const { width, height } = this.scale;
     menuBackdrop(this, 0x2c1c56, 0x0c0818);
     // rayons lumineux qui tournent derrière la Poké Ball
@@ -75,17 +108,9 @@ export class GachaScene extends Phaser.Scene {
     });
 
     this.buildRatesPanel();
+    this.dim = this.add.rectangle(0, 0, width, height, 0x000000, 1).setOrigin(0).setDepth(20).setAlpha(0);
     this.buildBall();
 
-    this.particles = this.add.particles(0, 0, 'px', {
-      speed: { min: 120, max: 420 },
-      lifespan: { min: 500, max: 1100 },
-      scale: { start: 2.6, end: 0 },
-      alpha: { start: 1, end: 0 },
-      gravityY: 220,
-      emitting: false,
-    });
-    this.particles.setDepth(40);
 
     // Pitié
     this.pityBar = this.add.graphics();
@@ -135,7 +160,7 @@ export class GachaScene extends Phaser.Scene {
   /** Poké Ball en deux moitiés (le couvercle rouge s'ouvre au tirage). */
   private buildBall(): void {
     const r = BALL_R;
-    this.glow = this.add.circle(BALL_X, BALL_Y, r + 26, 0xffffff, 0.08);
+    this.glow = this.add.circle(BALL_X, BALL_Y, r + 26, 0xffffff, 0.08).setDepth(24);
     this.tweens.add({ targets: this.glow, scale: { from: 0.95, to: 1.08 }, alpha: { from: 0.06, to: 0.16 }, duration: 1100, yoyo: true, repeat: -1 });
 
     const bottom = this.add.graphics();
@@ -156,7 +181,8 @@ export class GachaScene extends Phaser.Scene {
     const ring = this.add.circle(0, 0, 22, 0x1a1420);
     this.button = this.add.circle(0, 0, 15, 0xf5f5f5);
     const shine = this.add.circle(-4, -4, 5, 0xffffff);
-    this.ball = this.add.container(BALL_X, BALL_Y, [bottom, this.lid, ring, this.button, shine]);
+    this.crack = this.add.graphics();
+    this.ball = this.add.container(BALL_X, BALL_Y, [bottom, this.lid, ring, this.button, shine, this.crack]).setDepth(25);
     this.idle = this.tweens.add({ targets: this.ball, y: BALL_Y - 8, duration: 1200, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
   }
 
@@ -205,61 +231,166 @@ export class GachaScene extends Phaser.Scene {
   }
 
   /**
-   * Ouverture : la Poké Ball saute et tremble 3 fois, son bouton s'allume de la couleur
-   * de la meilleure rareté, le couvercle s'ouvre, un rayon de lumière jaillit, puis flash.
+   * Ouverture de la Poké Ball, de plus en plus spectaculaire selon la meilleure rareté du tirage :
+   * saut et 3 tremblements (toujours), étincelles (Rare+), pénombre et charge d'énergie (Épique+),
+   * vrille et rayons dorés (Légendaire+). Le Secret se fait passer pour un Légendaire… puis tout
+   * s'éteint, parasites, fissures arc-en-ciel et explosion.
    */
   private animateOpening(shown: Shown[]): void {
     const best = shown.reduce((b, r) => (RARITY_ORDER.indexOf(r.rarity) > RARITY_ORDER.indexOf(b) ? r.rarity : b), 'commune' as RarityId);
-    const color = RARITIES[best].color;
     const tier = RARITY_ORDER.indexOf(best);
-    const rare = tier >= RARITY_ORDER.indexOf('epique');
+    const secret = best === 'secret';
+    const color = RARITIES[best].color;
+    const tease = secret ? RARITIES.legendaire.color : color;
+    const fx = this.ballFx;
+    const T = (ms: number, fn: () => void) => this.time.delayedCall(ms, fn);
     this.idle.pause();
-    this.ball.setY(BALL_Y);
+    this.ball.setPosition(BALL_X, BALL_Y).setAngle(0);
+    let t = 0;
 
+    // pénombre pour les grosses raretés
+    if (tier >= 3) this.tweens.add({ targets: this.dim, alpha: tier >= 4 ? 0.8 : 0.55, duration: 300 });
+
+    // saut (avec vrille pour Légendaire et Secret)
+    const high = tier >= 4;
     this.tweens.chain({
       targets: this.ball,
       tweens: [
-        { y: BALL_Y - 30, duration: 180, ease: 'Quad.easeOut' },
-        { y: BALL_Y, duration: 200, ease: 'Bounce.easeOut' },
-        { angle: -16, duration: 110, yoyo: true, repeat: 0 },
-        { angle: 16, duration: 110, yoyo: true, delay: 160 },
-        {
-          angle: -16,
-          duration: 110,
-          yoyo: true,
-          delay: 160,
-          onStart: () => this.button.setFillStyle(color),
-        },
+        { y: BALL_Y - (high ? 60 : 30), angle: high ? 360 : 0, duration: high ? 460 : 180, ease: 'Quad.easeOut', onComplete: () => this.ball.setAngle(0) },
+        { y: BALL_Y, duration: 220, ease: 'Bounce.easeOut' },
       ],
-      onComplete: () => this.burst(shown, color, rare, tier),
     });
-    this.tweens.add({ targets: this.button, scale: { from: 1, to: 1.25 }, duration: 160, yoyo: true, repeat: 4 });
-    sfx.pick();
+    t += high ? 700 : 420;
+
+    // 3 tremblements : le bouton s'allume de plus en plus
+    const pause = tier >= 4 ? 320 : tier >= 2 ? 230 : 160;
+    for (let k = 0; k < 3; k++) {
+      T(t, () => {
+        sfx.wiggle();
+        this.tweens.add({ targets: this.ball, angle: k % 2 ? 16 : -16, duration: 110, yoyo: true, ease: 'Sine.easeInOut' });
+        const last = k === 2;
+        if (tier >= 1 || last) this.button.setFillStyle(tier >= 1 ? tease : 0xffffff);
+        if (!last && tier >= 1) T(160, () => this.button.setFillStyle(0xf5f5f5));
+        if (tier >= 1) this.glow.setFillStyle(tease);
+        if (tier >= 2) fx.burst(BALL_X, BALL_Y, 4 + tier * 3, [tease, 0xffffff], 160, 40);
+      });
+      t += 220 + pause;
+    }
+
+    // charge d'énergie (Épique+)
+    if (tier >= 3) {
+      const dur = high ? 1100 : 700;
+      T(t, () => {
+        sfx.charge(dur / 1000, high ? 1600 : 900);
+        fx.converge(BALL_X, BALL_Y, 230, [tease, 0xffffff], dur, 26);
+        const rays = fx.rays(BALL_X, BALL_Y, high ? [tease, 0xfff3b0] : tease, { count: 14, radius: 440, alpha: 0, spin: 5000, depth: 22 });
+        this.tweens.add({ targets: rays, alpha: 0.45, duration: dur });
+        const aura = fx.track(this.add.circle(BALL_X, BALL_Y, BALL_R + 20, tease, 1).setAlpha(0).setDepth(24).setBlendMode(Phaser.BlendModes.ADD));
+        this.tweens.add({ targets: aura, alpha: 0.5, scale: 1.7, duration: dur, ease: 'Sine.easeIn' });
+        this.fading.push(rays, aura);
+        this.tweens.add({ targets: this.ball, x: BALL_X + 3, duration: 40, yoyo: true, repeat: Math.floor(dur / 80) - 1 });
+      });
+      t += dur;
+    }
+
+    // le twist du Secret
+    if (secret) {
+      T(t, () => {
+        for (const f of this.fading) this.tweens.add({ targets: f, alpha: 0, duration: 80 });
+        this.button.setFillStyle(0x10121a);
+        this.glow.setFillStyle(0x000000);
+        this.tweens.add({ targets: this.dim, alpha: 0.95, duration: 120 });
+        sfx.heartbeat();
+        this.cameras.main.shake(120, 0.004);
+      });
+      t += 560;
+      T(t, () => {
+        sfx.heartbeat();
+        this.cameras.main.shake(140, 0.007);
+      });
+      t += 480;
+      T(t, () => {
+        fx.glitch(1100, 46);
+        sfx.glitch();
+        T(550, () => sfx.glitch());
+        this.cameras.main.shake(1100, 0.008);
+        fx.track(this.tweens.addCounter({ from: 0, to: 5, duration: 1100, onUpdate: (tw) => this.button.setFillStyle(hue(tw.getValue()!)) }));
+        this.ballJitter = fx.track(this.time.addEvent({ delay: 40, repeat: 26, callback: () => this.ball.setPosition(BALL_X + Phaser.Math.Between(-6, 6), BALL_Y + Phaser.Math.Between(-4, 4)) }));
+        [0, 300, 650].forEach((d, i) => T(d, () => this.drawCracks(i + 1)));
+        T(350, () => {
+          sfx.charge(0.75, 2400);
+          const rays = fx.rays(BALL_X, BALL_Y, RAINBOW, { count: 18, radius: 500, width: 0.07, alpha: 0, spin: 1600, depth: 22 });
+          this.tweens.add({ targets: rays, alpha: 0.75, duration: 700 });
+          this.fading.push(rays);
+          fx.converge(BALL_X, BALL_Y, 260, RAINBOW, 700, 26);
+        });
+      });
+      t += 1150;
+    }
+
+    T(t, () => this.burst(shown, tier, color));
   }
 
-  private burst(shown: Shown[], color: number, rare: boolean, tier: number): void {
+  /** Fissures arc-en-ciel sur la Poké Ball (Secret), de plus en plus nombreuses. */
+  private drawCracks(level: number): void {
+    const paths = [
+      [0, 0, 14, -10, 22, -6, 36, -22, 50, -26],
+      [0, 0, -12, -14, -20, -10, -30, -32, -26, -48],
+      [0, 0, -16, 8, -30, 4, -44, 18, -60, 16],
+      [0, 0, 10, 16, 24, 20, 30, 40, 42, 50],
+      [0, 0, 4, -20, -2, -36, 6, -54],
+      [0, 0, 20, 6, 36, 2, 52, 14, 64, 10],
+    ];
+    const g = this.crack.clear();
+    paths.slice(0, level * 2).forEach((p, i) => {
+      const pts = [];
+      for (let k = 0; k < p.length; k += 2) pts.push({ x: p[k], y: p[k + 1] });
+      g.lineStyle(7, RAINBOW[i % RAINBOW.length], 0.7).strokePoints(pts);
+      g.lineStyle(3, 0xffffff, 1).strokePoints(pts);
+    });
+  }
+
+  private burst(shown: Shown[], tier: number, color: number): void {
+    const fx = this.ballFx;
+    const secret = tier === 5;
+    this.ballJitter?.remove();
+    this.ballJitter = null;
+    this.ball.setPosition(BALL_X, BALL_Y);
     this.tweens.add({ targets: this.lid, angle: -75, duration: 260, ease: 'Back.easeOut' });
-    // rayon de lumière
-    const beam = this.add.rectangle(BALL_X, BALL_Y - 4, 60 + tier * 14, 520, color, 0.75).setOrigin(0.5, 1).setDepth(30).setBlendMode(Phaser.BlendModes.ADD).setScale(1, 0);
-    this.tweens.add({ targets: beam, scaleY: 1, duration: 320, ease: 'Cubic.easeOut' });
-    this.tweens.add({ targets: beam, alpha: 0, delay: 380, duration: 400, onComplete: () => beam.destroy() });
-    this.particles.setParticleTint(color);
-    this.particles.explode(30 + tier * 18, BALL_X, BALL_Y - 10);
-    this.particles.setParticleTint(0xffffff);
-    this.particles.explode(14, BALL_X, BALL_Y - 10);
+    sfx.boom(tier >= 3);
+    // colonne(s) de lumière
+    const cols = secret ? RAINBOW : [color];
+    cols.forEach((c, i) => {
+      const w = (60 + tier * 14) * (secret ? 0.45 : 1);
+      const off = secret ? (i - (cols.length - 1) / 2) * w * 0.8 : 0;
+      const beam = this.add.rectangle(BALL_X + off, BALL_Y - 4, w, 560, c, 0.75).setOrigin(0.5, 1).setDepth(30).setBlendMode(Phaser.BlendModes.ADD).setScale(1, 0);
+      this.tweens.add({ targets: beam, scaleY: 1, duration: 320, delay: i * 30, ease: 'Cubic.easeOut' });
+      this.tweens.add({ targets: beam, alpha: 0, delay: 380 + tier * 80, duration: 400, onComplete: () => beam.destroy() });
+    });
+    // ondes de choc, étincelles, secousse
+    const rings = [1, 1, 2, 2, 3, 5][tier];
+    for (let k = 0; k < rings; k++) {
+      const c = secret ? RAINBOW[k % RAINBOW.length] : k % 2 ? 0xffffff : color;
+      fx.shockwave(BALL_X, BALL_Y, c, 3 + k * 1.2 + tier * 0.4, 520 + k * 80, k * 110, 35);
+    }
+    fx.burst(BALL_X, BALL_Y - 10, 24 + tier * 22, secret ? RAINBOW : [color, 0xffffff], 300 + tier * 40, 40);
+    if (tier >= 2) this.cameras.main.shake(200 + tier * 80, 0.003 * tier);
+    if (tier >= 4) fx.confetti(secret ? RAINBOW : [color, 0xfff3b0, 0xffffff], 1300, 1.5, 41);
+    if (secret) {
+      const cam = this.cameras.main;
+      this.tweens.chain({ targets: cam, tweens: [{ zoom: 1.12, duration: 120, ease: 'Quad.easeOut' }, { zoom: 1, duration: 420, ease: 'Quad.easeInOut' }] });
+    }
     this.time.delayedCall(380, () => {
-      // flash coloré qui laisse voir la scène (plus fort pour Épique et au-dessus)
-      const { width, height } = this.scale;
-      const flash = this.add.rectangle(0, 0, width, height, color, rare ? 0.75 : 0.5).setOrigin(0).setDepth(45);
-      this.tweens.add({ targets: flash, alpha: 0, duration: rare ? 900 : 500, ease: 'Quad.easeOut', onComplete: () => flash.destroy() });
-      if (rare) {
-        this.cameras.main.shake(320, 0.008);
-        sfx.evolve();
-      } else sfx.levelUp();
+      fx.flash(tier >= 4 ? 0xffffff : color, tier >= 3 ? 0.8 : 0.45, tier >= 3 ? 900 : 500, 45);
+      if (secret) RAINBOW.forEach((c, i) => this.time.delayedCall(120 + i * 90, () => fx.flash(c, 0.3, 260, 46)));
+      if (tier < 3) sfx.levelUp();
+      for (const f of this.fading) this.tweens.add({ targets: f, alpha: 0, duration: 500 });
+      this.tweens.add({ targets: this.dim, alpha: 0, duration: 500 });
       this.showResults(shown);
     });
   }
 
+  /** Résultats : les cartes sortent de la Poké Ball face cachée, puis se retournent de la moins rare à la plus rare. */
   private showResults(shown: Shown[]): void {
     const { width, height } = this.scale;
     const o = this.add.container(0, 0).setDepth(50);
@@ -268,44 +399,59 @@ export class GachaScene extends Phaser.Scene {
     o.add(shade);
     o.add(label(this, width / 2, 36, shown.length > 1 ? 'CAPTURE x10 !' : 'CAPTURE !', 28, '#ffcb05', { stroke: '#2a4fa0', strokeThickness: 7 }).setOrigin(0.5));
 
+    const sorted = shown.map((r) => ({ r, tier: RARITY_ORDER.indexOf(r.rarity) })).sort((a, b) => a.tier - b.tier);
     const big = shown.length === 1;
     const cw = big ? 220 : 160;
     const ch = big ? 280 : 200;
     const cols = big ? 1 : 5;
     const x0 = width / 2 - ((Math.min(cols, shown.length) - 1) * (cw + 12)) / 2;
-    shown.forEach((r, i) => {
+    const cards = sorted.map(({ r, tier }, i) => {
       const x = x0 + (i % cols) * (cw + 12);
       const y = big ? height / 2 + 10 : 170 + Math.floor(i / cols) * (ch + 14);
-      this.card(o, x, y, cw, ch, r, big, i * 160);
+      return this.makeCard(o, x, y, cw, ch, r, tier, big);
+    });
+    // voile qui assombrit les autres cartes pendant une révélation Légendaire / Secret
+    this.focusShade = this.add.rectangle(0, 0, width, height, 0x000000, 1).setOrigin(0).setAlpha(0);
+    o.add(this.focusShade);
+
+    // distribution : les cartes jaillissent de la Poké Ball
+    cards.forEach((c, i) => {
+      c.slot.setPosition(BALL_X, BALL_Y).setScale(0.15).setAlpha(0).setAngle(Phaser.Math.Between(-40, 40));
+      this.tweens.add({ targets: c.slot, x: c.x, y: c.y, scale: 1, alpha: 1, angle: 0, delay: i * 70, duration: 340, ease: 'Back.easeOut', onStart: () => sfx.pick() });
     });
     const hint = label(this, width / 2, height - 18, 'Clic ou Espace pour continuer', 13, '#9aa6c4').setOrigin(0.5).setAlpha(0);
     o.add(hint);
-    this.time.delayedCall(shown.length * 160 + 500, () => {
-      hint.setAlpha(1);
-      this.busy = false;
-      shade.once('pointerup', () => this.closeResults());
-      this.input.keyboard!.once('keydown-SPACE', () => this.closeResults());
-      this.input.keyboard!.once('keydown-ENTER', () => this.closeResults());
-    });
+    this.time.delayedCall(cards.length * 70 + 500, () =>
+      this.revealFrom(cards, 0, () => {
+        hint.setAlpha(1);
+        this.busy = false;
+        shade.once('pointerup', () => this.closeResults());
+        this.input.keyboard!.once('keydown-SPACE', () => this.closeResults());
+        this.input.keyboard!.once('keydown-ENTER', () => this.closeResults());
+      }),
+    );
   }
 
-  /** Carte qui arrive face cachée (dos Poké Ball) puis se retourne. */
-  private card(o: Phaser.GameObjects.Container, x: number, y: number, w: number, h: number, r: Shown, big: boolean, delay: number): void {
+  private revealFrom(cards: CardSlot[], i: number, done: () => void): void {
+    if (!this.overlay) return;
+    if (i >= cards.length) return done();
+    this.reveal(cards[i], () => this.revealFrom(cards, i + 1, done));
+  }
+
+  /** Carte face cachée (dos Poké Ball) et sa face, prêtes à être retournées. */
+  private makeCard(o: Phaser.GameObjects.Container, x: number, y: number, w: number, h: number, r: Shown, tier: number, big: boolean): CardSlot {
     const p = ROSTER.find((e) => e.id === r.id)!;
     const rr = RARITIES[r.rarity];
-    const top = RARITY_ORDER.indexOf(r.rarity) >= RARITY_ORDER.indexOf('epique');
+    const slot = this.add.container(x, y);
+    const under = this.add.container(0, 0);
+    const back = this.add.container(0, 0);
+    const backPanel = panel(this, 0, 0, w, h, 'card', UI.red).setOrigin(0.5);
+    back.add([backPanel, pokeballIcon(this, 0, 0, Math.round(w * 0.2))]);
 
-    const back = this.add.container(x, y).setScale(0.2).setAlpha(0);
-    // dos de carte : boîtier rouge et grosse Poké Ball
-    back.add(panel(this, 0, 0, w, h, 'card', UI.red).setOrigin(0.5));
-    back.add(pokeballIcon(this, 0, 0, Math.round(w * 0.2)));
-    o.add(back);
-
-    const front = this.add.container(x, y).setScale(0, 1);
-    front.add(panel(this, 0, 0, w, h, 'card', rr.color).setOrigin(0.5));
-    const glow = this.add.circle(0, -h * 0.12, w * 0.42, rr.color, top ? 0.35 : 0.18);
-    front.add(glow);
-    if (top) this.tweens.add({ targets: glow, scale: { from: 0.85, to: 1.1 }, alpha: { from: 0.4, to: 0.15 }, duration: 700, yoyo: true, repeat: -1 });
+    const front = this.add.container(0, 0).setScale(0, 1);
+    const frontPanel = panel(this, 0, 0, w, h, 'card', rr.color).setOrigin(0.5);
+    front.add(frontPanel);
+    front.add(this.add.circle(0, -h * 0.12, w * 0.42, rr.color, tier >= 3 ? 0.3 : 0.16));
     const img = this.add.image(0, -h * 0.12, creatureKey(p.id));
     fitToSize(img, big ? 130 : 86);
     front.add(img);
@@ -313,37 +459,277 @@ export class GachaScene extends Phaser.Scene {
     front.add(label(this, 0, h * 0.24 + (big ? 26 : 19), rr.label.toUpperCase(), big ? 13 : 11, toCss(rr.color)).setOrigin(0.5));
     const tag = r.isNew ? 'NOUVEAU !' : `+${r.fragments} fragments`;
     front.add(label(this, 0, h / 2 - (big ? 22 : 16), tag, big ? 15 : 12, r.isNew ? '#69f08a' : '#c9d3ea').setOrigin(0.5));
-    if (r.guaranteed) front.add(label(this, w / 2 - 8, -h / 2 + 8, 'garanti', 10, '#ffd54f').setOrigin(1, 0));
-    o.add(front);
+    if (r.guaranteed) front.add(label(this, w / 2 - 10, -h / 2 + 10, 'garanti', 10, '#ffd54f').setOrigin(1, 0));
+    slot.add([under, back, front]);
+    o.add(slot);
+    return { r, tier, x, y, w, h, big, slot, under, back, backPanel, front, frontPanel };
+  }
 
+  /** Retourne une carte ; `pop` = grossissement au moment où elle apparaît, avant de revenir à l'échelle `base`. */
+  private flip(c: CardSlot, pop = 1, onFlipped?: () => void, base = 1): void {
     this.tweens.chain({
       tweens: [
-        { targets: back, scale: 1, alpha: 1, duration: 220, delay, ease: 'Back.easeOut' },
-        { targets: back, scaleX: 0, duration: 120, delay: 120, ease: 'Quad.easeIn' },
+        { targets: c.back, scaleX: 0, duration: 110, ease: 'Quad.easeIn' },
         {
-          targets: front,
+          targets: c.front,
           scaleX: 1,
           duration: 140,
           ease: 'Quad.easeOut',
           onStart: () => {
-            if (top) {
-              this.particles.setParticleTint(rr.color);
-              this.particles.explode(24, x, y);
+            if (pop > 1) {
+              c.slot.setScale(base * pop);
+              this.tweens.add({ targets: c.slot, scale: base, duration: 480, ease: 'Back.easeOut' });
             }
-            sfx.pick();
+            if (onFlipped) onFlipped();
+            else sfx.pick();
           },
         },
       ],
     });
   }
 
+  /** Halo lumineux qui pulse derrière une carte. */
+  private halo(c: CardSlot, color: number, alpha: number): Phaser.GameObjects.Arc {
+    const h = this.add.circle(0, 0, c.w * 0.72, color, alpha).setBlendMode(Phaser.BlendModes.ADD);
+    c.under.add(h);
+    this.cardFx.track(this.tweens.add({ targets: h, scale: { from: 0.9, to: 1.12 }, alpha: { from: alpha, to: alpha * 0.5 }, duration: 700, yoyo: true, repeat: -1 }));
+    return h;
+  }
+
+  /** Assombrit tout sauf la carte révélée. */
+  private focus(c: CardSlot, alpha: number): void {
+    const o = this.overlay!;
+    o.bringToTop(this.focusShade);
+    o.bringToTop(c.slot);
+    this.tweens.add({ targets: this.focusShade, alpha, duration: 260 });
+  }
+
+  private unfocus(): void {
+    this.tweens.add({ targets: this.focusShade, alpha: 0, duration: 500 });
+  }
+
+  /**
+   * Révélation d'une carte selon sa rareté :
+   * Commune/Peu commune : simple ; Rare : léger ; Épique : travaillé ; Légendaire : extraordinaire ; Secret : de fou.
+   */
+  private reveal(c: CardSlot, next: () => void): void {
+    const fx = this.cardFx;
+    const col = RARITIES[c.r.rarity].color;
+    const T = (ms: number, fn: () => void) => this.time.delayedCall(ms, () => this.overlay && fn());
+    switch (c.tier) {
+      case 0: {
+        this.flip(c);
+        T(130, next);
+        return;
+      }
+      case 1: {
+        this.flip(c, 1, () => {
+          fx.burst(c.x, c.y, 10, [col, 0xffffff], 160);
+          sfx.sparkle(0);
+        });
+        T(230, next);
+        return;
+      }
+      case 2: {
+        // Rare : la carte s'illumine, petite onde et reflet
+        c.backPanel.setTint(col);
+        this.tweens.add({ targets: c.slot, scale: 1.08, duration: 150, yoyo: true });
+        T(280, () =>
+          this.flip(c, 1.12, () => {
+            fx.shockwave(c.x, c.y, col, 2.6, 450);
+            fx.burst(c.x, c.y, 18, [col, 0xffffff], 220);
+            this.halo(c, col, 0.22);
+            addGlint(this, c.front, -c.w / 2, c.w / 2, 0, c.h, 2200);
+            sfx.sparkle(1);
+          }),
+        );
+        T(760, next);
+        return;
+      }
+      case 3: {
+        // Épique : la carte tremble et aspire l'énergie, puis éclate en rayons violets
+        c.backPanel.setTint(col);
+        sfx.charge(0.6, 900);
+        fx.converge(c.x, c.y, 130, [col, 0xffffff], 600);
+        this.tweens.add({ targets: c.back, x: 3, duration: 40, yoyo: true, repeat: 7 });
+        this.tweens.add({ targets: c.slot, scale: 1.1, duration: 600, ease: 'Sine.easeIn' });
+        T(660, () =>
+          this.flip(c, 1.35, () => {
+            fx.shockwave(c.x, c.y, col, 3.2, 520);
+            fx.shockwave(c.x, c.y, 0xffffff, 2.4, 420, 120);
+            fx.burst(c.x, c.y, 40, [col, 0xffffff, 0xe1c8ff], 300);
+            fx.rays(0, 0, col, { count: 10, radius: c.w * 1.1, alpha: 0.45, spin: 7000, parent: c.under });
+            this.halo(c, col, 0.32);
+            fx.twinkle(c.x, c.y, c.w, c.h, [col, 0xffffff]);
+            fx.flash(col, 0.25, 350, 60);
+            fx.banner('ÉPIQUE !', c.y - c.h / 2 - 2, toCss(0xe1b8ff), 22, 500, false, 95, c.x);
+            this.cameras.main.shake(180, 0.005);
+            sfx.boom(false);
+            sfx.sparkle(2);
+          }),
+        );
+        T(1500, next);
+        return;
+      }
+      case 4: {
+        // Légendaire : pénombre, la carte vient au centre et s'élève dans des rayons dorés,
+        // flash blanc, fanfare, confettis, puis elle retourne à sa place
+        const st = this.stage(c);
+        this.focus(c, 0.82);
+        c.backPanel.setTint(col);
+        sfx.heartbeat();
+        this.tweens.add({ targets: c.slot, x: st.x, y: st.y, scale: st.scale, duration: 420, ease: 'Back.easeOut' });
+        let rays: Phaser.GameObjects.Graphics | null = null;
+        T(420, () => {
+          sfx.charge(1.1, 1600);
+          rays = fx.rays(0, 0, [col, 0xfff3b0], { count: 16, radius: c.w * 1.7, alpha: 0, spin: 4000, parent: c.under }).setScale(0.2);
+          this.tweens.add({ targets: rays, alpha: 0.6, scale: 1, duration: 1200, ease: 'Sine.easeIn' });
+          fx.converge(st.x, st.y, 230, [col, 0xffffff], 1100);
+          this.tweens.add({ targets: c.slot, y: st.y - 14, scale: st.scale * 1.12, duration: 1200, ease: 'Sine.easeInOut' });
+          let n = 0;
+          fx.track(this.time.addEvent({ delay: 40, repeat: 28, callback: () => c.back.setX(Phaser.Math.Between(-1, 1) * (1 + (n++ / 28) * 5)) }));
+        });
+        T(1680, () => {
+          c.back.setX(0);
+          fx.flash(0xffffff, 0.95, 550, 90);
+          this.cameras.main.shake(420, 0.012);
+          this.flip(
+            c,
+            1.4,
+            () => {
+              for (let k = 0; k < 3; k++) fx.shockwave(st.x, st.y, k === 1 ? 0xffffff : col, 3 + k * 1.4, 620, k * 130);
+              fx.burst(st.x, st.y, 80, [col, 0xffffff, 0xfff3b0], 420);
+              fx.confetti([col, 0xfff3b0, 0xffffff, 0xffa000], 2200, 1.4);
+              fx.banner('LÉGENDAIRE !', st.bannerY, '#ffcb05', 50, 1100);
+              this.halo(c, col, 0.45);
+              sfx.boom(true);
+              sfx.fanfare();
+              this.tweens.add({ targets: c.slot, y: st.y, duration: 500, delay: 300, ease: 'Sine.easeOut' });
+            },
+            st.scale,
+          );
+        });
+        T(3700, () => this.backToSlot(c, rays, () => fx.twinkle(c.x, c.y, c.w + 20, c.h + 20, [col, 0xffffff])));
+        T(4200, () => {
+          this.unfocus();
+          next();
+        });
+        return;
+      }
+      default: {
+        // Secret : noir total, la carte vient au centre, battements de cœur, parasites, « ? ? ? »,
+        // rayons arc-en-ciel, explosion de couleurs, carte irisée
+        const st = this.stage(c);
+        this.focus(c, 0.95);
+        this.tweens.add({ targets: c.slot, x: st.x, y: st.y, scale: st.scale, duration: 420, ease: 'Back.easeOut' });
+        let rays: Phaser.GameObjects.Graphics | null = null;
+        let jitter: Phaser.Time.TimerEvent | null = null;
+        const beat = () => {
+          sfx.heartbeat();
+          this.tweens.add({ targets: c.slot, scale: st.scale * 1.08, duration: 120, yoyo: true });
+          this.cameras.main.shake(110, 0.005);
+        };
+        T(450, beat);
+        T(1070, beat);
+        const { width } = this.scale;
+        const q = fx.track(label(this, width / 2, st.bannerY, '? ? ?', 44, '#ffffff', { strokeThickness: 8 }).setOrigin(0.5).setDepth(94).setAlpha(0));
+        T(1700, () => {
+          fx.glitch(1150);
+          sfx.glitch();
+          T(560, () => sfx.glitch());
+          this.cameras.main.shake(1150, 0.007);
+          jitter = fx.track(
+            this.time.addEvent({
+              delay: 40,
+              repeat: 28,
+              callback: () => {
+                if (!q.active) return;
+                c.slot.setX(st.x + Phaser.Math.Between(-8, 8));
+                c.backPanel.setTint(hue(Math.random()));
+                q.setAlpha(Math.random() < 0.7 ? 1 : 0).setX(width / 2 + Phaser.Math.Between(-6, 6)).setColor(Phaser.Display.Color.IntegerToColor(hue(Math.random())).rgba);
+              },
+            }),
+          );
+          T(520, () => {
+            rays = fx.rays(0, 0, RAINBOW, { count: 18, radius: c.w * 2.2, width: 0.09, alpha: 0, spin: 1500, parent: c.under });
+            this.tweens.add({ targets: rays, alpha: 0.75, duration: 600 });
+            fx.converge(st.x, st.y, 300, RAINBOW, 650);
+            sfx.charge(0.7, 2400);
+            this.tweens.add({ targets: c.slot, scale: st.scale * 1.18, duration: 600, ease: 'Sine.easeIn' });
+          });
+        });
+        T(2900, () => {
+          jitter?.remove();
+          q.destroy();
+          c.slot.setX(st.x);
+          fx.flash(0xffffff, 1, 650, 90);
+          RAINBOW.forEach((rc, i) => this.time.delayedCall(140 + i * 90, () => fx.flash(rc, 0.3, 260, 89)));
+          const cam = this.cameras.main;
+          this.tweens.chain({ targets: cam, tweens: [{ zoom: 1.14, duration: 120, ease: 'Quad.easeOut' }, { zoom: 1, duration: 500, ease: 'Quad.easeInOut' }] });
+          cam.shake(700, 0.02);
+          this.flip(
+            c,
+            1.5,
+            () => {
+              for (let k = 0; k < 5; k++) fx.shockwave(st.x, st.y, RAINBOW[k], 3 + k * 1.2, 680, k * 100);
+              fx.burst(st.x, st.y, 150, RAINBOW, 520);
+              fx.confetti(RAINBOW, 3500, 2.5);
+              fx.banner('SECRET !!!', st.bannerY, '#ffffff', 60, 1700, true);
+              const h = this.halo(c, 0xffffff, 0.45);
+              fx.track(
+                this.tweens.addCounter({
+                  from: 0,
+                  to: 1,
+                  duration: 1400,
+                  repeat: -1,
+                  onUpdate: (tw) => {
+                    const v = tw.getValue()!;
+                    c.frontPanel.setTint(hue(v));
+                    h.setFillStyle(hue(v + 0.5), h.fillAlpha);
+                  },
+                }),
+              );
+              sfx.boom(true);
+              sfx.fanfare(true);
+            },
+            st.scale,
+          );
+        });
+        T(5600, () => this.backToSlot(c, rays, () => fx.twinkle(c.x, c.y, c.w + 30, c.h + 30, RAINBOW)));
+        T(6100, () => {
+          this.unfocus();
+          next();
+        });
+      }
+    }
+  }
+
+  /** Où révéler une grosse carte : au centre de l'écran (agrandie), sauf si c'est déjà la carte unique au centre. */
+  private stage(c: CardSlot): { x: number; y: number; scale: number; bannerY: number } {
+    const { width, height } = this.scale;
+    if (c.big) return { x: c.x, y: c.y, scale: 1, bannerY: c.y - c.h / 2 - 40 };
+    return { x: width / 2, y: height / 2 + 30, scale: 1.45, bannerY: 74 };
+  }
+
+  /** Renvoie une carte révélée au centre vers sa place dans la grille (ses rayons rapetissent pour ne pas masquer les voisines). */
+  private backToSlot(c: CardSlot, rays: Phaser.GameObjects.Graphics | null, then?: () => void): void {
+    if (rays) this.tweens.add({ targets: rays, scale: 0.55, alpha: 0.35, duration: 450 });
+    this.tweens.add({ targets: c.slot, x: c.x, y: c.y, scale: 1, duration: 450, ease: 'Cubic.easeInOut', onComplete: () => then?.() });
+  }
+
   private closeResults(): void {
     if (!this.overlay || this.busy) return;
+    this.cardFx.clear();
+    this.ballFx.clear();
     this.overlay.destroy();
     this.overlay = null;
+    this.fading = [];
+    this.crack.clear();
     this.lid.setAngle(0);
     this.button.setFillStyle(0xf5f5f5);
-    this.ball.setAngle(0);
+    this.glow.setFillStyle(0xffffff);
+    this.ball.setPosition(BALL_X, BALL_Y).setAngle(0);
+    this.cameras.main.setZoom(1);
     this.idle.resume();
     this.refresh();
   }

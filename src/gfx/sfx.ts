@@ -17,6 +17,50 @@ function tone(freq: number, start: number, dur: number, type: OscillatorType = '
   o.stop(t + dur + 0.02);
 }
 
+/** Glissando de fréquence (montée d'énergie, chute…). */
+function sweep(from: number, to: number, start: number, dur: number, type: OscillatorType = 'sawtooth', vol = 0.04): void {
+  const a = audioContext();
+  const out = sfxOutput();
+  if (!a || !out || a.state !== 'running') return;
+  const t = a.currentTime + start;
+  const o = a.createOscillator();
+  const g = a.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(from, t);
+  o.frequency.exponentialRampToValueAtTime(to, t + dur);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(vol, t + dur * 0.8);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.05);
+  o.connect(g).connect(out);
+  o.start(t);
+  o.stop(t + dur + 0.08);
+}
+
+let noiseBuf: AudioBuffer | null = null;
+/** Souffle de bruit filtré (explosions, parasites). */
+function noise(start: number, dur: number, freq: number, vol = 0.12, type: BiquadFilterType = 'lowpass'): void {
+  const a = audioContext();
+  const out = sfxOutput();
+  if (!a || !out || a.state !== 'running') return;
+  if (!noiseBuf) {
+    noiseBuf = a.createBuffer(1, a.sampleRate, a.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  const t = a.currentTime + start;
+  const src = a.createBufferSource();
+  src.buffer = noiseBuf;
+  const f = a.createBiquadFilter();
+  f.type = type;
+  f.frequency.value = freq;
+  const g = a.createGain();
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(f).connect(g).connect(out);
+  src.start(t);
+  src.stop(t + dur + 0.02);
+}
+
 export const sfx = {
   levelUp(): void {
     [523, 659, 784].forEach((f, i) => tone(f, i * 0.07, 0.12));
@@ -28,6 +72,56 @@ export const sfx = {
   evolve(): void {
     [392, 523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.08, 0.16, 'square', 0.05));
     [1047, 1319, 1568].forEach((f) => tone(f, 0.45, 0.5, 'triangle', 0.05));
+  },
+  /** Capture : petit « clic » de la Poké Ball qui tremble. */
+  wiggle(): void {
+    tone(330, 0, 0.05, 'square', 0.04);
+    tone(220, 0.04, 0.05, 'square', 0.03);
+  },
+  /** Montée d'énergie (plus longue et plus aiguë selon la rareté). */
+  charge(dur = 0.8, top = 1200): void {
+    sweep(110, top, 0, dur, 'sawtooth', 0.03);
+    sweep(220, top * 1.5, 0, dur, 'square', 0.015);
+  },
+  /** Impact sourd + souffle (ouverture, explosion). */
+  boom(big = false): void {
+    sweep(big ? 160 : 220, 40, 0, big ? 0.5 : 0.25, 'sine', big ? 0.22 : 0.14);
+    noise(0, big ? 0.6 : 0.3, big ? 900 : 1500, big ? 0.16 : 0.08);
+  },
+  /** Scintillement (cartes rares). */
+  sparkle(level = 1): void {
+    const notes = [1319, 1568, 1976, 2349, 2637];
+    for (let i = 0; i < 2 + level; i++) tone(notes[i % notes.length], i * 0.05, 0.12, 'triangle', 0.035);
+  },
+  /** Fanfare (Légendaire) ; `grand` ajoute une seconde phrase (Secret). */
+  fanfare(grand = false): void {
+    const mel: [number, number, number][] = [
+      [523, 0, 0.12],
+      [659, 0.12, 0.12],
+      [784, 0.24, 0.12],
+      [1047, 0.36, 0.5],
+    ];
+    for (const [f, t, d] of mel) {
+      tone(f, t, d, 'square', 0.05);
+      tone(f / 2, t, d, 'triangle', 0.06);
+    }
+    [1047, 1319, 1568].forEach((f) => tone(f, 0.36, 0.7, 'triangle', 0.04));
+    if (grand) {
+      [[784, 0.9], [988, 1.0], [1175, 1.1], [1568, 1.2]].forEach(([f, t]) => tone(f, t, 0.14, 'square', 0.05));
+      [1568, 1976, 2349, 3136].forEach((f) => tone(f, 1.32, 0.9, 'triangle', 0.035));
+    }
+  },
+  /** Parasites électroniques (Secret). */
+  glitch(): void {
+    for (let i = 0; i < 6; i++) {
+      noise(i * 0.07, 0.05, 2000 + Math.random() * 5000, 0.07, 'bandpass');
+      tone(80 + Math.random() * 900, i * 0.07, 0.04, 'square', 0.03);
+    }
+  },
+  /** Battement de cœur grave (suspense). */
+  heartbeat(): void {
+    sweep(90, 45, 0, 0.14, 'sine', 0.25);
+    sweep(80, 40, 0.18, 0.14, 'sine', 0.18);
   },
   /** Petit son pour tester le volume dans les paramètres. */
   test(): void {
