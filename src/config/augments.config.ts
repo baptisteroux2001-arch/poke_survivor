@@ -1111,12 +1111,16 @@ export function evolutionOf(id: AttackId): AttackId | undefined {
 // ============================================================ BONUS DE LEVEL-UP
 
 /**
- * Bonus proposés au level-up : des pièces, ou un bonus de stat passif pour le reste de la partie
- * (mêmes stats que les objets). Ils remplissent les choix quand tout est au niveau max, et peuvent
- * aussi sortir avant, rarement (plus souvent avec de la Chance : voir DRAW.bonusWeight).
+ * Bonus proposés au level-up : des pièces, une potion (soin) ou un bonus de stat passif pour le reste
+ * de la partie (mêmes stats que les objets). Quand tout est au niveau max, le choix est toujours :
+ * pièces, une potion, un bonus de stat. Ils peuvent aussi sortir avant, rarement (plus souvent avec
+ * de la Chance : voir DRAW.bonusWeight). Les meilleures potions sont plus rares (`weight`).
  */
 export type BonusId =
   | 'pieces'
+  | 'potion'
+  | 'super_potion'
+  | 'hyper_potion'
   | 'force'
   | 'carapace'
   | 'vitalite'
@@ -1136,12 +1140,19 @@ export interface BonusDef {
   color: number;
   /** Pièces gagnées tout de suite. */
   coins?: number;
+  /** Soin immédiat (fraction des PV max). */
+  heal?: number;
   /** Bonus de stat passif, pour le reste de la partie (cumulable). */
   mods?: Partial<Modifiers>;
+  /** Chance relative d'être tiré parmi les bonus (1 par défaut). */
+  weight?: number;
 }
 
 export const BONUSES: Record<BonusId, BonusDef> = {
   pieces: { name: 'Bourse', icon: 'piece_rune', color: 0xffd54f, coins: 30 },
+  potion: { name: 'Potion', icon: 'potion', color: 0xab47bc, heal: 0.3, weight: 1 },
+  super_potion: { name: 'Super Potion', icon: 'super_potion', color: 0xffb300, heal: 0.6, weight: 0.5 },
+  hyper_potion: { name: 'Hyper Potion', icon: 'hyper_potion', color: 0xec407a, heal: 1, weight: 0.2 },
   force: { name: 'Force', icon: 'bandeau_choix', color: 0xe53935, mods: { damagePct: 0.05 } },
   carapace: { name: 'Carapace', icon: 'evoluroc', color: 0xab47bc, mods: { defensePct: 0.06 } },
   vitalite: { name: 'Vitalité', icon: 'baie_sitrus', color: 0xffb300, mods: { maxHpPct: 0.08 } },

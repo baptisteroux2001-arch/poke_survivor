@@ -958,6 +958,7 @@ export class GameScene extends Phaser.Scene {
       case 'bonus': {
         const b = BONUSES[o.id];
         if (b.coins) this.coins += b.coins * this.difficulty.coinMult;
+        if (b.heal) this.healPlayer(p.stats.maxHp * b.heal);
         if (b.mods) {
           addModifiers(p.mods, b.mods);
           p.refreshStats();

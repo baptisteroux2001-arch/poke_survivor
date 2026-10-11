@@ -147,11 +147,22 @@ describe('level-up', () => {
     const choices = pickChoices({ attacks, items }, 3, CTX, seededRng(1));
     expect(choices.every((c) => c.kind === 'bonus')).toBe(true);
     expect(choices).toHaveLength(3);
-    // des pièces, et des bonus de stat passifs différents
+    // des pièces, une potion, un bonus de stat passif
     expect(choices[0]).toEqual({ kind: 'bonus', id: 'pieces' });
-    const stats = choices.slice(1).map((c) => (c.kind === 'bonus' ? c.id : ''));
-    expect(new Set(stats).size).toBe(2);
-    for (const id of stats) expect(BONUSES[id as keyof typeof BONUSES].mods).toBeDefined();
+    const ids = choices.map((c) => (c.kind === 'bonus' ? c.id : 'pieces'));
+    expect(BONUSES[ids[1]].heal).toBeGreaterThan(0);
+    expect(BONUSES[ids[2]].mods).toBeDefined();
+    // l'Hyper Potion est plus rare que la Potion
+    const count = (id: string) => {
+      const rng = seededRng(3);
+      let n = 0;
+      for (let i = 0; i < 2000; i++) {
+        const c = pickChoices({ attacks, items }, 3, CTX, rng)[1];
+        if (c.kind === 'bonus' && c.id === id) n++;
+      }
+      return n;
+    };
+    expect(count('hyper_potion')).toBeLessThan(count('potion'));
   });
 
   it('les bonus sortent rarement avant, un peu plus avec de la Chance', () => {

@@ -13,7 +13,7 @@ import {
 } from '../config/augments.config';
 import { GAME } from '../config/game.config';
 import { TYPES } from '../config/types.config';
-import type { Rng } from '../utils/random';
+import { weightedPick, type Rng } from '../utils/random';
 import { addModifiers, emptyModifiers, type Modifiers } from './stats';
 
 /** Ce que le joueur possède pendant la partie. */
@@ -99,7 +99,7 @@ function optionWeight(o: UpgradeOption, ctx: DrawContext, ownedItems: number): n
     case 'item-evolve':
       return w.itemUp * DRAW.evolutionWeightMult * luck;
     case 'bonus':
-      return DRAW.bonusWeight * (1 + ctx.luck * DRAW.bonusLuckMult);
+      return DRAW.bonusWeight * (BONUSES[o.id].weight ?? 1) * (1 + ctx.luck * DRAW.bonusLuckMult);
   }
 }
 
@@ -112,10 +112,16 @@ export function pickChoices(lo: Loadout, count: number, ctx: DrawContext, rng: R
   const regular = availableOptions(lo);
   const bonusIds = Object.keys(BONUSES) as BonusId[];
   if (regular.length === 0) {
-    const stats = bonusIds.filter((id) => id !== 'pieces');
-    const out: UpgradeOption[] = [{ kind: 'bonus', id: 'pieces' }];
+    // tout est au max : des pièces, une potion (les meilleures sont plus rares, sauf avec de la Chance), un bonus de stat
+    const potions = bonusIds.filter((id) => BONUSES[id].heal);
+    const potion = weightedPick(potions, (id) => (BONUSES[id].weight ?? 1) * (id === 'potion' ? 1 : 1 + ctx.luck * DRAW.bonusLuckMult), rng) ?? 'potion';
+    const stats = bonusIds.filter((id) => BONUSES[id].mods);
+    const out: UpgradeOption[] = [
+      { kind: 'bonus', id: 'pieces' },
+      { kind: 'bonus', id: potion },
+    ];
     while (out.length < count && stats.length) out.push({ kind: 'bonus', id: stats.splice(Math.floor(rng() * stats.length), 1)[0] });
-    return out;
+    return out.slice(0, count);
   }
   const pool: UpgradeOption[] = [...regular, ...bonusIds.map((id) => ({ kind: 'bonus', id }) as UpgradeOption)];
   const ownedItems = Object.keys(lo.items).length;
@@ -302,13 +308,19 @@ export function describeOption(o: UpgradeOption): OptionView {
     }
     case 'bonus': {
       const b = BONUSES[o.id];
-      const desc = b.coins ? `+${b.coins} pièces` : describeModifiers({ ...emptyModifiers(), ...b.mods }).join('\n');
+      const desc = b.coins
+        ? `+${b.coins} pièces`
+        : b.heal
+          ? b.heal >= 1
+            ? 'Soigne tous les PV'
+            : `Soigne ${Math.round(b.heal * 100)} % des PV`
+          : describeModifiers({ ...emptyModifiers(), ...b.mods }).join('\n');
       return {
         title: b.name,
-        tag: b.coins ? 'PIÈCES' : 'BONUS PASSIF',
+        tag: b.coins ? 'PIÈCES' : b.heal ? 'SOIN' : 'BONUS PASSIF',
         desc,
         icon: { color: b.color, image: `item_${b.icon}` },
-        note: b.coins ? undefined : 'Pour le reste de la partie (cumulable)',
+        note: b.mods ? 'Pour le reste de la partie (cumulable)' : undefined,
       };
     }
   }

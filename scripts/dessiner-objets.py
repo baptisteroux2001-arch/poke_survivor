@@ -514,6 +514,37 @@ def _(i):
     i.sparkle(3, 19)
 
 
+
+# ==================================================================== potions (bonus de level-up)
+
+def potion(i, body, light, band):
+    """Vaporisateur de potion : bec et gâchette gris, flacon coloré, étiquette."""
+    i.rect(10, 1, 14, 4, 0xcfd8dc)
+    i.poly([(14, 2), (19, 2), (19, 4), (14, 4)], 0x90a4ae)
+    i.rect(9, 5, 15, 7, 0x78909c)
+    i.ellipse(12, 15, 7, 7.5, body)
+    i.rect(5, 9, 19, 15, body)
+    i.rect(6, 12, 18, 15, band)
+    i.ellipse(8.5, 11, 1.5, 2.5, light)
+    i.sparkle(21, 5, True)
+
+
+@icon('potion')
+def _(i):
+    potion(i, 0x8e44ad, 0xd7a8f0, 0xf5f5f5)
+
+
+@icon('super_potion')
+def _(i):
+    potion(i, 0xf5a623, 0xffe08a, 0xd32f2f)
+
+
+@icon('hyper_potion')
+def _(i):
+    potion(i, 0xe91e63, 0xf8bbd0, 0x7b1fa2)
+    i.sparkle(3, 4)
+
+
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     for name, fn in ICONS.items():

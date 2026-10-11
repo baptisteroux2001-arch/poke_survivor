@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { ATTACKS, ITEMS, type ItemDef } from '../config/augments.config';
+import { BONUSES, ATTACKS, ITEMS, type ItemDef } from '../config/augments.config';
 import { ENEMIES, type EnemyId } from '../config/enemies.config';
 import { GAME } from '../config/game.config';
 import { RARITIES } from '../config/rarities.config';
@@ -53,12 +53,13 @@ export class BootScene extends Phaser.Scene {
       const path = `sprites/attacks/${id}.png`;
       this.load.image(`atk_${id}`, window.__SPRITES__?.[path] ?? path);
     }
-    // Icônes des objets et de leurs évolutions max
-    for (const it of Object.values(ITEMS) as ItemDef[]) {
-      for (const icon of [it.icon, it.evolution.icon]) {
-        const path = `sprites/items/${icon}.png`;
-        this.load.image(`item_${icon}`, window.__SPRITES__?.[path] ?? path);
-      }
+    // Icônes des objets (et de leurs évolutions max) et des bonus de level-up (potions…)
+    const itemIcons = new Set<string>();
+    for (const it of Object.values(ITEMS) as ItemDef[]) itemIcons.add(it.icon).add(it.evolution.icon);
+    for (const b of Object.values(BONUSES)) itemIcons.add(b.icon);
+    for (const icon of itemIcons) {
+      const path = `sprites/items/${icon}.png`;
+      this.load.image(`item_${icon}`, window.__SPRITES__?.[path] ?? path);
     }
     // Effets d'attaque (planches d'animation pixel art)
     preloadFx(this, (path) => window.__SPRITES__?.[path] ?? path);
