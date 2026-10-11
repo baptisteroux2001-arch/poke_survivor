@@ -13,6 +13,9 @@ import { MAPS, MAP_IDS, getMap, type MapDef, type MapId } from '../config/maps.c
 import { getDifficulty, type DifficultyDef, type DifficultyId } from '../config/difficulty.config';
 import { weightedPick } from '../utils/random';
 import { EnemyShot } from '../game/EnemyShot';
+import { outlinedTexture } from '../gfx/outline';
+import { creatureKey } from '../gfx/textures';
+import type { EnemyId } from '../config/enemies.config';
 import { TYPES } from '../config/types.config';
 import { Effects } from '../gfx/effects';
 import type { Attack, HitOptions } from '../game/attacks/Attack';
@@ -68,6 +71,7 @@ export class GameScene extends Phaser.Scene {
   /** Projectiles des boss. */
   private shots!: Phaser.GameObjects.Group;
   private decor!: Phaser.GameObjects.TileSprite;
+  private enemyTextures = new Map<EnemyId, string>();
   /** Flèches au bord de l'écran vers les boss et les coffres hors de vue. */
   private indicators!: Phaser.GameObjects.Graphics;
   private lastGem: Pickup | null = null;
@@ -102,6 +106,11 @@ export class GameScene extends Phaser.Scene {
     this.mapId = data?.map ?? weightedPick(MAP_IDS, (id) => MAPS[id].weight) ?? 'prairie';
     this.map = getMap(this.mapId);
     this.difficulty = getDifficulty(this.difficultyId);
+    // sprites des Pokémon sauvages de la carte, contournés pour bien ressortir sur ce sol
+    this.enemyTextures.clear();
+    for (const id of new Set([...this.map.pool.map((e) => e.enemy), ...this.map.miniBosses, ...this.map.bosses])) {
+      this.enemyTextures.set(id, outlinedTexture(this, creatureKey(id), `en_${this.mapId}_${id}`, this.map.enemyOutline));
+    }
     // La scène est réutilisée d'une partie à l'autre : tout l'état est remis à zéro ici.
     this.attacks = [];
     this.loadout = { attacks: {}, items: {} };
@@ -588,6 +597,11 @@ export class GameScene extends Phaser.Scene {
   }
 
   // ---------------------------------------------------------------- outils pour les attaques
+
+  /** Texture (contournée) d'un Pokémon sauvage sur cette carte. */
+  enemyTexture(id: EnemyId): string {
+    return this.enemyTextures.get(id) ?? creatureKey(id);
+  }
 
   forEachEnemyNear(x: number, y: number, radius: number, fn: (e: Enemy) => boolean | void): void {
     this.grid.forEachNear(x, y, radius, fn);

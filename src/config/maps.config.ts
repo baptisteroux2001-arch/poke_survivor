@@ -1,4 +1,5 @@
 import type { EnemyId } from './enemies.config';
+import type { OutlineStyle } from '../gfx/outline';
 
 export interface SpawnEntry {
   enemy: EnemyId;
@@ -14,6 +15,11 @@ export interface MapDef {
   weight: number;
   /** Couleur du titre de la carte (bannière d'arrivée, aperçus). */
   color: number;
+  /**
+   * Lisibilité des Pokémon sauvages sur ce sol : contour sombre collé à la silhouette,
+   * plus un liseré clair sur les sols sombres.
+   */
+  enemyOutline: OutlineStyle;
   /** Ambiance : particules qui flottent à l'écran. */
   ambient: 'pollen' | 'sable' | 'poussiere' | 'braises';
   /** Pokémon sauvages de la carte. */
@@ -29,6 +35,7 @@ export const MAPS = {
     name: 'Prairie',
     weight: 1,
     color: 0x7cc77c,
+    enemyOutline: { color: 0x14101c, width: 2 },
     ambient: 'pollen',
     pool: [
       { enemy: 'roucool', weight: 6, fromMinute: 0 },
@@ -47,6 +54,7 @@ export const MAPS = {
     name: 'Désert',
     weight: 1,
     color: 0xf0c86a,
+    enemyOutline: { color: 0x2a1408, width: 2 },
     ambient: 'sable',
     pool: [
       { enemy: 'goupix', weight: 6, fromMinute: 0 },
@@ -64,6 +72,7 @@ export const MAPS = {
     name: 'Roche',
     weight: 1,
     color: 0xb8aea4,
+    enemyOutline: { color: 0x0e0c14, width: 2, rim: { color: 0xfff6e0, alpha: 0.45, width: 1 } },
     ambient: 'poussiere',
     pool: [
       { enemy: 'racaillou', weight: 6, fromMinute: 0 },
@@ -82,6 +91,7 @@ export const MAPS = {
     name: 'Volcan',
     weight: 1,
     color: 0xff7a2a,
+    enemyOutline: { color: 0x0a0606, width: 2 },
     ambient: 'braises',
     pool: [
       { enemy: 'salameche', weight: 5, fromMinute: 0 },

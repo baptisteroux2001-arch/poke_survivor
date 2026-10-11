@@ -5,6 +5,7 @@ import { GAME } from '../config/game.config';
 import { POKEMON } from '../config/pokemon.config';
 import type { TypeId } from '../config/types.config';
 import { creatureKey, facesLeft, sizeCreature } from '../gfx/textures';
+import { outlineMargin } from '../gfx/outline';
 
 let nextUid = 1;
 
@@ -47,6 +48,8 @@ export class Enemy extends Phaser.GameObjects.Sprite {
   damage = 0;
   speed = 0;
   radius = 10;
+  /** Épaisseur du contour à l'écran (pixels). */
+  margin = 0;
   kbx = 0;
   kby = 0;
   /** Temps restant du flash blanc (s). */
@@ -67,7 +70,8 @@ export class Enemy extends Phaser.GameObjects.Sprite {
   dotTimer = 0;
   private tintKey: StatusId | 'none' | '' = '';
 
-  spawn(id: EnemyId, x: number, y: number, hpMult: number, damageMult: number): this {
+  /** `texture` : version contournée du sprite propre à la carte (voir gfx/outline.ts). */
+  spawn(id: EnemyId, x: number, y: number, hpMult: number, damageMult: number, texture?: string): this {
     this.uid = nextUid++;
     this.enemyId = id;
     this.def = getEnemy(id);
@@ -89,9 +93,12 @@ export class Enemy extends Phaser.GameObjects.Sprite {
     this.slowUntil = this.freezeUntil = this.paraUntil = this.paraNextCheck = this.paraStopUntil = this.fearUntil = 0;
     this.dotTimer = 0;
     this.tintKey = '';
-    this.setTexture(creatureKey(id));
+    const key = texture ?? creatureKey(id);
+    this.setTexture(key);
     sizeCreature(this, id, { enemy: true, scale: this.def.size, placeholderSize: GAME.creatureSize });
-    this.radius = Math.max(8, Math.min(this.displayWidth, this.displayHeight) * 0.38);
+    // le contour ne compte pas dans la zone de contact
+    this.margin = (outlineMargin.get(key) ?? 0) * this.scaleX;
+    this.radius = Math.max(8, (Math.min(this.displayWidth, this.displayHeight) - this.margin * 2) * 0.38);
     this.setPosition(x, y).setActive(true).setVisible(true).setAlpha(1).setAngle(0);
     this.refreshTint(0);
     return this;
@@ -106,7 +113,8 @@ export class Enemy extends Phaser.GameObjects.Sprite {
     this.speed = this.def.speed * speedMult;
     this.xp = xp;
     this.setScale(this.scaleX * sizeMult);
-    this.radius = Math.max(14, Math.min(this.displayWidth, this.displayHeight) * 0.36);
+    this.margin *= sizeMult;
+    this.radius = Math.max(14, (Math.min(this.displayWidth, this.displayHeight) - this.margin * 2) * 0.36);
     this.brain = { phase: 'chase', t: 0, nextCharge: now + firstCharge, nextNova: firstNova > 0 ? now + firstNova : Infinity, dirX: 1, dirY: 0 };
     this.tintKey = '';
     this.refreshTint(now);

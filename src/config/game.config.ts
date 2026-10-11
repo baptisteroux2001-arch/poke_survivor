@@ -79,8 +79,11 @@ export const GAME = {
 
   ground: { base: 0x3f7d3a, light: 0x4c8f45, dark: 0x356b31, flowers: [0xf2e46b, 0xf28bb0, 0xffffff] },
 
-  /** Teinte appliquée aux ennemis sauvages pour les distinguer du joueur (0xffffff = aucune). */
-  enemyTint: 0xb4b4c4,
+  /**
+   * Teinte appliquée aux ennemis sauvages (0xffffff = aucune : vraies couleurs).
+   * Ils se distinguent du joueur par leur contour (voir enemyOutline dans maps.config.ts).
+   */
+  enemyTint: 0xffffff,
 
   effects: { damageNumbers: true, screenShake: true },
 };

@@ -186,9 +186,9 @@ function grounds(scene: Phaser.Scene): void {
         let c = n < 0.12 ? 0x4a3634 : n < 0.22 ? 0x2e2121 : n < 0.27 ? 0x43302d : 0x3a2a2a;
         if (w === 0) {
           if (edge < 0.7) c = 0x1f1515; // fissure refroidie
-        } else if (edge < w * 0.4) c = n < 0.3 ? 0xfff1b0 : 0xffc04a;
-        else if (edge < w) c = 0xff7a1a;
-        else if (edge < w + 0.9) c = 0xc0391b;
+        } else if (edge < w * 0.4) c = n < 0.15 ? 0xffd27a : 0xf0a038;
+        else if (edge < w) c = 0xd8601c;
+        else if (edge < w + 0.9) c = 0x9a321c;
         else if (edge < w + 2) c = n < 0.5 ? 0x5a2a1a : 0x4a2420; // lueur sur la roche
         put(c, x, y);
       }
