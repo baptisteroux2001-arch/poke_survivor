@@ -85,6 +85,8 @@ export interface LeagueLevel {
   guard: EnemyId;
   champion: EnemyId;
   reward: number;
+  /** Trophée gagné en battant le champion (texture `trophy_<niveau>`). */
+  trophy: { name: string; color: number };
 }
 
 /**
@@ -96,11 +98,11 @@ export const LEAGUE = {
   firstStage: 84,
   stepPerLevel: 4,
   levels: [
-    { title: 'Conseil 4 — Glace', map: 'ocean', guard: 'lokhlass', champion: 'artikodin', reward: 600 },
-    { title: 'Conseil 4 — Foudre', map: 'centrale', guard: 'elektek', champion: 'electhor', reward: 800 },
-    { title: 'Conseil 4 — Feu', map: 'volcan', guard: 'arcanin', champion: 'sulfura', reward: 1000 },
-    { title: 'Conseil 4 — Psy', map: 'tour', guard: 'alakazam', champion: 'mewtwo', reward: 1200 },
-    { title: 'Maître de la Ligue', map: 'prairie', guard: 'dracolosse', champion: 'mew', reward: 1800 },
+    { title: 'Conseil 4 — Glace', map: 'ocean', guard: 'lokhlass', champion: 'artikodin', reward: 600, trophy: { name: 'Coupe de Givre', color: 0x9fd8f0 } },
+    { title: 'Conseil 4 — Foudre', map: 'centrale', guard: 'elektek', champion: 'electhor', reward: 800, trophy: { name: 'Coupe Tonnerre', color: 0xffd84a } },
+    { title: 'Conseil 4 — Feu', map: 'volcan', guard: 'arcanin', champion: 'sulfura', reward: 1000, trophy: { name: 'Coupe Brasier', color: 0xf08a3c } },
+    { title: 'Conseil 4 — Psy', map: 'tour', guard: 'alakazam', champion: 'mewtwo', reward: 1200, trophy: { name: 'Coupe Psychique', color: 0xb47cf0 } },
+    { title: 'Maître de la Ligue', map: 'prairie', guard: 'dracolosse', champion: 'mew', reward: 1800, trophy: { name: 'Coupe du Maître', color: 0xffcb05 } },
   ] as LeagueLevel[],
 };
 

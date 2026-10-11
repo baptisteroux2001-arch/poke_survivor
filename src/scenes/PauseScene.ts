@@ -6,6 +6,7 @@ import { Button } from '../ui/Button';
 import { label } from '../ui/text';
 import type { GameScene } from './GameScene';
 import { setupView, VIEW } from '../ui/view';
+import { onAction } from '../meta/keybinds';
 
 /** Pause : reprise, abandon, et récapitulatif des objets et attaques. */
 export class PauseScene extends Phaser.Scene {
@@ -75,7 +76,7 @@ export class PauseScene extends Phaser.Scene {
 
     new Button(this, width / 2 - 130, height - 40, '▶ Reprendre', () => this.resumeGame(), 240, 46, 'blue');
     new Button(this, width / 2 + 130, height - 40, 'Abandonner', () => game.abandon(), 240, 46, 'red');
-    this.input.keyboard!.once('keydown-ESC', () => this.resumeGame());
+    onAction(this, 'pause', () => this.resumeGame());
   }
 
   private resumeGame(): void {

@@ -11,6 +11,7 @@ import { Button } from '../ui/Button';
 import { screenHeader } from '../ui/screen';
 import { label } from '../ui/text';
 import { setupView, VIEW } from '../ui/view';
+import { onAction } from '../meta/keybinds';
 
 const CARD_W = 270;
 const CARD_H = 238;
@@ -93,10 +94,8 @@ export class SetupScene extends Phaser.Scene {
 
     new Button(this, width / 2, height - 36, '▶  JOUER', () => this.start(), 280, 48, 'red');
     const kb = this.input.keyboard!;
-    kb.on('keydown-LEFT', () => this.step(-1));
-    kb.on('keydown-Q', () => this.step(-1));
-    kb.on('keydown-RIGHT', () => this.step(1));
-    kb.on('keydown-D', () => this.step(1));
+    onAction(this, 'left', () => this.step(-1));
+    onAction(this, 'right', () => this.step(1));
     kb.on('keydown-ENTER', () => this.start());
     kb.on('keydown-SPACE', () => this.start());
     this.select(this.choice, false);

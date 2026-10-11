@@ -15,11 +15,11 @@ import { StageClearScene } from './scenes/StageClearScene';
 import { GachaScene } from './scenes/GachaScene';
 import { TrainingScene } from './scenes/TrainingScene';
 import { save } from './meta/save';
-import { setVolumes, unlockAudioOnGesture } from './audio/mixer';
+import { applyAudioSettings, unlockAudioOnGesture } from './audio/mixer';
 import { PauseScene } from './scenes/PauseScene';
 
 save.load();
-setVolumes(save.data.settings.musicVolume, save.data.settings.sfxVolume);
+applyAudioSettings(save.data.settings);
 unlockAudioOnGesture();
 
 /** Attend la police pixel art (au plus 2,5 s, sinon police de secours). */

@@ -30,6 +30,11 @@ export interface SaveData {
     /** Volumes de 0 à 1. */
     musicVolume: number;
     sfxVolume: number;
+    /** Boutons « muet » (le volume choisi est gardé pour la remise du son). */
+    musicMuted: boolean;
+    sfxMuted: boolean;
+    /** Touches personnalisées (code de touche par action, voir meta/keybinds). */
+    keys: Partial<Record<string, number>>;
     /** Dernière difficulté choisie pour le mode Infini. */
     difficulty: DifficultyId;
   };
@@ -47,7 +52,7 @@ function freshSave(): SaveData {
     training: {},
     adventure: { cleared: {} },
     gacha: { pity: 0, totalPulls: 0 },
-    settings: { debugUnlockAll: false, musicVolume: 0.5, sfxVolume: 0.7, difficulty: 'facile' },
+    settings: { debugUnlockAll: false, musicVolume: 0.5, sfxVolume: 0.7, musicMuted: false, sfxMuted: false, keys: {}, difficulty: 'facile' },
   };
 }
 

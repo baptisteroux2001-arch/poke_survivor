@@ -7,6 +7,8 @@ import { getPokemon } from '../config/pokemon.config';
 import { getRosterEntry } from '../config/roster';
 import { GAME } from '../config/game.config';
 import { menuBackdrop } from '../gfx/backdrops';
+import { CaptureFx } from '../gfx/captureFx';
+import { toCss } from '../gfx/color';
 import { sfx } from '../gfx/sfx';
 import { creatureKey, fitToSize } from '../gfx/textures';
 import { paintTownMap, type TownMapStyle } from '../gfx/townmap';
@@ -22,6 +24,7 @@ import {
   leagueKey,
   leagueProgress,
   stageKey,
+  trophies,
   worldProgress,
 } from '../meta/adventure';
 import { save } from '../meta/save';
@@ -31,6 +34,7 @@ import { addGlint } from '../ui/glint';
 import { screenHeader } from '../ui/screen';
 import { label } from '../ui/text';
 import { setupView, VIEW } from '../ui/view';
+import { onAction } from '../meta/keybinds';
 
 /** Vue 0 = carte de la région, 1 à 8 = un monde, 9 = la Ligue. */
 const LEAGUE_VIEW = 9;
@@ -382,10 +386,8 @@ export class AdventureScene extends Phaser.Scene {
 
     const kb = this.input.keyboard!;
     const move = (d: number) => this.select(Phaser.Math.Clamp(this.selected + d, 1, this.count), true);
-    kb.on('keydown-LEFT', () => move(-1));
-    kb.on('keydown-Q', () => move(-1));
-    kb.on('keydown-RIGHT', () => move(1));
-    kb.on('keydown-D', () => move(1));
+    onAction(this, 'left', () => move(-1));
+    onAction(this, 'right', () => move(1));
     kb.on('keydown-ENTER', () => this.play());
   }
 
@@ -570,10 +572,11 @@ export class AdventureScene extends Phaser.Scene {
 
   // ------------------------------------------------------------------ boîte à badges
 
-  private openBadges(): void {
-    if (this.badgeBox) return;
+  private openBadges(page = 0): void {
+    this.badgeBox?.destroy();
     const { width, height } = VIEW;
     const box = this.add.container(0, 0).setDepth(100);
+    const fade = !this.badgeBox;
     this.badgeBox = box;
     const shade = this.add.rectangle(0, 0, width, height, 0x05060a, 0.7).setOrigin(0).setInteractive();
     shade.on('pointerup', () => this.closeBadges());
@@ -581,8 +584,23 @@ export class AdventureScene extends Phaser.Scene {
     const px = width / 2 - 320;
     const py = 70;
     box.add(panel(this, px, py, 640, 400, 'light').setInteractive());
-    box.add(label(this, width / 2, py + 26, 'BOÎTE À BADGES', 20, UI.textDark, { strokeThickness: 0 }).setOrigin(0.5));
-    // étui façon cuir
+    // onglets
+    const tab = (i: number, text: string) =>
+      box.add(new Button(this, width / 2 + (i ? 92 : -92), py + 26, text, () => i !== page && (sfx.pick(), this.openBadges(i)), 170, 34, i === page ? 'gold' : 'dark'));
+    tab(0, `Badges ${badges().length}/${WORLDS.length}`);
+    tab(1, `Trophées ${trophies().length}/${LEAGUE.levels.length}`);
+    if (page === 0) this.badgePage(box, px, py);
+    else this.trophyPage(box, px, py);
+    box.add(new Button(this, px + 530, py + 342, 'Fermer', () => this.closeBadges(), 140, 40, 'blue'));
+    if (fade) {
+      box.setAlpha(0);
+      this.tweens.add({ targets: box, alpha: 1, duration: 160 });
+      sfx.pick();
+    }
+  }
+
+  /** Page 1 : l'étui en cuir et les 8 badges. */
+  private badgePage(box: Phaser.GameObjects.Container, px: number, py: number): void {
     const g = this.add.graphics();
     g.fillStyle(0x6d3a1e).fillRect(px + 30, py + 54, 580, 230);
     g.fillStyle(0x8a4e2a).fillRect(px + 36, py + 60, 568, 218);
@@ -605,18 +623,94 @@ export class AdventureScene extends Phaser.Scene {
       }
       box.add(label(this, bx, by + 40, has ? w.badge.name : `Monde ${i + 1}`, 11, has ? '#ffe9a0' : '#c8a080', { strokeThickness: 3 }).setOrigin(0.5, 0));
     });
-    // trophée de la Ligue
-    const champion = isCleared(leagueKey(LEAGUE.levels.length));
-    const ty = py + 320;
-    const trophy = this.add.image(px + 90, ty, 'badge_ligue').setScale(2);
-    if (!champion) trophy.setTintFill(0x9aa0b0).setAlpha(0.6);
-    box.add(trophy);
-    box.add(label(this, px + 130, ty - 14, 'Trophée de la Ligue', 14, UI.textDark, { strokeThickness: 0 }));
-    box.add(label(this, px + 130, ty + 6, champion ? 'Tu es Maître de la Ligue !' : `${owned.length}/${WORLDS.length} badges  •  Ligue ${leagueProgress()}/${LEAGUE.levels.length}`, 12, champion ? '#b07800' : '#5b6fa6', { strokeThickness: 0 }));
-    box.add(new Button(this, px + 530, ty, 'Fermer', () => this.closeBadges(), 140, 40, 'blue'));
-    box.setAlpha(0);
-    this.tweens.add({ targets: box, alpha: 1, duration: 160 });
-    sfx.pick();
+    const ty = py + 342;
+    box.add(label(this, px + 36, ty - 12, owned.length === WORLDS.length ? 'Tous les badges ! La Ligue t’attend.' : 'Le boss de l’étape 10 de chaque monde donne son badge.', 13, UI.textDark, { strokeThickness: 0 }).setOrigin(0, 0.5));
+    box.add(label(this, px + 36, ty + 10, `${owned.length}/${WORLDS.length} badges`, 12, '#5b6fa6', { strokeThickness: 0 }).setOrigin(0, 0.5));
+  }
+
+  /** Page 2 : la vitrine des trophées de la Ligue (4 conseils, la coupe du Maître au centre). */
+  private trophyPage(box: Phaser.GameObjects.Container, px: number, py: number): void {
+    const x0 = px + 30;
+    const y0 = py + 54;
+    const w = 580;
+    const h = 236;
+    const g = this.add.graphics();
+    // cadre en bois verni
+    g.fillStyle(0x2a160a).fillRect(x0 - 2, y0 - 2, w + 4, h + 4);
+    g.fillStyle(0x6b3a1a).fillRect(x0, y0, w, h);
+    g.fillStyle(0x8d5228).fillRect(x0, y0, w, 3);
+    // fond de velours (dégradé en bandes)
+    const bands = [0x161028, 0x1b1432, 0x20183a, 0x251c42, 0x2a2048];
+    const ix = x0 + 10;
+    const iy = y0 + 10;
+    const iw = w - 20;
+    const ih = h - 20;
+    bands.forEach((c, k) => g.fillStyle(c).fillRect(ix, iy + (ih * k) / bands.length, iw, ih / bands.length + 1));
+    box.add(g);
+    const shelfY = iy + ih - 34;
+    new CaptureFx(this); // textures des étincelles
+    const owned = trophies();
+    const slots = [
+      { level: 1, dx: -228, s: 1.25 },
+      { level: 2, dx: -118, s: 1.25 },
+      { level: 5, dx: 0, s: 1.7 },
+      { level: 3, dx: 118, s: 1.25 },
+      { level: 4, dx: 228, s: 1.25 },
+    ];
+    const cx = px + 320;
+    // projecteurs au-dessus des trophées gagnés
+    const lights = this.add.graphics().setBlendMode(Phaser.BlendModes.ADD);
+    box.add(lights);
+    for (const sl of slots) {
+      if (!owned.includes(sl.level)) continue;
+      const x = cx + sl.dx;
+      const c = LEAGUE.levels[sl.level - 1].trophy.color;
+      for (let k = 0; k < 4; k++) {
+        const spread = 18 + k * 9 + (sl.level === 5 ? 10 : 0);
+        lights.fillStyle(c, 0.05).fillTriangle(x - 4, iy, x + 4, iy, x + spread, shelfY).fillTriangle(x - 4, iy, x - spread, shelfY, x + spread, shelfY);
+      }
+      lights.fillStyle(c, 0.12).fillEllipse(x, shelfY, 70 + (sl.level === 5 ? 30 : 0), 10);
+    }
+    // étagère + estrade du Maître
+    const sh = this.add.graphics();
+    sh.fillStyle(0x4a2814).fillRect(ix, shelfY, iw, 8);
+    sh.fillStyle(0x8d5228).fillRect(ix, shelfY, iw, 2);
+    sh.fillStyle(0x2a160a).fillRect(ix, shelfY + 8, iw, 3);
+    sh.fillStyle(0x3e2010).fillRect(ix, shelfY + 11, iw, ih - (shelfY + 11 - iy));
+    sh.fillStyle(0x6b3a1a).fillRect(cx - 50, shelfY - 14, 100, 14);
+    sh.fillStyle(0xb07800).fillRect(cx - 50, shelfY - 14, 100, 2);
+    sh.fillStyle(0x3e2010).fillRect(cx - 50, shelfY - 2, 100, 2);
+    box.add(sh);
+    for (const sl of slots) {
+      const L = LEAGUE.levels[sl.level - 1];
+      const x = cx + sl.dx;
+      const base = sl.level === 5 ? shelfY - 14 : shelfY;
+      const has = owned.includes(sl.level);
+      const img = this.add.image(x, base + 4, `trophy_${sl.level}`).setOrigin(0.5, 1).setScale(sl.s);
+      if (!has) img.setTintFill(0x0a0814).setAlpha(0.9);
+      box.add(img);
+      if (has) {
+        const glint = this.add.container(0, 0);
+        box.add(glint);
+        addGlint(this, glint, x - 24, x + 24, base - img.displayHeight / 2, img.displayHeight * 0.7, 2600 + sl.level * 350);
+        // petites étincelles
+        const star = this.add.image(x + Phaser.Math.Between(-16, 16), base - img.displayHeight * 0.75, 'cfx_star').setScale(0).setTint(0xffffff);
+        box.add(star);
+        this.tweens.add({ targets: star, scale: { from: 0, to: 1 }, alpha: { from: 1, to: 0 }, duration: 700, delay: sl.level * 400, repeat: -1, repeatDelay: 1800 });
+      } else {
+        box.add(label(this, x, base - img.displayHeight / 2, '?', 22, '#4a4268', { strokeThickness: 0 }).setOrigin(0.5));
+      }
+      box.add(label(this, x, shelfY + 16, has ? L.trophy.name : L.title.replace('Conseil 4 — ', 'Conseil '), 11, has ? toCss(L.trophy.color) : '#8a7a9a', { strokeThickness: 3 }).setOrigin(0.5, 0));
+    }
+    // reflets de la vitre
+    const glass = this.add.graphics();
+    glass.fillStyle(0xffffff, 0.05).fillTriangle(ix + 40, iy, ix + 90, iy, ix, iy + 120).fillTriangle(ix + 110, iy, ix + 130, iy, ix + 20, iy + 150);
+    glass.fillStyle(0xffffff, 0.04).fillTriangle(ix + iw - 120, iy + ih, ix + iw - 60, iy + ih, ix + iw, iy + ih - 110);
+    box.add(glass);
+    const ty = py + 342;
+    const master = owned.includes(LEAGUE.levels.length);
+    box.add(label(this, px + 36, ty - 12, master ? 'Tu es Maître de la Ligue !' : 'Bats les champions de la Ligue pour remplir la vitrine.', 13, master ? '#b07800' : UI.textDark, { strokeThickness: 0 }).setOrigin(0, 0.5));
+    box.add(label(this, px + 36, ty + 10, `${owned.length}/${LEAGUE.levels.length} trophées  •  ${badges().length}/${WORLDS.length} badges`, 12, '#5b6fa6', { strokeThickness: 0 }).setOrigin(0, 0.5));
   }
 
   private closeBadges(): void {

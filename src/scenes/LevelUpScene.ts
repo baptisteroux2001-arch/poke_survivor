@@ -6,6 +6,9 @@ import { addGlint } from '../ui/glint';
 import { label } from '../ui/text';
 import type { GameScene } from './GameScene';
 import { setupView, VIEW } from '../ui/view';
+import { keyName, keyOf, onAction, type ActionId } from '../meta/keybinds';
+
+const CHOICE_KEYS: ActionId[] = ['choice1', 'choice2', 'choice3', 'choice4'];
 
 interface LevelUpData {
   level: number;
@@ -44,17 +47,8 @@ export class LevelUpScene extends Phaser.Scene {
     this.rerollText.on('pointerup', () => this.reroll());
     this.showChoices(data.choices);
 
-    const K = Phaser.Input.Keyboard.KeyCodes;
-    const keys = [
-      [K.ONE, K.NUMPAD_ONE],
-      [K.TWO, K.NUMPAD_TWO],
-      [K.THREE, K.NUMPAD_THREE],
-      [K.FOUR, K.NUMPAD_FOUR],
-    ];
-    keys.forEach((codes, i) => {
-      for (const code of codes) this.input.keyboard!.addKey(code).on('down', () => this.choices[i] && this.choose(this.choices[i]));
-    });
-    this.input.keyboard!.addKey(K.R).on('down', () => this.reroll());
+    CHOICE_KEYS.forEach((id, i) => onAction(this, id, () => this.choices[i] && this.choose(this.choices[i])));
+    onAction(this, 'reroll', () => this.reroll());
   }
 
   private showChoices(choices: UpgradeOption[]): void {
@@ -68,7 +62,8 @@ export class LevelUpScene extends Phaser.Scene {
     this.cards = choices.map((choice, i) => this.card(x0 + i * (cardW + gap), height / 2 + 30, cardW, choice, i));
     const r = this.gameScene.rerolls;
     const free = this.gameScene.freeRerolls;
-    const text = free > 0 ? `[R] Relance gratuite (${free})${r > 0 ? ` • relances : ${r}` : ''}` : r > 0 ? `[R] Relancer les choix (${r})` : '';
+    const k = `[${keyName(keyOf('reroll'))}]`;
+    const text = free > 0 ? `${k} Relance gratuite (${free})${r > 0 ? ` • relances : ${r}` : ''}` : r > 0 ? `${k} Relancer les choix (${r})` : '';
     this.rerollText?.setText(text).setVisible(text !== '');
   }
 
@@ -116,7 +111,7 @@ export class LevelUpScene extends Phaser.Scene {
     c.add(label(this, 0, ty + 4, v.desc, 14, '#d7def0', { align: 'center', wordWrap: { width: w - 28 } }).setOrigin(0.5, 0));
     if (v.note) c.add(label(this, 0, h / 2 - 44, v.note, 11, v.evolution ? '#ffe066' : '#9fb2d9', { align: 'center', wordWrap: { width: w - 20 } }).setOrigin(0.5));
     if (v.evolution) this.tweens.add({ targets: bg, alpha: { from: 0.96, to: 0.82 }, duration: 500, yoyo: true, repeat: -1 });
-    c.add(label(this, 0, h / 2 - 18, `[${index + 1}]`, 13, '#7f8aa8').setOrigin(0.5));
+    c.add(label(this, 0, h / 2 - 18, `[${keyName(keyOf(CHOICE_KEYS[index]))}]`, 13, '#7f8aa8').setOrigin(0.5));
 
     this.tweens.add({ targets: c, y, alpha: 1, duration: 260, delay: 60 + index * 60, ease: 'Back.easeOut' });
     bg.setInteractive({ useHandCursor: true });

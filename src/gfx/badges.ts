@@ -5,8 +5,7 @@ import { toCss } from './color';
 import { P } from './uiKit';
 
 /**
- * Badges des mondes (et trophée de la Ligue), en pixel art 16×16, générés au démarrage :
- * `badge_<forme>` et `badge_ligue`. Volume automatique : reflet en haut à gauche, ombre en bas à droite.
+ * Badges des mondes, en pixel art 16×16, générés au démarrage : `badge_<forme>`. Volume automatique : reflet en haut à gauche, ombre en bas à droite.
  */
 const N = 16;
 
@@ -125,16 +124,4 @@ export function generateBadges(scene: Phaser.Scene): void {
       put(0xffffff, 4, 3);
     });
   }
-  // trophée de la Ligue
-  draw(
-    scene,
-    'badge_ligue',
-    (x, y) => (y >= 1 && y <= 8 && Math.abs(x - 7.5) <= 6 - Math.max(0, y - 5)) || (y >= 9 && y <= 11 && Math.abs(x - 7.5) <= 1.5) || (y >= 12 && y <= 14 && Math.abs(x - 7.5) <= 4.5) || (y >= 2 && y <= 5 && (Math.abs(x - 0.5) <= 1 || Math.abs(x - 14.5) <= 1)),
-    0xffcb05,
-    (put) => {
-      put(0xffffff, 5, 3);
-      put(0xe53935, 7, 4);
-      put(0xe53935, 8, 4);
-    },
-  );
 }

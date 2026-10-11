@@ -50,6 +50,11 @@ export function setVolumes(music: number, sfx: number): void {
   applyVolumes();
 }
 
+/** Applique les réglages du joueur (volumes et boutons muet). */
+export function applyAudioSettings(s: { musicVolume: number; sfxVolume: number; musicMuted: boolean; sfxMuted: boolean }): void {
+  setVolumes(s.musicMuted ? 0 : s.musicVolume, s.sfxMuted ? 0 : s.sfxVolume);
+}
+
 /** Appelé quand le son devient disponible (première action du joueur). */
 export function onAudioReady(fn: () => void): void {
   listeners.push(fn);

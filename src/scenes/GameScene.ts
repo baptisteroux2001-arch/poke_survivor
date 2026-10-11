@@ -33,6 +33,7 @@ import { SpawnSystem } from '../game/SpawnSystem';
 import { addModifiers, damageTaken, xpToNext } from '../game/stats';
 import { pickChoices, type Loadout, type UpgradeOption } from '../game/upgrades';
 import { RES, VIEW } from '../ui/view';
+import { codesOf, onAction, type ActionId } from '../meta/keybinds';
 
 /** Couleur de l'aura au sol de chaque rang de boss. */
 const BOSS_AURA: Record<BossRankId, number> = { micro: 0xffe066, mini: 0xff9a3c, boss: 0xff3355, champion: 0xd050ff };
@@ -251,14 +252,9 @@ export class GameScene extends Phaser.Scene {
     this.addAttack(this.player.def.signature);
 
     const kb = this.input.keyboard!;
-    const K = Phaser.Input.Keyboard.KeyCodes;
-    this.keys = {
-      up: [kb.addKey(K.Z), kb.addKey(K.UP)],
-      down: [kb.addKey(K.S), kb.addKey(K.DOWN)],
-      left: [kb.addKey(K.Q), kb.addKey(K.LEFT)],
-      right: [kb.addKey(K.D), kb.addKey(K.RIGHT)],
-    };
-    kb.on('keydown-ESC', () => this.openPause());
+    const keysOf = (id: ActionId) => codesOf(id).map((c) => kb.addKey(c));
+    this.keys = { up: keysOf('up'), down: keysOf('down'), left: keysOf('left'), right: keysOf('right') };
+    onAction(this, 'pause', () => this.openPause());
     this.game.events.on(Phaser.Core.Events.BLUR, this.openPause, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.game.events.off(Phaser.Core.Events.BLUR, this.openPause, this);

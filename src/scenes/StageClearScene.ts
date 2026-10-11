@@ -78,10 +78,19 @@ export class StageClearScene extends Phaser.Scene {
         sfx.fanfare(true);
         fx.burst(width / 2, cy, 60, [b.color, 0xffffff, 0xffcb05], 360, 3);
       });
-    } else if (adv.league === LEAGUE.levels.length && adv.firstClear) {
-      const trophy = this.add.image(width / 2, 400, 'badge_ligue').setScale(0);
-      this.tweens.add({ targets: trophy, scale: 3, duration: 700, delay: 400, ease: 'Back.easeOut' });
-      this.time.delayedCall(400, () => sfx.fanfare(true));
+    } else if (adv.league && adv.firstClear) {
+      // trophée de la Ligue : il monte sur son socle, rayons à sa couleur
+      const T = LEAGUE.levels[adv.league - 1].trophy;
+      const cy = 440;
+      fx.rays(width / 2, cy - 50, [T.color, 0xffffff], { count: 14, radius: 150, alpha: 0.35, spin: 9000, depth: 0 });
+      const trophy = this.add.image(width / 2, cy + 40, `trophy_${adv.league}`).setOrigin(0.5, 1).setScale(1.4).setAlpha(0).setDepth(2);
+      this.tweens.add({ targets: trophy, y: cy, alpha: 1, duration: 800, delay: 400, ease: 'Back.easeOut' });
+      const tt = label(this, width / 2, cy + 6, `${T.name.toUpperCase()} OBTENUE !`, 20, toCss(T.color), { stroke: '#10121a', strokeThickness: 6 }).setOrigin(0.5, 0).setAlpha(0).setDepth(2);
+      this.tweens.add({ targets: tt, alpha: 1, delay: 1100, duration: 300 });
+      this.time.delayedCall(700, () => {
+        sfx.fanfare(true);
+        fx.burst(width / 2, cy - 50, 60, [T.color, 0xffffff, 0xffcb05], 360, 3);
+      });
     }
 
     // étape suivante

@@ -47,6 +47,11 @@ export function isLeagueLevelUnlocked(level: number): boolean {
   return debug() || level === 1 || isCleared(leagueKey(level - 1));
 }
 
+/** Trophées de la Ligue gagnés (numéros des niveaux battus). */
+export function trophies(): number[] {
+  return LEAGUE.levels.map((_, i) => i + 1).filter((l) => isCleared(leagueKey(l)));
+}
+
 export function leagueProgress(): number {
   return LEAGUE.levels.filter((_, i) => isCleared(leagueKey(i + 1))).length;
 }

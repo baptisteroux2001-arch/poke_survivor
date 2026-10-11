@@ -11,6 +11,7 @@ import { save } from '../meta/save';
 import { coinsBadge } from '../ui/screen';
 import { label } from '../ui/text';
 import { setupView, VIEW } from '../ui/view';
+import { onAction } from '../meta/keybinds';
 
 interface Entry {
   text: string;
@@ -125,13 +126,10 @@ export class MenuScene extends Phaser.Scene {
 
     const coins = coinsBadge(this, width - 16, 12);
     coins.setText(String(save.data.coins));
-    label(this, width / 2, height - 14, '↑ ↓ / ZS : choisir   •   Entrée : valider   •   En jeu : ZQSD ou flèches, Échap : pause', 12, '#cfe8c8', { stroke: '#163a20', strokeThickness: 3 }).setOrigin(0.5);
 
     const kb = this.input.keyboard!;
-    kb.on('keydown-UP', () => this.select(this.cursor - 1));
-    kb.on('keydown-Z', () => this.select(this.cursor - 1));
-    kb.on('keydown-DOWN', () => this.select(this.cursor + 1));
-    kb.on('keydown-S', () => this.select(this.cursor + 1));
+    onAction(this, 'up', () => this.select(this.cursor - 1));
+    onAction(this, 'down', () => this.select(this.cursor + 1));
     kb.on('keydown-ENTER', () => this.activate(this.cursor));
     kb.on('keydown-SPACE', () => this.activate(this.cursor));
   }
