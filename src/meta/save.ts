@@ -17,6 +17,8 @@ export interface SaveData {
   selected: string | null;
   /** Rangs achetés dans l'Entraînement. */
   training: Record<string, number>;
+  /** Mode Aventure : nombre de victoires par étape (« 1-3 », … ; « L-2 » pour la Ligue). */
+  adventure: { cleared: Record<string, number> };
   gacha: {
     /** Tirages depuis le dernier Légendaire (ou Secret). */
     pity: number;
@@ -43,6 +45,7 @@ function freshSave(): SaveData {
     owned: gift ? { [gift.id]: { level: 1, fragments: 0 } } : {},
     selected: gift?.id ?? null,
     training: {},
+    adventure: { cleared: {} },
     gacha: { pity: 0, totalPulls: 0 },
     settings: { debugUnlockAll: false, musicVolume: 0.5, sfxVolume: 0.7, difficulty: 'facile' },
   };
@@ -65,6 +68,7 @@ class SaveManager {
           settings: { ...base.settings, ...(parsed.settings ?? {}) },
           gacha: { ...base.gacha, ...(parsed.gacha ?? {}) },
           training: { ...(parsed.training ?? {}) },
+          adventure: { cleared: { ...(parsed.adventure?.cleared ?? {}) } },
           version: VERSION,
         };
       }

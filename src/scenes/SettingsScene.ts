@@ -55,6 +55,6 @@ export class SettingsScene extends Phaser.Scene {
       save.addCoins(1000);
       this.scene.restart();
     }, 290, 44, 'blue');
-    label(this, width / 2, 352, "Tout débloquer affiche tous les Pokémon comme obtenus (le vrai Pokédex n'est pas modifié).", 12, UI.textDim, { align: 'center', wordWrap: { width: 620 } }).setOrigin(0.5, 0);
+    label(this, width / 2, 352, "Tout débloquer : tous les Pokémon comme obtenus et toutes les étapes de l'Aventure ouvertes (ta vraie progression n'est pas modifiée).", 12, UI.textDim, { align: 'center', wordWrap: { width: 620 } }).setOrigin(0.5, 0);
   }
 }

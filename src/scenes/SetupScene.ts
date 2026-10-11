@@ -73,18 +73,20 @@ export class SetupScene extends Phaser.Scene {
     // Cartes possibles
     const my = 330;
     label(this, width / 2, my, 'CARTES', 15, '#ffcb05').setOrigin(0.5);
-    const pw = 162;
-    const ph = 88;
+    // les cartes, sur 2 lignes
+    const cols = Math.ceil(MAP_IDS.length / 2);
+    const pw = 196;
+    const ph = 46;
     MAP_IDS.forEach((id, i) => {
       const m = MAPS[id];
-      const x = width / 2 + (i - (MAP_IDS.length - 1) / 2) * (pw + 18);
-      const y = my + 22 + ph / 2;
-      panel(this, x - pw / 2 - 6, y - ph / 2 - 6, pw + 12, ph + 12, 'panel');
+      const x = width / 2 + ((i % cols) - (cols - 1) / 2) * (pw + 14);
+      const y = my + 22 + ph / 2 + Math.floor(i / cols) * (ph + 14);
+      panel(this, x - pw / 2 - 5, y - ph / 2 - 5, pw + 10, ph + 10, 'panel');
       // aperçu à mi-échelle pour voir plusieurs éléments du décor
       this.add.tileSprite(x - pw / 2, y - ph / 2, pw, ph, `ground_${id}`).setOrigin(0).setTileScale(0.5);
       this.add.tileSprite(x - pw / 2, y - ph / 2, pw, ph, `decor_${id}`).setOrigin(0).setTileScale(0.5).setTilePosition(60, 120);
-      this.add.rectangle(x - pw / 2, y + ph / 2 - 22, pw, 22, 0x000000, 0.55).setOrigin(0);
-      label(this, x, y + ph / 2 - 11, m.name.toUpperCase(), 14, toCss(m.color)).setOrigin(0.5);
+      this.add.rectangle(x - pw / 2, y + ph / 2 - 18, pw, 18, 0x000000, 0.55).setOrigin(0);
+      label(this, x, y + ph / 2 - 9, m.name.toUpperCase(), 12, toCss(m.color)).setOrigin(0.5);
     });
 
     new Button(this, width / 2, height - 36, '▶  JOUER', () => this.start(), 280, 48, 'red');

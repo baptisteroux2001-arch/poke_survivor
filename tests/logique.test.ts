@@ -5,6 +5,9 @@ import { ENEMIES } from '../src/config/enemies.config';
 import { GAME } from '../src/config/game.config';
 import { BOSSES } from '../src/config/waves.config';
 import { MAPS } from '../src/config/maps.config';
+import { ADVENTURE, LEAGUE, WORLDS, adventureMult, stageIndex, stageReward } from '../src/config/adventure.config';
+import { badges, isLeagueUnlocked, isStageUnlocked, nextStage, recordStageClear } from '../src/meta/adventure';
+import { save } from '../src/meta/save';
 import { DIFFICULTIES, STEP_MINUTES, difficultyMultiplier } from '../src/config/difficulty.config';
 import { TYPES, TYPE_MULT_MAX, typeMultiplier } from '../src/config/types.config';
 import { computeAttackStats } from '../src/game/attacks/attackStats';
@@ -211,10 +214,10 @@ describe('roster', () => {
 });
 
 describe('mode Infini', () => {
-  it('les 5 cartes ont la même chance', () => {
+  it('les 8 cartes ont la même chance', () => {
     const w = Object.values(MAPS).map((m) => m.weight);
-    expect(w).toHaveLength(5);
-    for (const x of w) expect(x / w.reduce((a, b) => a + b, 0)).toBeCloseTo(1 / 5);
+    expect(w).toHaveLength(8);
+    for (const x of w) expect(x / w.reduce((a, b) => a + b, 0)).toBeCloseTo(1 / 8);
   });
   it('la difficulté monte de Facile à Difficile', () => {
     const { facile, moyen, difficile } = DIFFICULTIES;
@@ -246,6 +249,56 @@ describe('mode Infini', () => {
     expect(BOSSES.boss.hp).toBeGreaterThan(BOSSES.mini.hp);
     expect(BOSSES.boss.damage).toBeGreaterThan(BOSSES.mini.damage);
     expect(BOSSES.boss.everyMinutes).toBe(BOSSES.mini.everyMinutes * 2);
+  });
+});
+
+describe('mode Aventure', () => {
+  it('8 mondes de 10 étapes, des boss et des Pokémon qui existent', () => {
+    expect(WORLDS).toHaveLength(8);
+    expect(new Set(WORLDS.map((w) => w.map)).size).toBe(8);
+    for (const w of WORLDS) {
+      expect(MAPS).toHaveProperty(w.map);
+      for (const id of [...w.micro, w.mini, w.final]) expect(ENEMIES, id).toHaveProperty(id);
+    }
+    expect(LEAGUE.levels).toHaveLength(5);
+    for (const l of LEAGUE.levels) for (const id of [l.guard, l.champion]) expect(ENEMIES, id).toHaveProperty(id);
+    expect(ADVENTURE.rounds).toBe(20);
+    expect(ADVENTURE.microRound).toBe(10);
+  });
+  it('la difficulté et les récompenses montent au fil de l’aventure, la Ligue est la plus dure', () => {
+    let prev = adventureMult(-1);
+    for (let w = 1; w <= 8; w++) {
+      for (let st = 1; st <= 10; st++) {
+        const m = adventureMult(stageIndex(w, st));
+        expect(m.hp).toBeGreaterThan(prev.hp);
+        expect(m.damage).toBeGreaterThan(prev.damage);
+        prev = m;
+      }
+    }
+    expect(adventureMult(LEAGUE.firstStage).hp).toBeGreaterThan(adventureMult(stageIndex(8, 10)).hp);
+    expect(adventureMult(0, 20).hp).toBeGreaterThan(adventureMult(0, 1).hp);
+    expect(stageReward(2, 1, true)).toBeGreaterThan(stageReward(1, 1, true));
+    expect(stageReward(1, 10, true)).toBeGreaterThan(stageReward(1, 9, true));
+    expect(stageReward(1, 1, false)).toBeLessThan(stageReward(1, 1, true));
+  });
+  it('déblocage : 1-1 dès le début, étape par étape, badge au boss, Ligue avec les 8 badges', () => {
+    save.data.adventure = { cleared: {} };
+    save.data.settings.debugUnlockAll = false;
+    expect(isStageUnlocked(1, 1)).toBe(true);
+    expect(isStageUnlocked(1, 2)).toBe(false);
+    expect(isStageUnlocked(2, 1)).toBe(false);
+    for (let st = 1; st <= 9; st++) recordStageClear(1, st);
+    expect(isStageUnlocked(1, 10)).toBe(true);
+    expect(isStageUnlocked(2, 1)).toBe(false);
+    expect(recordStageClear(1, 10).badge).toBe(true);
+    expect(recordStageClear(1, 10).badge).toBe(false); // rejouée : pas de 2e badge
+    expect(badges()).toEqual([1]);
+    expect(isStageUnlocked(2, 1)).toBe(true);
+    expect(nextStage()).toEqual({ world: 2, stage: 1 });
+    expect(isLeagueUnlocked()).toBe(false);
+    for (let w = 2; w <= 8; w++) for (let st = 1; st <= 10; st++) recordStageClear(w, st);
+    expect(isLeagueUnlocked()).toBe(true);
+    save.data.adventure = { cleared: {} };
   });
 });
 

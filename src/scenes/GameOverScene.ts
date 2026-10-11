@@ -6,12 +6,13 @@ import { menuBackdrop } from '../gfx/backdrops';
 import { MAPS } from '../config/maps.config';
 import { getDifficulty } from '../config/difficulty.config';
 import { toCss } from '../gfx/color';
+import { ADVENTURE } from '../config/adventure.config';
 import { panel, UI } from '../gfx/uiKit';
 import { Button } from '../ui/Button';
 import { label } from '../ui/text';
 import type { RunResult } from './GameScene';
 
-/** Écran de fin (version simple ; stats complètes et pièces gagnées à l'étape 2). */
+/** Écran de fin de partie perdue (K.O.) ou abandonnée. */
 export class GameOverScene extends Phaser.Scene {
   constructor() {
     super('GameOver');
@@ -37,10 +38,11 @@ export class GameOverScene extends Phaser.Scene {
     const s = Math.floor(result.timeMs / 1000);
     const map = MAPS[result.mapId];
     const diff = getDifficulty(result.difficulty);
-    label(this, width / 2, 124, `${map.name}  •  ${diff.label}`, 14, toCss(map.color)).setOrigin(0.5);
+    const adv = result.adventure;
+    label(this, width / 2, 124, `${map.name}  •  ${adv ? adv.title : diff.label}`, 14, toCss(map.color)).setOrigin(0.5);
     const lines = [
       `Pièces ramassées : ${result.coins}`,
-      `Temps survécu : ${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s`,
+      adv ? `Manche atteinte : ${adv.round} / ${ADVENTURE.rounds}` : `Temps survécu : ${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s`,
       `Niveau atteint : ${result.level}`,
       `Ennemis vaincus : ${result.kills}`,
     ];
@@ -50,9 +52,10 @@ export class GameOverScene extends Phaser.Scene {
       label(this, width / 2 + 196, 240 + i * 33, v, 18, i === 0 ? '#b07800' : UI.textDark, { strokeThickness: 0 }).setOrigin(1, 0);
     });
 
-    const replay = () => this.scene.start('Game');
-    new Button(this, width / 2 - 135, height - 70, '▶ Rejouer', replay, 240, 46, 'red');
-    new Button(this, width / 2 + 135, height - 70, 'Menu', () => this.scene.start('Menu'), 240, 46, 'blue');
+    const replay = () => this.scene.start('Game', result.replay);
+    new Button(this, width / 2 - 135, height - 70, adv ? '▶ Réessayer' : '▶ Rejouer', replay, 240, 46, 'red');
+    if (adv) new Button(this, width / 2 + 135, height - 70, 'Carte', () => this.scene.start('Adventure', { world: adv.league ? 9 : adv.world }), 240, 46, 'blue');
+    else new Button(this, width / 2 + 135, height - 70, 'Menu', () => this.scene.start('Menu'), 240, 46, 'blue');
     this.input.keyboard!.once('keydown-ENTER', replay);
     this.input.keyboard!.once('keydown-SPACE', replay);
   }

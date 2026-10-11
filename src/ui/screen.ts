@@ -40,11 +40,12 @@ export function screenHeader(
   color: number,
   subtitle?: string,
   back: () => void = () => scene.scene.start('Menu'),
+  backLabel = '◀ Menu',
 ): Phaser.GameObjects.Text {
   const { width } = scene.scale;
   titleBar(scene, title, color, subtitle);
   const coins = coinsBadge(scene, width - 128, 10);
-  new Button(scene, width - 62, 27, '◀ Menu', back, 108, 36, 'dark');
+  new Button(scene, width - 62, 27, backLabel, back, 108, 36, 'dark');
   scene.input.keyboard!.on('keydown-ESC', back);
   return coins;
 }

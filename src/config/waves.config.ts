@@ -62,9 +62,45 @@ export interface BossRank {
   novaShots: number;
   novaSpeed: number;
   novaDamageMult: number;
+  /** Nombre d'ondes successives (1 par défaut). */
+  novaWaves?: number;
+
+  /** Charges enchaînées pour l'attaque au corps à corps (1 par défaut). */
+  meleeCombo?: number;
+  /** Attaque de zone n°3 (champions) : ligne d'explosions qui avance vers le joueur (0 = aucune). */
+  lineEveryMs?: number;
+  lineCount?: number;
 }
 
-export const BOSSES: Record<'mini' | 'boss', BossRank> = {
+export type BossRankId = 'micro' | 'mini' | 'boss' | 'champion';
+
+export const BOSSES: Record<BossRankId, BossRank> = {
+  // Micro-boss (Aventure, manches 10 et 20) : corps à corps seulement
+  micro: {
+    label: 'MICRO-BOSS',
+    everyMinutes: 0,
+    hp: 700,
+    damage: 14,
+    sizeMult: 1.35,
+    speedMult: 1,
+    xp: 25,
+    coins: 5,
+    meleeEveryMs: 4200,
+    aimMs: 700,
+    dashMs: 500,
+    dashSpeedMult: 3.6,
+    slamRadiusMult: 2.2,
+    slamDamageMult: 1.1,
+    zoneEveryMs: 0,
+    zoneCount: 0,
+    zoneRadius: 0,
+    zoneDelayMs: 0,
+    zoneDamageMult: 0,
+    novaEveryMs: 0,
+    novaShots: 0,
+    novaSpeed: 0,
+    novaDamageMult: 0,
+  },
   mini: {
     label: 'MINI-BOSS',
     everyMinutes: 5,
@@ -114,5 +150,35 @@ export const BOSSES: Record<'mini' | 'boss', BossRank> = {
     novaShots: 14,
     novaSpeed: 170,
     novaDamageMult: 0.6,
+  },
+  // Champion de la Ligue : charges enchaînées, beaucoup de zones, double onde, ligne d'explosions
+  champion: {
+    label: 'CHAMPION',
+    everyMinutes: 0,
+    hp: 16000,
+    damage: 55,
+    sizeMult: 2.6,
+    speedMult: 1,
+    xp: 400,
+    coins: 60,
+    meleeEveryMs: 4200,
+    aimMs: 650,
+    dashMs: 550,
+    dashSpeedMult: 4.6,
+    slamRadiusMult: 2.8,
+    slamDamageMult: 1.3,
+    meleeCombo: 2,
+    zoneEveryMs: 5200,
+    zoneCount: 7,
+    zoneRadius: 62,
+    zoneDelayMs: 1000,
+    zoneDamageMult: 0.8,
+    novaEveryMs: 5600,
+    novaShots: 20,
+    novaSpeed: 190,
+    novaDamageMult: 0.6,
+    novaWaves: 2,
+    lineEveryMs: 7000,
+    lineCount: 9,
   },
 };

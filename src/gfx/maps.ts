@@ -224,6 +224,77 @@ function grounds(scene: Phaser.Scene): void {
       put(0x16525c, (x + 1) % O, (y + 2) % O, Math.max(1, len - 2), 1);
     }
   });
+
+  // Centrale : plaques de métal gris-bleu, rivets, câbles qui luisent
+  canvas(scene, 'ground_centrale', S, S, (put) => {
+    const rng = seededRng(808);
+    put(0x2f3540, 0, 0, S, S);
+    speckle(put, rng, S, 160, [0x343b47, 0x2a3039]);
+    for (let py = 0; py < S; py += 16) {
+      for (let px = 0; px < S; px += 16) {
+        const off = (py / 16) % 2 ? 8 : 0;
+        const x0 = (px + off) % S;
+        for (let k = 0; k < 16; k++) {
+          put(0x1e232b, (x0 + k) % S, py); // joint
+          put(0x434a57, (x0 + k) % S, (py + 1) % S); // reflet
+          put(0x1e232b, x0, (py + k) % S);
+        }
+        for (const [rx, ry] of [[3, 3], [12, 3], [3, 12], [12, 12]]) {
+          put(0x6a7385, (x0 + rx) % S, (py + ry) % S);
+          put(0x161a20, (x0 + rx + 1) % S, (py + ry + 1) % S);
+        }
+      }
+    }
+    // câble lumineux qui serpente (raccordé sur les bords)
+    for (let x = 0; x < S; x++) {
+      const y = 41 + Math.round(2 * Math.sin((x / S) * Math.PI * 4));
+      put(0x14181e, x, y + 1);
+      put(x % 9 === 0 ? 0xb3e5fc : 0x2f86b8, x, y);
+    }
+  });
+
+  // Tour Hantée : dalles de pierre gris-bleu en quinconce, fissures
+  canvas(scene, 'ground_tour', S, S, (put) => {
+    const rng = seededRng(666);
+    put(0x2e3240, 0, 0, S, S);
+    for (let row = 0; row < S / 8; row++) {
+      const off = row % 2 ? 6 : 0;
+      for (let col = 0; col < S / 12 + 1; col++) {
+        const x0 = col * 12 + off;
+        const shadeC = [0x4a4f5e, 0x50566a, 0x454a58, 0x4d5263][Math.floor(rng() * 4)];
+        for (let y = 1; y < 8; y++) {
+          for (let x = 1; x < 12; x++) {
+            const c = y === 1 ? 0x5c6274 : y === 7 || x === 11 ? 0x3c404d : shadeC;
+            put(c, (x0 + x) % S, (row * 8 + y) % S);
+          }
+        }
+      }
+    }
+    speckle(put, rng, S, 90, [0x3c404d, 0x5a6072]);
+    for (let i = 0; i < 4; i++) crack(put, rng, S, 10 + Math.floor(rng() * 10), 0x262a35);
+  });
+
+  // Antre des Dragons : roche de caverne sombre, crevasses, éclats de cristal
+  canvas(scene, 'ground_antre', S, S, (put) => {
+    const rng = seededRng(4242);
+    put(0x2a2836, 0, 0, S, S);
+    for (let k = 0; k < 14; k++) {
+      const cx = rng() * S;
+      const cy = rng() * S;
+      const r = 4 + rng() * 7;
+      const c = rng() < 0.5 ? 0x33303f : 0x25232f;
+      for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) if (x * x + y * y <= r * r) put(c, (Math.round(cx + x) + S) % S, (Math.round(cy + y) + S) % S);
+    }
+    speckle(put, rng, S, 160, [0x34313f, 0x221f2b, 0x3a3647]);
+    for (let i = 0; i < 5; i++) crack(put, rng, S, 14 + Math.floor(rng() * 12), 0x15131c);
+    for (let i = 0; i < 9; i++) {
+      const x = Math.floor(rng() * S);
+      const y = Math.floor(rng() * S);
+      put(0x4dd0e1, x, y);
+      put(0xb2ebf2, x, (y + S - 1) % S);
+      if (rng() < 0.5) put(0x7e57c2, (x + 1) % S, y);
+    }
+  });
 }
 
 /** Éléments de décor, chacun dessiné autour de (x, y) = sa base. */
@@ -403,6 +474,118 @@ const PROPS: Record<MapId, ((put: Put, ctx: CanvasRenderingContext2D, x: number,
       }
     },
   ],
+  centrale: [
+    // générateur avec éclair
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 12, 3);
+      put(0x1a1e25, x - 11, y - 18, 22, 18);
+      put(0x5a6273, x - 10, y - 17, 20, 16);
+      put(0x7a8496, x - 10, y - 17, 20, 2);
+      put(0x3f4655, x - 10, y - 3, 20, 2);
+      sprite(put, ['..yy', '.yy.', 'yyyy', '..yy', '.yy.'], { y: 0xffd54f }, x - 2, y - 13);
+      put(0x48d058, x + 6, y - 15, 2, 2);
+    },
+    // bobine Tesla
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 7, 2);
+      put(0x3f4655, x - 5, y - 4, 10, 4);
+      put(0x8a6a3a, x - 2, y - 18, 4, 14);
+      for (let k = 0; k < 5; k++) put(0xd08a3a, x - 3, y - 17 + k * 3, 6, 1);
+      for (let yy = -3; yy <= 3; yy++) for (let xx = -6; xx <= 6; xx++) if ((xx * xx) / 36 + (yy * yy) / 9 <= 1) put(yy < 0 ? 0xc9d3e6 : 0x8a94a8, x + xx, y - 22 + yy);
+      put(0xfff59d, x + 7, y - 25);
+      put(0xffffff, x + 8, y - 26);
+      put(0xfff59d, x - 8, y - 20);
+    },
+    // barrière rayée jaune et noir
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 14, 2);
+      for (let xx = -13; xx <= 13; xx++) for (let yy = -9; yy <= -4; yy++) put((xx + yy + 40) % 6 < 3 ? 0xffcb05 : 0x1a1a1a, x + xx, y + yy);
+      put(0x5a6273, x - 12, y - 4, 2, 4);
+      put(0x5a6273, x + 10, y - 4, 2, 4);
+    },
+    // flaque électrisée
+    (put, _ctx, x, y) => {
+      for (let yy = -4; yy <= 4; yy++) for (let xx = -12; xx <= 12; xx++) if ((xx * xx) / 144 + (yy * yy) / 16 <= 1) put((xx * yy) % 5 === 0 ? 0x3a7ab0 : 0x22476a, x + xx, y + yy);
+      sprite(put, ['y...', '.y.y', '..y.'], { y: 0xfff59d }, x - 2, y - 1);
+    },
+  ],
+  tour: [
+    // tombe
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 8, 2);
+      for (let yy = -16; yy <= 0; yy++) {
+        const half = yy < -12 ? Math.round(6 * Math.sqrt(1 - ((yy + 12) / 5) ** 2)) : 6;
+        for (let xx = -half; xx <= half; xx++) put(xx < -3 ? 0x9aa0b0 : xx > 3 ? 0x5c6274 : 0x7d8394, x + xx, y + yy);
+      }
+      put(0x4a4f5e, x - 1, y - 12, 2, 8);
+      put(0x4a4f5e, x - 3, y - 10, 6, 2);
+      put(0x5a8a4a, x - 6, y, 13, 1);
+    },
+    // bougies
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 6, 2);
+      for (const [dx, h] of [[-3, 7], [1, 10], [4, 5]]) {
+        put(0xf2ead8, x + dx, y - h, 2, h);
+        put(0xffb74d, x + dx, y - h - 2, 2, 2);
+        put(0xfff59d, x + dx, y - h - 3, 1, 1);
+      }
+    },
+    // flamme spectrale
+    (put, _ctx, x, y) => {
+      for (let yy = -10; yy <= 0; yy++) {
+        const half = Math.round(4 * Math.sqrt(Math.max(0, (yy + 11) / 11)) * (yy > -3 ? 1 : 0.8));
+        for (let xx = -half; xx <= half; xx++) put(Math.abs(xx) < half - 1 && yy > -7 ? 0xd1c4e9 : 0x9575cd, x + xx, y + yy);
+      }
+      put(0xffffff, x - 1, y - 4, 2, 2);
+    },
+    // toile d'araignée
+    (put, _ctx, x, y) => {
+      for (let k = 0; k < 6; k++) {
+        const a = (k / 6) * Math.PI * 2;
+        for (let r = 0; r < 11; r++) put(0xd8dbe6, x + Math.round(Math.cos(a) * r), y + Math.round(Math.sin(a) * r * 0.7));
+      }
+      for (const r of [4, 8]) for (let k = 0; k < 24; k++) put(0xb8bccb, x + Math.round(Math.cos((k / 24) * Math.PI * 2) * r), y + Math.round(Math.sin((k / 24) * Math.PI * 2) * r * 0.7));
+    },
+  ],
+  antre: [
+    // amas de cristaux
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 9, 2);
+      for (const [dx, h, c, l] of [[-5, 10, 0x7e57c2, 0xd1c4e9], [-1, 16, 0x26c6da, 0xb2ebf2], [3, 12, 0x26c6da, 0xe0f7fa], [6, 7, 0x7e57c2, 0xd1c4e9]] as const) {
+        for (let i = 0; i < h; i++) {
+          const w = i > h - 3 ? 1 : 2;
+          put(c, x + dx, y - i, w + 1, 1);
+          put(l, x + dx, y - i, 1, 1);
+        }
+      }
+    },
+    // stalagmite
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 7, 2);
+      for (let yy = 0; yy < 20; yy++) {
+        const half = Math.max(0, Math.round(6 * (1 - yy / 20)));
+        for (let xx = -half; xx <= half; xx++) put(xx < -1 ? 0x5a5468 : xx > 1 ? 0x2e2a3a : 0x463f55, x + xx, y - yy);
+      }
+    },
+    // bassin lumineux
+    (put, _ctx, x, y) => {
+      for (let yy = -5; yy <= 5; yy++) {
+        for (let xx = -14; xx <= 14; xx++) {
+          const d = (xx * xx) / 196 + (yy * yy) / 25;
+          if (d > 1) continue;
+          put(d > 0.75 ? 0x15131c : d > 0.55 ? 0x26c6da : (xx + yy) % 5 === 0 ? 0x4dd0e1 : 0x0e5a6a, x + xx, y + yy);
+        }
+      }
+    },
+    // ossements de dragon
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 10, 2);
+      for (let k = 0; k < 4; k++) {
+        for (let i = 0; i < 9; i++) put(0xe8e0d0, x - 8 + k * 5 + Math.round(Math.sin(i * 0.4) * 2), y - i);
+      }
+      put(0xd8d0bc, x - 10, y, 22, 2);
+    },
+  ],
   volcan: [
     // bassin de lave
     (put, _ctx, x, y) => {
@@ -485,6 +668,17 @@ function pickups(scene: Phaser.Scene): void {
       ),
     1,
   );
+  // nappe de brume douce (ambiance Tour Hantée)
+  if (!scene.textures.exists('fog')) {
+    const t = scene.textures.createCanvas('fog', 64, 64)!;
+    const c = t.getContext();
+    const grad = c.createRadialGradient(32, 32, 2, 32, 32, 32);
+    grad.addColorStop(0, 'rgba(255,255,255,0.9)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = grad;
+    c.fillRect(0, 0, 64, 64);
+    t.refresh();
+  }
   // bulle (ambiance Océan)
   canvas(scene, 'bubble', 5, 5, (put) => sprite(put, ['.www.', 'wH..w', 'w...w', 'w...w', '.www.'], { w: 0xffffff, H: 0xffffff }), 1);
   // projectile de boss (blanc, teinté selon le type du boss)

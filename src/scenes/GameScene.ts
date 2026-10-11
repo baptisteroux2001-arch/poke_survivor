@@ -8,9 +8,11 @@ import { GAME } from '../config/game.config';
 import { getRosterEntry } from '../config/roster';
 import { save } from '../meta/save';
 import { trainingModifiers } from '../meta/training';
-import { BOSSES, SPAWN } from '../config/waves.config';
+import { BOSSES, SPAWN, type BossRankId } from '../config/waves.config';
 import { MAPS, MAP_IDS, getMap, type MapDef, type MapId } from '../config/maps.config';
 import { difficultyMultiplier, getDifficulty, type DifficultyDef, type DifficultyId } from '../config/difficulty.config';
+import { ADVENTURE, LEAGUE, WORLDS, adventureMult, stageIndex } from '../config/adventure.config';
+import { recordLeagueClear, recordStageClear } from '../meta/adventure';
 import { weightedPick } from '../utils/random';
 import { EnemyShot } from '../game/EnemyShot';
 import { outlinedTexture } from '../gfx/outline';
@@ -31,10 +33,43 @@ import { SpawnSystem } from '../game/SpawnSystem';
 import { addModifiers, damageTaken, xpToNext } from '../game/stats';
 import { pickChoices, type Loadout, type UpgradeOption } from '../game/upgrades';
 
+/** Couleur de l'aura au sol de chaque rang de boss. */
+const BOSS_AURA: Record<BossRankId, number> = { micro: 0xffe066, mini: 0xff9a3c, boss: 0xff3355, champion: 0xd050ff };
+
+/** Paramètres de lancement d'une partie. */
+export interface GameStart {
+  mode?: 'infinite' | 'adventure';
+  map?: MapId;
+  difficulty?: DifficultyId;
+  /** Aventure : monde (1-8) et étape (1-10), ou niveau de Ligue (1-5). */
+  world?: number;
+  stage?: number;
+  league?: number;
+}
+
+/** Étape d'Aventure en cours. */
+export interface AdventureInfo {
+  world: number;
+  stage: number;
+  /** 0 hors Ligue, sinon niveau 1-5. */
+  league: number;
+  /** Index global de difficulté. */
+  g: number;
+  /** « 1-3 » ou « L2 ». */
+  label: string;
+  /** « Étape 1-3 » ou « Conseil 4 — Glace ». */
+  title: string;
+}
+
 export interface RunResult {
   creatureId: string;
   mapId: MapId;
   difficulty: DifficultyId;
+  mode: 'infinite' | 'adventure';
+  /** Pour « Rejouer » / « Réessayer ». */
+  replay: GameStart;
+  /** Aventure : étape jouée, victoire, récompense, badge. */
+  adventure?: AdventureInfo & { won: boolean; firstClear: boolean; reward: number; badge: boolean; round: number };
   timeMs: number;
   level: number;
   kills: number;
@@ -59,6 +94,15 @@ export class GameScene extends Phaser.Scene {
   rerolls = 0;
   /** Relances gratuites restantes pour le level-up en cours (Trèfle à Quatre Feuilles). */
   freeRerolls = 0;
+  /** Mode de jeu, et étape d'Aventure en cours (null en mode Infini). */
+  mode: 'infinite' | 'adventure' = 'infinite';
+  adventure: AdventureInfo | null = null;
+  /** Aventure : manche en cours (1 à ADVENTURE.rounds). */
+  round = 1;
+  private stageBoss: Enemy | null = null;
+  private won = false;
+  private startData: GameStart = {};
+  private finalResult: RunResult | null = null;
   /** Carte tirée au hasard et difficulté choisie. */
   mapId: MapId = 'prairie';
   difficultyId: DifficultyId = 'facile';
@@ -104,16 +148,43 @@ export class GameScene extends Phaser.Scene {
     return this.elapsedMs;
   }
 
-  create(data?: { map?: MapId; difficulty?: DifficultyId }): void {
+  create(data?: GameStart): void {
     music.play('battle');
-    // Mode Infini : carte au hasard (25 % chacune), difficulté choisie avant la partie
-    this.difficultyId = data?.difficulty ?? save.data.settings.difficulty;
-    this.mapId = data?.map ?? weightedPick(MAP_IDS, (id) => MAPS[id].weight) ?? 'prairie';
+    this.startData = { ...(data ?? {}) };
+    this.mode = data?.mode === 'adventure' ? 'adventure' : 'infinite';
+    this.round = 1;
+    this.stageBoss = null;
+    this.won = false;
+    this.finalResult = null;
+    this.adventure = null;
+    const extraBosses: EnemyId[] = [];
+    if (this.mode === 'adventure') {
+      // Aventure : la carte est celle du monde (ou du niveau de Ligue), la difficulté vient de l'étape
+      const league = data?.league ?? 0;
+      if (league) {
+        const L = LEAGUE.levels[league - 1];
+        this.mapId = L.map;
+        this.adventure = { world: 0, stage: 0, league, g: LEAGUE.firstStage + (league - 1) * LEAGUE.stepPerLevel, label: `L${league}`, title: L.title };
+        extraBosses.push(L.guard, L.champion);
+      } else {
+        const world = data?.world ?? 1;
+        const stage = data?.stage ?? 1;
+        const W = WORLDS[world - 1];
+        this.mapId = W.map;
+        this.adventure = { world, stage, league: 0, g: stageIndex(world, stage), label: `${world}-${stage}`, title: `Étape ${world}-${stage}` };
+        extraBosses.push(...W.micro, W.mini, W.final);
+      }
+      this.difficultyId = 'facile';
+    } else {
+      // Mode Infini : carte au hasard (même chance pour chacune), difficulté choisie avant la partie
+      this.difficultyId = data?.difficulty ?? save.data.settings.difficulty;
+      this.mapId = data?.map ?? weightedPick(MAP_IDS, (id) => MAPS[id].weight) ?? 'prairie';
+    }
     this.map = getMap(this.mapId);
     this.difficulty = getDifficulty(this.difficultyId);
     // sprites des Pokémon sauvages de la carte, contournés pour bien ressortir sur ce sol
     this.enemyTextures.clear();
-    for (const id of new Set([...this.map.pool.map((e) => e.enemy), ...this.map.miniBosses, ...this.map.bosses])) {
+    for (const id of new Set([...this.map.pool.map((e) => e.enemy), ...this.map.miniBosses, ...this.map.bosses, ...extraBosses])) {
       this.enemyTextures.set(id, outlinedTexture(this, creatureKey(id), `en_${this.mapId}_${id}`, this.map.enemyOutline));
     }
     // La scène est réutilisée d'une partie à l'autre : tout l'état est remis à zéro ici.
@@ -160,7 +231,14 @@ export class GameScene extends Phaser.Scene {
     this.cameras.main.setRoundPixels(true);
     this.hpBar = this.add.graphics().setDepth(1e7 - 5);
     this.effects = new Effects(this);
-    this.spawner = new SpawnSystem(this, this.map, this.difficulty);
+    const adv = this.adventure;
+    this.spawner = new SpawnSystem(
+      this,
+      this.map,
+      adv
+        ? { hp: () => adventureMult(adv.g, this.round).hp, damage: () => adventureMult(adv.g, this.round).damage }
+        : { hp: () => this.difficultyMult * this.difficulty.hpMult, damage: () => this.difficultyMult * this.difficulty.damageMult, autoBosses: this.difficulty },
+    );
 
     this.addAttack(this.player.def.signature);
 
@@ -219,7 +297,8 @@ export class GameScene extends Phaser.Scene {
     this.showHeals(dt);
     this.drawPlayerHp();
 
-    if (this.pendingLevelUps > 0 && !this.levelUpOpen && !this.dead) this.openLevelUp();
+    if (this.adventure && !this.won) this.updateAdventure();
+    if (this.pendingLevelUps > 0 && !this.levelUpOpen && !this.dead && !this.won) this.openLevelUp();
   }
 
   private updateEnemies(dt: number): void {
@@ -302,10 +381,10 @@ export class GameScene extends Phaser.Scene {
    */
   private bossStep(e: Enemy, dtMs: number, now: number, ux: number, uy: number, sf: number): [number, number] | null {
     const b = e.brain!;
-    const r = BOSSES[e.rank === 'boss' ? 'boss' : 'mini'];
+    const r = BOSSES[e.rank as BossRankId];
     const p = this.player;
     // aura au sol
-    const aura = e.rank === 'boss' ? 0xff3355 : 0xff9a3c;
+    const aura = BOSS_AURA[e.rank as BossRankId];
     this.fxBelow.fillStyle(aura, 0.22 + 0.08 * Math.sin(now / 160)).fillEllipse(e.x, e.y + e.radius * 0.7, e.radius * 2.8, e.radius * 1);
     const slamR = e.radius * r.slamRadiusMult;
     const blink = () => {
@@ -325,10 +404,16 @@ export class GameScene extends Phaser.Scene {
           b.t = 450;
           return [0, 0];
         }
+        if (now >= b.nextLine) {
+          b.phase = 'line';
+          b.t = 500;
+          return [0, 0];
+        }
         if (now >= b.nextMelee) {
-          // près : élan sur place ; loin : visée puis charge
+          // près : élan sur place ; loin : visée puis charge (enchaînée pour les champions)
           b.phase = dist < slamR * 1.3 ? 'windup' : 'aim';
           b.t = r.aimMs;
+          b.combo = (r.meleeCombo ?? 1) - 1;
           return [0, 0];
         }
         return null;
@@ -355,8 +440,15 @@ export class GameScene extends Phaser.Scene {
         // arrivé sur le joueur (ou fin de la charge) : frappe
         if (b.t <= 0 || Math.hypot(p.x - e.x, p.y - e.y) < e.radius + p.radius) {
           this.bossSlam(e, slamR, r.slamDamageMult);
-          b.phase = 'chase';
-          b.nextMelee = now + r.meleeEveryMs;
+          if (b.combo > 0) {
+            // charge suivante, visée plus courte
+            b.combo--;
+            b.phase = 'aim';
+            b.t = r.aimMs * 0.6;
+          } else {
+            b.phase = 'chase';
+            b.nextMelee = now + r.meleeEveryMs;
+          }
           return [0, 0];
         }
         const v = e.speed * r.dashSpeedMult * Math.max(0, sf);
@@ -393,11 +485,25 @@ export class GameScene extends Phaser.Scene {
         if (b.t <= 0) {
           b.phase = 'chase';
           b.nextNova = now + r.novaEveryMs;
-          this.bossNova(e, r.novaShots, r.novaSpeed, e.damage * r.novaDamageMult);
+          const waves = r.novaWaves ?? 1;
+          for (let w = 0; w < waves; w++) {
+            this.time.delayedCall(w * 380, () => e.active && this.bossNova(e, r.novaShots, r.novaSpeed, e.damage * r.novaDamageMult));
+          }
+        }
+        return [0, 0];
+      }
+      case 'line': {
+        b.t -= dtMs;
+        blink();
+        if (b.t <= 0) {
+          b.phase = 'chase';
+          b.nextLine = now + (r.lineEveryMs ?? 7000);
+          this.bossLine(e, r.lineCount ?? 8, e.damage * r.zoneDamageMult);
         }
         return [0, 0];
       }
     }
+    return null;
   }
 
   /** Frappe au sol du boss : touche le joueur s'il est dans le cercle. */
@@ -433,6 +539,24 @@ export class GameScene extends Phaser.Scene {
     }
     this.effects.ring(e.x, e.y, color, e.radius * 2, false);
     sfx.charge(0.5, 700);
+  }
+
+  /** Ligne d'explosions qui part du boss et avance vers le joueur (puis le dépasse). */
+  private bossLine(e: Enemy, count: number, damage: number): void {
+    const p = this.player;
+    const color = TYPES[e.types[0]].color;
+    const a = Math.atan2(p.y - e.y, p.x - e.x);
+    const step = 52;
+    for (let i = 1; i <= count; i++) {
+      for (const side of [-0.35, 0, 0.35]) {
+        // trois lignes en éventail
+        const aa = a + side;
+        const delay = 700 + i * 110;
+        this.zones.push({ x: e.x + Math.cos(aa) * step * i, y: e.y + Math.sin(aa) * step * i, r: 34, t: delay, total: delay, damage: Math.max(1, Math.round(damage)), color });
+      }
+    }
+    this.effects.ring(e.x, e.y, color, e.radius * 2.4, false);
+    sfx.charge(0.6, 900);
   }
 
   /** Avance les zones au sol des boss : dessin, puis explosion. */
@@ -534,6 +658,18 @@ export class GameScene extends Phaser.Scene {
         cfg = { emitZone: zone(0, height * 0.3, width, height * 0.8), speedX: { min: -24, max: 24 }, speedY: { min: -120, max: -40 }, lifespan: 3200, frequency: 45, scale: { start: 1.6, end: 0.2 }, alpha: { start: 1, end: 0 }, tint: [0xff7a1a, 0xffc04a, 0xff3d00] };
         overlay = [0xff3300, 0.06];
         break;
+      case 'etincelles':
+        cfg = { emitZone: zone(0, 0, width, height), speedX: { min: -30, max: 30 }, speedY: { min: -30, max: 30 }, lifespan: { min: 150, max: 450 }, frequency: 70, quantity: 2, scale: { start: 1.6, end: 0 }, alpha: { start: 1, end: 0 }, tint: [0xfff59d, 0xffffff, 0x81d4fa] };
+        overlay = [0x2040a0, 0.05];
+        break;
+      case 'brume':
+        cfg = { emitZone: zone(-80, 0, width + 80, height), speedX: { min: 8, max: 24 }, speedY: { min: -4, max: 4 }, lifespan: 7000, frequency: 260, scale: { min: 3, max: 6 }, alpha: { start: 0, end: 0.1, ease: 'Sine.easeInOut' }, tint: [0xb39ddb, 0xd1c4e9] };
+        overlay = [0x6040a0, 0.06];
+        break;
+      case 'cristaux':
+        cfg = { emitZone: zone(0, 0, width, height), speedX: { min: -6, max: 6 }, speedY: { min: -22, max: -8 }, lifespan: 3200, frequency: 120, scale: { start: 1.4, end: 0.4 }, alpha: { start: 0, end: 0.8, ease: 'Sine.easeInOut' }, tint: [0x4dd0e1, 0xb2ebf2, 0xb39ddb] };
+        overlay = [0x2060c0, 0.05];
+        break;
       case 'bulles':
         cfg = { emitZone: zone(0, 0, width, height), speedX: { min: -8, max: 8 }, speedY: { min: -40, max: -16 }, lifespan: 2600, frequency: 90, scale: { start: 0.8, end: 1.6 }, alpha: { start: 0.5, end: 0 }, tint: [0xeaffff, 0xbfeff0] };
         overlay = [0x2060ff, 0.04];
@@ -541,7 +677,7 @@ export class GameScene extends Phaser.Scene {
       default:
         cfg = { emitZone: zone(0, 0, width, height), speedX: { min: -12, max: 12 }, speedY: { min: -14, max: 6 }, lifespan: 4200, frequency: 220, scale: { min: 0.8, max: 1.3 }, alpha: { start: 0, end: 0.7, ease: 'Sine.easeInOut' }, tint: [0xfff3b0, 0xffffff] };
     }
-    this.add.particles(0, 0, this.map.ambient === 'bulles' ? 'bubble' : 'px', cfg).setScrollFactor(0).setDepth(1e7 - 40);
+    this.add.particles(0, 0, this.map.ambient === 'bulles' ? 'bubble' : this.map.ambient === 'brume' ? 'fog' : 'px', cfg).setScrollFactor(0).setDepth(1e7 - 40);
     if (overlay) this.add.rectangle(0, 0, width, height, overlay[0], overlay[1]).setOrigin(0).setScrollFactor(0).setDepth(1e7 - 41).setBlendMode(Phaser.BlendModes.ADD);
   }
 
@@ -812,7 +948,7 @@ export class GameScene extends Phaser.Scene {
     const p = this.player;
     if (e.boss) {
       // mini-boss / boss : coffre garanti, grosse gemme, pluie de pièces
-      const r = BOSSES[e.rank === 'boss' ? 'boss' : 'mini'];
+      const r = BOSSES[e.rank as BossRankId];
       this.effects.burst(e.x, e.y, TYPES[e.types[0]].color, 60);
       this.effects.ring(e.x, e.y, 0xffd54f, e.radius * 4);
       this.effects.shake(0.012, 380);
@@ -827,8 +963,10 @@ export class GameScene extends Phaser.Scene {
         coin.attracted = true;
         coin.speed = -300 - Math.random() * 200;
       }
-      this.events.emit('boss-defeated', e);
       e.kill();
+      // le boss de la manche 20 : c'est la victoire (annoncée à part)
+      if (e === this.stageBoss) this.winStage();
+      else this.events.emit('boss-defeated', e);
       return;
     }
     this.effects.burst(e.x, e.y, TYPES[e.types[0]].color, 10);
@@ -869,11 +1007,20 @@ export class GameScene extends Phaser.Scene {
   }
 
   private result(): RunResult {
+    if (this.finalResult) return this.finalResult;
     if (!this.coinsBanked) {
       this.coinsBanked = true;
       save.addCoins(Math.floor(this.coins));
     }
-    return { creatureId: this.player.creatureId, mapId: this.mapId, difficulty: this.difficultyId, timeMs: this.elapsedMs, level: this.level, kills: this.kills, coins: Math.floor(this.coins) };
+    const a = this.adventure;
+    let adventure: RunResult['adventure'];
+    if (a) {
+      const clear = this.won ? (a.league ? recordLeagueClear(a.league) : recordStageClear(a.world, a.stage)) : { firstClear: false, reward: 0, badge: false };
+      adventure = { ...a, won: this.won, round: this.round, ...clear };
+    }
+    const replay: GameStart = this.mode === 'adventure' ? this.startData : { difficulty: this.difficultyId, map: this.startData.map };
+    this.finalResult = { mode: this.mode, replay, adventure, creatureId: this.player.creatureId, mapId: this.mapId, difficulty: this.difficultyId, timeMs: this.elapsedMs, level: this.level, kills: this.kills, coins: Math.floor(this.coins) };
+    return this.finalResult;
   }
 
   // ---------------------------------------------------------------- progression
@@ -1003,6 +1150,67 @@ export class GameScene extends Phaser.Scene {
     if (this.dead || this.levelUpOpen || !this.scene.isActive()) return;
     this.scene.pause();
     this.scene.launch('Pause');
+  }
+
+  // ---------------------------------------------------------------- Aventure
+
+  /** Manches : micro-boss à la manche 10, boss de l'étape à la manche 20 (le vaincre gagne l'étape). */
+  private updateAdventure(): void {
+    const A = ADVENTURE;
+    const r = Math.min(A.rounds, Math.floor(this.elapsedMs / (A.roundSeconds * 1000)) + 1);
+    while (this.round < r) {
+      this.round++;
+      this.events.emit('round', this.round);
+      if (this.round === A.microRound) this.spawnAdventureBoss(false);
+      if (this.round === A.rounds) this.stageBoss = this.spawnAdventureBoss(true);
+    }
+  }
+
+  private spawnAdventureBoss(final: boolean): Enemy | null {
+    const a = this.adventure!;
+    const A = ADVENTURE;
+    let rank: BossRankId;
+    let id: EnemyId;
+    if (a.league) {
+      const L = LEAGUE.levels[a.league - 1];
+      rank = final ? 'champion' : 'mini';
+      id = final ? L.champion : L.guard;
+    } else {
+      const W = WORLDS[a.world - 1];
+      if (!final) [rank, id] = ['micro', W.micro[0]];
+      else if (a.stage === A.finalStage) [rank, id] = ['boss', W.final];
+      else if (a.stage === A.miniStage) [rank, id] = ['mini', W.mini];
+      else [rank, id] = ['micro', W.micro[1 % W.micro.length]];
+    }
+    const m = adventureMult(a.g);
+    const base = A.bosses[rank];
+    return this.spawner.spawnBossAs(rank, id, base.hp * m.hp, base.damage * m.damage);
+  }
+
+  /** Boss de la manche 20 vaincu : l'étape est gagnée. */
+  private winStage(): void {
+    if (this.won || this.dead) return;
+    this.won = true;
+    this.stageBoss = null;
+    const p = this.player;
+    p.invuln = 1e9;
+    // tout le butin au sol est ramassé, les Pokémon sauvages restants s'enfuient
+    for (const g of this.pickups.getChildren() as Pickup[]) {
+      if (!g.active) continue;
+      if (g.kind === 'coin') this.coins += g.value * p.stats.coinMult * this.difficulty.coinMult;
+      g.kill();
+    }
+    for (const e of this.enemies.getChildren() as Enemy[]) {
+      if (!e.active) continue;
+      this.effects.spark(e.x, e.y, 0xffffff, 3);
+      e.kill();
+    }
+    for (const s of this.shots.getChildren() as EnemyShot[]) s.kill();
+    this.zones = [];
+    this.cameras.main.flash(500, 255, 240, 180);
+    sfx.fanfare(this.adventure?.stage === ADVENTURE.finalStage || !!this.adventure?.league);
+    this.events.emit('stage-clear');
+    this.time.delayedCall(2600, () => this.scene.start('StageClear', this.result()));
   }
 
   /** Arrête la partie (depuis le menu pause). */

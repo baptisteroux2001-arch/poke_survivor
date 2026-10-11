@@ -17,7 +17,8 @@ interface Entry {
 }
 
 const ENTRIES: Entry[] = [
-  { text: 'JOUER', scene: 'Setup' },
+  { text: 'AVENTURE', scene: 'Adventure' },
+  { text: 'MODE INFINI', scene: 'Setup' },
   { text: 'POKÉDEX', scene: 'Collection' },
   { text: 'CAPTURE', scene: 'Gacha' },
   { text: 'ENTRAÎNEMENT', scene: 'Training' },
@@ -107,8 +108,8 @@ export class MenuScene extends Phaser.Scene {
 
     // --- menu à curseur, façon jeux Pokémon
     const mx = width - 300;
-    const my = 196;
-    panel(this, mx, my, 270, 44 + ENTRIES.length * 44, 'light');
+    const my = 172;
+    panel(this, mx, my, 270, 40 + ENTRIES.length * 44, 'light');
     this.items = ENTRIES.map((e, i) => {
       const t = label(this, mx + 52, my + 32 + i * 44, e.text, 22, UI.textDark, { strokeThickness: 0 }).setOrigin(0, 0.5);
       t.setInteractive({ useHandCursor: true });

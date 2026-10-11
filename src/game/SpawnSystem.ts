@@ -2,14 +2,24 @@ import Phaser from 'phaser';
 import type { DifficultyDef } from '../config/difficulty.config';
 import type { EnemyId } from '../config/enemies.config';
 import type { MapDef } from '../config/maps.config';
-import { BOSSES, SPAWN } from '../config/waves.config';
+import { BOSSES, SPAWN, type BossRankId } from '../config/waves.config';
 import type { GameScene } from '../scenes/GameScene';
 import { weightedPick } from '../utils/random';
 import type { Enemy } from './Enemy';
 
+/** Règles d'apparition selon le mode de jeu. */
+export interface SpawnRules {
+  /** Multiplicateurs actuels des PV et dégâts des Pokémon sauvages. */
+  hp(): number;
+  damage(): number;
+  /** Mode Infini : mini-boss / boss automatiques toutes les 5 / 10 min, avec cette difficulté. */
+  autoBosses?: DifficultyDef;
+}
+
 /**
- * Fait apparaître les Pokémon sauvages de la carte autour du joueur, de plus en plus vite,
- * plus un mini-boss toutes les 5 minutes et un boss toutes les 10 minutes.
+ * Fait apparaître les Pokémon sauvages de la carte autour du joueur, de plus en plus vite.
+ * En mode Infini, ajoute un mini-boss toutes les 5 minutes et un boss toutes les 10 minutes ;
+ * en Aventure, les boss sont appelés par les manches (voir GameScene).
  */
 export class SpawnSystem {
   private timer = 600;
@@ -21,7 +31,7 @@ export class SpawnSystem {
   constructor(
     private readonly game: GameScene,
     private readonly map: MapDef,
-    private readonly difficulty: DifficultyDef,
+    private readonly rules: SpawnRules,
   ) {}
 
   private get minutes(): number {
@@ -30,7 +40,7 @@ export class SpawnSystem {
 
   update(deltaMs: number): void {
     const m = this.minutes;
-    if (m >= this.nextBossMinute) {
+    if (this.rules.autoBosses && m >= this.nextBossMinute) {
       const rank = this.nextBossMinute % BOSSES.boss.everyMinutes === 0 ? 'boss' : 'mini';
       this.nextBossMinute += BOSSES.mini.everyMinutes;
       this.spawnBoss(rank);
@@ -67,17 +77,26 @@ export class SpawnSystem {
     if (!e) return null;
     const p = this.game.player;
     const d = SPAWN.spawnDistance + Phaser.Math.Between(0, 80);
-    const k = this.game.difficultyMult;
-    const hp = k * this.difficulty.hpMult;
-    const dmg = k * this.difficulty.damageMult;
+    const hp = this.rules.hp();
+    const dmg = this.rules.damage();
     return e.spawn(id, p.x + Math.cos(angle) * d, p.y + Math.sin(angle) * d, hp, dmg, this.game.enemyTexture(id));
   }
 
-  /** Mini-boss ou boss : PV et dégâts de BOSSES, croissance du temps, difficulté. */
+  /** Mode Infini : mini-boss ou boss de la carte, × bossGrowth de la difficulté à chaque apparition. */
   spawnBoss(rank: 'mini' | 'boss'): Enemy | null {
+    const diff = this.rules.autoBosses;
+    if (!diff) return null;
     const list = rank === 'boss' ? this.map.bosses : this.map.miniBosses;
     const n = rank === 'boss' ? this.bossCount++ : this.miniCount++;
     const id = list[n % list.length];
+    const r = BOSSES[rank];
+    // pas de multiplicateur de temps : × bossGrowth à chaque nouvelle apparition (mini-boss et boss séparément)
+    const growth = Math.pow(diff.bossGrowth, n);
+    return this.spawnBossAs(rank, id, r.hp * growth * diff.bossHpMult, r.damage * growth * diff.bossDamageMult);
+  }
+
+  /** Fait apparaître un boss d'un rang donné, avec des PV et dégâts précis. */
+  spawnBossAs(rank: BossRankId, id: EnemyId, hp: number, dmg: number): Enemy | null {
     const r = BOSSES[rank];
     // on fait de la place si la horde est pleine : le boss doit toujours arriver
     if (this.game.enemies.countActive(true) >= SPAWN.maxEnemies) {
@@ -89,10 +108,6 @@ export class SpawnSystem {
     const p = this.game.player;
     const angle = this.spawnAngle();
     e.spawn(id, p.x + Math.cos(angle) * SPAWN.spawnDistance * 0.8, p.y + Math.sin(angle) * SPAWN.spawnDistance * 0.8, 1, 1, this.game.enemyTexture(id));
-    // pas de multiplicateur de temps : × bossGrowth à chaque nouvelle apparition (mini-boss et boss séparément)
-    const growth = Math.pow(this.difficulty.bossGrowth, n);
-    const hp = r.hp * growth * this.difficulty.bossHpMult;
-    const dmg = r.damage * growth * this.difficulty.bossDamageMult;
     e.makeBoss(rank, hp, dmg, r.sizeMult, r.speedMult, r.xp, this.game.clock, r);
     this.game.events.emit('boss-spawn', e);
     return e;

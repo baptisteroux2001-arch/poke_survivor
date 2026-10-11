@@ -9,7 +9,12 @@ import { drawBarFill, hpColor, panel, SLICE, UI } from '../gfx/uiKit';
 import type { GameScene } from './GameScene';
 import type { Enemy } from '../game/Enemy';
 import { getPokemon } from '../config/pokemon.config';
-import { BOSSES } from '../config/waves.config';
+import { BOSSES, type BossRankId } from '../config/waves.config';
+import { ADVENTURE, WORLDS } from '../config/adventure.config';
+import { getMap } from '../config/maps.config';
+
+/** Le boss le plus important est suivi par la barre de vie. */
+const RANK_ORDER: Record<string, number> = { normal: 0, micro: 1, mini: 2, boss: 3, champion: 4 };
 import { sfx } from '../gfx/sfx';
 
 const SLOT = 36;
@@ -89,6 +94,13 @@ export class HudScene extends Phaser.Scene {
     this.multText = label(this, width / 2 + 105, 28, '×1', 15, toCss(this.gameScene.difficulty.color)).setOrigin(0.5);
     this.shownMult = this.gameScene.difficultyMult;
     this.multText.setText(fmtMult(this.shownMult));
+    const adv = this.gameScene.adventure;
+    if (adv) {
+      // Aventure : la manche à la place du temps, l'étape à la place du multiplicateur
+      this.timer.setFontSize(17).setY(24);
+      const wc = adv.league ? 0xd050ff : getMap(WORLDS[adv.world - 1].map).color;
+      this.multText.setText(adv.label).setColor(toCss(wc));
+    }
     panel(this, width - 156, 6, 150, 44, 'panel');
     label(this, width - 140, 27, '☠', 16, '#ff9a9a').setOrigin(0.5);
     this.killsText = label(this, width - 128, 27, '', 15).setOrigin(0, 0.5);
@@ -114,6 +126,14 @@ export class HudScene extends Phaser.Scene {
     this.bossBox.add([this.bossName, this.bossBar]);
 
     const onBoss = (e: Enemy) => this.bossArrives(e);
+    const onRound = (r: number) => this.roundUp(r);
+    const onClear = () => this.stageClear();
+    this.gameScene.events.on('round', onRound);
+    this.gameScene.events.on('stage-clear', onClear);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.gameScene.events.off('round', onRound);
+      this.gameScene.events.off('stage-clear', onClear);
+    });
     const onBossDown = (e: Enemy) => this.bossDefeated(e);
     this.gameScene.events.on('loadout-changed', this.refreshIcons, this);
     this.gameScene.events.on('player-hurt', onHurt);
@@ -153,12 +173,22 @@ export class HudScene extends Phaser.Scene {
     drawBarFill(this.bars, ex, ey, ew, 6, g.xp / g.xpNeeded, 0x48a8f8);
 
     const s = Math.floor(g.elapsedMs / 1000);
-    this.timer.setText(`${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`);
+    if (g.adventure) {
+      // manche en cours + petite barre de progression de la manche
+      const A = ADVENTURE;
+      this.timer.setText(`MANCHE ${g.round}/${A.rounds}`);
+      const k = g.round >= A.rounds ? 1 : (g.elapsedMs % (A.roundSeconds * 1000)) / (A.roundSeconds * 1000);
+      const bx = this.scale.width / 2 - 50;
+      this.bars.fillStyle(0x10121a).fillRect(bx - 1, 38, 102, 6);
+      drawBarFill(this.bars, bx, 39, 100, 4, k, g.round >= A.rounds ? 0xff3355 : 0xffcb05);
+    } else {
+      this.timer.setText(`${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`);
+    }
     this.killsText.setText(String(g.kills));
     this.coinsText.setText(String(Math.floor(g.coins)));
     this.updateBossBar();
     const k = g.difficultyMult;
-    if (k !== this.shownMult) {
+    if (!g.adventure && k !== this.shownMult) {
       this.shownMult = k;
       this.multText.setText(fmtMult(k));
       this.difficultyUp(k);
@@ -183,14 +213,40 @@ export class HudScene extends Phaser.Scene {
     sfx.bossAlarm(false);
   }
 
+  /** Aventure : nouvelle manche. */
+  private roundUp(r: number): void {
+    const { width } = this.scale;
+    const last = r >= ADVENTURE.rounds;
+    const t = label(this, width / 2, 136, last ? 'MANCHE FINALE !' : `MANCHE ${r}`, last ? 26 : 18, last ? '#ff6a7e' : '#ffcb05', { stroke: '#10121a', strokeThickness: 6 }).setOrigin(0.5).setAlpha(0);
+    this.tweens.chain({
+      targets: t,
+      tweens: [
+        { alpha: 1, y: 128, duration: 220 },
+        { alpha: 0, y: 120, delay: last ? 1400 : 700, duration: 300 },
+      ],
+      onComplete: () => t.destroy(),
+    });
+    if (!last) sfx.pick();
+  }
+
+  /** Aventure : boss de l'étape vaincu. */
+  private stageClear(): void {
+    const { width, height } = this.scale;
+    const t = label(this, width / 2, height / 2 - 60, 'VICTOIRE !', 64, '#ffcb05', { stroke: '#2a4fa0', strokeThickness: 12 }).setOrigin(0.5).setScale(0);
+    this.tweens.add({ targets: t, scale: 1, duration: 420, ease: 'Back.easeOut' });
+  }
+
   /** Bannière d'arrivée : nom de la carte et difficulté. */
   private mapIntro(): void {
     const g = this.gameScene;
     const { width, height } = this.scale;
     const box = this.add.container(width / 2, height / 2 - 70).setAlpha(0);
     const name = label(this, 0, 0, g.map.name.toUpperCase(), 52, toCss(g.map.color), { stroke: '#10121a', strokeThickness: 10 }).setOrigin(0.5);
+    name.setScale(Math.min(1, (width - 80) / name.width));
     const d = g.difficulty;
-    const sub = label(this, 0, 42, `Mode Infini  •  ${d.label}`, 16, toCss(d.color)).setOrigin(0.5);
+    const sub = g.adventure
+      ? label(this, 0, 42, `Aventure  •  ${g.adventure.title}`, 16, '#ffcb05').setOrigin(0.5)
+      : label(this, 0, 42, `Mode Infini  •  ${d.label}`, 16, toCss(d.color)).setOrigin(0.5);
     box.add([name, sub]);
     this.tweens.chain({
       targets: box,
@@ -204,8 +260,8 @@ export class HudScene extends Phaser.Scene {
 
   /** Alerte quand un mini-boss ou un boss arrive. */
   private bossArrives(e: Enemy): void {
-    const big = e.rank === 'boss';
-    if (!this.tracked?.active || big) this.tracked = e;
+    const big = e.rank === 'boss' || e.rank === 'champion';
+    if (!this.tracked?.active || RANK_ORDER[e.rank] >= RANK_ORDER[this.tracked.rank]) this.tracked = e;
     const { width, height } = this.scale;
     sfx.bossAlarm(big);
     // bandeaux rouges qui clignotent en haut et en bas
@@ -213,7 +269,8 @@ export class HudScene extends Phaser.Scene {
     bands.fillStyle(big ? 0xff1a3a : 0xff7a1a, 0.35).fillRect(0, 0, width, 16).fillRect(0, height - 16, width, 16);
     this.tweens.add({ targets: bands, alpha: 0.2, duration: 220, yoyo: true, repeat: 6, onComplete: () => bands.destroy() });
     const box = this.add.container(width / 2, height / 2 - 90).setScale(0);
-    const t = label(this, 0, 0, `⚠ ${BOSSES[big ? 'boss' : 'mini'].label} ⚠`, big ? 46 : 36, big ? '#ff5a6e' : '#ffae5a', { stroke: '#2a0a10', strokeThickness: 9 }).setOrigin(0.5);
+    const t = label(this, 0, 0, `⚠ ${BOSSES[e.rank as BossRankId].label} ⚠`, big ? 46 : 36, big ? '#ff5a6e' : '#ffae5a', { stroke: '#2a0a10', strokeThickness: 9 }).setOrigin(0.5);
+    t.setScale(Math.min(1, (width - 60) / t.width));
     const n = label(this, 0, big ? 40 : 34, getPokemon(e.enemyId).name.toUpperCase(), 20, '#ffffff').setOrigin(0.5);
     box.add([t, n]);
     this.tweens.chain({
@@ -230,8 +287,8 @@ export class HudScene extends Phaser.Scene {
 
   private bossDefeated(e: Enemy): void {
     const { width, height } = this.scale;
-    const big = e.rank === 'boss';
-    const t = label(this, width / 2, height / 2 - 90, big ? 'BOSS VAINCU !' : 'MINI-BOSS VAINCU !', big ? 40 : 30, '#ffcb05', { stroke: '#2a4fa0', strokeThickness: 8 }).setOrigin(0.5).setScale(0);
+    const big = e.rank === 'boss' || e.rank === 'champion';
+    const t = label(this, width / 2, height / 2 - 90, `${BOSSES[e.rank as BossRankId].label} VAINCU !`, big ? 40 : 30, '#ffcb05', { stroke: '#2a4fa0', strokeThickness: 8 }).setOrigin(0.5).setScale(0);
     this.tweens.chain({
       targets: t,
       tweens: [
@@ -249,13 +306,13 @@ export class HudScene extends Phaser.Scene {
     if (!this.tracked?.active || !this.tracked.boss) {
       this.tracked = null;
       for (const e of this.gameScene.enemies.getChildren() as Enemy[]) {
-        if (e.active && e.boss && (!this.tracked || e.rank === 'boss')) this.tracked = e;
+        if (e.active && e.boss && (!this.tracked || RANK_ORDER[e.rank] > RANK_ORDER[this.tracked.rank])) this.tracked = e;
       }
     }
     const e = this.tracked;
     this.bossBox.setVisible(!!e);
     if (!e) return;
-    const big = e.rank === 'boss';
+    const big = e.rank === 'boss' || e.rank === 'champion';
     // juste le nom du Pokémon, réduit si besoin pour rester dans le cadre
     this.bossName.setText(getPokemon(e.enemyId).name.toUpperCase()).setColor(big ? '#ff9aa8' : '#ffc890');
     this.bossName.setScale(Math.min(1, 340 / Math.max(1, this.bossName.width)));
@@ -263,7 +320,7 @@ export class HudScene extends Phaser.Scene {
     const w = 344;
     g.fillStyle(UI.ink).fillRect(-w / 2 - 2, 4, w + 4, 12);
     g.fillStyle(0x242b3f).fillRect(-w / 2, 6, w, 8);
-    drawBarFill(g, -w / 2, 6, w, 8, e.hp / e.maxHp, big ? 0xff3355 : 0xff9a3c);
+    drawBarFill(g, -w / 2, 6, w, 8, e.hp / e.maxHp, e.rank === 'champion' ? 0xd050ff : big ? 0xff3355 : e.rank === 'micro' ? 0xffd54f : 0xff9a3c);
   }
 
   private refreshIcons(): void {

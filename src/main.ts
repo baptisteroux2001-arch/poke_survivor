@@ -9,6 +9,8 @@ import { MenuScene } from './scenes/MenuScene';
 import { CollectionScene } from './scenes/CollectionScene';
 import { SettingsScene } from './scenes/SettingsScene';
 import { SetupScene } from './scenes/SetupScene';
+import { AdventureScene } from './scenes/AdventureScene';
+import { StageClearScene } from './scenes/StageClearScene';
 import { GachaScene } from './scenes/GachaScene';
 import { TrainingScene } from './scenes/TrainingScene';
 import { save } from './meta/save';
@@ -44,7 +46,7 @@ void fontsReady().then(() => {
       width: GAME.width,
       height: GAME.height,
     },
-    scene: [BootScene, MenuScene, CollectionScene, GachaScene, TrainingScene, SettingsScene, SetupScene, GameScene, HudScene, LevelUpScene, PauseScene, GameOverScene],
+    scene: [BootScene, MenuScene, CollectionScene, GachaScene, TrainingScene, SettingsScene, SetupScene, AdventureScene, GameScene, HudScene, LevelUpScene, PauseScene, GameOverScene, StageClearScene],
   });
 
   // Accès depuis la console du navigateur pour déboguer (`__game.scene.getScene('Game')`).

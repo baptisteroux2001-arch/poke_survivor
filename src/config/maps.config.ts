@@ -21,7 +21,7 @@ export interface MapDef {
    */
   enemyOutline: OutlineStyle;
   /** Ambiance : particules qui flottent à l'écran. */
-  ambient: 'pollen' | 'sable' | 'poussiere' | 'braises' | 'bulles';
+  ambient: 'pollen' | 'sable' | 'poussiere' | 'braises' | 'bulles' | 'etincelles' | 'brume' | 'cristaux';
   /** Pokémon sauvages de la carte. */
   pool: SpawnEntry[];
   /** Mini-boss (toutes les 5 min) et boss (toutes les 10 min), pris dans l'ordre puis en boucle. */
@@ -122,6 +122,57 @@ export const MAPS = {
     ],
     miniBosses: ['aquali', 'lokhlass'],
     bosses: ['leviator', 'tortank'],
+  },
+  centrale: {
+    name: 'Centrale',
+    weight: 1,
+    color: 0xffd54f,
+    // sol métallique gris-bleu foncé : les Pokémon Électrik (jaunes) ressortent nettement
+    enemyOutline: { color: 0x0a0c10, width: 2 },
+    ambient: 'etincelles',
+    pool: [
+      { enemy: 'pikachu', weight: 6, fromMinute: 0 },
+      { enemy: 'voltorbe', weight: 5, fromMinute: 0 },
+      { enemy: 'electrode', weight: 3, fromMinute: 2 },
+      { enemy: 'voltali', weight: 3, fromMinute: 3 },
+      { enemy: 'raichu', weight: 2, fromMinute: 5 },
+      { enemy: 'elektek', weight: 2, fromMinute: 6 },
+    ],
+    miniBosses: ['raichu', 'elektek'],
+    bosses: ['electhor', 'voltali'],
+  },
+  tour: {
+    name: 'Tour Hantée',
+    weight: 1,
+    color: 0xb39ddb,
+    // dalles gris-bleu (pas violettes) + liseré clair : les spectres violets ne s'y fondent pas
+    enemyOutline: { color: 0x0c0a14, width: 2, rim: { color: 0xf0eaff, alpha: 0.55, width: 1 } },
+    ambient: 'brume',
+    pool: [
+      { enemy: 'fantominus', weight: 6, fromMinute: 0 },
+      { enemy: 'abra', weight: 4, fromMinute: 0 },
+      { enemy: 'metamorph', weight: 3, fromMinute: 1 },
+      { enemy: 'spectrum', weight: 4, fromMinute: 2 },
+      { enemy: 'kadabra', weight: 3, fromMinute: 4 },
+    ],
+    miniBosses: ['ectoplasma', 'kadabra'],
+    bosses: ['alakazam', 'mewtwo'],
+  },
+  antre: {
+    name: 'Antre des Dragons',
+    weight: 1,
+    color: 0x4dd0e1,
+    enemyOutline: { color: 0x06060c, width: 2, rim: { color: 0xe8f8ff, alpha: 0.5, width: 1 } },
+    ambient: 'cristaux',
+    pool: [
+      { enemy: 'minidraco', weight: 6, fromMinute: 0 },
+      { enemy: 'magicarpe', weight: 3, fromMinute: 0 },
+      { enemy: 'draco', weight: 4, fromMinute: 2 },
+      { enemy: 'ptera', weight: 2, fromMinute: 4 },
+      { enemy: 'carabaffe', weight: 2, fromMinute: 5 },
+    ],
+    miniBosses: ['draco', 'ptera'],
+    bosses: ['dracolosse', 'leviator'],
   },
 } as const satisfies Record<string, MapDef>;
 

@@ -14,7 +14,7 @@ interface Dot {
   dps: number;
 }
 
-export type EnemyRank = 'normal' | 'mini' | 'boss';
+export type EnemyRank = 'normal' | 'micro' | 'mini' | 'boss' | 'champion';
 
 /**
  * Comportement d'un mini-boss / boss : il poursuit le joueur et lance ses attaques à tour de rôle.
@@ -23,12 +23,15 @@ export type EnemyRank = 'normal' | 'mini' | 'boss';
  * - zone n°2 (boss) : onde de projectiles (« nova »).
  */
 export interface BossBrain {
-  phase: 'chase' | 'aim' | 'dash' | 'windup' | 'cast' | 'nova';
+  phase: 'chase' | 'aim' | 'dash' | 'windup' | 'cast' | 'nova' | 'line';
   /** Temps restant dans la phase (ms). */
   t: number;
   nextMelee: number;
   nextZone: number;
   nextNova: number;
+  nextLine: number;
+  /** Charges restantes dans l'enchaînement en cours. */
+  combo: number;
   dirX: number;
   dirY: number;
 }
@@ -111,7 +114,7 @@ export class Enemy extends Phaser.GameObjects.Sprite {
   }
 
   /** Transforme l'ennemi qui vient d'apparaître en mini-boss ou boss. */
-  makeBoss(rank: 'mini' | 'boss', hp: number, damage: number, sizeMult: number, speedMult: number, xp: number, now: number, r: { meleeEveryMs: number; zoneEveryMs: number; novaEveryMs: number }): this {
+  makeBoss(rank: Exclude<EnemyRank, 'normal'>, hp: number, damage: number, sizeMult: number, speedMult: number, xp: number, now: number, r: { meleeEveryMs: number; zoneEveryMs: number; novaEveryMs: number; lineEveryMs?: number }): this {
     this.boss = true;
     this.rank = rank;
     this.maxHp = this.hp = Math.max(1, Math.round(hp));
@@ -125,8 +128,10 @@ export class Enemy extends Phaser.GameObjects.Sprite {
       phase: 'chase',
       t: 0,
       nextMelee: now + r.meleeEveryMs * 0.5,
-      nextZone: now + r.zoneEveryMs * 0.45,
+      nextZone: r.zoneEveryMs > 0 ? now + r.zoneEveryMs * 0.45 : Infinity,
       nextNova: r.novaEveryMs > 0 ? now + r.novaEveryMs * 0.8 : Infinity,
+      nextLine: r.lineEveryMs ? now + r.lineEveryMs * 0.7 : Infinity,
+      combo: 0,
       dirX: 1,
       dirY: 0,
     };
