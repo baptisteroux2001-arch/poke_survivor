@@ -21,7 +21,7 @@ export interface MapDef {
    */
   enemyOutline: OutlineStyle;
   /** Ambiance : particules qui flottent à l'écran. */
-  ambient: 'pollen' | 'sable' | 'poussiere' | 'braises';
+  ambient: 'pollen' | 'sable' | 'poussiere' | 'braises' | 'bulles';
   /** Pokémon sauvages de la carte. */
   pool: SpawnEntry[];
   /** Mini-boss (toutes les 5 min) et boss (toutes les 10 min), pris dans l'ordre puis en boucle. */
@@ -29,7 +29,7 @@ export interface MapDef {
   bosses: EnemyId[];
 }
 
-/** Cartes du mode Infini (une est tirée au hasard selon `weight` : 25 % chacune). */
+/** Cartes du mode Infini (une est tirée au hasard selon `weight` : même chance pour chacune). */
 export const MAPS = {
   prairie: {
     name: 'Prairie',
@@ -104,6 +104,24 @@ export const MAPS = {
     ],
     miniBosses: ['arcanin', 'magmar'],
     bosses: ['dracaufeu', 'sulfura'],
+  },
+  ocean: {
+    name: 'Océan',
+    weight: 1,
+    color: 0x4fc3f7,
+    // sol bleu-vert foncé : les Pokémon Eau (bleu clair) ressortent, avec contour sombre et liseré clair
+    enemyOutline: { color: 0x061018, width: 2, rim: { color: 0xeaffff, alpha: 0.55, width: 1 } },
+    ambient: 'bulles',
+    pool: [
+      { enemy: 'magicarpe', weight: 6, fromMinute: 0 },
+      { enemy: 'tentacool', weight: 5, fromMinute: 0 },
+      { enemy: 'stari', weight: 4, fromMinute: 1 },
+      { enemy: 'carapuce', weight: 4, fromMinute: 2 },
+      { enemy: 'staross', weight: 3, fromMinute: 4 },
+      { enemy: 'carabaffe', weight: 3, fromMinute: 5 },
+    ],
+    miniBosses: ['aquali', 'lokhlass'],
+    bosses: ['leviator', 'tortank'],
   },
 } as const satisfies Record<string, MapDef>;
 

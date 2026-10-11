@@ -14,15 +14,29 @@ export const SPAWN = {
   groupPerMinute: 0.7,
   /** Nombre maximal d'ennemis vivants à l'écran. */
   maxEnemies: 450,
-  /** +X PV par minute écoulée (0.2 = +20 % par minute). S'applique aussi aux boss. */
+  /**
+   * Croissance des PV et des dégâts des ennemis avec le temps (boss compris) :
+   * multiplicateur = 1 + perMinute × min + perMinute2 × min². Le terme au carré prend le relais
+   * quand le nombre d'apparitions plafonne (vers 8-9 min), pour que ça devienne toujours plus dur.
+   */
   hpGrowthPerMinute: 0.22,
-  /** +X dégâts par minute écoulée. */
+  hpGrowthPerMinute2: 0.01,
   damageGrowthPerMinute: 0.08,
+  damageGrowthPerMinute2: 0.002,
   /** Distance d'apparition autour du joueur (juste hors de l'écran). */
   spawnDistance: 600,
   /** Au-delà, un ennemi est replacé devant le joueur. */
   despawnDistance: 1100,
 };
+
+/** Multiplicateurs de PV et de dégâts dus au temps écoulé (avant la difficulté). */
+export function timeGrowth(minutes: number): { hp: number; damage: number } {
+  const m = Math.max(0, minutes);
+  return {
+    hp: 1 + SPAWN.hpGrowthPerMinute * m + SPAWN.hpGrowthPerMinute2 * m * m,
+    damage: 1 + SPAWN.damageGrowthPerMinute * m + SPAWN.damageGrowthPerMinute2 * m * m,
+  };
+}
 
 export interface BossRank {
   label: string;
@@ -54,7 +68,7 @@ export const BOSSES: Record<'mini' | 'boss', BossRank> = {
   mini: {
     label: 'MINI-BOSS',
     everyMinutes: 5,
-    hp: 1400,
+    hp: 1300,
     damage: 16,
     sizeMult: 1.7,
     speedMult: 0.95,
@@ -72,7 +86,7 @@ export const BOSSES: Record<'mini' | 'boss', BossRank> = {
   boss: {
     label: 'BOSS',
     everyMinutes: 10,
-    hp: 4500,
+    hp: 3600,
     damage: 26,
     sizeMult: 2.3,
     speedMult: 0.9,

@@ -426,10 +426,14 @@ export class GameScene extends Phaser.Scene {
         cfg = { emitZone: zone(0, height * 0.3, width, height * 0.8), speedX: { min: -24, max: 24 }, speedY: { min: -120, max: -40 }, lifespan: 3200, frequency: 45, scale: { start: 1.6, end: 0.2 }, alpha: { start: 1, end: 0 }, tint: [0xff7a1a, 0xffc04a, 0xff3d00] };
         overlay = [0xff3300, 0.06];
         break;
+      case 'bulles':
+        cfg = { emitZone: zone(0, 0, width, height), speedX: { min: -8, max: 8 }, speedY: { min: -40, max: -16 }, lifespan: 2600, frequency: 90, scale: { start: 0.8, end: 1.6 }, alpha: { start: 0.5, end: 0 }, tint: [0xeaffff, 0xbfeff0] };
+        overlay = [0x2060ff, 0.04];
+        break;
       default:
         cfg = { emitZone: zone(0, 0, width, height), speedX: { min: -12, max: 12 }, speedY: { min: -14, max: 6 }, lifespan: 4200, frequency: 220, scale: { min: 0.8, max: 1.3 }, alpha: { start: 0, end: 0.7, ease: 'Sine.easeInOut' }, tint: [0xfff3b0, 0xffffff] };
     }
-    this.add.particles(0, 0, 'px', cfg).setScrollFactor(0).setDepth(1e7 - 40);
+    this.add.particles(0, 0, this.map.ambient === 'bulles' ? 'bubble' : 'px', cfg).setScrollFactor(0).setDepth(1e7 - 40);
     if (overlay) this.add.rectangle(0, 0, width, height, overlay[0], overlay[1]).setOrigin(0).setScrollFactor(0).setDepth(1e7 - 41).setBlendMode(Phaser.BlendModes.ADD);
   }
 

@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import type { DifficultyDef } from '../config/difficulty.config';
 import type { EnemyId } from '../config/enemies.config';
 import type { MapDef } from '../config/maps.config';
-import { BOSSES, SPAWN } from '../config/waves.config';
+import { BOSSES, SPAWN, timeGrowth } from '../config/waves.config';
 import type { GameScene } from '../scenes/GameScene';
 import { weightedPick } from '../utils/random';
 import type { Enemy } from './Enemy';
@@ -68,8 +68,9 @@ export class SpawnSystem {
     const p = this.game.player;
     const d = SPAWN.spawnDistance + Phaser.Math.Between(0, 80);
     const m = this.minutes;
-    const hp = (1 + SPAWN.hpGrowthPerMinute * m) * this.difficulty.hpMult;
-    const dmg = (1 + SPAWN.damageGrowthPerMinute * m) * this.difficulty.damageMult;
+    const t = timeGrowth(m);
+    const hp = t.hp * this.difficulty.hpMult;
+    const dmg = t.damage * this.difficulty.damageMult;
     return e.spawn(id, p.x + Math.cos(angle) * d, p.y + Math.sin(angle) * d, hp, dmg, this.game.enemyTexture(id));
   }
 
@@ -90,8 +91,9 @@ export class SpawnSystem {
     const angle = this.spawnAngle();
     const m = this.minutes;
     e.spawn(id, p.x + Math.cos(angle) * SPAWN.spawnDistance * 0.8, p.y + Math.sin(angle) * SPAWN.spawnDistance * 0.8, 1, 1, this.game.enemyTexture(id));
-    const hp = r.hp * (1 + SPAWN.hpGrowthPerMinute * m) * this.difficulty.bossHpMult;
-    const dmg = r.damage * (1 + SPAWN.damageGrowthPerMinute * m) * this.difficulty.bossDamageMult;
+    const t = timeGrowth(m);
+    const hp = r.hp * t.hp * this.difficulty.bossHpMult;
+    const dmg = r.damage * t.damage * this.difficulty.bossDamageMult;
     e.makeBoss(rank, hp, dmg, r.sizeMult, r.speedMult, r.xp, this.game.clock, r.chargeEveryMs * 0.6, r.novaEveryMs * 0.5);
     this.game.events.emit('boss-spawn', e);
     return e;

@@ -3,7 +3,7 @@ import { ATTACKS, BONUSES, EVOLUTIONS, ITEMS, ITEM_STARS, attackMaxLevel, evolut
 import { POKEMON } from '../src/config/pokemon.config';
 import { ENEMIES } from '../src/config/enemies.config';
 import { GAME } from '../src/config/game.config';
-import { BOSSES } from '../src/config/waves.config';
+import { BOSSES, SPAWN, timeGrowth } from '../src/config/waves.config';
 import { MAPS } from '../src/config/maps.config';
 import { DIFFICULTIES } from '../src/config/difficulty.config';
 import { TYPES, TYPE_MULT_MAX, typeMultiplier } from '../src/config/types.config';
@@ -181,10 +181,10 @@ describe('roster', () => {
 });
 
 describe('mode Infini', () => {
-  it('les 4 cartes ont la même chance (25 %)', () => {
+  it('les 5 cartes ont la même chance', () => {
     const w = Object.values(MAPS).map((m) => m.weight);
-    expect(w).toHaveLength(4);
-    for (const x of w) expect(x / w.reduce((a, b) => a + b, 0)).toBeCloseTo(0.25);
+    expect(w).toHaveLength(5);
+    for (const x of w) expect(x / w.reduce((a, b) => a + b, 0)).toBeCloseTo(1 / 5);
   });
   it('la difficulté monte de Facile à Difficile', () => {
     const { facile, moyen, difficile } = DIFFICULTIES;
@@ -192,6 +192,25 @@ describe('mode Infini', () => {
       expect(facile[k]).toBeLessThan(moyen[k]);
       expect(moyen[k]).toBeLessThan(difficile[k]);
     }
+  });
+  it('les ennemis deviennent toujours plus forts avec le temps, et plus en Moyen / Difficile', () => {
+    let prev = timeGrowth(0);
+    for (let m = 1; m <= 40; m++) {
+      const g = timeGrowth(m);
+      expect(g.hp).toBeGreaterThan(prev.hp);
+      expect(g.damage).toBeGreaterThan(prev.damage);
+      // la hausse ne ralentit pas quand les apparitions plafonnent
+      expect(g.hp - prev.hp).toBeGreaterThanOrEqual(SPAWN.hpGrowthPerMinute);
+      prev = g;
+    }
+    const { facile, moyen, difficile } = DIFFICULTIES;
+    for (const m of [0, 5, 10, 20]) {
+      const g = timeGrowth(m);
+      expect(g.hp * facile.hpMult).toBeLessThan(g.hp * moyen.hpMult);
+      expect(g.hp * moyen.hpMult).toBeLessThan(g.hp * difficile.hpMult);
+    }
+    expect(facile.hpMult).toBe(1);
+    expect(facile.damageMult).toBe(1);
   });
   it('le boss est plus fort que le mini-boss et arrive deux fois moins souvent', () => {
     expect(BOSSES.boss.hp).toBeGreaterThan(BOSSES.mini.hp);

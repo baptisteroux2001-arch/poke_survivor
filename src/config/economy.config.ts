@@ -4,7 +4,7 @@
  */
 export const ECONOMY = {
   /** Prix des tirages du gacha (pièces). Une partie de 10-15 min doit payer 2 à 4 tirages x1. */
-  pullPrice: { x1: 40, x10: 360 },
+  pullPrice: { x1: 60, x10: 540 },
   /** Chance qu'un ennemi lâche une pièce. */
   coinDropChance: 0.08,
   /** Valeur d'une pièce lâchée. */

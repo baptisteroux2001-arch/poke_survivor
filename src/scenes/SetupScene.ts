@@ -71,11 +71,11 @@ export class SetupScene extends Phaser.Scene {
     // Cartes possibles
     const my = 330;
     label(this, width / 2, my, 'CARTES', 15, '#ffcb05').setOrigin(0.5);
-    const pw = 190;
+    const pw = 162;
     const ph = 88;
     MAP_IDS.forEach((id, i) => {
       const m = MAPS[id];
-      const x = width / 2 + (i - (MAP_IDS.length - 1) / 2) * (pw + 16);
+      const x = width / 2 + (i - (MAP_IDS.length - 1) / 2) * (pw + 18);
       const y = my + 22 + ph / 2;
       panel(this, x - pw / 2 - 6, y - ph / 2 - 6, pw + 12, ph + 12, 'panel');
       // aperçu à mi-échelle pour voir plusieurs éléments du décor

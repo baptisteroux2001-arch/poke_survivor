@@ -82,7 +82,7 @@ export function availableOptions(lo: Loadout): UpgradeOption[] {
   return out;
 }
 
-function optionWeight(o: UpgradeOption, ctx: DrawContext): number {
+function optionWeight(o: UpgradeOption, ctx: DrawContext, ownedItems: number): number {
   const w = DRAW.weights;
   const luck = 1 + ctx.luck * DRAW.luckMultPerPoint;
   switch (o.kind) {
@@ -93,7 +93,7 @@ function optionWeight(o: UpgradeOption, ctx: DrawContext): number {
     case 'attack-evolve':
       return w.attackUp * DRAW.evolutionWeightMult * luck;
     case 'item-new':
-      return w.itemNew;
+      return w.itemNew * Math.pow(DRAW.itemNewFalloff, Math.max(0, ownedItems - DRAW.itemNewSoftCap));
     case 'item-up':
       return w.itemUp * luck;
     case 'item-evolve':
@@ -110,7 +110,8 @@ export function pickChoices(lo: Loadout, count: number, ctx: DrawContext, rng: R
     ...availableOptions(lo),
     ...(Object.keys(BONUSES) as BonusId[]).filter((id) => BONUSES[id].weight > 0).map((id) => ({ kind: 'bonus', id }) as UpgradeOption),
   ];
-  const weights = pool.map((o) => optionWeight(o, ctx));
+  const ownedItems = Object.keys(lo.items).length;
+  const weights = pool.map((o) => optionWeight(o, ctx, ownedItems));
 
   while (picked.length < count && pool.length > 0) {
     let total = 0;

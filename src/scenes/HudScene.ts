@@ -20,6 +20,21 @@ const ITEMS_Y = 152;
 /** Rainure intérieure de la barre de PV (dans la texture ui_hp). */
 const HP = { x: BOX.x + 14, y: BOX.y + 30, w: 230, h: 18 };
 
+/**
+ * Disposition des objets : la plus grande case qui permet de tout faire tenir
+ * dans la largeur de la boîte du Pokémon, sur 2 lignes au maximum.
+ */
+export function itemLayout(n: number): { size: number; gap: number; perRow: number; rowH: number } {
+  const width = BOX.x + BOX.w - 12;
+  const gap = 4;
+  const sizes = [SLOT, 30, 26, 22, 18, 15];
+  for (const size of sizes) {
+    const perRow = Math.floor((width + gap) / (size + gap));
+    if (Math.ceil(n / perRow) <= 2 || size === sizes[sizes.length - 1]) return { size, gap, perRow, rowH: size + (size >= 26 ? 14 : 12) };
+  }
+  return { size: SLOT, gap, perRow: 6, rowH: SLOT + 14 };
+}
+
 /** HUD façon combat Pokémon : boîte du Pokémon avec PV et EXP, timer, compteurs, attaques et objets. */
 export class HudScene extends Phaser.Scene {
   private gameScene!: GameScene;
@@ -79,9 +94,9 @@ export class HudScene extends Phaser.Scene {
       this.tweens.add({ targets: hurt, alpha: 0, duration: 260 });
     };
     // Barre de vie du boss
-    this.bossBox = this.add.container(width / 2, 74).setVisible(false);
-    this.bossBox.add(panel(this, -190, -18, 380, 40, 'panel'));
-    this.bossName = label(this, -176, -8, '', 12, '#ffd0d0').setOrigin(0, 0.5);
+    this.bossBox = this.add.container(width / 2, 78).setVisible(false);
+    this.bossBox.add(panel(this, -190, -22, 380, 48, 'panel'));
+    this.bossName = label(this, 0, -7, '', 13, '#ffd0d0').setOrigin(0.5);
     this.bossBar = this.add.graphics();
     this.bossBox.add([this.bossName, this.bossBar]);
 
@@ -204,12 +219,14 @@ export class HudScene extends Phaser.Scene {
     this.bossBox.setVisible(!!e);
     if (!e) return;
     const big = e.rank === 'boss';
-    this.bossName.setText(`${big ? 'BOSS' : 'MINI-BOSS'} — ${getPokemon(e.enemyId).name.toUpperCase()}`).setColor(big ? '#ff9aa8' : '#ffc890');
+    // juste le nom du Pokémon, réduit si besoin pour rester dans le cadre
+    this.bossName.setText(getPokemon(e.enemyId).name.toUpperCase()).setColor(big ? '#ff9aa8' : '#ffc890');
+    this.bossName.setScale(Math.min(1, 340 / Math.max(1, this.bossName.width)));
     const g = this.bossBar.clear();
-    const w = 352;
-    g.fillStyle(UI.ink).fillRect(-178, 0, w + 4, 12);
-    g.fillStyle(0x242b3f).fillRect(-176, 2, w, 8);
-    drawBarFill(g, -176, 2, w, 8, e.hp / e.maxHp, big ? 0xff3355 : 0xff9a3c);
+    const w = 344;
+    g.fillStyle(UI.ink).fillRect(-w / 2 - 2, 4, w + 4, 12);
+    g.fillStyle(0x242b3f).fillRect(-w / 2, 6, w, 8);
+    drawBarFill(g, -w / 2, 6, w, 8, e.hp / e.maxHp, big ? 0xff3355 : 0xff9a3c);
   }
 
   private refreshIcons(): void {
@@ -236,41 +253,54 @@ export class HudScene extends Phaser.Scene {
       this.hover(x, ATTACKS_Y, evolved ? `${a.name} ♛` : `${a.name} (niv. ${lvl} / ${attackMaxLevel(id)})`, [a.description]);
     }
 
-    // Objets, dans l'ordre d'obtention
-    (Object.keys(lo.items) as ItemId[]).forEach((id, i) => {
+    // Objets, dans l'ordre d'obtention : sous les attaques, jamais plus larges que la boîte du Pokémon
+    // ni sur plus de 2 lignes. Plus il y en a, plus les cases rapetissent.
+    const items = Object.keys(lo.items) as ItemId[];
+    const L = itemLayout(items.length);
+    items.forEach((id, i) => {
       const n = lo.items[id] ?? 0;
       const evolved = n > ITEM_STARS;
       const it = ITEMS[id];
-      const x = 12 + i * (SLOT + 4);
-      this.slot(x, ITEMS_Y, itemIcon(id, evolved), evolved);
+      const s = L.size;
+      const x = 12 + (i % L.perRow) * (s + L.gap);
+      const y = ITEMS_Y + Math.floor(i / L.perRow) * L.rowH;
+      this.slot(x, y, itemIcon(id, evolved), evolved, s);
+      const under = y + s + (s >= 26 ? 6 : 4);
       if (evolved) {
-        this.icons.add(label(this, x + SLOT / 2, ITEMS_Y + SLOT + 6, '♛', 13, '#ffd54f').setOrigin(0.5));
-      } else {
+        this.icons.add(label(this, x + s / 2, under, '♛', s >= 26 ? 13 : 10, '#ffd54f').setOrigin(0.5));
+      } else if (s >= 26) {
+        const step = s * 0.18;
         for (let k = 0; k < ITEM_STARS; k++) {
-          this.icons.add(label(this, x + 5 + k * 6.5, ITEMS_Y + SLOT + 6, '★', 9, k < n ? '#ffd54f' : '#3a3f52', { strokeThickness: 2 }).setOrigin(0.5));
+          this.icons.add(label(this, x + s / 2 + (k - 2) * step, under, '★', Math.max(7, Math.round(s / 4)), k < n ? '#ffd54f' : '#3a3f52', { strokeThickness: 2 }).setOrigin(0.5));
         }
+      } else {
+        this.icons.add(label(this, x + s / 2, under, `${n}★`, 9, '#ffd54f', { strokeThickness: 2 }).setOrigin(0.5));
       }
       const name = evolved ? `${it.evolution.name} ♛` : `${it.name} ${'★'.repeat(n)}${'☆'.repeat(ITEM_STARS - n)}`;
-      this.hover(x, ITEMS_Y, name, describeModifiers(itemTotal(id, n)));
+      this.hover(x, y, name, describeModifiers(itemTotal(id, n)), s);
     });
   }
 
-  private slot(x: number, y: number, icon: Icon, evolved: boolean): void {
-    const box = this.add.nineslice(x, y, 'ui_slot', undefined, SLOT, SLOT, SLICE.slot, SLICE.slot, SLICE.slot, SLICE.slot).setOrigin(0);
+  private slot(x: number, y: number, icon: Icon, evolved: boolean, size = SLOT): void {
+    const k = size / SLOT;
+    const c = Math.min(SLICE.slot, Math.floor(size / 3));
+    const box = this.add.nineslice(x, y, 'ui_slot', undefined, size, size, c, c, c, c).setOrigin(0);
     box.setTint(evolved ? 0xffd54f : icon.color);
     this.icons.add(box);
-    if (icon.image) this.icons.add(this.add.image(x + SLOT / 2, y + SLOT / 2, icon.image));
-    else if (icon.texture) this.icons.add(this.add.image(x + SLOT / 2, y + SLOT / 2, icon.texture).setScale(2.6).setTint(icon.color));
-    else if (icon.glyph) this.icons.add(label(this, x + SLOT / 2, y + SLOT / 2, icon.glyph, 18, toCss(icon.color)).setOrigin(0.5));
+    const cx = x + size / 2;
+    const cy = y + size / 2;
+    if (icon.image) this.icons.add(this.add.image(cx, cy, icon.image).setScale(k));
+    else if (icon.texture) this.icons.add(this.add.image(cx, cy, icon.texture).setScale(2.6 * k).setTint(icon.color));
+    else if (icon.glyph) this.icons.add(label(this, cx, cy, icon.glyph, Math.round(18 * k), toCss(icon.color)).setOrigin(0.5));
     if (evolved) {
       // petit reflet qui balaie l'icône
-      addGlint(this, this.icons, x + 4, x + SLOT - 4, y + SLOT / 2, SLOT - 8);
+      addGlint(this, this.icons, x + 4 * k, x + size - 4 * k, cy, size - 8 * k);
     }
   }
 
   /** Infobulle au survol : nom et bonus total. */
-  private hover(x: number, y: number, title: string, lines: string[]): void {
-    const zone = this.add.zone(x, y, SLOT, SLOT).setOrigin(0).setInteractive();
+  private hover(x: number, y: number, title: string, lines: string[], size = SLOT): void {
+    const zone = this.add.zone(x, y, size, size).setOrigin(0).setInteractive();
     this.icons.add(zone);
     zone.on('pointerover', () => {
       this.tooltip.removeAll(true);
@@ -279,7 +309,7 @@ export class HudScene extends Phaser.Scene {
       const w = Math.max(t.width, body.width) + 28;
       const h = 44 + body.height;
       this.tooltip.add([panel(this, 0, 0, w, h, 'light'), t, body]);
-      this.tooltip.setPosition(Math.min(x, this.scale.width - w - 8), y + SLOT + 16).setVisible(true);
+      this.tooltip.setPosition(Math.min(x, this.scale.width - w - 8), y + size + 16).setVisible(true);
     });
     zone.on('pointerout', () => this.tooltip.setVisible(false));
   }

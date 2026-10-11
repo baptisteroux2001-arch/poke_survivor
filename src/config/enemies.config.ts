@@ -48,6 +48,12 @@ export const ENEMIES = {
   magmar: { hp: 54, speed: 60, damage: 15, xp: 5, size: 1.05, knockback: 0.5 },
   electrode: { hp: 30, speed: 110, damage: 13, xp: 4, size: 1, knockback: 0.8 },
 
+  // Océan
+  stari: { hp: 18, speed: 74, damage: 8, xp: 2, size: 0.9, knockback: 1 },
+  carapuce: { hp: 20, speed: 62, damage: 8, xp: 2, size: 0.9, knockback: 1 },
+  staross: { hp: 36, speed: 86, damage: 12, xp: 4, size: 1, knockback: 0.7 },
+  carabaffe: { hp: 46, speed: 64, damage: 13, xp: 4, size: 1, knockback: 0.6 },
+
   // Mini-boss et boss : PV et dégâts viennent de BOSSES (waves.config.ts), ici seulement vitesse, taille et recul.
   roucarnage: { hp: 1, speed: 72, damage: 1, xp: 0, size: 1, knockback: 1 },
   tentacruel: { hp: 1, speed: 60, damage: 1, xp: 0, size: 1, knockback: 1 },
@@ -63,6 +69,10 @@ export const ENEMIES = {
   arcanin: { hp: 1, speed: 80, damage: 1, xp: 0, size: 1, knockback: 1 },
   dracaufeu: { hp: 1, speed: 62, damage: 1, xp: 0, size: 1, knockback: 1 },
   sulfura: { hp: 1, speed: 64, damage: 1, xp: 0, size: 1, knockback: 1 },
+  aquali: { hp: 1, speed: 70, damage: 1, xp: 0, size: 1, knockback: 1 },
+  lokhlass: { hp: 1, speed: 54, damage: 1, xp: 0, size: 1, knockback: 1 },
+  leviator: { hp: 1, speed: 66, damage: 1, xp: 0, size: 1, knockback: 1 },
+  tortank: { hp: 1, speed: 48, damage: 1, xp: 0, size: 1, knockback: 1 },
 } as const satisfies Partial<Record<PokemonId, EnemyDef>>;
 
 export type EnemyId = keyof typeof ENEMIES;

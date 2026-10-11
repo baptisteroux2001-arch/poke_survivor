@@ -194,6 +194,36 @@ function grounds(scene: Phaser.Scene): void {
       }
     }
   });
+
+  // Océan : eau bleu-vert profonde (assez foncée pour que les Pokémon Eau, bleu clair, ressortent),
+  // reflets en vaguelettes irrégulières et zones un peu plus claires
+  const O = 96;
+  canvas(scene, 'ground_ocean', O, O, (put) => {
+    const rng = seededRng(404);
+    put(0x1d6370, 0, 0, O, O);
+    // grandes zones plus claires / plus sombres (fond marin), qui bouclent avec la tuile
+    const T = (Math.PI * 2) / O;
+    for (let y = 0; y < O; y++) {
+      for (let x = 0; x < O; x++) {
+        const v = Math.sin(x * T * 2 + Math.sin(y * T) * 1.5) + Math.sin(y * T * 3 + Math.sin(x * T * 2) * 1.2);
+        const n = rng();
+        if (v > 1.1) put(n < 0.5 ? 0x22707c : 0x216c78, x, y);
+        else if (v < -1.2) put(n < 0.5 ? 0x195863 : 0x1a5c67, x, y);
+        else if (n < 0.06) put(0x216b77, x, y);
+      }
+    }
+    // vaguelettes : petits arcs clairs, avec un peu d'écume
+    for (let k = 0; k < 46; k++) {
+      const x = Math.floor(rng() * O);
+      const y = Math.floor(rng() * O);
+      const len = 3 + Math.floor(rng() * 4);
+      for (let i = 0; i < len; i++) {
+        const yy = i === 0 || i === len - 1 ? y + 1 : y;
+        put(i % 3 === 1 && rng() < 0.5 ? 0x9fe3e6 : 0x3f9aa6, (x + i) % O, yy % O);
+      }
+      put(0x16525c, (x + 1) % O, (y + 2) % O, Math.max(1, len - 2), 1);
+    }
+  });
 }
 
 /** Éléments de décor, chacun dessiné autour de (x, y) = sa base. */
@@ -323,6 +353,56 @@ const PROPS: Record<MapId, ((put: Put, ctx: CanvasRenderingContext2D, x: number,
       }
     },
   ],
+  ocean: [
+    // rocher entouré d'écume
+    (put, _ctx, x, y) => {
+      for (let yy = -4; yy <= 4; yy++) {
+        for (let xx = -13; xx <= 13; xx++) {
+          const d = (xx * xx) / 169 + (yy * yy) / 16;
+          if (d <= 1 && d > 0.55) put((xx + yy) % 3 === 0 ? 0xbfeff0 : 0xeaffff, x + xx, y + yy);
+        }
+      }
+      for (let yy = -11; yy <= 1; yy++) {
+        for (let xx = -9; xx <= 9; xx++) {
+          if ((xx * xx) / 81 + ((yy + 5) * (yy + 5)) / 40 > 1) continue;
+          put(yy < -7 || (xx < -4 && yy < -3) ? 0x8a8f96 : xx > 4 || yy > -1 ? 0x3d4248 : 0x62686f, x + xx, y + yy);
+        }
+      }
+    },
+    // nénuphar avec fleur
+    (put, _ctx, x, y) => {
+      for (let yy = -5; yy <= 5; yy++) {
+        for (let xx = -8; xx <= 8; xx++) {
+          if ((xx * xx) / 64 + (yy * yy) / 25 > 1) continue;
+          if (xx > 0 && Math.abs(yy) <= Math.floor(xx / 3)) continue; // encoche
+          put(yy < -2 ? 0x7ccf5e : (xx + yy) % 4 === 0 ? 0x3e8a3a : 0x5fb04a, x + xx, y + yy);
+        }
+      }
+      put(0xf8a8c8, x - 3, y - 3, 3, 2);
+      put(0xffffff, x - 2, y - 4);
+      put(0xffd54f, x - 2, y - 3);
+    },
+    // îlot de sable avec coquillage
+    (put, _ctx, x, y) => {
+      for (let yy = -6; yy <= 6; yy++) {
+        for (let xx = -16; xx <= 16; xx++) {
+          const d = (xx * xx) / 256 + (yy * yy) / 36;
+          if (d > 1) continue;
+          put(d > 0.75 ? 0x4fb0b4 : d > 0.55 ? 0xd8c27c : (xx * 3 + yy) % 7 === 0 ? 0xe8d494 : 0xf0dc9c, x + xx, y + yy);
+        }
+      }
+      put(0xf28bb0, x + 4, y - 1, 2, 2);
+      put(0xffffff, x + 4, y - 1);
+      put(0xa88a52, x - 6, y + 1);
+    },
+    // algues
+    (put, _ctx, x, y) => {
+      for (let k = -2; k <= 2; k++) {
+        const h = 9 + ((k * 7 + 11) % 5);
+        for (let i = 0; i < h; i++) put(i > h - 3 ? 0x6fbf5a : 0x2f7a3a, x + k * 3 + Math.round(Math.sin(i * 0.7 + k) * 1.2), y - i);
+      }
+    },
+  ],
   volcan: [
     // bassin de lave
     (put, _ctx, x, y) => {
@@ -405,6 +485,8 @@ function pickups(scene: Phaser.Scene): void {
       ),
     1,
   );
+  // bulle (ambiance Océan)
+  canvas(scene, 'bubble', 5, 5, (put) => sprite(put, ['.www.', 'wH..w', 'w...w', 'w...w', '.www.'], { w: 0xffffff, H: 0xffffff }), 1);
   // projectile de boss (blanc, teinté selon le type du boss)
   canvas(
     scene,

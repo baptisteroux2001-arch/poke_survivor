@@ -25,15 +25,29 @@ export class PauseScene extends Phaser.Scene {
     label(this, 40, 90, 'OBJETS', 15, '#ffcb05');
     const items = Object.keys(game.loadout.items) as ItemId[];
     if (!items.length) label(this, 40, 120, 'Aucun objet', 13, '#7f8aa8');
+    // Jusqu'à 7 objets : une colonne détaillée ; au-delà, deux colonnes compactes qui restent dans le cadre.
+    const compact = items.length > 7;
+    const rows = compact ? Math.ceil(items.length / 2) : items.length;
+    const rowH = compact ? Math.min(44, Math.floor((height - 154 - 50) / Math.max(1, rows))) : 48;
     items.forEach((id, i) => {
       const n = game.loadout.items[id] ?? 0;
       const evolved = n > ITEM_STARS;
       const it = ITEMS[id];
-      const y = 118 + i * 48;
-      this.add.image(52, y + 14, itemIcon(id, evolved).image!);
-      const name = evolved ? `${it.evolution.name} ♛` : `${it.name}  ${'★'.repeat(n)}${'☆'.repeat(ITEM_STARS - n)}`;
-      label(this, 72, y, name, 14, evolved ? '#ffd54f' : '#ffffff');
-      label(this, 72, y + 19, describeModifiers(itemTotal(id, n)).join(' • '), 11, '#c9d3ea', { wordWrap: { width: 380 }, strokeThickness: 2 });
+      const col = compact ? Math.floor(i / rows) : 0;
+      const x = 40 + col * 216;
+      const y = 118 + (compact ? i % rows : i) * rowH;
+      const k = compact ? Math.min(1, rowH / 40) : 1;
+      this.add.image(x + 12, y + 14 * k, itemIcon(id, evolved).image!).setScale(k);
+      const stars = evolved ? '♛' : `${'★'.repeat(n)}${'☆'.repeat(ITEM_STARS - n)}`;
+      const name = evolved ? it.evolution.name : it.name;
+      const desc = describeModifiers(itemTotal(id, n)).join(' • ');
+      if (compact) {
+        label(this, x + 30, y, `${name} ${stars}`, 12, evolved ? '#ffd54f' : '#ffffff').setScale(Math.min(1, 180 / Math.max(1, name.length * 7 + 40)));
+        if (rowH >= 34) label(this, x + 30, y + 16, desc, 10, '#c9d3ea', { strokeThickness: 2, wordWrap: { width: 176 }, maxLines: 1 });
+      } else {
+        label(this, x + 32, y, `${name}  ${stars}`, 14, evolved ? '#ffd54f' : '#ffffff');
+        label(this, x + 32, y + 19, desc, 11, '#c9d3ea', { wordWrap: { width: 380 }, strokeThickness: 2 });
+      }
     });
 
     // Attaques (droite)

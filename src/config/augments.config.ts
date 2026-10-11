@@ -1141,6 +1141,12 @@ export const DRAW = {
   weights: { attackNew: 1, attackUp: 1.3, itemNew: 0.9, itemUp: 1 },
   /** Les évolutions max (attaques et objets) sortent plus souvent quand elles sont disponibles. */
   evolutionWeightMult: 2.5,
+  /**
+   * Objets sans limite : au-delà de `itemNewSoftCap` objets différents, chaque objet de plus
+   * multiplie la chance de voir un nouvel objet par `itemNewFalloff` (les améliorations restent fréquentes).
+   */
+  itemNewSoftCap: 6,
+  itemNewFalloff: 0.7,
   /** Chaque point de chance multiplie ce poids pour les « bons » choix (améliorations, évolutions). */
   luckMultPerPoint: 0.15,
   /** Relances disponibles au début de la partie (la boutique pourra en ajouter). */
