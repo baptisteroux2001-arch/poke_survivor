@@ -10,7 +10,6 @@ import { toCss } from '../gfx/color';
 import { sfx } from '../gfx/sfx';
 import { creatureKey, fitToSize } from '../gfx/textures';
 import { panel, UI } from '../gfx/uiKit';
-import { currentPlayer } from '../meta/profiles';
 import { save } from '../meta/save';
 import { Button } from '../ui/Button';
 import { label } from '../ui/text';
@@ -58,7 +57,7 @@ export class QuizScene extends Phaser.Scene {
     const { width } = VIEW;
     const c = this.stage;
     c.add(panel(this, width / 2 - 330, 90, 660, 300, 'light'));
-    c.add(label(this, width / 2, 130, `Bienvenue, ${currentPlayer() ?? 'dresseur'} !`, 26, UI.textDark, { strokeThickness: 0 }).setOrigin(0.5));
+    c.add(label(this, width / 2, 130, 'Bienvenue, dresseur !', 26, UI.textDark, { strokeThickness: 0 }).setOrigin(0.5));
     c.add(
       label(this, width / 2, 220, 'Réponds à quelques questions sur toi :\nelles diront quel Pokémon te ressemble le plus.\n\nIl t’accompagnera au début de ton aventure.\nTu pourras aussi en choisir un autre à la fin.', 17, '#3a4470', {
         strokeThickness: 0,

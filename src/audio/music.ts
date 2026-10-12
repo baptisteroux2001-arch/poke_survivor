@@ -16,11 +16,15 @@ interface Track {
   drums: string[];
   /** Volume de chaque voix (0 à 1). */
   mix: { lead: number; bass: number; arp: number; drums: number };
+  /** Timbres (carré par défaut pour la mélodie et l'arpège, triangle pour la basse). */
+  waves?: { lead?: OscillatorType; bass?: OscillatorType; arp?: OscillatorType };
+  /** Écho sur la mélodie et l'arpège (0 = aucun, 0.3 = léger). */
+  echo?: number;
+  /** Vibrato de la mélodie (amplitude en demi-tons, ~0.15). */
+  vibrato?: number;
 }
 
-export type TrackId = 'menu' | 'battle';
-
-const TRACKS: Record<TrackId, Track> = {
+export const TRACKS = {
   // Thème des menus : ville paisible, do majeur.
   menu: {
     bpm: 112,
@@ -57,11 +61,152 @@ const TRACKS: Record<TrackId, Track> = {
     drums: ['k h s h k k s h', 'k h s h k k s s'],
     mix: { lead: 0.15, bass: 0.3, arp: 0.045, drums: 0.4 },
   },
-};
+
+  // ================================================================ mondes de l'Aventure (et cartes de la Survie)
+
+  // Prairie : route ensoleillée, sol majeur, entraînant.
+  prairie: {
+    bpm: 132,
+    lead: ['D5 . G5 . A5 . B5 .', 'C6 - B5 . A5 . G5 .', 'E5 . G5 . A5 - G5 E5', 'D5 - - . B4 . D5 .', 'D5 . G5 . A5 . B5 .', 'C6 - D6 . E6 . D6 C6', 'B5 . A5 . G5 . A5 B5', 'G5 - - - . . . .'],
+    bass: ['G2 . D3 . G2 . D3 .', 'C3 . G3 . C3 . G3 .', 'E2 . B2 . E2 . B2 .', 'D3 . A2 . D3 . F#3 .'],
+    arp: ['G4 B4 D5 B4 G4 B4 D5 B4', 'C4 E4 G4 E4 C4 E4 G4 E4', 'E4 G4 B4 G4 E4 G4 B4 G4', 'D4 F#4 A4 F#4 D4 F#4 A4 F#4'],
+    drums: ['k . h . s . h .', 'k k h . s . h h'],
+    mix: { lead: 0.15, bass: 0.3, arp: 0.045, drums: 0.35 },
+  },
+  // Océan : houle tranquille, fa majeur, timbres doux et écho.
+  ocean: {
+    bpm: 108,
+    lead: ['A5 - - G5 F5 - C5 -', 'D5 - F5 - A5 - - .', 'Bb5 - - A5 G5 - D5 -', 'E5 - G5 - C6 - - .', 'A5 - - G5 F5 - C5 -', 'D5 - F5 - A5 - D6 -', 'C6 - Bb5 - A5 - G5 -', 'F5 - - - - . . .'],
+    bass: ['F2 . C3 . F3 . C3 .', 'D2 . A2 . D3 . A2 .', 'Bb2 . F3 . Bb3 . F3 .', 'C3 . G3 . C4 . G3 .'],
+    arp: ['F4 A4 C5 F5 C5 A4 F4 A4', 'D4 F4 A4 D5 A4 F4 D4 F4', 'Bb3 D4 F4 Bb4 F4 D4 Bb3 D4', 'C4 E4 G4 C5 G4 E4 C4 E4'],
+    drums: ['k . . h s . . h', 'k . . h s . h h'],
+    mix: { lead: 0.22, bass: 0.3, arp: 0.08, drums: 0.25 },
+    waves: { lead: 'triangle', arp: 'triangle' },
+    echo: 0.3,
+    vibrato: 0.12,
+  },
+  // Désert : mode oriental (mi phrygien dominant), dunes et mirages.
+  desert: {
+    bpm: 124,
+    lead: ['E5 . F5 G#5 - . F5 E5', 'D5 . E5 - - . . .', 'E5 . F5 G#5 A5 . G#5 F5', 'G#5 - F5 E5 - . . .', 'B5 . C6 B5 A5 . G#5 .', 'A5 . G#5 F5 E5 . F5 .', 'G#5 . F5 E5 D5 . E5 F5', 'E5 - - - . . . .'],
+    bass: ['E2 . E2 B2 E2 . E3 .', 'D2 . D2 A2 D2 . D3 .', 'C3 . C3 G3 C3 . C4 .', 'E2 . F2 . G#2 . B2 .'],
+    arp: ['E4 G#4 B4 G#4 E4 G#4 B4 G#4', 'D4 F4 A4 F4 D4 F4 A4 F4', 'C4 E4 G4 E4 C4 E4 G4 E4', 'E4 F4 G#4 B4 G#4 F4 E4 F4'],
+    drums: ['k . h k s . h .', 'k . h k s h k h'],
+    mix: { lead: 0.14, bass: 0.3, arp: 0.045, drums: 0.35 },
+    vibrato: 0.18,
+  },
+  // Centrale : électrique et nerveux, ré mineur, mélodie en dents de scie.
+  centrale: {
+    bpm: 156,
+    lead: ['D5 D5 . F5 . D5 A5 .', 'G5 . F5 . E5 . C5 .', 'D5 D5 . F5 . D5 A5 .', 'C6 . A5 . G5 . A5 .', 'Bb5 . A5 . G5 . F5 .', 'E5 . F5 . G5 . A5 .', 'D6 . C6 . A5 . F5 .', 'E5 - - . A5 - - .'],
+    bass: ['D2 D3 D2 D3 D2 D3 D2 D3', 'Bb1 Bb2 Bb1 Bb2 Bb1 Bb2 Bb1 Bb2', 'C2 C3 C2 C3 C2 C3 C2 C3', 'A1 A2 A1 A2 A1 A2 C#3 E3'],
+    arp: ['D5 F5 A5 D6 A5 F5 D5 A4', 'Bb4 D5 F5 Bb5 F5 D5 Bb4 F4', 'C5 E5 G5 C6 G5 E5 C5 G4', 'A4 C#5 E5 A5 E5 C#5 A4 E4'],
+    drums: ['k h s h k h s h', 'k h s h k k s s'],
+    mix: { lead: 0.09, bass: 0.3, arp: 0.04, drums: 0.4 },
+    waves: { lead: 'sawtooth' },
+  },
+  // Roche : lourd et lent, la mineur, basse grave.
+  roche: {
+    bpm: 104,
+    lead: ['A4 - - . C5 . D5 .', 'E5 - - . D5 . C5 .', 'G4 - - . B4 . C5 .', 'D5 - - - . . . .', 'A4 - - . C5 . D5 .', 'E5 - G5 . F5 . E5 .', 'D5 - C5 . B4 . G4 .', 'A4 - - - . . . .'],
+    bass: ['A1 . A1 . E2 . A1 .', 'F1 . F1 . C2 . F1 .', 'G1 . G1 . D2 . G1 .', 'E1 . E1 . B1 . E2 .'],
+    drums: ['k . . . s . . .', 'k . k . s . . h'],
+    mix: { lead: 0.17, bass: 0.42, arp: 0, drums: 0.45 },
+  },
+  // Volcan : brûlant et rapide, do mineur.
+  volcan: {
+    bpm: 164,
+    lead: ['C5 . C5 Eb5 . G5 . F5', 'Eb5 . D5 . C5 . G4 .', 'Ab4 . C5 . Eb5 . D5 .', 'G4 - - . B4 . D5 .', 'C5 . C5 Eb5 . G5 . Bb5', 'Ab5 . G5 . F5 . Eb5 .', 'F5 . Eb5 . D5 . B4 .', 'C5 - - - G4 - - .'],
+    bass: ['C2 C2 C3 C2 C2 C2 C3 C2', 'Ab1 Ab1 Ab2 Ab1 Ab1 Ab1 Ab2 Ab1', 'F1 F1 F2 F1 F1 F1 F2 F1', 'G1 G1 G2 G1 G1 G1 B1 D2'],
+    arp: ['C4 Eb4 G4 Eb4 C4 Eb4 G4 Eb4', 'Ab3 C4 Eb4 C4 Ab3 C4 Eb4 C4', 'F3 Ab3 C4 Ab3 F3 Ab3 C4 Ab3', 'G3 B3 D4 B3 G3 B3 D4 B3'],
+    drums: ['k k s h k k s h', 'k k s k k s s s'],
+    mix: { lead: 0.1, bass: 0.32, arp: 0.045, drums: 0.42 },
+    waves: { lead: 'sawtooth' },
+  },
+  // Tour hantée : lent et inquiétant, notes aiguës et écho.
+  tour: {
+    bpm: 96,
+    lead: ['C6 . G5 . B5 . F#5 .', 'C6 . G5 . B5 . F#5 .', 'C6 . G5 . B5 . E5 .', 'D#5 - - . E5 - - .', 'C6 . G5 . B5 . F#5 .', 'A5 . E5 . G#5 . D#5 .', 'G5 . D5 . F#5 . C#5 .', 'C5 - - - . . . .'],
+    bass: ['C3 . . . G2 . . .', 'C3 . . . F#2 . . .', 'A2 . . . E2 . . .', 'B2 . . . G2 . . .'],
+    arp: ['C5 E5 G5 B5 G5 E5 C5 E5', 'C5 Eb5 F#5 A5 F#5 Eb5 C5 Eb5', 'A4 C5 E5 G5 E5 C5 A4 C5', 'B4 D#5 F#5 A5 F#5 D#5 B4 D#5'],
+    drums: ['. . . . h . . .', 'k . . . . . h .'],
+    mix: { lead: 0.2, bass: 0.28, arp: 0.05, drums: 0.3 },
+    waves: { lead: 'triangle' },
+    echo: 0.35,
+    vibrato: 0.2,
+  },
+  // Antre des dragons : épique, ré mineur.
+  antre: {
+    bpm: 140,
+    lead: ['D5 - A5 - - . G5 F5', 'E5 - C5 - - . D5 E5', 'F5 - D6 - - . C6 Bb5', 'A5 - - - . . A5 .', 'Bb5 - A5 - G5 - F5 -', 'G5 - F5 - E5 - D5 -', 'C#5 - E5 - A5 - G5 E5', 'D5 - - - . . . .'],
+    bass: ['D2 . D3 . D2 . D3 .', 'C2 . C3 . C2 . C3 .', 'Bb1 . Bb2 . Bb1 . Bb2 .', 'A1 . A2 . A1 . C#3 .'],
+    arp: ['D4 F4 A4 D5 A4 F4 D4 F4', 'C4 E4 G4 C5 G4 E4 C4 E4', 'Bb3 D4 F4 Bb4 F4 D4 Bb3 D4', 'A3 C#4 E4 A4 E4 C#4 A3 C#4'],
+    drums: ['k . s . k k s .', 'k . s . k k s s'],
+    mix: { lead: 0.15, bass: 0.32, arp: 0.05, drums: 0.4 },
+    vibrato: 0.1,
+  },
+
+  // ================================================================ Ligue : un thème par membre du Conseil, puis le Maître
+
+  // Conseil Glace (Artikodin) : cristallin, si mineur, clochettes.
+  league1: {
+    bpm: 128,
+    lead: ['F#5 . B5 . D6 . C#6 B5', 'A5 - F#5 . E5 . F#5 .', 'G5 . B5 . D6 . E6 D6', 'C#6 - - . A5 . C#6 .', 'F#6 . E6 D6 C#6 . B5 .', 'A5 . G5 F#5 E5 . D5 .', 'E5 . F#5 . G5 . A#5 .', 'B5 - - - . . . .'],
+    bass: ['B1 . F#2 . B2 . F#2 .', 'D2 . A2 . D3 . A2 .', 'G1 . D2 . G2 . D2 .', 'F#1 . C#2 . F#2 . A#2 .'],
+    arp: ['B5 D6 F#6 D6 B5 D6 F#6 D6', 'D5 F#5 A5 F#5 D5 F#5 A5 F#5', 'G5 B5 D6 B5 G5 B5 D6 B5', 'F#5 A#5 C#6 A#5 F#5 A#5 C#6 A#5'],
+    drums: ['k . h . s . h .', 'k . h h s . h .'],
+    mix: { lead: 0.2, bass: 0.3, arp: 0.07, drums: 0.35 },
+    waves: { lead: 'triangle', arp: 'sine' },
+    echo: 0.3,
+  },
+  // Conseil Foudre (Électhor) : très rapide, mi mineur.
+  league2: {
+    bpm: 170,
+    lead: ['E5 . E5 . G5 . E5 B5', 'A5 . G5 . F#5 . D5 .', 'E5 . E5 . G5 . B5 D6', 'C6 - B5 - A5 - B5 .', 'G5 . A5 . B5 . E6 .', 'D6 . C6 . B5 . A5 .', 'G5 . F#5 . E5 . D#5 .', 'E5 - - - B4 - D#5 .'],
+    bass: ['E2 E3 E2 E3 E2 E3 E2 E3', 'C2 C3 C2 C3 C2 C3 C2 C3', 'G1 G2 G1 G2 G1 G2 G1 G2', 'B1 B2 B1 B2 B1 B2 D#3 F#3'],
+    arp: ['E5 G5 B5 G5 E5 G5 B5 G5', 'C5 E5 G5 E5 C5 E5 G5 E5', 'G4 B4 D5 B4 G4 B4 D5 B4', 'B4 D#5 F#5 D#5 B4 D#5 F#5 D#5'],
+    drums: ['k h s h k h s k', 'k h s h k k s s'],
+    mix: { lead: 0.09, bass: 0.3, arp: 0.04, drums: 0.42 },
+    waves: { lead: 'sawtooth' },
+  },
+  // Conseil Feu (Sulfura) : martelé, sol mineur.
+  league3: {
+    bpm: 150,
+    lead: ['G5 . G5 Bb5 . D6 . C6', 'Bb5 . A5 . G5 . D5 .', 'Eb5 . G5 . Bb5 . A5 .', 'F#5 - - . A5 . D6 .', 'G5 . Bb5 . D6 . G6 .', 'F6 . Eb6 . D6 . C6 .', 'Bb5 . A5 . G5 . F#5 .', 'G5 - - - D5 - - .'],
+    bass: ['G2 G2 G3 G2 G2 G2 G3 G2', 'Eb2 Eb2 Eb3 Eb2 Eb2 Eb2 Eb3 Eb2', 'C2 C2 C3 C2 C2 C2 C3 C2', 'D2 D2 D3 D2 D2 D2 F#2 A2'],
+    arp: ['G4 Bb4 D5 Bb4 G4 Bb4 D5 Bb4', 'Eb4 G4 Bb4 G4 Eb4 G4 Bb4 G4', 'C4 Eb4 G4 Eb4 C4 Eb4 G4 Eb4', 'D4 F#4 A4 F#4 D4 F#4 A4 F#4'],
+    drums: ['k k s h k k s h', 'k h s k k k s s'],
+    mix: { lead: 0.14, bass: 0.32, arp: 0.045, drums: 0.42 },
+  },
+  // Conseil Psy (Mewtwo) : mystérieux, fa dièse mineur, écho.
+  league4: {
+    bpm: 118,
+    lead: ['F#5 - - . A5 - G#5 .', 'C#6 - - - . . . .', 'D6 - - . C#6 - B5 .', 'A5 - G#5 - E#5 - - .', 'F#5 . A5 . C#6 . F#6 .', 'E6 . D6 . C#6 . A5 .', 'B5 . A5 . G#5 . E#5 .', 'F#5 - - - - . . .'],
+    bass: ['F#2 . . F#2 C#3 . . .', 'D2 . . D2 A2 . . .', 'B1 . . B1 F#2 . . .', 'C#2 . . C#2 G#2 . E#2 .'],
+    arp: ['F#4 A4 C#5 F#5 C#5 A4 F#4 C#5', 'D4 F#4 A4 D5 A4 F#4 D4 A4', 'B3 D4 F#4 B4 F#4 D4 B3 F#4', 'C#4 E#4 G#4 C#5 G#4 E#4 C#4 G#4'],
+    drums: ['k . . h s . . h', 'k . h . s . . h'],
+    mix: { lead: 0.17, bass: 0.3, arp: 0.06, drums: 0.32 },
+    waves: { lead: 'triangle' },
+    echo: 0.35,
+    vibrato: 0.15,
+  },
+  // Maître de la Ligue (Mew) : grand final héroïque, do mineur.
+  league5: {
+    bpm: 144,
+    lead: ['C5 . G5 . C6 - Bb5 Ab5', 'G5 - Eb5 . F5 . G5 .', 'Ab5 . C6 . Eb6 - D6 C6', 'B5 - - . G5 . B5 .', 'C6 . D6 . Eb6 . F6 .', 'G6 - F6 . Eb6 . D6 .', 'Eb6 . D6 . C6 . B5 .', 'C6 - - - G5 - - .'],
+    bass: ['C2 . C3 C2 . C2 C3 .', 'Eb2 . Eb3 Eb2 . Eb2 Eb3 .', 'Ab1 . Ab2 Ab1 . Ab1 Ab2 .', 'G1 . G2 G1 . G1 B1 D2'],
+    arp: ['C4 Eb4 G4 C5 G4 Eb4 C4 G4', 'Eb4 G4 Bb4 Eb5 Bb4 G4 Eb4 Bb4', 'Ab3 C4 Eb4 Ab4 Eb4 C4 Ab3 Eb4', 'G3 B3 D4 G4 D4 B3 G3 D4'],
+    drums: ['k . s k k . s .', 'k k s k k s s s'],
+    mix: { lead: 0.15, bass: 0.34, arp: 0.05, drums: 0.42 },
+    vibrato: 0.08,
+  },
+} satisfies Record<string, Track>;
+
+export type TrackId = keyof typeof TRACKS;
 
 const NOTE_INDEX: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 
-function noteFreq(n: string): number {
+export function noteFreq(n: string): number {
   const m = /^([A-G])(#|b)?(\d)$/.exec(n);
   if (!m) return 0;
   const semi = NOTE_INDEX[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0);
@@ -93,6 +238,8 @@ class MusicPlayer {
   private voices: { lead: ReturnType<typeof parseVoice>; bass: ReturnType<typeof parseVoice>; arp: ReturnType<typeof parseVoice>; drums: string[] } | null = null;
   private steps = 0;
   private noise: AudioBuffer | null = null;
+  /** Entrée de l'écho de la musique en cours (null : pas d'écho). */
+  private echoIn: AudioNode | null = null;
 
   constructor() {
     onAudioReady(() => {
@@ -120,7 +267,7 @@ class MusicPlayer {
     const a = audioContext();
     if (!a) return;
     if (this.timer !== null) window.clearInterval(this.timer);
-    const t = TRACKS[id];
+    const t: Track = TRACKS[id];
     const bars = Math.max(t.lead.length, t.bass.length, t.arp?.length ?? 0, t.drums.length);
     this.voices = {
       lead: parseVoice(t.lead, bars),
@@ -129,6 +276,21 @@ class MusicPlayer {
       drums: Array.from({ length: bars }, (_, b) => t.drums[b % t.drums.length].trim().split(/\s+/)).flat(),
     };
     this.steps = bars * 8;
+    // écho : un retard réinjecté (un nouveau par musique, l'ancien s'éteint seul)
+    this.echoIn = null;
+    const echo = (t as Track).echo ?? 0;
+    const out = musicOutput();
+    if (echo > 0 && out) {
+      const delay = a.createDelay(1);
+      delay.delayTime.value = (60 / t.bpm) * 0.75;
+      const fb = a.createGain();
+      fb.gain.value = echo;
+      const wet = a.createGain();
+      wet.gain.value = echo;
+      delay.connect(fb).connect(delay);
+      delay.connect(wet).connect(out);
+      this.echoIn = delay;
+    }
     this.current = id;
     this.step = 0;
     this.nextTime = a.currentTime + 0.1;
@@ -140,36 +302,49 @@ class MusicPlayer {
     const a = audioContext();
     const out = musicOutput();
     if (!a || !out || !this.current || !this.voices) return;
-    const t = TRACKS[this.current];
+    const t: Track = TRACKS[this.current];
     const stepDur = 60 / t.bpm / 2;
+    const w = t.waves ?? {};
     // onglet en arrière-plan : on ne rattrape pas le retard
     if (this.nextTime < a.currentTime - 0.5) this.nextTime = a.currentTime + 0.05;
     while (this.nextTime < a.currentTime + 0.2) {
       const i = this.step % this.steps;
       const v = this.voices;
       const lead = v.lead[i];
-      if (lead) this.note(out, lead.f, this.nextTime, lead.len * stepDur * 0.92, 'square', t.mix.lead);
+      if (lead) this.note(out, lead.f, this.nextTime, lead.len * stepDur * 0.92, w.lead ?? 'square', t.mix.lead, true, t.vibrato ?? 0);
       const bass = v.bass[i];
-      if (bass) this.note(out, bass.f, this.nextTime, bass.len * stepDur * 0.85, 'triangle', t.mix.bass);
+      if (bass) this.note(out, bass.f, this.nextTime, bass.len * stepDur * 0.85, w.bass ?? 'triangle', t.mix.bass);
       const arp = v.arp[i];
-      if (arp) this.note(out, arp.f, this.nextTime, stepDur * 0.5, 'square', t.mix.arp);
+      if (arp && t.mix.arp > 0) this.note(out, arp.f, this.nextTime, stepDur * 0.5, w.arp ?? 'square', t.mix.arp, true);
       this.drum(out, v.drums[i], this.nextTime, t.mix.drums);
       this.nextTime += stepDur;
       this.step++;
     }
   }
 
-  private note(out: AudioNode, f: number, t: number, dur: number, type: OscillatorType, vol: number): void {
+  private note(out: AudioNode, f: number, t: number, dur: number, type: OscillatorType, vol: number, echo = false, vibrato = 0): void {
     const a = audioContext()!;
     const o = a.createOscillator();
     const g = a.createGain();
     o.type = type;
     o.frequency.setValueAtTime(f, t);
+    if (vibrato > 0 && dur > 0.25) {
+      // vibrato qui arrive après l'attaque des notes tenues
+      const lfo = a.createOscillator();
+      const depth = a.createGain();
+      lfo.frequency.value = 5.5;
+      depth.gain.setValueAtTime(0, t);
+      depth.gain.linearRampToValueAtTime(f * (Math.pow(2, vibrato / 12) - 1), t + Math.min(0.25, dur * 0.5));
+      lfo.connect(depth).connect(o.frequency);
+      lfo.start(t);
+      lfo.stop(t + dur + 0.02);
+    }
     g.gain.setValueAtTime(0, t);
     g.gain.linearRampToValueAtTime(vol, t + 0.01);
     g.gain.setValueAtTime(vol, t + Math.max(0.02, dur - 0.04));
     g.gain.linearRampToValueAtTime(0, t + dur);
     o.connect(g).connect(out);
+    if (echo && this.echoIn) g.connect(this.echoIn);
     o.start(t);
     o.stop(t + dur + 0.02);
   }

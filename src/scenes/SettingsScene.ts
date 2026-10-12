@@ -1,6 +1,5 @@
 import Phaser from 'phaser';
 import { save } from '../meta/save';
-import { currentPlayer, setCurrentPlayer } from '../meta/profiles';
 import { Button } from '../ui/Button';
 import { label } from '../ui/text';
 import { Slider } from '../ui/Slider';
@@ -27,13 +26,7 @@ export class SettingsScene extends Phaser.Scene {
     const { width } = VIEW;
     this.keyButtons.clear();
     menuBackdrop(this, 0x1c2a44, 0x0b1020);
-    screenHeader(this, 'PARAMÈTRES', 0x5a6f99, `Dresseur : ${currentPlayer() ?? '—'}`).setText(`${save.data.coins}`);
-    // changer de dresseur : retour à l'écran de connexion (la partie est déjà sauvegardée)
-    new Button(this, width - 128 - 132 - 104, 27, 'Changer de dresseur', () => {
-      save.unload();
-      setCurrentPlayer(null);
-      this.scene.start('Login');
-    }, 196, 36, 'blue');
+    screenHeader(this, 'PARAMÈTRES', 0x5a6f99).setText(`${save.data.coins}`);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.stopCapture?.());
 
     const st = save.data.settings;

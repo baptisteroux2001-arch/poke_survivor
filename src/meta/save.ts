@@ -1,8 +1,39 @@
 import { DIFFICULTIES, type DifficultyId } from '../config/difficulty.config';
 import { ROSTER } from '../config/roster';
 
-/** Ancienne sauvegarde unique (avant les profils) ; reprise par le premier profil créé. */
-export const LEGACY_KEY = 'poke-survivor-save';
+/** Sauvegarde de la partie, dans le navigateur du joueur (chaque appareil a donc sa propre partie). */
+const KEY = 'poke-survivor-save';
+
+/**
+ * Les profils (pseudo + mot de passe) ont été retirés : si une partie a été rangée dans un profil,
+ * on la remet comme partie principale (celle qui a le plus progressé), puis on efface les profils.
+ */
+function restoreFromProfiles(): void {
+  try {
+    const profileKeys: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k?.startsWith(`${KEY}:`)) profileKeys.push(k);
+    }
+    if (localStorage.getItem(KEY) === null && profileKeys.length) {
+      const score = (k: string): number => {
+        try {
+          const d = JSON.parse(localStorage.getItem(k) ?? '{}') as Partial<SaveData>;
+          return Object.keys(d.adventure?.cleared ?? {}).length * 1000 + Object.keys(d.owned ?? {}).length * 100 + (d.gacha?.totalPulls ?? 0) + (d.coins ?? 0) / 1000;
+        } catch {
+          return -1;
+        }
+      };
+      const best = profileKeys.sort((a, b) => score(b) - score(a))[0];
+      localStorage.setItem(KEY, localStorage.getItem(best)!);
+    }
+    for (const k of profileKeys) localStorage.removeItem(k);
+    localStorage.removeItem('poke-survivor-profiles');
+    sessionStorage.removeItem('poke-survivor-session');
+  } catch {
+    // stockage indisponible
+  }
+}
 const VERSION = 1;
 
 export interface OwnedPokemon {
@@ -24,7 +55,7 @@ export interface SaveData {
     /** Îles (« W3 », « LIGUE ») et salles de la Ligue (« L2 ») déjà dévoilées : leur animation de déverrouillage a été jouée. */
     revealed?: string[];
   };
-  /** false : nouveau profil qui n'a pas encore choisi son premier Pokémon (quiz). Absent = déjà fait. */
+  /** false : nouvelle partie qui n'a pas encore choisi son premier Pokémon (quiz). Absent = déjà fait. */
   starterChosen?: boolean;
   gacha: {
     /** Tirages depuis le dernier Légendaire (ou Secret). */
@@ -66,15 +97,13 @@ function freshSave(): SaveData {
 /** Sauvegarde dans localStorage (le jeu fonctionne aussi si le stockage est indisponible). */
 class SaveManager {
   data: SaveData = freshSave();
-  /** Clé de stockage du profil connecté (null : personne n'est connecté, rien n'est écrit). */
-  private key: string | null = null;
-
-  /** Charge la sauvegarde d'un profil (clé de stockage), ou une partie neuve si elle n'existe pas. */
-  load(key: string): void {
-    this.key = key;
+  /** Charge la partie de ce navigateur ; nouvelle partie : le premier Pokémon sera choisi par le quiz. */
+  load(): void {
+    restoreFromProfiles();
     this.data = freshSave();
     try {
-      const raw = localStorage.getItem(key);
+      const raw = localStorage.getItem(KEY);
+      if (!raw) this.data.starterChosen = false;
       if (raw) {
         const parsed = JSON.parse(raw) as Partial<SaveData>;
         const base = freshSave();
@@ -105,16 +134,9 @@ class SaveManager {
     this.write();
   }
 
-  /** Déconnexion : on repart d'une partie neuve en mémoire, sans rien écrire. */
-  unload(): void {
-    this.key = null;
-    this.data = freshSave();
-  }
-
   write(): void {
-    if (!this.key) return;
     try {
-      localStorage.setItem(this.key, JSON.stringify(this.data));
+      localStorage.setItem(KEY, JSON.stringify(this.data));
     } catch {
       // ignoré : pas de stockage disponible
     }

@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { drawBarFill, hpColor, UI } from '../gfx/uiKit';
-import { music } from '../audio/music';
+import { music, type TrackId } from '../audio/music';
 import { BONUSES, DRAW, STATUS, itemStepBonus, type AttackId, type BonusId } from '../config/augments.config';
 import { sfx } from '../gfx/sfx';
 import { ECONOMY } from '../config/economy.config';
@@ -154,7 +154,6 @@ export class GameScene extends Phaser.Scene {
   }
 
   create(data?: GameStart): void {
-    music.play('battle');
     this.startData = { ...(data ?? {}) };
     this.mode = data?.mode === 'adventure' ? 'adventure' : 'infinite';
     this.round = 1;
@@ -186,6 +185,8 @@ export class GameScene extends Phaser.Scene {
       this.mapId = data?.map ?? weightedPick(MAP_IDS, (id) => MAPS[id].weight) ?? 'prairie';
     }
     this.map = getMap(this.mapId);
+    // musique : thème de la carte (monde de l'Aventure ou carte de la Survie), ou du membre de la Ligue
+    music.play(this.adventure?.league ? (`league${this.adventure.league}` as TrackId) : this.mapId);
     this.difficulty = getDifficulty(this.difficultyId);
     // sprites des Pokémon sauvages de la carte, contournés pour bien ressortir sur ce sol
     this.enemyTextures.clear();

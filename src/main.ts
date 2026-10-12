@@ -15,11 +15,12 @@ import { StageClearScene } from './scenes/StageClearScene';
 import { GachaScene } from './scenes/GachaScene';
 import { TrainingScene } from './scenes/TrainingScene';
 import { save } from './meta/save';
+import { music } from './audio/music';
 import { applyAudioSettings, unlockAudioOnGesture } from './audio/mixer';
 import { PauseScene } from './scenes/PauseScene';
-import { LoginScene } from './scenes/LoginScene';
 import { QuizScene } from './scenes/QuizScene';
 
+save.load();
 applyAudioSettings(save.data.settings);
 unlockAudioOnGesture();
 
@@ -78,7 +79,7 @@ void fontsReady().then(() => {
       width: GAME.width * RES,
       height: GAME.height * RES,
     },
-    scene: [BootScene, LoginScene, QuizScene, MenuScene, CollectionScene, GachaScene, TrainingScene, SettingsScene, SetupScene, AdventureScene, GameScene, HudScene, LevelUpScene, PauseScene, GameOverScene, StageClearScene],
+    scene: [BootScene, QuizScene, MenuScene, CollectionScene, GachaScene, TrainingScene, SettingsScene, SetupScene, AdventureScene, GameScene, HudScene, LevelUpScene, PauseScene, GameOverScene, StageClearScene],
   });
 
   // l'image (déjà agrandie ×RES, pixel art net) est mise à la taille de la fenêtre en douceur :
@@ -87,6 +88,7 @@ void fontsReady().then(() => {
 
   // Accès depuis la console du navigateur pour déboguer (`__game.scene.getScene('Game')`).
   if (import.meta.env.DEV) (window as unknown as { __game: Phaser.Game }).__game = game;
+  if (import.meta.env.DEV) (window as unknown as { __music: typeof music }).__music = music;
   if (import.meta.env.DEV) {
     void import('./config/augments.config').then((m) => ((window as unknown as { __augments: unknown }).__augments = m));
   }

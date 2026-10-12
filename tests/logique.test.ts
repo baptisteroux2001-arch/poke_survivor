@@ -502,3 +502,16 @@ describe('quiz du premier Pokémon', () => {
     for (const id of commons) expect(reached.has(id), id).toBe(true);
   });
 });
+
+describe('musiques', () => {
+  it('chaque monde et chaque membre de la Ligue a sa musique, bien écrite', async () => {
+    const { TRACKS, noteFreq } = await import('../src/audio/music');
+    for (const id of Object.keys(MAPS)) expect(TRACKS, id).toHaveProperty(id);
+    for (let l = 1; l <= LEAGUE.levels.length; l++) expect(TRACKS).toHaveProperty(`league${l}`);
+    for (const [id, t] of Object.entries(TRACKS) as [string, { lead: string[]; bass: string[]; arp?: string[]; drums: string[] }][]) {
+      for (const bar of [...t.lead, ...t.bass, ...(t.arp ?? []), ...t.drums]) expect(bar.trim().split(/\s+/).length, `${id} : « ${bar} »`).toBe(8);
+      for (const bar of [...t.lead, ...t.bass, ...(t.arp ?? [])])
+        for (const n of bar.trim().split(/\s+/)) if (n !== '.' && n !== '-') expect(noteFreq(n), `${id} : ${n}`).toBeGreaterThan(20);
+    }
+  });
+});
