@@ -1,5 +1,4 @@
 import Phaser from 'phaser';
-import { save } from '../meta/save';
 import { BONUSES, ATTACKS, ITEMS, type ItemDef } from '../config/augments.config';
 import { ENEMIES, type EnemyId } from '../config/enemies.config';
 import { GAME } from '../config/game.config';
@@ -91,8 +90,7 @@ export class BootScene extends Phaser.Scene {
       const type = ROSTER.find((p) => p.id === id)?.types[0] ?? 'normal';
       generateCreatureTexture(this, `ph_${id}`, id, type, shade(TYPES[type].color, 0.32));
     }
-    // nouvelle partie : quiz du premier Pokémon
-    this.scene.start(save.data.starterChosen === false ? 'Quiz' : 'Menu');
+    this.scene.start('Login');
   }
 
   /**

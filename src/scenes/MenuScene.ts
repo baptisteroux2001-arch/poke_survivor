@@ -1,14 +1,15 @@
 import Phaser from 'phaser';
 import { music } from '../audio/music';
-import { ENEMIES } from '../config/enemies.config';
 import { RARITIES } from '../config/rarities.config';
-import { getRosterEntry } from '../config/roster';
+import { getRosterEntry, ROSTER } from '../config/roster';
 import { titleBackdrop } from '../gfx/titleBackdrop';
 import { sfx } from '../gfx/sfx';
 import { creatureKey, fitToSize } from '../gfx/textures';
 import { panel, SLICE, UI } from '../gfx/uiKit';
 import { save } from '../meta/save';
-import { coinsBadge } from '../ui/screen';
+import { coinsBadge, pokeballIcon } from '../ui/screen';
+import { Button } from '../ui/Button';
+import { currentPlayer, setCurrentPlayer } from '../meta/profiles';
 import { label } from '../ui/text';
 import { setupView, VIEW } from '../ui/view';
 import { onAction } from '../meta/keybinds';
@@ -42,22 +43,9 @@ export class MenuScene extends Phaser.Scene {
     music.play('menu');
     const { width, height } = VIEW;
 
-    // --- décor au coucher du soleil (parallaxe), horde de Pokémon sauvages en silhouette sur la crête
+    // --- décor au coucher du soleil (parallaxe) et Pokémon qui se promènent sur la prairie
     const { horizon } = titleBackdrop(this);
-    const ids = Object.keys(ENEMIES);
-    const horde = this.add.container(0, 0).setDepth(-91);
-    for (let k = 0; k < 18; k++) {
-      const id = ids[k % ids.length];
-      const s = this.add.image(k * 62 + Phaser.Math.Between(-12, 12), horizon - 2 + Phaser.Math.Between(-4, 4), creatureKey(id)).setOrigin(0.5, 1);
-      fitToSize(s, Phaser.Math.Between(22, 30));
-      s.setTintFill(0x1a1236).setAlpha(0.92);
-      horde.add(s);
-      this.tweens.add({ targets: s, y: s.y - 3, duration: 260 + k * 7, yoyo: true, repeat: -1 });
-    }
-    this.events.on(Phaser.Scenes.Events.UPDATE, (_t: number, dt: number) => {
-      horde.x -= dt * 0.016;
-      if (horde.x < -62 * 6) horde.x += 62 * 6;
-    });
+    this.meadowWalkers(horizon);
 
     // --- logo
     const logo = this.add.container(width / 2, 78);
@@ -109,12 +97,94 @@ export class MenuScene extends Phaser.Scene {
 
     const coins = coinsBadge(this, width - 16, 12);
     coins.setText(String(save.data.coins));
+    this.accountTab();
 
     const kb = this.input.keyboard!;
     onAction(this, 'up', () => this.select(this.cursor - 1));
     onAction(this, 'down', () => this.select(this.cursor + 1));
     kb.on('keydown-ENTER', () => this.activate(this.cursor));
     kb.on('keydown-SPACE', () => this.activate(this.cursor));
+  }
+
+  /**
+   * Pokémon (en couleur) qui se promènent sur la prairie, derrière le Pokémon du joueur : chacun marche,
+   * s'arrête, fait demi-tour ; plus petits au loin. Ils suivent le défilement de la prairie.
+   */
+  private meadowWalkers(horizon: number): void {
+    const { width } = VIEW;
+    const pool = Phaser.Utils.Array.Shuffle(ROSTER.filter((p) => p.id !== save.data.selected).map((p) => p.id)).slice(0, 11);
+    const GROUND_DRIFT = 0.02; // défilement de la prairie (px / ms), voir titleBackdrop
+    const walkers = pool.map((id, k) => {
+      const y = horizon + 14 + ((k * 37) % 72);
+      const t = (y - horizon) / 90; // 0 au loin, 1 tout près
+      const img = this.add.image(Phaser.Math.Between(0, width), y, creatureKey(id)).setOrigin(0.5, 1);
+      fitToSize(img, 26 + t * 18);
+      img.setDepth(-89.95 + t * 0.9);
+      const shadow = this.add.ellipse(img.x, y, img.displayWidth * 0.7, 6, 0x000000, 0.22).setDepth(img.depth - 0.001);
+      const w = { img, shadow, dir: Math.random() < 0.5 ? -1 : 1, speed: 0.012 + Math.random() * 0.02, pause: 0, hop: Math.random() * 6 };
+      img.setFlipX(w.dir > 0);
+      return w;
+    });
+    this.events.on(Phaser.Scenes.Events.UPDATE, (_t: number, dt: number) => {
+      for (const w of walkers) {
+        w.pause -= dt;
+        const moving = w.pause <= 0;
+        if (moving && Math.random() < dt / 9000) {
+          // petite pause, parfois demi-tour
+          w.pause = 700 + Math.random() * 1600;
+          if (Math.random() < 0.5) {
+            w.dir = -w.dir;
+            w.img.setFlipX(w.dir > 0);
+          }
+        }
+        w.img.x += ((moving ? w.dir * w.speed : 0) - GROUND_DRIFT) * dt;
+        if (w.img.x < -40) w.img.x = width + 40;
+        if (w.img.x > width + 40) w.img.x = -40;
+        w.hop += dt * (moving ? 0.012 : 0.004);
+        const base = w.shadow.y;
+        w.img.y = base - (moving ? Math.abs(Math.sin(w.hop)) * 4 : Math.abs(Math.sin(w.hop)) * 1);
+        w.shadow.x = w.img.x;
+      }
+    });
+  }
+
+  /** Onglet du compte (en haut à gauche) : pseudo ; au clic, changer de compte ou se déconnecter. */
+  private accountTab(): void {
+    const name = currentPlayer();
+    if (!name) return;
+    const t = label(this, 44, 29, name, 16, UI.textDark, { strokeThickness: 0 }).setOrigin(0, 0.5);
+    const w = Math.max(150, t.width + 70);
+    const bg = panel(this, 12, 12, w, 34, 'light').setInteractive({ useHandCursor: true });
+    this.children.bringToTop(t);
+    pokeballIcon(this, 30, 29, 8);
+    const arrow = label(this, 12 + w - 16, 28, '▾', 14, '#5b6fa6', { strokeThickness: 0 }).setOrigin(0.5);
+    let menu: Phaser.GameObjects.Container | null = null;
+    const close = () => {
+      menu?.destroy();
+      menu = null;
+      arrow.setText('▾');
+    };
+    const go = (logout: boolean) => {
+      close();
+      if (logout) {
+        save.unload();
+        setCurrentPlayer(null);
+      }
+      this.scene.start('Login', logout ? { logout: true } : { switchFrom: name });
+    };
+    bg.on('pointerup', () => {
+      if (menu) return close();
+      sfx.pick();
+      arrow.setText('▴');
+      menu = this.add.container(0, 0).setDepth(200);
+      const shield = this.add.zone(0, 0, VIEW.width, VIEW.height).setOrigin(0).setInteractive();
+      shield.on('pointerup', close);
+      menu.add(shield);
+      menu.add(panel(this, 12, 50, 220, 104, 'light').setInteractive());
+      menu.add(label(this, 24, 60, `Compte : ${name}`, 12, '#5b6fa6', { strokeThickness: 0 }));
+      menu.add(new Button(this, 122, 96, 'Changer de compte', () => go(false), 196, 34, 'blue'));
+      menu.add(new Button(this, 122, 134, 'Se déconnecter', () => go(true), 196, 34, 'dark'));
+    });
   }
 
   private select(i: number, silent = false): void {
