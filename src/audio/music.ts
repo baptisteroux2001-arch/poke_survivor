@@ -150,13 +150,28 @@ export const TRACKS = {
     mix: { lead: 0.09, bass: 0.3, arp: 0.04, drums: 0.4 },
     waves: { lead: 'sawtooth' },
   },
-  // Roche : lourd et lent, la mineur, basse grave.
+  // Roche : rock entraînant, mi mineur, basse qui martèle et batterie franche.
   roche: {
-    bpm: 104,
-    lead: ['A4 - - . C5 . D5 .', 'E5 - - . D5 . C5 .', 'G4 - - . B4 . C5 .', 'D5 - - - . . . .', 'A4 - - . C5 . D5 .', 'E5 - G5 . F5 . E5 .', 'D5 - C5 . B4 . G4 .', 'A4 - - - . . . .'],
-    bass: ['A1 . A1 . E2 . A1 .', 'F1 . F1 . C2 . F1 .', 'G1 . G1 . D2 . G1 .', 'E1 . E1 . B1 . E2 .'],
-    drums: ['k . . . s . . .', 'k . k . s . . h'],
-    mix: { lead: 0.17, bass: 0.42, arp: 0, drums: 0.45 },
+    bpm: 136,
+    lead: [
+      'E5 . G5 A5 B5 - A5 G5', 'E5 - - G5 - E5 D5 E5', 'D5 . G5 . B5 - A5 G5', 'A5 - - F#5 - D5 E5 F#5',
+      'G5 . F#5 G5 B5 - E6 D6', 'C6 - B5 A5 G5 - E5 G5', 'A5 . B5 A5 F#5 - D5 F#5', 'D#5 - F#5 - B5 - - .',
+      'E6 - D6 B5 - A5 B5 .', 'G5 - E5 G5 - A5 G5 E5', 'D5 - G5 B5 - D6 B5 G5', 'A5 - - F#5 A5 - D6 .',
+      'B5 . A5 G5 E5 . G5 A5', 'C6 . B5 G5 E5 . G5 C6', 'B5 . A5 F#5 D5 . F#5 A5', 'B5 - A5 - F#5 - D#5 .',
+    ],
+    bass: [
+      'E2 E2 B2 E2 E3 E2 B2 E2', 'C2 C2 G2 C2 C3 C2 G2 C2', 'G1 G1 D2 G1 G2 G1 D2 G1', 'D2 D2 A2 D2 D3 D2 A2 D2',
+      'E2 E2 B2 E2 E3 E2 B2 E2', 'C2 C2 G2 C2 C3 C2 G2 C2', 'D2 D2 A2 D2 D3 D2 A2 D2', 'B1 B1 F#2 B1 B2 B1 D#2 F#2',
+    ],
+    arp: [
+      'E4 B4 E5 B4 E4 B4 E5 B4', 'C4 G4 C5 G4 C4 G4 C5 G4', 'G3 D4 G4 D4 G3 D4 G4 D4', 'D4 A4 D5 A4 D4 A4 D5 A4',
+      'E4 B4 E5 B4 E4 B4 E5 B4', 'C4 G4 C5 G4 C4 G4 C5 G4', 'D4 A4 D5 A4 D4 A4 D5 A4', 'B3 F#4 B4 F#4 B3 D#4 F#4 B4',
+    ],
+    drums: ['k h s h k k s h', 'k h s h k k s h', 'k h s h k k s h', 'k h s h k s s s'],
+    mix: { lead: 0.12, bass: 0.32, arp: 0.035, drums: 0.42 },
+    waves: { arp: 'triangle' },
+    echo: 0.15,
+    vibrato: 0.08,
   },
   // Volcan : brûlant et rapide, do mineur.
   volcan: {
@@ -235,15 +250,35 @@ export const TRACKS = {
     echo: 0.35,
     vibrato: 0.15,
   },
-  // Maître de la Ligue (Mew) : grand final héroïque, do mineur.
+  // Maître de la Ligue (Mew) : grand final épique et haletant, do mineur, montée en tension.
   league5: {
-    bpm: 144,
-    lead: ['C5 . G5 . C6 - Bb5 Ab5', 'G5 - Eb5 . F5 . G5 .', 'Ab5 . C6 . Eb6 - D6 C6', 'B5 - - . G5 . B5 .', 'C6 . D6 . Eb6 . F6 .', 'G6 - F6 . Eb6 . D6 .', 'Eb6 . D6 . C6 . B5 .', 'C6 - - - G5 - - .'],
-    bass: ['C2 . C3 C2 . C2 C3 .', 'Eb2 . Eb3 Eb2 . Eb2 Eb3 .', 'Ab1 . Ab2 Ab1 . Ab1 Ab2 .', 'G1 . G2 G1 . G1 B1 D2'],
-    arp: ['C4 Eb4 G4 C5 G4 Eb4 C4 G4', 'Eb4 G4 Bb4 Eb5 Bb4 G4 Eb4 Bb4', 'Ab3 C4 Eb4 Ab4 Eb4 C4 Ab3 Eb4', 'G3 B3 D4 G4 D4 B3 G3 D4'],
-    drums: ['k . s k k . s .', 'k k s k k s s s'],
-    mix: { lead: 0.15, bass: 0.34, arp: 0.05, drums: 0.42 },
-    vibrato: 0.08,
+    bpm: 172,
+    lead: [
+      'C5 - G5 - C6 - Eb6 D6', 'C6 - Ab5 - Eb5 - Ab5 C6', 'D6 - Bb5 - F5 - Bb5 D6', 'B5 - - - G5 B5 D6 F6',
+      'Eb6 - D6 C6 G5 - C6 Eb6', 'Ab6 - G6 F6 Eb6 - C6 Ab5', 'F6 - Eb6 D6 C6 - Ab5 F5', 'G5 - B5 - D6 - F6 -',
+      'Eb6 . Eb6 . Eb6 - C6 Ab5', 'F6 . F6 . F6 - D6 Bb5', 'G6 . G6 . G6 - Eb6 Bb5', 'C6 - - - - - G5 C6',
+      'Eb6 D6 C6 Bb5 Ab5 G5 Ab5 C6', 'F6 Eb6 D6 C6 Bb5 Ab5 Bb5 D6', 'D6 Eb6 D6 B5 Ab5 B5 D6 F6', 'G6 - - - F6 - D6 B5',
+    ],
+    bass: [
+      'C2 C2 C3 C2 C2 C2 C3 C2', 'Ab1 Ab1 Ab2 Ab1 Ab1 Ab1 Ab2 Ab1', 'Bb1 Bb1 Bb2 Bb1 Bb1 Bb1 Bb2 Bb1', 'G1 G1 G2 G1 G1 G1 G2 G1',
+      'C2 C2 C3 C2 C2 C2 C3 C2', 'Ab1 Ab1 Ab2 Ab1 Ab1 Ab1 Ab2 Ab1', 'F1 F1 F2 F1 F1 F1 F2 F1', 'G1 G1 G2 G1 G1 G1 B1 D2',
+      'Ab1 Ab1 Ab2 Ab1 Ab1 Ab1 Ab2 Ab1', 'Bb1 Bb1 Bb2 Bb1 Bb1 Bb1 Bb2 Bb1', 'Eb2 Eb2 Eb3 Eb2 Eb2 Eb2 Eb3 Eb2', 'C2 C2 C3 C2 C2 C2 C3 C2',
+      'Ab1 Ab1 Ab2 Ab1 Ab1 Ab1 Ab2 Ab1', 'Bb1 Bb1 Bb2 Bb1 Bb1 Bb1 Bb2 Bb1', 'G1 G1 G2 G1 G1 G1 G2 G1', 'G1 G2 G1 G2 Ab1 A1 B1 B1',
+    ],
+    arp: [
+      'C4 Eb4 G4 C5 Eb5 C5 G4 Eb4', 'Ab3 C4 Eb4 Ab4 C5 Ab4 Eb4 C4', 'Bb3 D4 F4 Bb4 D5 Bb4 F4 D4', 'G3 B3 D4 G4 B4 G4 D4 B3',
+      'C4 Eb4 G4 C5 Eb5 C5 G4 Eb4', 'Ab3 C4 Eb4 Ab4 C5 Ab4 Eb4 C4', 'F3 Ab3 C4 F4 Ab4 F4 C4 Ab3', 'G3 B3 D4 G4 B4 G4 D4 B3',
+      'Ab3 C4 Eb4 Ab4 C5 Ab4 Eb4 C4', 'Bb3 D4 F4 Bb4 D5 Bb4 F4 D4', 'Eb4 G4 Bb4 Eb5 G5 Eb5 Bb4 G4', 'C4 Eb4 G4 C5 Eb5 C5 G4 Eb4',
+      'Ab3 C4 Eb4 Ab4 C5 Ab4 Eb4 C4', 'Bb3 D4 F4 Bb4 D5 Bb4 F4 D4', 'B3 D4 F4 Ab4 B4 Ab4 F4 D4', 'G3 B3 D4 F4 G4 F4 D4 B3',
+    ],
+    drums: [
+      'k h s k k h s h', 'k h s k k k s h', 'k h s k k h s h', 'k k s k k k s s',
+      'k h s k k h s h', 'k h s k k k s h', 'k h s k k h s h', 'k s k s s s s s',
+    ],
+    mix: { lead: 0.1, bass: 0.32, arp: 0.045, drums: 0.44 },
+    waves: { lead: 'sawtooth' },
+    echo: 0.12,
+    vibrato: 0.1,
   },
 } satisfies Record<string, Track>;
 
