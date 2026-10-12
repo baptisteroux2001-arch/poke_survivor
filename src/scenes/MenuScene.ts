@@ -12,6 +12,7 @@ import { coinsBadge } from '../ui/screen';
 import { label } from '../ui/text';
 import { setupView, VIEW } from '../ui/view';
 import { onAction } from '../meta/keybinds';
+import { currentPlayer } from '../meta/profiles';
 
 interface Entry {
   text: string;
@@ -109,6 +110,8 @@ export class MenuScene extends Phaser.Scene {
 
     const coins = coinsBadge(this, width - 16, 12);
     coins.setText(String(save.data.coins));
+    const player = currentPlayer();
+    if (player) label(this, width - 20, 54, `Dresseur : ${player}`, 13, '#fff3c8', { stroke: '#2a1a40', strokeThickness: 4 }).setOrigin(1, 0);
 
     const kb = this.input.keyboard!;
     onAction(this, 'up', () => this.select(this.cursor - 1));

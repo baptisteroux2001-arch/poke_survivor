@@ -90,7 +90,7 @@ export class BootScene extends Phaser.Scene {
       const type = ROSTER.find((p) => p.id === id)?.types[0] ?? 'normal';
       generateCreatureTexture(this, `ph_${id}`, id, type, shade(TYPES[type].color, 0.32));
     }
-    this.scene.start('Menu');
+    this.scene.start('Login');
   }
 
   /**

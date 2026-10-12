@@ -1,7 +1,8 @@
 import { DIFFICULTIES, type DifficultyId } from '../config/difficulty.config';
 import { ROSTER } from '../config/roster';
 
-const KEY = 'poke-survivor-save';
+/** Ancienne sauvegarde unique (avant les profils) ; reprise par le premier profil créé. */
+export const LEGACY_KEY = 'poke-survivor-save';
 const VERSION = 1;
 
 export interface OwnedPokemon {
@@ -23,6 +24,8 @@ export interface SaveData {
     /** Îles (« W3 », « LIGUE ») et salles de la Ligue (« L2 ») déjà dévoilées : leur animation de déverrouillage a été jouée. */
     revealed?: string[];
   };
+  /** false : nouveau profil qui n'a pas encore choisi son premier Pokémon (quiz). Absent = déjà fait. */
+  starterChosen?: boolean;
   gacha: {
     /** Tirages depuis le dernier Légendaire (ou Secret). */
     pity: number;
@@ -63,10 +66,15 @@ function freshSave(): SaveData {
 /** Sauvegarde dans localStorage (le jeu fonctionne aussi si le stockage est indisponible). */
 class SaveManager {
   data: SaveData = freshSave();
+  /** Clé de stockage du profil connecté (null : personne n'est connecté, rien n'est écrit). */
+  private key: string | null = null;
 
-  load(): void {
+  /** Charge la sauvegarde d'un profil (clé de stockage), ou une partie neuve si elle n'existe pas. */
+  load(key: string): void {
+    this.key = key;
+    this.data = freshSave();
     try {
-      const raw = localStorage.getItem(KEY);
+      const raw = localStorage.getItem(key);
       if (raw) {
         const parsed = JSON.parse(raw) as Partial<SaveData>;
         const base = freshSave();
@@ -97,9 +105,16 @@ class SaveManager {
     this.write();
   }
 
+  /** Déconnexion : on repart d'une partie neuve en mémoire, sans rien écrire. */
+  unload(): void {
+    this.key = null;
+    this.data = freshSave();
+  }
+
   write(): void {
+    if (!this.key) return;
     try {
-      localStorage.setItem(KEY, JSON.stringify(this.data));
+      localStorage.setItem(this.key, JSON.stringify(this.data));
     } catch {
       // ignoré : pas de stockage disponible
     }

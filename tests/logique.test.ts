@@ -486,3 +486,19 @@ describe('dévoilement des îles et des étages', () => {
     expect(pendingReveal('L2')).toBe(true);
   });
 });
+
+describe('quiz du premier Pokémon', () => {
+  it('chaque Pokémon commun peut être le résultat du quiz', async () => {
+    const { QUIZ, quizResult } = await import('../src/config/quiz.config');
+    const commons = Object.entries(POKEMON)
+      .filter(([, p]) => p.rarity === 'commune')
+      .map(([id]) => id as keyof typeof POKEMON);
+    const reached = new Set<string>();
+    const n = QUIZ.length;
+    for (let code = 0; code < 4 ** n; code++) {
+      const choices = Array.from({ length: n }, (_, q) => Math.floor(code / 4 ** q) % 4);
+      reached.add(quizResult(choices, commons, () => 0));
+    }
+    for (const id of commons) expect(reached.has(id), id).toBe(true);
+  });
+});
