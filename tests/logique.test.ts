@@ -515,3 +515,23 @@ describe('musiques', () => {
     }
   });
 });
+
+describe('comptes', () => {
+  it('connexion : bon mot de passe, mauvais refusé, ancien mot de passe tronqué réparé', async () => {
+    const store = new Map<string, string>();
+    const ls = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k), key: (i: number) => [...store.keys()][i] ?? null, get length() { return store.size; }, clear: () => store.clear() };
+    (globalThis as unknown as { localStorage: typeof ls }).localStorage = ls;
+    const P = await import('../src/meta/profiles');
+    await P.createProfile('Batox', 'sqzd1234R', false);
+    expect(await P.login('batox', 'sqzd1234R')).toBe(P.saveKeyFor('Batox'));
+    expect(await P.login('Batox', 'faux')).toBeNull();
+    // compte créé pendant le bug : seuls les caractères non bloqués avaient été enregistrés
+    await P.createProfile('Ami', 'pikachu', false);
+    expect(await P.login('Ami', 'pikachu')).not.toBeNull();
+    await P.createProfile('Vieux', 'pikachu'.replace(/[zqsdr1-4]/gi, ''), false);
+    expect(await P.login('Vieux', 'pikachu')).not.toBeNull();
+    await P.createProfile('Tronque', 'mot', false); // « mots » tapé, « s » bloqué
+    expect(await P.login('Tronque', 'mots')).not.toBeNull();
+    expect(await P.login('Tronque', 'mots')).not.toBeNull(); // réparé : le vrai mot de passe est enregistré
+  });
+});

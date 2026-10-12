@@ -72,6 +72,9 @@ export class LoginScene extends Phaser.Scene {
     logo.add(label(this, 0, 14, 'SURVIVOR', 54, '#ffcb05', { stroke: '#2a4fa0', strokeThickness: 11 }).setOrigin(0.5));
     this.tweens.add({ targets: logo, y: 76, duration: 1600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.removeForm());
+    // les scènes précédentes laissent leurs touches « capturées » (Z, Q, S, D, R, 1-4, Échap, flèches…) :
+    // le jeu bloquerait ces lettres pendant la saisie du pseudo ou du mot de passe
+    this.input.keyboard!.clearCaptures();
 
     // déjà connecté dans cet onglet (rechargement de la page) : on reprend directement
     const current = data?.switchFrom || data?.logout ? null : sessionProfile();
@@ -101,6 +104,8 @@ export class LoginScene extends Phaser.Scene {
     const panel = document.createElement('div');
     panel.className = 'ps-panel';
     root.appendChild(panel);
+    // les touches tapées dans le formulaire ne vont pas au jeu (raccourcis, touches capturées)
+    for (const type of ['keydown', 'keyup', 'keypress']) root.addEventListener(type, (e) => e.stopPropagation());
     document.body.appendChild(root);
     this.root = root;
     const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, unknown> = {}, parent: HTMLElement = panel): HTMLElementTagNameMap[K] => {
@@ -110,6 +115,15 @@ export class LoginScene extends Phaser.Scene {
       return e;
     };
     const error = () => el('div', { className: 'ps-error' });
+    // « Changer de compte » : on peut toujours revenir à la partie en cours, sans mot de passe
+    const backToGame = () => {
+      const back = this.switchFrom;
+      if (!back) return;
+      el('button', { className: 'ps-btn blue', textContent: `◀ Retour au jeu (${back})` }).onclick = () => {
+        this.removeForm();
+        this.scene.start('Menu');
+      };
+    };
     const busy = (b: HTMLButtonElement, on: boolean) => {
       b.disabled = on;
       b.style.opacity = on ? '0.6' : '1';
@@ -127,12 +141,7 @@ export class LoginScene extends Phaser.Scene {
         b.onclick = () => this.show({ kind: 'login', name: p.name });
       }
       el('button', { className: 'ps-btn blue', textContent: '＋ Nouveau dresseur' }).onclick = () => this.show({ kind: 'create' });
-      const back = this.switchFrom;
-      if (back)
-        el('button', { className: 'ps-btn ghost', textContent: `◀ Revenir à la partie de ${back}` }).onclick = () => {
-          this.removeForm();
-          this.scene.start('Menu');
-        };
+      backToGame();
       return;
     }
 
@@ -159,6 +168,7 @@ export class LoginScene extends Phaser.Scene {
         if (e.key === 'Enter') void submit();
       });
       el('button', { className: 'ps-btn ghost', textContent: '◀ Changer de dresseur' }).onclick = () => this.show({ kind: 'home' });
+      backToGame();
       el('button', { className: 'ps-btn ghost', textContent: 'Supprimer ce profil' }).onclick = async () => {
         if (!(await login(view.name, pw.value))) {
           err.textContent = 'Entre le mot de passe pour supprimer le profil';
@@ -214,6 +224,7 @@ export class LoginScene extends Phaser.Scene {
         if (e.key === 'Enter') void submit();
       });
     if (!first || this.switchFrom) el('button', { className: 'ps-btn ghost', textContent: '◀ Retour' }).onclick = () => this.show({ kind: 'home' });
+    backToGame();
     name.focus();
   }
 

@@ -106,7 +106,14 @@ export async function createProfile(name: string, password: string, takeLegacy: 
 export async function login(name: string, password: string): Promise<string | null> {
   const list = listProfiles();
   const p = list.find((q) => norm(q.name) === norm(name));
-  if (!p || (await digest(`${p.salt}:${password}`)) !== p.hash) return null;
+  if (!p) return null;
+  if ((await digest(`${p.salt}:${password}`)) !== p.hash) {
+    // ancien bug : les touches du jeu (Z Q S D R 1-4) étaient bloquées pendant la saisie, certains mots de passe
+    // ont été enregistrés sans ces caractères. On les accepte, puis on enregistre le vrai mot de passe.
+    const truncated = password.replace(/[zqsdr1-4]/gi, '');
+    if (truncated === password || (await digest(`${p.salt}:${truncated}`)) !== p.hash) return null;
+    p.hash = await digest(`${p.salt}:${password}`);
+  }
   p.lastPlayed = Date.now();
   writeProfiles(list);
   return saveKeyFor(p.name);
