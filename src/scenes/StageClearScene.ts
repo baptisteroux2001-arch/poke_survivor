@@ -9,7 +9,7 @@ import { toCss } from '../gfx/color';
 import { sfx } from '../gfx/sfx';
 import { creatureKey, fitToSize } from '../gfx/textures';
 import { panel, UI } from '../gfx/uiKit';
-import { isLeagueLevelUnlocked, isStageUnlocked } from '../meta/adventure';
+import { isLeagueLevelUnlocked, isStageUnlocked, LEAGUE_REVEAL, pendingReveal, roomReveal, worldReveal } from '../meta/adventure';
 import { Button } from '../ui/Button';
 import { label } from '../ui/text';
 import type { GameStart, RunResult } from './GameScene';
@@ -93,10 +93,17 @@ export class StageClearScene extends Phaser.Scene {
       });
     }
 
-    // étape suivante
+    // étape suivante (si une île ou un étage de la tour vient de se débloquer : d'abord la carte, pour l'animation)
     const next = this.nextStage(adv.world, adv.stage, adv.league);
     const map = () => this.scene.start('Adventure', { world: adv.league ? 9 : adv.world });
-    if (next) {
+    const unlockKey = adv.league
+      ? adv.league < LEAGUE.levels.length ? roomReveal(adv.league + 1) : null
+      : adv.stage === ADVENTURE.finalStage ? (adv.world < WORLDS.length ? worldReveal(adv.world + 1) : LEAGUE_REVEAL) : null;
+    if (unlockKey && pendingReveal(unlockKey)) {
+      const discover = () => this.scene.start('Adventure', { world: adv.league ? 9 : 0 });
+      new Button(this, width / 2, height - 46, adv.league ? '▶ Monter à l’étage suivant' : '▶ Découvrir la suite', discover, 330, 46, 'red');
+      this.input.keyboard!.once('keydown-ENTER', discover);
+    } else if (next) {
       new Button(this, width / 2 - 135, height - 46, '▶ Étape suivante', () => this.scene.start('Game', next), 250, 46, 'red');
       new Button(this, width / 2 + 135, height - 46, 'Carte', map, 240, 46, 'blue');
       this.input.keyboard!.once('keydown-ENTER', () => this.scene.start('Game', next));

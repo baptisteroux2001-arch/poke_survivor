@@ -11,11 +11,17 @@ import { CaptureFx } from '../gfx/captureFx';
 import { toCss } from '../gfx/color';
 import { sfx } from '../gfx/sfx';
 import { creatureKey, fitToSize } from '../gfx/textures';
-import { generateLeagueRooms, MASTER_H, MASTER_W, ROOM_DAIS_DY, ROOM_H, ROOM_W, ROOM_WALL } from '../gfx/leagueRooms';
+import { generateLeagueRooms, MASTER_H, ROOM_DAIS_DY, ROOM_H, ROOM_W, ROOM_WALL } from '../gfx/leagueRooms';
 import { ensureGlowTexture } from '../gfx/attackFx';
 import { generateGyms, generateIslands, generateWorldMap, GYM_BX, GYM_BY, GYM_H, GYM_W, generateLeagueIsland, ISLAND_CX, ISLAND_CY, ISLAND_H, ISLAND_W, LEAGUE_ISL_CX, LEAGUE_ISL_CY, LEAGUE_ISL_H, LEAGUE_ISL_W } from '../gfx/islands';
 import { panel, UI } from '../gfx/uiKit';
 import {
+  LEAGUE_REVEAL,
+  isRevealed,
+  markRevealed,
+  pendingReveal,
+  roomReveal,
+  worldReveal,
   badges,
   clearCount,
   isCleared,
@@ -83,6 +89,11 @@ export class AdventureScene extends Phaser.Scene {
   /** Ligue : rectangle de chaque salle et cadre de sélection. */
   private rooms: { x: number; y: number; w: number; h: number }[] = [];
   private roomFrame: Phaser.GameObjects.Graphics | null = null;
+  /** Ligue : la tour qui défile, et ses limites. */
+  private tower: Phaser.GameObjects.Container | null = null;
+  private towerSpan: { top: number; bottom: number; viewTop: number; viewH: number } | null = null;
+  /** Animations de déverrouillage à jouer à l'ouverture de l'écran (îles, étages), dans l'ordre. */
+  private reveals: (() => Promise<void>)[] = [];
 
   constructor() {
     super('Adventure');
@@ -95,6 +106,10 @@ export class AdventureScene extends Phaser.Scene {
     if (this.view >= 1 && this.view <= WORLDS.length && !isWorldUnlocked(this.view)) this.view = 0;
     if (this.view === LEAGUE_VIEW && !isLeagueUnlocked()) this.view = 0;
     this.badgeBox = null;
+    this.reveals = [];
+    this.tower = null;
+    this.towerSpan = null;
+    this.roomFrame = null;
     menuBackdrop(this, 0x1a2a4a, 0x08101e);
 
     const back = () => {
@@ -109,6 +124,7 @@ export class AdventureScene extends Phaser.Scene {
 
     if (this.view === 0) this.buildRegion();
     else this.buildWorld();
+    this.playReveals();
   }
 
   // ------------------------------------------------------------------ carte de la région
@@ -155,28 +171,26 @@ export class AdventureScene extends Phaser.Scene {
     for (let i = 1; i < nodes.length; i++) dots([nodes[i - 1], nodes[i]], unlocked[i]);
     dots([nodes[nodes.length - 1], { x: nodes[nodes.length - 1].x, y: Y + 112 }, { x: leagueNode.x - 40, y: Y + 112 }, leagueNode], leagueOpen, true);
 
-    // les îles des mondes
+    // les îles des mondes (cachées sous les nuages, avec un cadenas, tant qu'elles ne sont pas dévoilées)
     WORLDS.forEach((w, i) => {
       const n = i + 1;
       const [px, py] = REGION_POS[i];
       const open = unlocked[i];
       const done = badges().includes(n);
+      const key = worldReveal(n);
+      const hidden = !isRevealed(key);
       const img = this.add.image(X + px, Y + py, `isl_${w.map}`).setOrigin(ISLAND_CX / ISLAND_W, ISLAND_CY / ISLAND_H);
       c.add(img);
-      if (!open) {
-        img.setTint(0x7c849c);
-        // brume sur les îles pas encore découvertes
-        for (const [dx, dy, sc] of [[-34, -6, 1.1], [28, 4, 1.3], [-4, 14, 1]]) {
-          const fog = this.add.image(X + px + dx, Y + py + dy, 'rg_cloud').setScale(sc).setAlpha(0.8);
-          c.add(fog);
-          this.tweens.add({ targets: fog, x: fog.x + 6, duration: 2200 + i * 150, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-        }
-      }
-      this.townMarker(c, nodes[i].x, nodes[i].y, 10, done ? 'cleared' : open ? 'open' : 'locked');
-      // plaque du nom sous l'île
       const name = `${n}. ${MAPS[w.map].name.toUpperCase()}`;
-      const sub = done ? '★ Badge' : open ? `${worldProgress(n)}/${ADVENTURE.stagesPerWorld}` : 'Fermé';
-      this.plaque(c, X + px, nodes[i].y + 16, name, sub, open, done);
+      const sub = done ? '★ Badge' : `${worldProgress(n)}/${ADVENTURE.stagesPerWorld}`;
+      const state = done ? 'cleared' : 'open';
+      if (!hidden) {
+        this.townMarker(c, nodes[i].x, nodes[i].y, 10, state);
+        this.plaque(c, X + px, nodes[i].y + 16, name, sub, true, done);
+      } else {
+        const reveal = this.hiddenIsland(c, img, X + px, Y + py, nodes[i], 10, X + px, nodes[i].y + 16, name, sub, state, 'Fermé');
+        if (pendingReveal(key)) this.reveals.push(() => reveal(key));
+      }
       const hit = this.add.zone(X + px, Y + py + 6, 170, 110).setInteractive({ useHandCursor: open });
       hit.on('pointerup', () => this.openWorld(n));
       c.add(hit);
@@ -186,17 +200,89 @@ export class AdventureScene extends Phaser.Scene {
     {
       const [px, py] = LEAGUE_POS;
       const fly = this.add.image(X + px, Y + py, 'isl_ligue').setOrigin(LEAGUE_ISL_CX / LEAGUE_ISL_W, LEAGUE_ISL_CY / LEAGUE_ISL_H);
-      if (!leagueOpen) fly.setTint(0x8890a8);
       c.add(fly);
       this.tweens.add({ targets: fly, y: Y + py - 5, duration: 1800, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-      this.townMarker(c, leagueNode.x, leagueNode.y, 11, isCleared(leagueKey(LEAGUE.levels.length)) ? 'cleared' : leagueOpen ? 'open' : 'locked');
-      this.plaque(c, X + px + 168, Y + py - 4, 'LIGUE POKÉMON', leagueOpen ? `${leagueProgress()}/${LEAGUE.levels.length}` : `${WORLDS.length} badges requis`, leagueOpen, isCleared(leagueKey(LEAGUE.levels.length)));
+      const champion = isCleared(leagueKey(LEAGUE.levels.length));
+      const sub = `${leagueProgress()}/${LEAGUE.levels.length}`;
+      if (isRevealed(LEAGUE_REVEAL)) {
+        this.townMarker(c, leagueNode.x, leagueNode.y, 11, champion ? 'cleared' : 'open');
+        this.plaque(c, X + px + 168, Y + py - 4, 'LIGUE POKÉMON', sub, true, champion);
+      } else {
+        const reveal = this.hiddenIsland(c, fly, X + px, Y + py - 10, leagueNode, 11, X + px + 168, Y + py - 4, 'LIGUE POKÉMON', sub, champion ? 'cleared' : 'open', `${WORLDS.length} badges requis`);
+        if (pendingReveal(LEAGUE_REVEAL)) this.reveals.push(() => reveal(LEAGUE_REVEAL));
+      }
       const hit = this.add.zone(X + px, Y + py, 180, 140).setInteractive({ useHandCursor: leagueOpen });
       hit.on('pointerup', () => this.openWorld(LEAGUE_VIEW));
       c.add(hit);
     }
 
     label(this, VIEW.width / 2, VIEW.height - 6, 'Clique sur une île  •  Le boss de l’étape 10 donne le badge', 12, UI.textDim).setOrigin(0.5, 1);
+  }
+
+  /**
+   * Île pas encore dévoilée : grisée, sous les nuages, cadenas au centre, marqueur gris et plaque « Fermé ».
+   * Renvoie l'animation de déverrouillage (cadenas qui s'ouvre, nuages qui s'écartent, couleurs qui reviennent).
+   */
+  private hiddenIsland(
+    c: Phaser.GameObjects.Container,
+    img: Phaser.GameObjects.Image,
+    cx: number,
+    cy: number,
+    node: { x: number; y: number },
+    half: number,
+    plaqueX: number,
+    plaqueY: number,
+    name: string,
+    sub: string,
+    state: 'cleared' | 'open',
+    lockedSub: string,
+  ): (key: string) => Promise<void> {
+    img.setTint(0x6e7690);
+    const clouds: Phaser.GameObjects.Image[] = [];
+    for (const [dx, dy, sc] of [[-50, -10, 1.6], [6, -22, 1.7], [52, -6, 1.6], [-26, 14, 1.8], [34, 18, 1.7], [-62, 22, 1.2], [70, 24, 1.2], [0, 2, 1.5]]) {
+      const cl = this.add.image(cx + dx, cy + dy, 'rg_cloud').setScale(sc).setAlpha(0.9);
+      c.add(cl);
+      this.tweens.add({ targets: cl, x: cl.x + 6, duration: 2200 + Math.abs(dx) * 12, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      clouds.push(cl);
+    }
+    const lock = this.padlock(cx, cy - 4, 1.1);
+    c.add(lock);
+    const lockedMarker = this.add.container(0, 0);
+    c.add(lockedMarker);
+    this.townMarker(lockedMarker, node.x, node.y, half, 'locked');
+    const lockedPlaque = this.add.container(0, 0);
+    c.add(lockedPlaque);
+    this.plaque(lockedPlaque, plaqueX, plaqueY, name, lockedSub, false, false);
+    return (key: string) =>
+      new Promise<void>((resolve) => {
+        this.unlockAnim(lock, clouds, () => {
+          // les couleurs de l'île reviennent, marqueur et plaque passent à « ouvert »
+          const tint = { t: 0 };
+          this.tweens.add({
+            targets: tint,
+            t: 1,
+            duration: 700,
+            onUpdate: () => {
+              const col = Phaser.Display.Color.Interpolate.ColorWithColor(Phaser.Display.Color.IntegerToColor(0x6e7690), Phaser.Display.Color.IntegerToColor(0xffffff), 1, tint.t);
+              img.setTint(Phaser.Display.Color.GetColor(col.r, col.g, col.b));
+            },
+            onComplete: () => img.clearTint(),
+          });
+          const fx = new CaptureFx(this);
+          fx.shockwave(cx, cy, 0xfff3b0, 4, 600, 0, 120);
+          lockedMarker.destroy();
+          lockedPlaque.destroy();
+          const m = this.add.container(0, 0).setAlpha(0);
+          c.add(m);
+          this.townMarker(m, node.x, node.y, half, state);
+          this.plaque(m, plaqueX, plaqueY, name, sub, true, state === 'cleared');
+          this.tweens.add({ targets: m, alpha: 1, duration: 500 });
+          sfx.fanfare(false);
+        }, () => {
+          markRevealed(key);
+          resolve();
+        });
+      });
   }
 
   /** Plaque lisible avec le nom d'un monde et sa progression. */
@@ -295,9 +381,9 @@ export class AdventureScene extends Phaser.Scene {
     this.cursor = this.add.container(0, 0);
     if (this.isLeague) {
       this.roomFrame = this.add.graphics();
-      c.add(this.roomFrame);
+      this.tower!.add(this.roomFrame);
       this.tweens.add({ targets: this.roomFrame, alpha: 0.55, duration: 500, yoyo: true, repeat: -1 });
-      c.add(this.cursor);
+      this.tower!.add(this.cursor);
       this.avatar(this.cursor, 0, 0);
     } else {
       const ring = this.add.graphics();
@@ -325,7 +411,25 @@ export class AdventureScene extends Phaser.Scene {
     const move = (d: number) => this.select(Phaser.Math.Clamp(this.selected + d, 1, this.count), true);
     onAction(this, 'left', () => move(-1));
     onAction(this, 'right', () => move(1));
+    if (this.isLeague) {
+      // la tour : haut = étage suivant
+      onAction(this, 'up', () => move(1));
+      onAction(this, 'down', () => move(-1));
+    }
     kb.on('keydown-ENTER', () => this.play());
+  }
+
+  /** Joue les animations de déverrouillage en attente, l'une après l'autre (écran bloqué pendant ce temps). */
+  private playReveals(): void {
+    if (!this.reveals.length) return;
+    const blocker = this.add.zone(0, 0, VIEW.width, VIEW.height).setOrigin(0).setInteractive().setDepth(500);
+    const run = async () => {
+      await new Promise((r) => this.time.delayedCall(350, r));
+      for (const reveal of this.reveals) await reveal();
+      this.reveals = [];
+      blocker.destroy();
+    };
+    void run();
   }
 
   private select(s: number, sound: boolean): void {
@@ -339,6 +443,8 @@ export class AdventureScene extends Phaser.Scene {
       this.roomFrame.clear();
       this.roomFrame.lineStyle(5, UI.ink).strokeRect(r.x - 4, r.y - 4, r.w + 8, r.h + 8);
       this.roomFrame.lineStyle(3, UI.gold).strokeRect(r.x - 3, r.y - 3, r.w + 6, r.h + 6);
+      const span = this.towerSpan!;
+      this.scrollTower(span.viewTop + span.viewH / 2 - (r.y + r.h / 2), sound || this.reveals.length > 0);
     }
     if (sound) sfx.pick();
     this.refreshInfo();
@@ -352,6 +458,8 @@ export class AdventureScene extends Phaser.Scene {
     const cx = 796;
     const dark = { strokeThickness: 0 };
     const open = this.unlocked(s);
+    // étage de la Ligue encore caché : on ne dévoile ni le boss ni les Pokémon sauvages
+    const secret = this.isLeague && !isRevealed(roomReveal(s));
     const done = clearCount(this.isLeague ? leagueKey(s) : stageKey(this.view, s));
 
     let title: string;
@@ -363,8 +471,8 @@ export class AdventureScene extends Phaser.Scene {
     let reward: number;
     if (this.isLeague) {
       const L = LEAGUE.levels[s - 1];
-      title = s === LEAGUE.levels.length ? 'MAÎTRE' : `CONSEIL 4 — ${s}`;
-      tag = L.title.split('—').pop()!.trim().toUpperCase();
+      title = s === LEAGUE.levels.length ? (secret ? 'SOMMET' : 'MAÎTRE') : secret ? `ÉTAGE ${s}` : `CONSEIL 4 — ${s}`;
+      tag = secret ? '? ? ?' : L.title.split('—').pop()!.trim().toUpperCase();
       tagColor = 0x7e57c2;
       boss = L.champion;
       guard = L.guard;
@@ -398,13 +506,19 @@ export class AdventureScene extends Phaser.Scene {
     fitToSize(img, 70);
     if (!open) img.setTintFill(0x5a6078);
     c.add(img);
-    c.add(label(this, cx, 196, `Manche ${ADVENTURE.rounds} : ${open ? getPokemon(boss).name : '???'}`, 13, UI.textDark, dark).setOrigin(0.5, 0));
-    c.add(label(this, cx, 214, `Manche ${ADVENTURE.microRound} : ${open ? getPokemon(guard).name : '???'}`, 11, '#5b6fa6', dark).setOrigin(0.5, 0));
+    if (secret) {
+      img.setVisible(false);
+      c.add(label(this, cx, 150, '?', 44, '#8a84a8', { strokeThickness: 0 }).setOrigin(0.5));
+    }
+    const known = open && !secret;
+    c.add(label(this, cx, 196, `Manche ${ADVENTURE.rounds} : ${known ? getPokemon(boss).name : '???'}`, 13, UI.textDark, dark).setOrigin(0.5, 0));
+    c.add(label(this, cx, 214, `Manche ${ADVENTURE.microRound} : ${known ? getPokemon(guard).name : '???'}`, 11, '#5b6fa6', dark).setOrigin(0.5, 0));
 
     // Pokémon sauvages
     c.add(label(this, x0, 242, 'POKÉMON SAUVAGES', 11, '#5b6fa6', dark));
     const uniq = [...new Set(pool)].slice(0, 7);
-    uniq.forEach((id, i) => {
+    if (secret) c.add(label(this, x0 + 18, 268, '? ? ?', 16, '#8a90a4', dark));
+    else uniq.forEach((id, i) => {
       const im = this.add.image(x0 + 18 + i * 40, 282, creatureKey(id)).setOrigin(0.5, 1);
       fitToSize(im, 30);
       if (!open) im.setTintFill(0x8a90a4);
@@ -466,148 +580,282 @@ export class AdventureScene extends Phaser.Scene {
   }
 
   /**
-   * Ligue : 5 salles vues de face, une par combat, reliées dans l'ordre (1 → 2 en bas, 3 → 4 au milieu,
-   * puis la grande salle du Maître en haut). Le boss attend sur son estrade ; salle fermée = silhouette.
+   * Ligue : une tour dont chaque étage est la salle d'un conseil (le Maître au sommet). On monte d'étage
+   * en étage ; les étages pas encore dévoilés sont cachés sous la brume, avec un cadenas, et s'ouvrent
+   * avec une animation après la victoire à l'étage du dessous.
    */
   private buildLeagueRooms(c: Phaser.GameObjects.Container, X: number, Y: number, W: number, H: number): void {
     generateLeagueRooms(this);
+    generateIslands(this);
     ensureGlowTexture(this);
-    const bg = this.add.graphics();
-    bg.fillStyle(0x15122a).fillRect(X, Y, W, H);
-    for (let y = Y; y < Y + H; y += 12) for (let x = X + ((y / 12) % 2) * 12; x < X + W; x += 24) bg.fillStyle(0x1c1836).fillRect(x, y, 22, 10);
-    c.add(bg);
-    const cw = ROOM_W * 2;
-    const ch = ROOM_H * 2;
-    const gx = 18;
-    const gy = 12;
-    const left = X + (W - (cw * 2 + gx)) / 2;
-    const rows = [Y + 6 + MASTER_H * 2 + gy + ch + gy, Y + 6 + MASTER_H * 2 + gy];
-    this.rooms = [
-      { x: left, y: rows[0], w: cw, h: ch },
-      { x: left + cw + gx, y: rows[0], w: cw, h: ch },
-      { x: left + cw + gx, y: rows[1], w: cw, h: ch },
-      { x: left, y: rows[1], w: cw, h: ch },
-      { x: X + (W - MASTER_W * 2) / 2, y: Y + 6, w: MASTER_W * 2, h: MASTER_H * 2 },
-    ];
-    this.points = this.rooms.map((r) => ({ x: r.x + r.w / 2, y: r.y + r.h - 4 }));
+    // ciel de nuit derrière la tour (fixe)
+    const sky = this.add.graphics();
+    const bands = [0x0b0d2a, 0x121540, 0x1a1b52, 0x241f62, 0x2e2470];
+    bands.forEach((col, k) => sky.fillStyle(col).fillRect(X, Y + (H * k) / bands.length, W, H / bands.length + 1));
+    for (let k = 0; k < 70; k++) sky.fillStyle(k % 5 ? 0xb8b8f0 : 0xfff3c0, 0.8).fillRect(X + Math.random() * W, Y + Math.random() * H, 2, 2);
+    c.add(sky);
 
-    // passages entre les salles (flèches dorées)
-    const arrows = this.add.graphics();
-    c.add(arrows);
-    const chevron = (x: number, y: number, dir: 'r' | 'l' | 'u', open: boolean) => {
-      arrows.fillStyle(open ? UI.gold : 0x5a5e70);
-      for (let k = 0; k < 2; k++) {
-        const o = k * 7;
-        if (dir === 'u') arrows.fillTriangle(x - 6, y + 3 - o, x + 6, y + 3 - o, x, y - 3 - o);
-        else {
-          const sx = dir === 'r' ? 1 : -1;
-          arrows.fillTriangle(x - 3 * sx + o * sx, y - 6, x - 3 * sx + o * sx, y + 6, x + 3 * sx + o * sx, y);
-        }
-      }
-    };
-    const R = this.rooms;
-    chevron(R[0].x + cw + gx / 2 - 4, R[0].y + ch / 2, 'r', this.unlocked(2));
-    chevron(R[1].x + cw * 0.8, R[1].y - gy / 2 + 3, 'u', this.unlocked(3));
-    chevron(R[2].x - gx / 2 + 4, R[2].y + ch / 2, 'l', this.unlocked(4));
-    chevron(R[3].x + cw * 0.2, R[3].y - gy / 2 + 3, 'u', this.unlocked(5));
+    const tower = this.add.container(0, 0);
+    c.add(tower);
+    this.tower = tower;
+    const K = 1.5; // échelle des salles (1 gros pixel = 3 px)
+    const rw = ROOM_W * 2 * K;
+    const left = X + Math.round((W - rw) / 2);
+    const slab = 18;
+    const roofH = 130;
+    const heights = LEAGUE.levels.map((_, i) => (i === LEAGUE.levels.length - 1 ? MASTER_H : ROOM_H) * 2 * K);
+    // étages du bas (1) vers le haut (5)
+    let y = Y + roofH + heights.reduce((a, b) => a + b + slab, 0);
+    const baseY = y;
+    this.rooms = [];
+    for (let i = 0; i < heights.length; i++) {
+      y -= heights[i] + slab;
+      this.rooms[i] = { x: left, y: y + slab, w: rw, h: heights[i] };
+    }
+    const top = this.rooms[this.rooms.length - 1].y - roofH;
+    this.towerSpan = { top, bottom: baseY + 92, viewTop: Y, viewH: H };
+    this.points = this.rooms.map((r) => ({ x: r.x + r.w / 2, y: r.y + r.h - 6 }));
+
+    // corps de la tour : murs de pierre de chaque côté, dalles entre les étages
+    const body = this.add.graphics();
+    tower.add(body);
+    const wx0 = left - 46;
+    const wx1 = left + rw + 46;
+    body.fillStyle(0x2a2440).fillRect(wx0, top + roofH - 10, wx1 - wx0, baseY - top - roofH + 10);
+    for (let yy = top + roofH - 10; yy < baseY; yy += 12) {
+      const off = ((yy - top) / 12) % 2 ? 0 : 12;
+      for (let xx = wx0 + off; xx < wx1; xx += 24) body.fillStyle(0x3a3258).fillRect(xx, yy, 22, 10);
+    }
+    body.fillStyle(0x1a1630).fillRect(wx0, top + roofH - 10, 6, baseY - top - roofH + 10).fillRect(wx1 - 6, top + roofH - 10, 6, baseY - top - roofH + 10);
+    for (const r of this.rooms) {
+      body.fillStyle(0x10121a).fillRect(r.x - 4, r.y - 4, r.w + 8, r.h + 8);
+      body.fillStyle(0x6a6088).fillRect(wx0, r.y + r.h + 4, wx1 - wx0, slab - 8);
+      body.fillStyle(0x9a90b8).fillRect(wx0, r.y + r.h + 4, wx1 - wx0, 2);
+    }
+    // toit pointu, flèche et drapeau au sommet
+    const roof = this.add.graphics();
+    tower.add(roof);
+    const cx = left + rw / 2;
+    roof.fillStyle(0x10121a).fillTriangle(wx0 - 14, top + roofH - 6, wx1 + 14, top + roofH - 6, cx, top + 6);
+    roof.fillStyle(0x7e57c2).fillTriangle(wx0 - 8, top + roofH - 10, wx1 + 8, top + roofH - 10, cx, top + 14);
+    roof.fillStyle(0x5a3a96).fillTriangle(cx, top + roofH - 10, wx1 + 8, top + roofH - 10, cx, top + 14);
+    roof.fillStyle(0xffcb05).fillRect(wx0 - 10, top + roofH - 12, wx1 - wx0 + 20, 4);
+    roof.fillStyle(0x10121a).fillCircle(cx, top + roofH - 40, 15);
+    roof.fillStyle(0xf5f5f5).fillCircle(cx, top + roofH - 40, 13);
+    roof.fillStyle(0xe53935).slice(cx, top + roofH - 40, 13, Math.PI, 0, false).fillPath();
+    roof.fillStyle(0x10121a).fillRect(cx - 13, top + roofH - 42, 26, 4).fillCircle(cx, top + roofH - 40, 5);
+    roof.fillStyle(0xffffff).fillCircle(cx, top + roofH - 40, 3);
+    roof.fillStyle(0x3a2a10).fillRect(cx - 1, top - 20, 3, 30);
+    roof.fillStyle(0xe53935).fillTriangle(cx + 2, top - 20, cx + 26, top - 13, cx + 2, top - 6);
+    // entrée au pied de la tour
+    const base = this.add.graphics();
+    tower.add(base);
+    base.fillStyle(0x3a7a34).fillRect(X, baseY + 30, W, 60);
+    base.fillStyle(0x6cc05a).fillRect(X, baseY + 30, W, 4);
+    base.fillStyle(0x2a2440).fillRect(wx0, baseY, wx1 - wx0, 34);
+    base.fillStyle(0x10121a).fillRoundedRect(cx - 26, baseY - 2, 52, 36, { tl: 26, tr: 26, bl: 0, br: 0 });
+    base.fillStyle(0xffe9a0).fillRoundedRect(cx - 20, baseY + 4, 40, 30, { tl: 20, tr: 20, bl: 0, br: 0 });
+    base.fillStyle(0xd84a3a).fillRect(cx - 12, baseY + 34, 24, 30);
+    tower.add(label(this, cx, baseY + 74, 'LIGUE POKÉMON', 14, '#ffcb05', { stroke: '#10121a', strokeThickness: 4 }).setOrigin(0.5));
 
     LEAGUE.levels.forEach((L, i) => {
       const n = i + 1;
       const r = this.rooms[i];
-      const open = this.unlocked(n);
       const done = this.cleared(n);
       const master = n === LEAGUE.levels.length;
-      const room = this.add.image(r.x, r.y, `room_${n}`).setOrigin(0);
-      c.add(room);
-      if (open) this.roomAmbience(c, n, r);
+      const key = roomReveal(n);
+      const hidden = !isRevealed(key);
+      const room = this.add.image(r.x, r.y, `room_${n}`).setOrigin(0).setScale(K);
+      tower.add(room);
+      const ambience = this.add.container(0, 0);
+      tower.add(ambience);
+      this.roomAmbience(ambience, n, r, K * 2);
       // le boss qui attend sur son estrade
       const bx = r.x + r.w / 2;
-      const by = r.y + (ROOM_WALL + ROOM_DAIS_DY - 1) * 2;
+      const by = r.y + (ROOM_WALL + ROOM_DAIS_DY - 1) * 2 * K;
       const boss = this.add.image(bx, by, creatureKey(L.champion)).setOrigin(0.5, 1);
-      fitToSize(boss, master ? 70 : 58);
-      c.add(boss);
-      if (open) this.tweens.add({ targets: boss, y: by - 3, scaleY: boss.scaleY * 1.03, duration: 900 + n * 70, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-      else boss.setTintFill(0x0c0a16).setAlpha(0.92);
-      if (!open) {
-        const shade = this.add.rectangle(r.x, r.y, r.w, r.h, 0x05060c, 0.5).setOrigin(0);
-        c.add(shade);
-        c.add(label(this, bx, by - 34, '?', 22, '#8a84a8', { strokeThickness: 3 }).setOrigin(0.5));
-        c.add(label(this, bx, r.y + r.h - 16, '🔒 Fermé', 12, '#c0c8dc', { strokeThickness: 3 }).setOrigin(0.5));
-      }
-      // plaque : numéro et thème
-      const name = master ? 'MAÎTRE DE LA LIGUE' : `${n} · ${L.title.split('—').pop()!.trim().toUpperCase()}`;
-      const t = label(this, r.x + 10, r.y + 8, name, 12, '#ffffff', { strokeThickness: 3 });
-      const pw = t.width + 14;
+      fitToSize(boss, master ? 92 : 78);
+      tower.add(boss);
+      this.tweens.add({ targets: boss, y: by - 3, duration: 900 + n * 70, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      // plaque : étage et thème
+      const name = master ? 'SOMMET · MAÎTRE DE LA LIGUE' : `ÉTAGE ${n} · ${L.title.split('—').pop()!.trim().toUpperCase()}`;
+      const t = label(this, 0, 0, name, 12, '#ffffff', { strokeThickness: 3 });
       const plate = this.add.graphics();
-      plate.fillStyle(UI.ink, 0.82).fillRoundedRect(r.x + 4, r.y + 5, pw, 20, 5);
-      plate.lineStyle(1, done ? UI.gold : L.trophy.color, 0.9).strokeRoundedRect(r.x + 4, r.y + 5, pw, 20, 5);
-      c.add(plate);
-      c.add(t.setPosition(r.x + 11, r.y + 7));
+      plate.fillStyle(UI.ink, 0.85).fillRoundedRect(r.x + 6, r.y + 6, t.width + 14, 20, 5);
+      plate.lineStyle(1, done ? UI.gold : L.trophy.color, 0.9).strokeRoundedRect(r.x + 6, r.y + 6, t.width + 14, 20, 5);
+      tower.add(plate);
+      tower.add(t.setPosition(r.x + 13, r.y + 8));
       if (done) {
-        const tr = this.add.image(r.x + r.w - 30, r.y + 36, `trophy_${n}`).setScale(0.55).setOrigin(0.5, 1);
-        c.add(tr);
-        c.add(label(this, r.x + r.w - 30, r.y + 38, '★ Vaincu', 10, '#ffcb05', { strokeThickness: 3 }).setOrigin(0.5, 0));
+        tower.add(this.add.image(r.x + r.w - 34, r.y + 46, `trophy_${n}`).setScale(0.7).setOrigin(0.5, 1));
+        tower.add(label(this, r.x + r.w - 34, r.y + 48, '★ Vaincu', 11, '#ffcb05', { strokeThickness: 3 }).setOrigin(0.5, 0));
       }
       const hit = this.add.zone(r.x, r.y, r.w, r.h).setOrigin(0).setInteractive({ useHandCursor: true });
       hit.on('pointerup', () => this.select(n, true));
-      c.add(hit);
+      tower.add(hit);
+      // étage pas encore dévoilé : brume, nuages et cadenas par-dessus (le boss n'est pas visible)
+      if (hidden) {
+        const cover = this.fogCover(tower, r);
+        boss.setVisible(false);
+        ambience.setVisible(false);
+        if (pendingReveal(key)) this.reveals.push(() => this.revealRoom(n, cover, boss, ambience));
+      }
+    });
+
+    // molette : faire défiler la tour
+    this.input.on('wheel', (_p: unknown, _o: unknown, _dx: number, dy: number) => this.scrollTower(this.tower!.y - dy * 0.6, false));
+  }
+
+  /** Fait défiler la tour (y = décalage du conteneur), dans les limites. */
+  private scrollTower(y: number, animate: boolean): void {
+    const t = this.tower;
+    const span = this.towerSpan;
+    if (!t || !span) return;
+    const min = span.viewTop + span.viewH - span.bottom;
+    const max = span.viewTop - span.top + 6;
+    const target = Phaser.Math.Clamp(y, min, max);
+    this.tweens.killTweensOf(t);
+    if (animate) this.tweens.add({ targets: t, y: target, duration: 520, ease: 'Cubic.easeInOut' });
+    else t.y = target;
+  }
+
+  /** Brume, nuages et cadenas sur un étage de la tour pas encore dévoilé. */
+  private fogCover(parent: Phaser.GameObjects.Container, r: { x: number; y: number; w: number; h: number }): Phaser.GameObjects.Container {
+    const cover = this.add.container(0, 0);
+    parent.add(cover);
+    cover.add(this.add.rectangle(r.x, r.y, r.w, r.h, 0x0c0a1a, 1).setOrigin(0));
+    for (let k = 0; k < 9; k++) {
+      const cl = this.add.image(r.x + 30 + ((k * 53) % (r.w - 40)), r.y + 24 + ((k * 37) % (r.h - 40)), 'rg_cloud').setScale(2.2).setTint(0x8a80b0).setAlpha(0.55);
+      cover.add(cl);
+      this.tweens.add({ targets: cl, x: cl.x + 10, duration: 2400 + k * 170, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    }
+    cover.add(label(this, r.x + r.w / 2, r.y + r.h / 2 + 36, '? ? ?', 16, '#8a84a8', { strokeThickness: 3 }).setOrigin(0.5));
+    const lock = this.padlock(r.x + r.w / 2, r.y + r.h / 2 - 4, 1.6);
+    cover.add(lock);
+    cover.setData('lock', lock);
+    return cover;
+  }
+
+  /** Cadenas pixel art (anse séparée pour l'animation d'ouverture). */
+  private padlock(x: number, y: number, k = 1): Phaser.GameObjects.Container {
+    const c = this.add.container(x, y).setScale(k);
+    const shackle = this.add.graphics();
+    shackle.lineStyle(5, 0x10121a).strokeRoundedRect(-8, -18, 16, 20, 7);
+    shackle.lineStyle(3, 0xc8ccd8).strokeRoundedRect(-8, -18, 16, 20, 7);
+    const body = this.add.graphics();
+    body.fillStyle(0x10121a).fillRoundedRect(-13, -5, 26, 21, 3);
+    body.fillStyle(0xffcb05).fillRoundedRect(-11, -3, 22, 17, 2);
+    body.fillStyle(0xfff3b0).fillRect(-11, -3, 22, 3);
+    body.fillStyle(0xb07800).fillRect(-11, 11, 22, 3);
+    body.fillStyle(0x10121a).fillCircle(0, 4, 3).fillRect(-1, 4, 2, 6);
+    c.add([shackle, body]);
+    c.setData('shackle', shackle);
+    return c;
+  }
+
+  /** Animation de déverrouillage : le cadenas tremble, s'ouvre et éclate, la brume se dissipe. */
+  private unlockAnim(lock: Phaser.GameObjects.Container, clouds: Phaser.GameObjects.GameObject[], onOpen: () => void, done: () => void): void {
+    const fx = new CaptureFx(this);
+    const shackle = lock.getData('shackle') as Phaser.GameObjects.Graphics;
+    this.tweens.chain({
+      targets: lock,
+      tweens: [
+        { angle: -14, duration: 90 },
+        { angle: 14, duration: 90, yoyo: true, repeat: 2 },
+        { angle: 0, duration: 80 },
+      ],
+      onComplete: () => {
+        sfx.levelUp();
+        this.tweens.add({ targets: shackle, y: -9, duration: 160, ease: 'Back.easeOut' });
+        this.time.delayedCall(260, () => {
+          const m = lock.getWorldTransformMatrix();
+          fx.burst(m.tx, m.ty, 40, [0xffcb05, 0xffffff, 0x9ad8ff], 300, 120);
+          this.tweens.add({ targets: lock, scale: lock.scale * 1.6, alpha: 0, duration: 320, ease: 'Quad.easeOut' });
+          onOpen();
+          clouds.forEach((cl, k) => {
+            const o = cl as unknown as Phaser.GameObjects.Image;
+            this.tweens.killTweensOf(o);
+            this.tweens.add({ targets: o, x: o.x + (k % 2 ? 1 : -1) * (60 + k * 8), y: o.y - 14, alpha: 0, duration: 900, ease: 'Cubic.easeOut' });
+          });
+          this.time.delayedCall(950, done);
+        });
+      },
     });
   }
 
-  /** Effets d'ambiance animés d'une salle de la Ligue. */
-  private roomAmbience(c: Phaser.GameObjects.Container, n: number, r: { x: number; y: number; w: number; h: number }): void {
+  /** Dévoile un étage de la tour (après la victoire à l'étage du dessous). */
+  private revealRoom(n: number, cover: Phaser.GameObjects.Container, boss: Phaser.GameObjects.Image, ambience: Phaser.GameObjects.Container): Promise<void> {
+    return new Promise((resolve) => {
+      this.select(n, false);
+      this.time.delayedCall(650, () => {
+        const lock = cover.getData('lock') as Phaser.GameObjects.Container;
+        const rest = cover.list.filter((o) => o !== lock);
+        this.unlockAnim(lock, rest as Phaser.GameObjects.GameObject[], () => {
+          ambience.setVisible(true).setAlpha(0);
+          this.tweens.add({ targets: ambience, alpha: 1, duration: 800 });
+          boss.setVisible(true).setScale(boss.scaleX * 0.2);
+          this.tweens.add({ targets: boss, scale: boss.scaleX * 5, duration: 520, delay: 200, ease: 'Back.easeOut' });
+          sfx.fanfare(false);
+        }, () => {
+          markRevealed(roomReveal(n));
+          cover.destroy();
+          this.refreshInfo();
+          resolve();
+        });
+      });
+    });
+  }
+
+  /** Effets d'ambiance animés d'une salle de la Ligue (`k` = pixels de mise en page par gros pixel de la salle). */
+  private roomAmbience(c: Phaser.GameObjects.Container, n: number, r: { x: number; y: number; w: number; h: number }, k: number): void {
     const rnd = (a: number, b: number) => Phaser.Math.FloatBetween(a, b);
     const glow = (x: number, y: number, color: number, scale: number, alpha: number) => {
       const g = this.add.image(x, y, 'vfx_glow').setTint(color).setBlendMode(Phaser.BlendModes.ADD).setScale(scale).setAlpha(alpha);
       c.add(g);
       return g;
     };
+    const at = (tx: number, ty: number): [number, number] => [r.x + tx * k, r.y + ty * k];
     if (n === 1) {
-      // flocons qui tombent
-      for (let k = 0; k < 14; k++) {
-        const f = this.add.rectangle(r.x + rnd(6, r.w - 6), r.y + rnd(4, r.h - 10), 2, 2, 0xffffff).setAlpha(0.9);
+      for (let q = 0; q < 16; q++) {
+        const f = this.add.rectangle(r.x + rnd(6, r.w - 6), r.y + rnd(4, r.h - 10), 3, 3, 0xffffff).setAlpha(0.9);
         c.add(f);
-        this.tweens.add({ targets: f, y: r.y + r.h - 4, x: f.x + rnd(-10, 10), duration: rnd(2200, 4200), repeat: -1, delay: rnd(0, 2000), onRepeat: () => f.setY(r.y + 4) });
+        this.tweens.add({ targets: f, y: r.y + r.h - 4, x: f.x + rnd(-12, 12), duration: rnd(2400, 4400), repeat: -1, delay: rnd(0, 2000), onRepeat: () => f.setY(r.y + 4) });
       }
-      glow(r.x + r.w / 2, r.y + 60, 0x9ad8ff, 2.2, 0.25);
+      glow(r.x + r.w / 2, r.y + r.h * 0.45, 0x9ad8ff, 3, 0.25);
     } else if (n === 2) {
-      // étincelles au sommet des bobines Tesla
       for (const [tx, ty] of [[14, ROOM_WALL + 14 - 17], [ROOM_W - 15, ROOM_WALL + 14 - 17], [26, ROOM_H - 6 - 17], [ROOM_W - 27, ROOM_H - 6 - 17]]) {
-        const g = glow(r.x + tx * 2, r.y + ty * 2, 0xffe600, 0.5, 0);
-        this.tweens.add({ targets: g, alpha: { from: 0.9, to: 0 }, scale: { from: 0.7, to: 0.3 }, duration: 260, repeat: -1, repeatDelay: rnd(300, 1400) });
+        const g = glow(...at(tx, ty), 0xffe600, 0.7, 0);
+        this.tweens.add({ targets: g, alpha: { from: 0.9, to: 0 }, scale: { from: 1, to: 0.4 }, duration: 260, repeat: -1, repeatDelay: rnd(300, 1400) });
       }
     } else if (n === 3) {
-      // braises qui montent + lueur des braseros
       for (const [tx, ty] of [[12, ROOM_WALL + 14 - 11], [ROOM_W - 13, ROOM_WALL + 14 - 11], [14, ROOM_H - 6 - 11], [ROOM_W - 15, ROOM_H - 6 - 11]]) {
-        const g = glow(r.x + tx * 2, r.y + ty * 2, 0xff8a2a, 0.75, 0.5);
-        this.tweens.add({ targets: g, alpha: 0.25, scale: 0.6, duration: rnd(180, 320), yoyo: true, repeat: -1 });
+        const g = glow(...at(tx, ty), 0xff8a2a, 1, 0.5);
+        this.tweens.add({ targets: g, alpha: 0.25, scale: 0.8, duration: rnd(180, 320), yoyo: true, repeat: -1 });
       }
-      for (let k = 0; k < 12; k++) {
-        const e = this.add.rectangle(r.x + rnd(10, r.w - 10), r.y + r.h - 6, 2, 2, k % 2 ? 0xffb02a : 0xff5a1a);
+      for (let q = 0; q < 14; q++) {
+        const e = this.add.rectangle(r.x + rnd(10, r.w - 10), r.y + r.h - 6, 3, 3, q % 2 ? 0xffb02a : 0xff5a1a);
         c.add(e);
-        this.tweens.add({ targets: e, y: r.y + rnd(20, 60), alpha: { from: 1, to: 0 }, duration: rnd(1600, 2800), repeat: -1, delay: rnd(0, 2200) });
+        this.tweens.add({ targets: e, y: r.y + rnd(30, 90), alpha: { from: 1, to: 0 }, duration: rnd(1600, 2800), repeat: -1, delay: rnd(0, 2200) });
       }
     } else if (n === 4) {
-      // orbes psychiques qui pulsent, étincelles autour de l'estrade
       for (const [tx, ty, col] of [[12, ROOM_WALL + 6, 0xf080d0], [ROOM_W - 13, ROOM_WALL + 8, 0x8ab0ff], [20, ROOM_H - 16, 0xb080ff], [ROOM_W - 21, ROOM_H - 14, 0xf080d0]] as [number, number, number][]) {
-        const g = glow(r.x + tx * 2, r.y + ty * 2, col, 0.55, 0.5);
-        this.tweens.add({ targets: g, alpha: 0.15, scale: 0.8, duration: rnd(700, 1100), yoyo: true, repeat: -1 });
+        const g = glow(...at(tx, ty), col, 0.75, 0.5);
+        this.tweens.add({ targets: g, alpha: 0.15, scale: 1, duration: rnd(700, 1100), yoyo: true, repeat: -1 });
       }
-      for (let k = 0; k < 8; k++) {
-        const a = (k / 8) * Math.PI * 2;
-        const sp = this.add.rectangle(r.x + r.w / 2 + Math.cos(a) * 54, r.y + (ROOM_WALL + ROOM_DAIS_DY + 2) * 2 + Math.sin(a) * 22, 2, 2, 0xf0c8ff);
+      for (let q = 0; q < 10; q++) {
+        const a = (q / 10) * Math.PI * 2;
+        const [ox, oy] = at(ROOM_W / 2, ROOM_WALL + ROOM_DAIS_DY + 2);
+        const sp = this.add.rectangle(ox + Math.cos(a) * 30 * k, oy + Math.sin(a) * 12.6 * k, 3, 3, 0xf0c8ff);
         c.add(sp);
-        this.tweens.add({ targets: sp, alpha: 0.1, duration: 500 + k * 60, yoyo: true, repeat: -1 });
+        this.tweens.add({ targets: sp, alpha: 0.1, duration: 500 + q * 60, yoyo: true, repeat: -1 });
       }
     } else {
-      // salle du Maître : rayons de lumière dorée et paillettes
       const rays = this.add.graphics().setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.12);
-      for (const dx of [-170, -60, 60, 170]) rays.fillStyle(0xffe9a0).fillTriangle(r.x + r.w / 2 + dx - 10, r.y, r.x + r.w / 2 + dx + 10, r.y, r.x + r.w / 2 + dx * 1.3, r.y + r.h);
+      for (const dx of [-0.3, -0.1, 0.1, 0.3]) rays.fillStyle(0xffe9a0).fillTriangle(r.x + r.w * (0.5 + dx) - 10, r.y, r.x + r.w * (0.5 + dx) + 10, r.y, r.x + r.w * (0.5 + dx * 1.4), r.y + r.h);
       c.add(rays);
       this.tweens.add({ targets: rays, alpha: 0.22, duration: 1800, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-      glow(r.x + r.w / 2, r.y + (ROOM_WALL + ROOM_DAIS_DY - 12) * 2, 0xff9ad8, 1.6, 0.35);
-      for (let k = 0; k < 16; k++) {
-        const sp = this.add.rectangle(r.x + rnd(10, r.w - 10), r.y + rnd(10, r.h - 10), 2, 2, 0xfff3b0).setAlpha(0);
+      glow(...at(ROOM_W / 2, ROOM_WALL + ROOM_DAIS_DY - 12), 0xff9ad8, 2.2, 0.35);
+      for (let q = 0; q < 18; q++) {
+        const sp = this.add.rectangle(r.x + rnd(10, r.w - 10), r.y + rnd(10, r.h - 10), 3, 3, 0xfff3b0).setAlpha(0);
         c.add(sp);
         this.tweens.add({ targets: sp, alpha: 1, duration: 400, yoyo: true, repeat: -1, delay: rnd(0, 3000), repeatDelay: rnd(600, 2400) });
       }

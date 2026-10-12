@@ -18,7 +18,11 @@ export interface SaveData {
   /** Rangs achetés dans l'Entraînement. */
   training: Record<string, number>;
   /** Mode Aventure : nombre de victoires par étape (« 1-3 », … ; « L-2 » pour la Ligue). */
-  adventure: { cleared: Record<string, number> };
+  adventure: {
+    cleared: Record<string, number>;
+    /** Îles (« W3 », « LIGUE ») et salles de la Ligue (« L2 ») déjà dévoilées : leur animation de déverrouillage a été jouée. */
+    revealed?: string[];
+  };
   gacha: {
     /** Tirages depuis le dernier Légendaire (ou Secret). */
     pity: number;
@@ -73,7 +77,7 @@ class SaveManager {
           settings: { ...base.settings, ...(parsed.settings ?? {}) },
           gacha: { ...base.gacha, ...(parsed.gacha ?? {}) },
           training: { ...(parsed.training ?? {}) },
-          adventure: { cleared: { ...(parsed.adventure?.cleared ?? {}) } },
+          adventure: { cleared: { ...(parsed.adventure?.cleared ?? {}) }, revealed: parsed.adventure?.revealed ? [...parsed.adventure.revealed] : undefined },
           version: VERSION,
         };
       }

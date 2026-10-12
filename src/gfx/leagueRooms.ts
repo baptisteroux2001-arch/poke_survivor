@@ -5,12 +5,12 @@ import { P } from './uiKit';
 /**
  * Salles de la Ligue en pixel art (gros pixels de P×P), une par combat : `room_1` … `room_5`.
  * Mur du fond décoré, sol à dalles, tapis qui mène de la porte (en bas) à l'estrade du boss (au fond),
- * décors à la thématique du conseil. La salle du Maître est deux fois plus large.
+ * décors à la thématique du conseil. La salle du Maître (au sommet de la tour) est plus haute.
  */
 export const ROOM_W = 143;
 export const ROOM_H = 66;
-export const MASTER_W = 295;
-export const MASTER_H = 70;
+export const MASTER_W = 143;
+export const MASTER_H = 80;
 /** Hauteur du mur du fond ; l'estrade du boss est juste devant. */
 export const ROOM_WALL = 24;
 export const ROOM_DAIS_DY = 6;
@@ -279,19 +279,17 @@ const THEMES: Theme[] = [
     dais: [0xfff3b0, 0xffcb05, 0xb07800],
     wallPattern: (_p, x, y) => y % 8 === 7 || x % 24 === 0,
     decor: (r) => {
-      for (const x of [12, 46, 80, r.w - 81, r.w - 47, r.w - 13]) r.pillar(x, 2, ROOM_WALL + 2);
-      for (const x of [22, 60, r.w - 61, r.w - 23]) r.pillar(x, ROOM_WALL + 12, r.h - 4);
-      r.curtain(2, 0, 20, 8, 0xc62828);
-      r.curtain(r.w - 3, 0, 20, -8, 0xc62828);
+      for (const x of [8, 30, r.w - 31, r.w - 9]) r.pillar(x, 2, ROOM_WALL + 2);
+      for (const x of [14, 34, r.w - 35, r.w - 15]) r.pillar(x, ROOM_WALL + 14, r.h - 4);
+      r.curtain(2, 0, 20, 6, 0xc62828);
+      r.curtain(r.w - 3, 0, 20, -6, 0xc62828);
       // grande Poké Ball dorée au fond
       r.disc(0xb07800, r.cx, 9, 6.5);
       r.disc(0xffcb05, r.cx, 9, 5.5);
       r.disc(0xffffff, r.cx, 9, 2.2);
       r.rect(0xb07800, r.cx - 6, 9, 13, 1);
-      r.banner(r.cx - 36, 4, 0xc62828, 0xffcb05);
-      r.banner(r.cx + 36, 4, 0xc62828, 0xffcb05);
-      r.banner(r.cx - 110, 4, 0x7e57c2, 0xffcb05);
-      r.banner(r.cx + 110, 4, 0x7e57c2, 0xffcb05);
+      r.banner(r.cx - 22, 4, 0xc62828, 0xffcb05);
+      r.banner(r.cx + 22, 4, 0xc62828, 0xffcb05);
     },
   },
 ];

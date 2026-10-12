@@ -6,7 +6,7 @@ import { GAME } from '../src/config/game.config';
 import { BOSSES } from '../src/config/waves.config';
 import { MAPS } from '../src/config/maps.config';
 import { ADVENTURE, LEAGUE, WORLDS, adventureMult, leagueReward, stageIndex, stageReward } from '../src/config/adventure.config';
-import { badges, isLeagueUnlocked, isStageUnlocked, nextStage, recordStageClear } from '../src/meta/adventure';
+import { badges, isLeagueUnlocked, isRevealed, isStageUnlocked, markRevealed, nextStage, pendingReveal, recordStageClear } from '../src/meta/adventure';
 import { save } from '../src/meta/save';
 import { DIFFICULTIES, STEP_MINUTES, difficultyMultiplier } from '../src/config/difficulty.config';
 import { TYPES, TYPE_MULT_MAX, typeMultiplier } from '../src/config/types.config';
@@ -456,5 +456,33 @@ describe('capture : équité des tirages', () => {
       const expected = perRarity[rarity] / ids.length;
       for (const id of ids) expect(Math.abs(counts[id] / expected - 1), `${id} (${rarity})`).toBeLessThan(0.08);
     }
+  });
+});
+
+describe('dévoilement des îles et des étages', () => {
+  it('une île débloquée reste sous les nuages jusqu’à son animation', () => {
+    save.data.settings.debugUnlockAll = false;
+    const cleared: Record<string, number> = {};
+    for (let s = 1; s <= 10; s++) cleared[`1-${s}`] = 1;
+    // ancienne sauvegarde (sans liste) : ce qui est débloqué est déjà dévoilé, pas d'animation
+    save.data.adventure = { cleared: { ...cleared } };
+    expect(pendingReveal('W2')).toBe(false);
+    expect(isRevealed('W2')).toBe(true);
+    // nouvelle partie : seule l'île 1 est dévoilée ; finir le monde 1 met l'île 2 en attente d'animation
+    save.data.adventure = { cleared: { ...cleared }, revealed: ['W1'] };
+    expect(pendingReveal('W2')).toBe(true);
+    expect(isRevealed('W2')).toBe(false);
+    expect(pendingReveal('W3')).toBe(false);
+    markRevealed('W2');
+    expect(pendingReveal('W2')).toBe(false);
+    expect(isRevealed('W2')).toBe(true);
+    // la Ligue : l'île dévoile aussi la 1re salle ; la 2e attend la victoire à la 1re
+    for (let w = 1; w <= 8; w++) for (let s = 1; s <= 10; s++) save.data.adventure.cleared[`${w}-${s}`] = 1;
+    expect(pendingReveal('LIGUE')).toBe(true);
+    markRevealed('LIGUE');
+    expect(isRevealed('L1')).toBe(true);
+    expect(pendingReveal('L2')).toBe(false);
+    save.data.adventure.cleared['L-1'] = 1;
+    expect(pendingReveal('L2')).toBe(true);
   });
 });

@@ -47,6 +47,52 @@ export function isLeagueLevelUnlocked(level: number): boolean {
   return debug() || level === 1 || isCleared(leagueKey(level - 1));
 }
 
+// ---------------------------------------------------------------- dévoilement (nuages, cadenas)
+
+/** Clés de dévoilement : îles des mondes (« W3 »), île de la Ligue (« LIGUE »), salles de la Ligue (« L2 »). */
+export const worldReveal = (world: number): string => `W${world}`;
+export const LEAGUE_REVEAL = 'LIGUE';
+export const roomReveal = (level: number): string => `L${level}`;
+
+/** Débloqué pour de vrai (sans le debug « Tout débloquer »). */
+function reallyUnlocked(key: string): boolean {
+  if (key === LEAGUE_REVEAL) return badges().length === WORLDS.length;
+  const n = Number(key.slice(1));
+  if (key[0] === 'W') return n === 1 || isCleared(stageKey(n - 1, ADVENTURE.stagesPerWorld));
+  return badges().length === WORLDS.length && (n === 1 || isCleared(leagueKey(n - 1)));
+}
+
+const allRevealKeys = (): string[] => [...WORLDS.map((_, i) => worldReveal(i + 1)), LEAGUE_REVEAL, ...LEAGUE.levels.map((_, i) => roomReveal(i + 1))];
+
+/** Ancienne sauvegarde : tout ce qui est déjà débloqué est considéré comme dévoilé (pas d'animation). */
+function revealed(): string[] {
+  const a = save.data.adventure;
+  if (!a.revealed) {
+    a.revealed = allRevealKeys().filter(reallyUnlocked);
+    save.write();
+  }
+  return a.revealed;
+}
+
+/** Visible (pas sous les nuages) : dévoilé, ou debug « Tout débloquer ». */
+export function isRevealed(key: string): boolean {
+  return debug() || revealed().includes(key);
+}
+
+/** Débloqué mais pas encore dévoilé : l'animation de déverrouillage doit être jouée. */
+export function pendingReveal(key: string): boolean {
+  return !debug() && reallyUnlocked(key) && !revealed().includes(key);
+}
+
+export function markRevealed(key: string): void {
+  const list = revealed();
+  if (list.includes(key)) return;
+  list.push(key);
+  // la 1re salle de la Ligue s'ouvre avec l'île
+  if (key === LEAGUE_REVEAL && !list.includes(roomReveal(1))) list.push(roomReveal(1));
+  save.write();
+}
+
 /** Trophées de la Ligue gagnés (numéros des niveaux battus). */
 export function trophies(): number[] {
   return LEAGUE.levels.map((_, i) => i + 1).filter((l) => isCleared(leagueKey(l)));
