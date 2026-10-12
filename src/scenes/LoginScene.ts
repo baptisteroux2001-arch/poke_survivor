@@ -22,7 +22,7 @@ import { setupView, VIEW } from '../ui/view';
 /** Styles du formulaire (HTML par-dessus le jeu : vrais champs de texte, clavier du téléphone, etc.). */
 const CSS = `
 .ps-login { position: fixed; inset: 0; display: flex; align-items: flex-start; justify-content: center; padding-top: min(25vh, 14vw); pointer-events: none; z-index: 10;
-  font-family: 'Pixelify Sans', 'Trebuchet MS', sans-serif; }
+  font-family: 'Chiffres', 'LettreC', 'Pixelify Sans', 'Trebuchet MS', sans-serif; }
 .ps-login * { box-sizing: border-box; }
 .ps-panel { pointer-events: auto; width: min(44vw, 78vh); background: #f5f1e2; color: #1d2340;
   border: 4px solid #10121a; box-shadow: inset 0 0 0 3px #c9c2a6, 0 8px 0 rgba(0,0,0,.35); border-radius: 10px;
@@ -145,7 +145,10 @@ export class LoginScene extends Phaser.Scene {
         this.enter(view.name, key, false);
       };
       go.onclick = submit;
-      pw.onkeydown = (e) => e.key === 'Enter' && void submit();
+      // Entrée = valider (addEventListener : un « onkeydown » qui renvoie false annulerait la frappe)
+      pw.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') void submit();
+      });
       el('button', { className: 'ps-btn ghost', textContent: '◀ Changer de dresseur' }).onclick = () => this.show({ kind: 'home' });
       el('button', { className: 'ps-btn ghost', textContent: 'Supprimer ce profil' }).onclick = async () => {
         if (!(await login(view.name, pw.value))) {
@@ -164,7 +167,6 @@ export class LoginScene extends Phaser.Scene {
     // création
     const first = listProfiles().length === 0;
     el('h2', { textContent: first ? 'BIENVENUE, DRESSEUR !' : 'NOUVEAU DRESSEUR' });
-    el('p', { textContent: 'Pas d’e-mail : juste un pseudo et un mot de passe, gardés sur cet appareil.' });
     el('label', { textContent: 'Pseudo' });
     const name = el('input', { type: 'text', maxLength: NAME_MAX, autocomplete: 'username', spellcheck: false });
     el('label', { textContent: 'Mot de passe' });
@@ -192,7 +194,10 @@ export class LoginScene extends Phaser.Scene {
       this.enter(name.value.trim(), key, !keepOld);
     };
     go.onclick = submit;
-    for (const i of [name, pw, pw2]) i.onkeydown = (e) => e.key === 'Enter' && void submit();
+    for (const i of [name, pw, pw2])
+      i.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') void submit();
+      });
     if (!first) el('button', { className: 'ps-btn ghost', textContent: '◀ Retour' }).onclick = () => this.show({ kind: 'home' });
     name.focus();
   }
