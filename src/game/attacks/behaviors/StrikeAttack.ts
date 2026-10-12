@@ -33,15 +33,16 @@ export class StrikeAttack extends Attack {
     const center = pr.randomTargets ? null : this.game.nearestEnemy(p.x, p.y, 450);
     if (!pr.randomTargets && !center) return false;
 
+    const before = this.pending.length;
     for (let i = 0; i < s.count; i++) {
       let x: number;
       let y: number;
       if (pr.randomTargets) {
+        // un ennemi au hasard parmi ceux à l'écran ; aucun ennemi : pas de frappe dans le vide
         const e = this.game.randomEnemyNear(p.x, p.y, 430);
-        const a = Math.random() * Math.PI * 2;
-        const d = Math.random() * 220;
-        x = e ? e.x : p.x + Math.cos(a) * d;
-        y = e ? e.y : p.y + Math.sin(a) * d;
+        if (!e) continue;
+        x = e.x;
+        y = e.y;
       } else {
         const a = Math.random() * Math.PI * 2;
         const d = Math.random() * scatter;
@@ -51,7 +52,8 @@ export class StrikeAttack extends Attack {
       const start = now + i * stagger;
       this.pending.push({ x, y, r, start, at: start + delay, marker: null, meteor: null });
     }
-    return true;
+    // aucune cible : on réessaie bientôt (pas de recharge perdue)
+    return this.pending.length > before;
   }
 
   protected tick(): void {
@@ -82,7 +84,7 @@ export class StrikeAttack extends Attack {
     });
     if (!this.isMeteor) {
       // éclair qui tombe du haut de l'écran
-      const top = this.game.cameras.main.worldView.top - 20;
+      const top = this.game.viewRect.top - 20;
       const b = this.game.add.image(st.x, st.y, 'fx_bolt', Phaser.Math.Between(0, 2)).setOrigin(0.5, 1);
       b.setScale(2, (st.y - top) / 64).setTint(this.color).setBlendMode(Phaser.BlendModes.ADD).setDepth(1e7 - 20);
       this.game.tweens.add({ targets: b, alpha: 0, duration: 200, onComplete: () => b.destroy() });

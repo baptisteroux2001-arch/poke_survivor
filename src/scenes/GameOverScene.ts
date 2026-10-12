@@ -3,7 +3,7 @@ import { music } from '../audio/music';
 import { getRosterEntry } from '../config/roster';
 import { creatureKey, fitToSize } from '../gfx/textures';
 import { menuBackdrop } from '../gfx/backdrops';
-import { MAPS } from '../config/maps.config';
+import { getMap } from '../config/maps.config';
 import { getDifficulty } from '../config/difficulty.config';
 import { toCss } from '../gfx/color';
 import { ADVENTURE } from '../config/adventure.config';
@@ -41,7 +41,7 @@ export class GameOverScene extends Phaser.Scene {
     panel(this, width / 2 - 220, 222, 440, 158, 'light');
 
     const s = Math.floor(result.timeMs / 1000);
-    const map = MAPS[result.mapId];
+    const map = getMap(result.mapId);
     const diff = getDifficulty(result.difficulty);
     const adv = result.adventure;
     label(this, width / 2, 124, `${map.name}  •  ${adv ? adv.title : diff.label}`, 14, toCss(map.color)).setOrigin(0.5);

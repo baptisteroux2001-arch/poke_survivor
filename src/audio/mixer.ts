@@ -21,7 +21,12 @@ export function audioContext(): AudioContext | null {
   master.connect(ctx.destination);
   musicBus = ctx.createGain();
   sfxBus = ctx.createGain();
-  musicBus.connect(master);
+  // la musique passe par un filtre doux : les sons carrés chiptune sont moins perçants dans les aigus
+  const soften = ctx.createBiquadFilter();
+  soften.type = 'lowpass';
+  soften.frequency.value = 2600;
+  soften.Q.value = 0.4;
+  musicBus.connect(soften).connect(master);
   sfxBus.connect(master);
   applyVolumes();
   return ctx;

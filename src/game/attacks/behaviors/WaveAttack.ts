@@ -20,7 +20,7 @@ export class WaveAttack extends Attack {
     const p = this.game.player;
     const n = Math.max(1, this.stats.count);
     for (let i = 0; i < n; i++) {
-      const dir = this.facing() + (i / n) * Math.PI * 2;
+      const dir = this.aim(420) + (i / n) * Math.PI * 2;
       const sprite = loopFx(this.game, 'fx_wave', p.x, p.y, { tint: this.color, rotation: dir + Math.PI / 2 });
       this.waves.push({ ox: p.x, oy: p.y, dir, dist: 0, until: this.game.clock + this.stats.duration, hits: new Set(), sprite });
     }

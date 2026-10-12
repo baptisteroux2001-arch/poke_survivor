@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import type { MapId } from '../config/maps.config';
+import type { FieldId } from '../config/maps.config';
 import { seededRng, type Rng } from '../utils/random';
 import { toCss } from './color';
 import { P } from './uiKit';
@@ -295,10 +295,81 @@ function grounds(scene: Phaser.Scene): void {
       if (rng() < 0.5) put(0x7e57c2, (x + 1) % S, y);
     }
   });
+  arenaGrounds(scene);
+}
+
+/** Dalles carrées de taille `t` (joints, reflet en haut à gauche) ; `fill(x, y, tile)` colore l'intérieur. */
+function tiles(put: Put, t: number, joint: number, light: number, fill: (x: number, y: number, tx: number, ty: number) => number): void {
+  for (let y = 0; y < S; y++)
+    for (let x = 0; x < S; x++) {
+      const lx = x % t;
+      const ly = y % t;
+      put(lx === 0 || ly === 0 ? joint : lx === 1 || ly === 1 ? light : fill(x, y, Math.floor(x / t), Math.floor(y / t)), x, y);
+    }
+}
+
+/** Sols des arènes de la Ligue. */
+function arenaGrounds(scene: Phaser.Scene): void {
+  // Glace : grandes dalles de glace bleutée, givre et fissures claires
+  canvas(scene, 'ground_arene_glace', S, S, (put) => {
+    const rng = seededRng(3101);
+    tiles(put, 16, 0x7ab0d4, 0xdff3fc, (_x, _y, tx, ty) => ((tx + ty) % 2 ? 0xb4d8ee : 0xa8cfe8));
+    speckle(put, rng, S, 120, [0xffffff, 0xdff3fc, 0xb4dcf0]);
+    for (let i = 0; i < 5; i++) crack(put, rng, S, 10 + Math.floor(rng() * 10), 0x9ccce8);
+  });
+  // Foudre : plaques d'acier sombre, circuits jaunes lumineux et nœuds
+  canvas(scene, 'ground_arene_foudre', S, S, (put) => {
+    const rng = seededRng(3202);
+    tiles(put, 16, 0x161a22, 0x3a4252, () => (rng() < 0.08 ? 0x2c323e : 0x262b36));
+    for (let x = 0; x < S; x++) {
+      put(x % 6 < 4 ? 0xffd600 : 0x8a7400, x, 24);
+      put(0x5a4a00, x, 25);
+    }
+    for (let y = 0; y < S; y++) {
+      put(y % 6 < 4 ? 0xffd600 : 0x8a7400, 40, y);
+      put(0x5a4a00, 41, y);
+    }
+    for (const [nx, ny] of [[40, 24], [8, 24], [40, 56]]) {
+      put(0xfff3a0, nx - 1, ny - 1, 3, 3);
+      put(0xffffff, nx, ny);
+    }
+  });
+  // Feu : briques d'obsidienne, joints rougeoyants, braises
+  canvas(scene, 'ground_arene_feu', S, S, (put) => {
+    const rng = seededRng(3303);
+    for (let y = 0; y < S; y++)
+      for (let x = 0; x < S; x++) {
+        const row = Math.floor(y / 8);
+        const bx = (x + (row % 2) * 8) % 16;
+        const joint = y % 8 === 0 || bx === 0;
+        put(joint ? (rng() < 0.25 ? 0xff7a1a : 0x8a2a10) : rng() < 0.1 ? 0x3a2424 : 0x2a1a1a, x, y);
+      }
+    speckle(put, rng, S, 14, [0xffb02a, 0xffd24a]);
+  });
+  // Psy : marbre violet veiné, petits cercles de runes
+  canvas(scene, 'ground_arene_psy', S, S, (put) => {
+    const rng = seededRng(3404);
+    put(0x3a2456, 0, 0, S, S);
+    speckle(put, rng, S, 200, [0x43295f, 0x33204d, 0x4a3068]);
+    for (let i = 0; i < 6; i++) crack(put, rng, S, 16 + Math.floor(rng() * 14), 0x6a4a8e);
+    for (const [cx, cy] of [[16, 16], [48, 44]]) {
+      for (let a = 0; a < 40; a++) {
+        const t = (a / 40) * Math.PI * 2;
+        put(a % 5 === 0 ? 0xf0c8ff : 0xb070e0, Math.round(cx + Math.cos(t) * 6), Math.round(cy + Math.sin(t) * 6));
+      }
+      put(0xf0c8ff, cx, cy);
+    }
+  });
+  // Maître : damier de marbre crème, liserés dorés
+  canvas(scene, 'ground_arene_maitre', S, S, (put) => {
+    const rng = seededRng(3505);
+    tiles(put, 16, 0xc9a227, 0xfff3c0, (_x, _y, tx, ty) => ((tx + ty) % 2 ? (rng() < 0.06 ? 0xe2d6bc : 0xeadfc6) : rng() < 0.06 ? 0xcab890 : 0xd6c6a4));
+    speckle(put, rng, S, 30, [0xfff8e0]);
+  });
 }
 
 /** Éléments de décor, chacun dessiné autour de (x, y) = sa base. */
-const PROPS: Record<MapId, ((put: Put, ctx: CanvasRenderingContext2D, x: number, y: number, rng: Rng) => void)[]> = {
+const PROPS: Record<FieldId, ((put: Put, ctx: CanvasRenderingContext2D, x: number, y: number, rng: Rng) => void)[]> = {
   prairie: [
     // buisson à baies
     (put, ctx, x, y) => {
@@ -617,10 +688,129 @@ const PROPS: Record<MapId, ((put: Put, ctx: CanvasRenderingContext2D, x: number,
       for (let k = 0; k < 4; k++) put(0x6a5a5a, x - 1 + (k % 2), y - 7 - k * 3, 2, 2);
     },
   ],
+  arene_glace: [
+    // grappe de cristaux de glace
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 8, 2);
+      for (const [dx, h] of [[-4, 9], [0, 14], [4, 10], [7, 6]])
+        for (let j = 0; j < h; j++) {
+          const half = Math.min(2, Math.floor((j + 1) / 3));
+          for (let i = -half; i <= half; i++) put(i < 0 ? 0xffffff : i === 0 ? 0xa8e4ff : 0x5ab0e0, x + dx + i, y - h + j);
+        }
+    },
+    // congère de neige
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 10, 2);
+      for (let yy = -6; yy <= 0; yy++) for (let xx = -10; xx <= 10; xx++) if ((xx * xx) / 100 + ((yy + 1) * (yy + 1)) / 30 <= 1) put(yy < -3 ? 0xffffff : 0xdff3fc, x + xx, y + yy);
+    },
+    // bloc de glace
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 7, 2);
+      put(0x5ab0e0, x - 6, y - 12, 13, 12);
+      put(0xa8e4ff, x - 5, y - 11, 11, 10);
+      put(0xffffff, x - 4, y - 10, 3, 6);
+    },
+  ],
+  arene_foudre: [
+    // bobine Tesla
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 6, 2);
+      put(0x2a2e38, x - 4, y - 3, 9, 3);
+      for (let j = 0; j < 14; j++) put(j % 3 === 0 ? 0xd88a2a : 0x8a8e9a, x - 1, y - 4 - j, 3, 1);
+      put(0xc8ccd8, x - 3, y - 22, 7, 4);
+      for (const [dx, dy] of [[-5, -24], [5, -23], [0, -27]]) put(0xffe600, x + dx, y + dy);
+    },
+    // caisse métallique
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 8, 2);
+      put(0x4a5468, x - 7, y - 11, 15, 11);
+      put(0x6a7488, x - 7, y - 11, 15, 2);
+      put(0xffd600, x - 2, y - 7, 5, 2);
+      put(0x2a3040, x - 7, y - 1, 15, 1);
+    },
+    // touret de câble
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 7, 2);
+      for (let yy = -10; yy <= 0; yy++) for (let xx = -7; xx <= 7; xx++) if (xx * xx + (yy + 5) * (yy + 5) <= 36) put(xx * xx + (yy + 5) * (yy + 5) <= 9 ? 0x2a3040 : 0x2f86b8, x + xx, y + yy);
+    },
+  ],
+  arene_feu: [
+    // brasero
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 6, 2);
+      put(0x2a1a14, x - 1, y - 8, 3, 8);
+      put(0x5a3a28, x - 5, y - 10, 11, 2);
+      for (const [dx, dy, c] of [[0, -12, 0xffb02a], [-2, -13, 0xff7a1a], [2, -13, 0xffe066], [0, -15, 0xff5a1a], [-1, -16, 0xffd24a], [1, -17, 0xff7a1a]] as [number, number, number][]) put(c, x + dx, y + dy);
+    },
+    // pic d'obsidienne
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 6, 2);
+      for (let j = 0; j < 14; j++) {
+        const half = Math.round((j / 14) * 5);
+        for (let i = -half; i <= half; i++) put(i < 0 ? 0x4a3a4a : 0x1a1420, x + i, y - 14 + j);
+      }
+    },
+    // flaque de lave
+    (put, _ctx, x, y) => {
+      for (let yy = -3; yy <= 3; yy++) for (let xx = -9; xx <= 9; xx++) if ((xx * xx) / 81 + (yy * yy) / 9 <= 1) put((xx * xx) / 81 + (yy * yy) / 9 > 0.6 ? 0x9a321c : (xx + yy) % 4 ? 0xff7a1a : 0xffd24a, x + xx, y + yy);
+    },
+  ],
+  arene_psy: [
+    // orbe en lévitation
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 5, 1);
+      for (let yy = -5; yy <= 5; yy++) for (let xx = -5; xx <= 5; xx++) if (xx * xx + yy * yy <= 25) put(xx * xx + yy * yy <= 6 ? 0xffe0ff : 0xd070f0, x + xx, y - 14 + yy);
+      put(0xffffff, x - 2, y - 17);
+    },
+    // chandelier
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 5, 1);
+      put(0x8a6a3a, x - 1, y - 10, 2, 10);
+      put(0x8a6a3a, x - 5, y - 10, 11, 1);
+      for (const dx of [-5, 0, 5]) {
+        put(0xf4ecd8, x + dx, y - 14, 1, 4);
+        put(0xffd24a, x + dx, y - 15);
+      }
+    },
+    // cercle de runes au sol
+    (put, _ctx, x, y) => {
+      for (let a = 0; a < 60; a++) {
+        const t = (a / 60) * Math.PI * 2;
+        put(a % 6 === 0 ? 0xffe0ff : 0xb070e0, Math.round(x + Math.cos(t) * 11), Math.round(y + Math.sin(t) * 5));
+      }
+    },
+  ],
+  arene_maitre: [
+    // colonne dorée
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 6, 2);
+      put(0xb07800, x - 4, y - 2, 9, 2);
+      put(0xb07800, x - 4, y - 24, 9, 2);
+      for (let j = 0; j < 20; j++) {
+        put(0xfff3b0, x - 3, y - 22 + j);
+        put(0xffcb05, x - 2, y - 22 + j, 3, 1);
+        put(0xb07800, x + 1, y - 22 + j, 2, 1);
+      }
+    },
+    // trophée sur socle
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 6, 2);
+      put(0x8e1c2c, x - 5, y - 4, 11, 4);
+      put(0xb07800, x - 1, y - 8, 3, 4);
+      for (let yy = -14; yy <= -8; yy++) put(0xffcb05, x - 4 + Math.floor((yy + 14) / 3), y + yy, 9 - 2 * Math.floor((yy + 14) / 3), 1);
+      put(0xfff3b0, x - 3, y - 14);
+    },
+    // plante en pot
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 5, 1);
+      put(0xa8743a, x - 3, y - 5, 7, 5);
+      for (const [dx, dy] of [[-3, -8], [0, -10], [3, -8], [-1, -7], [2, -7]]) put(0x3c8a3a, x + dx, y + dy, 2, 3);
+    },
+  ],
 };
 
 function decors(scene: Phaser.Scene): void {
-  (Object.keys(PROPS) as MapId[]).forEach((id, n) => {
+  (Object.keys(PROPS) as FieldId[]).forEach((id, n) => {
     canvas(scene, `decor_${id}`, D, D, (put, ctx) => {
       const rng = seededRng(500 + n * 31);
       const spots: [number, number][] = [];

@@ -255,7 +255,7 @@ export class Bullet extends Phaser.GameObjects.Image {
 
   /** Rebond sur les bords de l'écran. Renvoie true si la bulle est sortie pour de bon. */
   private bounceOnScreen(game: GameScene): boolean {
-    const v = game.cameras.main.worldView;
+    const v = game.viewRect;
     const out = (this.x < v.left && this.vx < 0) || (this.x > v.right && this.vx > 0) || (this.y < v.top && this.vy < 0) || (this.y > v.bottom && this.vy > 0);
     if (!out) return false;
     if (this.bounces <= 0) {
@@ -270,6 +270,13 @@ export class Bullet extends Phaser.GameObjects.Image {
     if ((this.y < v.top && this.vy < 0) || (this.y > v.bottom && this.vy > 0)) this.vy = -this.vy;
     this.bounces--;
     this.hits.clear();
+    // au lieu d'un rebond en miroir (qui part n'importe où), on repart vers l'ennemi le plus proche
+    const t = game.nearestEnemy(this.x, this.y, 700);
+    if (t) {
+      const a = Math.atan2(t.y - this.y, t.x - this.x);
+      this.vx = Math.cos(a) * this.speed;
+      this.vy = Math.sin(a) * this.speed;
+    }
     return false;
   }
 

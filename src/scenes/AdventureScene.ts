@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { music } from '../audio/music';
 import { ADVENTURE, LEAGUE, WORLDS, leagueReward, stageReward } from '../config/adventure.config';
 import type { EnemyId } from '../config/enemies.config';
-import { MAPS, type MapId } from '../config/maps.config';
+import { MAPS, getMap, type MapId } from '../config/maps.config';
 import { getPokemon } from '../config/pokemon.config';
 import { getRosterEntry } from '../config/roster';
 import { GAME } from '../config/game.config';
@@ -476,7 +476,7 @@ export class AdventureScene extends Phaser.Scene {
       tagColor = 0x7e57c2;
       boss = L.champion;
       guard = L.guard;
-      pool = MAPS[L.map].pool.map((e) => e.enemy);
+      pool = getMap(L.map).pool.map((e) => e.enemy);
       reward = leagueReward(s, done === 0);
     } else {
       const W = WORLDS[this.view - 1];

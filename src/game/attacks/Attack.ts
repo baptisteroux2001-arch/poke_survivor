@@ -80,6 +80,13 @@ export abstract class Attack {
     return Math.atan2(p.facingY, p.facingX);
   }
 
+  /** Direction de l'ennemi le plus proche à portée (radians), sinon celle du regard du joueur. */
+  protected aim(range: number): number {
+    const p = this.game.player;
+    const t = this.game.nearestEnemy(p.x, p.y, range);
+    return t ? Math.atan2(t.y - p.y, t.x - p.x) : this.facing();
+  }
+
   /** Déclenchement à chaque fin de recharge. Renvoie false s'il n'a pas eu lieu. */
   protected trigger(): boolean {
     return true;

@@ -30,8 +30,9 @@ export class BeamAttack extends Attack {
     }
     const p = this.game.player;
     const s = this.stats;
-    const dir = this.facing();
     const len = this.params.range ?? 320;
+    // le rayon suit l'ennemi le plus proche à portée (sinon le regard du joueur)
+    const dir = this.aim(len + 40);
     const width = 12 * s.area;
     const grow = Math.min(1, (now - this.startedAt) / 120);
     const end = Math.min(1, (this.activeUntil - now) / 120);

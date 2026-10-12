@@ -1,5 +1,5 @@
 import type { EnemyId } from './enemies.config';
-import type { MapId } from './maps.config';
+import type { ArenaId, MapId } from './maps.config';
 
 /**
  * Mode Aventure : 8 mondes de 10 étapes (1-1 … 8-10), puis la Ligue (5 niveaux).
@@ -80,7 +80,7 @@ export interface LeagueLevel {
   /** Titre du combat. */
   title: string;
   /** Carte sur laquelle se joue le niveau. */
-  map: MapId;
+  map: ArenaId;
   /** Boss de la manche 10 (rang mini-boss) et champion de la manche 20. */
   guard: EnemyId;
   champion: EnemyId;
@@ -98,11 +98,11 @@ export const LEAGUE = {
   firstStage: 84,
   stepPerLevel: 4,
   levels: [
-    { title: 'Conseil 4 — Glace', map: 'ocean', guard: 'lokhlass', champion: 'artikodin', reward: 600, trophy: { name: 'Coupe de Givre', color: 0x9fd8f0 } },
-    { title: 'Conseil 4 — Foudre', map: 'centrale', guard: 'elektek', champion: 'electhor', reward: 800, trophy: { name: 'Coupe Tonnerre', color: 0xffd84a } },
-    { title: 'Conseil 4 — Feu', map: 'volcan', guard: 'arcanin', champion: 'sulfura', reward: 1000, trophy: { name: 'Coupe Brasier', color: 0xf08a3c } },
-    { title: 'Conseil 4 — Psy', map: 'tour', guard: 'alakazam', champion: 'mewtwo', reward: 1200, trophy: { name: 'Coupe Psychique', color: 0xb47cf0 } },
-    { title: 'Maître de la Ligue', map: 'prairie', guard: 'dracolosse', champion: 'mew', reward: 1800, trophy: { name: 'Coupe du Maître', color: 0xffcb05 } },
+    { title: 'Conseil 4 — Glace', map: 'arene_glace', guard: 'lokhlass', champion: 'artikodin', reward: 600, trophy: { name: 'Coupe de Givre', color: 0x9fd8f0 } },
+    { title: 'Conseil 4 — Foudre', map: 'arene_foudre', guard: 'elektek', champion: 'electhor', reward: 800, trophy: { name: 'Coupe Tonnerre', color: 0xffd84a } },
+    { title: 'Conseil 4 — Feu', map: 'arene_feu', guard: 'arcanin', champion: 'sulfura', reward: 1000, trophy: { name: 'Coupe Brasier', color: 0xf08a3c } },
+    { title: 'Conseil 4 — Psy', map: 'arene_psy', guard: 'alakazam', champion: 'mewtwo', reward: 1200, trophy: { name: 'Coupe Psychique', color: 0xb47cf0 } },
+    { title: 'Maître de la Ligue', map: 'arene_maitre', guard: 'dracolosse', champion: 'mew', reward: 1800, trophy: { name: 'Coupe du Maître', color: 0xffcb05 } },
   ] as LeagueLevel[],
 };
 

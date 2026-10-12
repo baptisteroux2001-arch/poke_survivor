@@ -31,7 +31,7 @@ export class ConeAttack extends Attack {
       return true;
     }
     const now = this.game.clock;
-    const base = this.facing();
+    const base = this.aim(this.range * 1.6 + 30);
     for (let i = 0; i < this.stats.count; i++) {
       let dir = base;
       if (this.params.alternate) {
@@ -53,7 +53,7 @@ export class ConeAttack extends Attack {
 
     if (this.params.continuous) {
       const on = now < this.activeUntil;
-      const dir = this.facing();
+      const dir = this.aim(this.range * 1.4 + 30);
       if (on) {
         this.breathDir = dir;
         this.breathEmitter().setPosition(p.x, p.y).start();

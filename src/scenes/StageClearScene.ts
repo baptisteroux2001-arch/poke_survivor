@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { music } from '../audio/music';
 import { ADVENTURE, LEAGUE, WORLDS } from '../config/adventure.config';
-import { MAPS } from '../config/maps.config';
+import { getMap } from '../config/maps.config';
 import { getRosterEntry } from '../config/roster';
 import { menuBackdrop } from '../gfx/backdrops';
 import { CaptureFx } from '../gfx/captureFx';
@@ -37,7 +37,7 @@ export class StageClearScene extends Phaser.Scene {
     const t = label(this, width / 2, 54, title, 50, '#ffcb05', { stroke: '#2a4fa0', strokeThickness: 10 }).setOrigin(0.5).setScale(0);
     t.setData('s', Math.min(1, (width - 60) / t.width));
     this.tweens.add({ targets: t, scale: t.getData('s'), duration: 420, ease: 'Back.easeOut' });
-    label(this, width / 2, 96, `${adv.title}  •  ${MAPS[result.mapId].name}`, 15, '#fff3b0').setOrigin(0.5);
+    label(this, width / 2, 96, `${adv.title}  •  ${getMap(result.mapId).name}`, 15, '#fff3b0').setOrigin(0.5);
 
     // le Pokémon du joueur qui saute de joie sur sa plateforme
     const plat = this.add.graphics();

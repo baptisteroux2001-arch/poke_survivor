@@ -21,7 +21,7 @@ export interface MapDef {
    */
   enemyOutline: OutlineStyle;
   /** Ambiance : particules qui flottent à l'écran. */
-  ambient: 'pollen' | 'sable' | 'poussiere' | 'braises' | 'bulles' | 'etincelles' | 'brume' | 'cristaux';
+  ambient: 'pollen' | 'sable' | 'poussiere' | 'braises' | 'bulles' | 'etincelles' | 'brume' | 'cristaux' | 'neige' | 'paillettes';
   /** Pokémon sauvages de la carte. */
   pool: SpawnEntry[];
   /** Mini-boss (toutes les 5 min) et boss (toutes les 10 min), pris dans l'ordre puis en boucle. */
@@ -177,8 +177,113 @@ export const MAPS = {
 } as const satisfies Record<string, MapDef>;
 
 export type MapId = keyof typeof MAPS;
-export const MAP_IDS = Object.keys(MAPS) as MapId[];
 
-export function getMap(id: MapId): MapDef {
-  return MAPS[id];
+/**
+ * Arènes de la Ligue : une carte propre à chaque membre du Conseil, puis au Maître
+ * (pas tirées au hasard en Survie).
+ */
+export const ARENAS = {
+  arene_glace: {
+    name: 'Arène de Glace',
+    weight: 0,
+    color: 0x9ad8ff,
+    enemyOutline: { color: 0x0e1a3a, width: 2 },
+    ambient: 'neige',
+    pool: [
+      { enemy: 'stari', weight: 5, fromMinute: 0 },
+      { enemy: 'carapuce', weight: 4, fromMinute: 0 },
+      { enemy: 'tentacool', weight: 4, fromMinute: 0 },
+      { enemy: 'staross', weight: 3, fromMinute: 1 },
+      { enemy: 'carabaffe', weight: 3, fromMinute: 2 },
+      { enemy: 'aquali', weight: 2, fromMinute: 3 },
+      { enemy: 'tentacruel', weight: 2, fromMinute: 4 },
+    ],
+    miniBosses: ['lokhlass'],
+    bosses: ['artikodin'],
+  },
+  arene_foudre: {
+    name: 'Arène de Foudre',
+    weight: 0,
+    color: 0xffd84a,
+    enemyOutline: { color: 0x0a0a12, width: 2, rim: { color: 0xc8d0e0, alpha: 0.55, width: 1 } },
+    ambient: 'etincelles',
+    pool: [
+      { enemy: 'voltorbe', weight: 6, fromMinute: 0 },
+      { enemy: 'pikachu', weight: 4, fromMinute: 0 },
+      { enemy: 'electrode', weight: 4, fromMinute: 1 },
+      { enemy: 'voltali', weight: 3, fromMinute: 2 },
+      { enemy: 'raichu', weight: 3, fromMinute: 3 },
+      { enemy: 'metamorph', weight: 1, fromMinute: 4 },
+    ],
+    miniBosses: ['elektek'],
+    bosses: ['electhor'],
+  },
+  arene_feu: {
+    name: 'Arène de Feu',
+    weight: 0,
+    color: 0xff8a3c,
+    enemyOutline: { color: 0x12060a, width: 2, rim: { color: 0xffd0a0, alpha: 0.5, width: 1 } },
+    ambient: 'braises',
+    pool: [
+      { enemy: 'salameche', weight: 5, fromMinute: 0 },
+      { enemy: 'goupix', weight: 5, fromMinute: 0 },
+      { enemy: 'caninos', weight: 4, fromMinute: 0 },
+      { enemy: 'reptincel', weight: 3, fromMinute: 2 },
+      { enemy: 'magmar', weight: 3, fromMinute: 3 },
+      { enemy: 'feunard', weight: 2, fromMinute: 4 },
+    ],
+    miniBosses: ['arcanin'],
+    bosses: ['sulfura'],
+  },
+  arene_psy: {
+    name: 'Arène Psy',
+    weight: 0,
+    color: 0xd88aff,
+    enemyOutline: { color: 0x0e0618, width: 2, rim: { color: 0xe8d0ff, alpha: 0.5, width: 1 } },
+    ambient: 'cristaux',
+    pool: [
+      { enemy: 'abra', weight: 5, fromMinute: 0 },
+      { enemy: 'fantominus', weight: 5, fromMinute: 0 },
+      { enemy: 'kadabra', weight: 4, fromMinute: 1 },
+      { enemy: 'spectrum', weight: 3, fromMinute: 2 },
+      { enemy: 'metamorph', weight: 2, fromMinute: 3 },
+      { enemy: 'ectoplasma', weight: 1, fromMinute: 5 },
+    ],
+    miniBosses: ['alakazam'],
+    bosses: ['mewtwo'],
+  },
+  arene_maitre: {
+    name: 'Salle du Maître',
+    weight: 0,
+    color: 0xffcb05,
+    enemyOutline: { color: 0x14101c, width: 2 },
+    ambient: 'paillettes',
+    pool: [
+      { enemy: 'minidraco', weight: 4, fromMinute: 0 },
+      { enemy: 'roucoups', weight: 4, fromMinute: 0 },
+      { enemy: 'kadabra', weight: 3, fromMinute: 0 },
+      { enemy: 'electrode', weight: 3, fromMinute: 1 },
+      { enemy: 'machopeur', weight: 3, fromMinute: 1 },
+      { enemy: 'draco', weight: 3, fromMinute: 2 },
+      { enemy: 'reptincel', weight: 2, fromMinute: 2 },
+      { enemy: 'staross', weight: 2, fromMinute: 3 },
+      { enemy: 'ptera', weight: 1, fromMinute: 4 },
+    ],
+    miniBosses: ['dracolosse'],
+    bosses: ['mew'],
+  },
+} satisfies Record<string, MapDef>;
+
+/** Cartes des mondes (Aventure et Survie). */
+export type WorldMapId = keyof typeof MAPS;
+/** Arènes de la Ligue. */
+export type ArenaId = keyof typeof ARENAS;
+export type FieldId = WorldMapId | ArenaId;
+
+/** Cartes tirées au hasard en Survie (les 8 mondes). */
+export const MAP_IDS = Object.keys(MAPS) as WorldMapId[];
+export const ARENA_IDS = Object.keys(ARENAS) as ArenaId[];
+
+export function getMap(id: FieldId): MapDef {
+  return (MAPS as Record<string, MapDef>)[id] ?? (ARENAS as Record<string, MapDef>)[id];
 }

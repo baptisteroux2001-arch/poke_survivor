@@ -10,7 +10,7 @@ import { save } from '../meta/save';
 import { recordRun } from '../meta/achievements';
 import { trainingModifiers } from '../meta/training';
 import { BOSSES, SPAWN, type BossRankId } from '../config/waves.config';
-import { MAPS, MAP_IDS, getMap, type MapDef, type MapId } from '../config/maps.config';
+import { MAPS, MAP_IDS, getMap, type FieldId, type MapDef, type MapId } from '../config/maps.config';
 import { difficultyMultiplier, getDifficulty, type DifficultyDef, type DifficultyId } from '../config/difficulty.config';
 import { ADVENTURE, LEAGUE, WORLDS, adventureMult, stageIndex, waveSize } from '../config/adventure.config';
 import { recordLeagueClear, recordStageClear } from '../meta/adventure';
@@ -67,7 +67,7 @@ export interface AdventureInfo {
 
 export interface RunResult {
   creatureId: string;
-  mapId: MapId;
+  mapId: FieldId;
   difficulty: DifficultyId;
   mode: 'infinite' | 'adventure';
   /** Pour « Rejouer » / « Réessayer ». */
@@ -113,7 +113,7 @@ export class GameScene extends Phaser.Scene {
   private bossKills = 0;
   private evolutions = 0;
   /** Carte tirée au hasard et difficulté choisie. */
-  mapId: MapId = 'prairie';
+  mapId: FieldId = 'prairie';
   difficultyId: DifficultyId = 'facile';
   map!: MapDef;
   difficulty!: DifficultyDef;
@@ -151,6 +151,16 @@ export class GameScene extends Phaser.Scene {
   constructor() {
     super('Game');
   }
+
+  /**
+   * Zone du monde visible à l'écran. La caméra du jeu a son origine en haut à gauche (zoom ×RES) :
+   * dans ce cas le `worldView` de Phaser est décalé d'une demi-largeur d'écran, on le recalcule ici.
+   */
+  get viewRect(): Phaser.Geom.Rectangle {
+    const c = this.cameras.main;
+    return this.view.setTo(c.scrollX, c.scrollY, VIEW.width, VIEW.height);
+  }
+  private view = new Phaser.Geom.Rectangle();
 
   /** Horloge de la partie (ms), arrêtée pendant les pauses. */
   get clock(): number {
@@ -190,7 +200,7 @@ export class GameScene extends Phaser.Scene {
     }
     this.map = getMap(this.mapId);
     // musique : thème de la carte (monde de l'Aventure ou carte de la Survie), ou du membre de la Ligue
-    music.play(this.adventure?.league ? (`league${this.adventure.league}` as TrackId) : this.mapId);
+    music.play(this.adventure?.league ? (`league${this.adventure.league}` as TrackId) : (this.mapId as TrackId));
     this.difficulty = getDifficulty(this.difficultyId);
     // sprites des Pokémon sauvages de la carte, contournés pour bien ressortir sur ce sol
     this.enemyTextures.clear();
@@ -635,8 +645,7 @@ export class GameScene extends Phaser.Scene {
   /** Flèches au bord de l'écran vers les boss et les coffres qui ne sont pas visibles. */
   private drawIndicators(): void {
     const g = this.indicators.clear();
-    const cam = this.cameras.main;
-    const v = cam.worldView;
+    const v = this.viewRect;
     const { width, height } = VIEW;
     const cx = width / 2;
     const cy = height / 2;
@@ -692,6 +701,14 @@ export class GameScene extends Phaser.Scene {
       case 'bulles':
         cfg = { emitZone: zone(0, 0, width, height), speedX: { min: -8, max: 8 }, speedY: { min: -40, max: -16 }, lifespan: 2600, frequency: 90, scale: { start: 0.8, end: 1.6 }, alpha: { start: 0.5, end: 0 }, tint: [0xeaffff, 0xbfeff0] };
         overlay = [0x2060ff, 0.04];
+        break;
+      case 'neige':
+        cfg = { emitZone: zone(-40, -20, width + 80, 20), speedX: { min: -20, max: 20 }, speedY: { min: 30, max: 70 }, lifespan: 9000, frequency: 40, scale: { min: 1, max: 2 }, alpha: { start: 0.9, end: 0.4 }, tint: [0xffffff, 0xe0f4ff] };
+        overlay = [0x80c0ff, 0.05];
+        break;
+      case 'paillettes':
+        cfg = { emitZone: zone(0, 0, width, height), speedX: { min: -6, max: 6 }, speedY: { min: -20, max: -6 }, lifespan: 2400, frequency: 60, scale: { start: 1.4, end: 0 }, alpha: { start: 1, end: 0 }, tint: [0xffcb05, 0xfff3b0, 0xff9ad8] };
+        overlay = [0xffc040, 0.04];
         break;
       default:
         cfg = { emitZone: zone(0, 0, width, height), speedX: { min: -12, max: 12 }, speedY: { min: -14, max: 6 }, lifespan: 4200, frequency: 220, scale: { min: 0.8, max: 1.3 }, alpha: { start: 0, end: 0.7, ease: 'Sine.easeInOut' }, tint: [0xfff3b0, 0xffffff] };
@@ -842,7 +859,7 @@ export class GameScene extends Phaser.Scene {
 
   /** Aimant Polaire : toutes les gemmes de l'écran foncent vers le joueur. */
   private vacuumGems(): void {
-    const v = this.cameras.main.worldView;
+    const v = this.viewRect;
     for (const g of this.pickups.getChildren() as Pickup[]) {
       if (g.active && g.kind === 'xp' && v.contains(g.x, g.y)) g.attracted = true;
     }

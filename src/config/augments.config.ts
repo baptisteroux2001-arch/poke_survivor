@@ -215,11 +215,11 @@ export const ATTACKS = {
   // ---------------------------------------------------------------- Eau
   bulles_d_o: {
     name: "Bulles d'O",
-    description: "Bulles lancées sur les ennemis proches, qui rebondissent sur les bords de l'écran. Ralentissent.",
+    description: "Bulles lancées sur l'ennemi le plus proche ; au bord de l'écran, elles repartent vers un ennemi. Ralentissent.",
     type: 'eau',
     behavior: 'bounce',
     base: { damage: 8, cooldown: 1500, speed: 230, duration: 4000, pierce: 4, bounces: 2, area: 1.1, statusChance: 0.6, knockback: 60 },
-    params: { target: 'spread', sprite: 'bubble' },
+    params: { target: 'nearest', spread: 16, sprite: 'bubble' },
     status: 'ralentissement',
     levels: [
       { desc: '+1 bulle', add: { count: 1 } },
@@ -732,7 +732,7 @@ export const ATTACKS = {
     type: 'eau',
     behavior: 'bounce',
     base: { damage: 18, cooldown: 1100, count: 5, speed: 200, duration: 6000, pierce: 30, bounces: 6, area: 2.2, statusChance: 1, knockback: 0 },
-    params: { target: 'spread', pull: 140, sprite: 'gust' },
+    params: { target: 'nearest', spread: 22, pull: 140, sprite: 'gust' },
     status: 'ralentissement',
     levels: [],
     learnable: false,
