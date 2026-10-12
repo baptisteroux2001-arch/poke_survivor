@@ -7,6 +7,7 @@ import { ECONOMY } from '../config/economy.config';
 import { GAME } from '../config/game.config';
 import { getRosterEntry } from '../config/roster';
 import { save } from '../meta/save';
+import { recordRun } from '../meta/achievements';
 import { trainingModifiers } from '../meta/training';
 import { BOSSES, SPAWN, type BossRankId } from '../config/waves.config';
 import { MAPS, MAP_IDS, getMap, type MapDef, type MapId } from '../config/maps.config';
@@ -108,6 +109,9 @@ export class GameScene extends Phaser.Scene {
   private won = false;
   private startData: GameStart = {};
   private finalResult: RunResult | null = null;
+  /** Statistiques de la partie (succès). */
+  private bossKills = 0;
+  private evolutions = 0;
   /** Carte tirée au hasard et difficulté choisie. */
   mapId: MapId = 'prairie';
   difficultyId: DifficultyId = 'facile';
@@ -198,6 +202,8 @@ export class GameScene extends Phaser.Scene {
     this.loadout = { attacks: {}, items: {} };
     this.elapsedMs = 0;
     this.kills = 0;
+    this.bossKills = 0;
+    this.evolutions = 0;
     this.level = 1;
     this.xp = 0;
     this.xpNeeded = xpToNext(1);
@@ -960,6 +966,7 @@ export class GameScene extends Phaser.Scene {
     this.kills++;
     const p = this.player;
     if (e.boss) {
+      this.bossKills++;
       // mini-boss / boss : coffre garanti, grosse gemme, pluie de pièces
       const r = BOSSES[e.rank as BossRankId];
       this.effects.burst(e.x, e.y, TYPES[e.types[0]].color, 60);
@@ -1024,6 +1031,13 @@ export class GameScene extends Phaser.Scene {
     if (!this.coinsBanked) {
       this.coinsBanked = true;
       save.addCoins(Math.floor(this.coins));
+      recordRun({
+        kills: this.kills,
+        bossKills: this.bossKills,
+        evolutions: this.evolutions,
+        level: this.level,
+        survie: this.mode === 'infinite' ? { difficulty: this.difficultyId, seconds: this.elapsedMs / 1000 } : undefined,
+      });
     }
     const a = this.adventure;
     let adventure: RunResult['adventure'];
@@ -1136,6 +1150,7 @@ export class GameScene extends Phaser.Scene {
 
   /** Évolution max : flash doré, onde, son spécial. */
   private celebrateEvolution(): void {
+    this.evolutions++;
     const p = this.player;
     this.cameras.main.flash(350, 255, 230, 140);
     this.effects.ring(p.x, p.y, 0xffd54f, 260);

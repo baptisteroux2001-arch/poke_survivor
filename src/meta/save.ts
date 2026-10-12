@@ -8,6 +8,22 @@ import { ROSTER } from '../config/roster';
 export const LEGACY_KEY = 'poke-survivor-save';
 const VERSION = 1;
 
+/** Statistiques cumulées du joueur (succès). */
+export interface PlayStats {
+  kills: number;
+  bossKills: number;
+  runs: number;
+  evolutions: number;
+  /** Meilleur niveau atteint en une partie. */
+  bestLevel: number;
+  /** Pièces gagnées au total (parties, récompenses ; pas les succès ni le debug). */
+  coinsEarned: number;
+  /** Mode Survie : meilleur temps (secondes) par difficulté. */
+  survie: Record<DifficultyId, number>;
+}
+
+export const freshStats = (): PlayStats => ({ kills: 0, bossKills: 0, runs: 0, evolutions: 0, bestLevel: 0, coinsEarned: 0, survie: { facile: 0, moyen: 0, difficile: 0 } });
+
 export interface OwnedPokemon {
   level: number;
   fragments: number;
@@ -29,6 +45,9 @@ export interface SaveData {
   };
   /** false : nouveau compte qui n'a pas encore choisi son premier Pokémon (quiz). Absent = déjà fait. */
   starterChosen?: boolean;
+  stats: PlayStats;
+  /** Succès : palier récupéré par famille (0 = aucun) et palier déjà annoncé (notification). */
+  achievements: { claimed: Record<string, number>; notified: Record<string, number> };
   gacha: {
     /** Tirages depuis le dernier Légendaire (ou Secret). */
     pity: number;
@@ -61,6 +80,8 @@ function freshSave(): SaveData {
     selected: gift?.id ?? null,
     training: {},
     adventure: { cleared: {} },
+    stats: freshStats(),
+    achievements: { claimed: {}, notified: {} },
     gacha: { pity: 0, totalPulls: 0 },
     settings: { debugUnlockAll: false, musicVolume: 0.5, sfxVolume: 0.7, musicMuted: false, sfxMuted: false, keys: {}, difficulty: 'facile' },
   };
@@ -88,6 +109,8 @@ class SaveManager {
           owned: parsed.owned && Object.keys(parsed.owned).length ? parsed.owned : base.owned,
           settings: { ...base.settings, ...(parsed.settings ?? {}) },
           gacha: { ...base.gacha, ...(parsed.gacha ?? {}) },
+          stats: { ...base.stats, ...(parsed.stats ?? {}), survie: { ...base.stats.survie, ...(parsed.stats?.survie ?? {}) } },
+          achievements: { claimed: { ...(parsed.achievements?.claimed ?? {}) }, notified: { ...(parsed.achievements?.notified ?? {}) } },
           training: { ...(parsed.training ?? {}) },
           adventure: { cleared: { ...(parsed.adventure?.cleared ?? {}) }, revealed: parsed.adventure?.revealed ? [...parsed.adventure.revealed] : undefined },
           version: VERSION,
@@ -132,8 +155,10 @@ class SaveManager {
     return this.data.owned[id] ?? (this.data.settings.debugUnlockAll ? { level: 1, fragments: 0 } : null);
   }
 
+  /** Pièces gagnées en jouant (comptées dans les statistiques). */
   addCoins(n: number): void {
     this.data.coins += n;
+    if (n > 0) this.data.stats.coinsEarned += n;
     this.write();
   }
 

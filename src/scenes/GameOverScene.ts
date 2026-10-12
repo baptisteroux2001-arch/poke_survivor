@@ -12,6 +12,7 @@ import { Button } from '../ui/Button';
 import { label } from '../ui/text';
 import type { RunResult } from './GameScene';
 import { setupView, VIEW } from '../ui/view';
+import { achievementToast } from '../ui/achievementToast';
 
 /** Écran de fin de partie perdue (K.O.) ou abandonnée. */
 export class GameOverScene extends Phaser.Scene {
@@ -21,6 +22,8 @@ export class GameOverScene extends Phaser.Scene {
 
   create(result: RunResult): void {
     setupView(this);
+    // nouveaux paliers de succès atteints pendant la partie
+    achievementToast(this, 1600);
     music.play('menu');
     const { width, height } = VIEW;
     menuBackdrop(this, 0x3a1020, 0x0c0610);

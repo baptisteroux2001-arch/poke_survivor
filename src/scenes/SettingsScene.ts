@@ -97,7 +97,9 @@ export class SettingsScene extends Phaser.Scene {
       this.scene.restart();
     }, 270, 42, st.debugUnlockAll ? 'gold' : 'blue');
     new Button(this, px + 735, 489, '+1000 pièces', () => {
-      save.addCoins(1000);
+      // debug : ne compte pas dans les statistiques
+      save.data.coins += 1000;
+      save.write();
       this.scene.restart();
     }, 230, 42, 'blue');
   }

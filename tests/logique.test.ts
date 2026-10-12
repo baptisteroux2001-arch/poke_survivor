@@ -535,3 +535,53 @@ describe('comptes', () => {
     expect(await P.login('Tronque', 'mots')).not.toBeNull(); // réparé : le vrai mot de passe est enregistré
   });
 });
+
+describe('succès', () => {
+  it('paliers bien formés : objectifs et récompenses croissants, autant de récompenses que de paliers', async () => {
+    const { ACHIEVEMENTS } = await import('../src/config/achievements.config');
+    const ids = new Set<string>();
+    for (const f of ACHIEVEMENTS) {
+      expect(ids.has(f.id), f.id).toBe(false);
+      ids.add(f.id);
+      expect(f.rewards.length, f.id).toBe(f.targets.length);
+      for (let k = 1; k < f.targets.length; k++) {
+        expect(f.targets[k], f.id).toBeGreaterThan(f.targets[k - 1]);
+        expect(f.rewards[k], f.id).toBeGreaterThanOrEqual(f.rewards[k - 1]);
+      }
+      for (const r of f.rewards) expect(r % 10, f.id).toBe(0);
+    }
+  });
+  it('statistiques de fin de partie, paliers, récupération des pièces, annonces', async () => {
+    const A = await import('../src/meta/achievements');
+    const { ACHIEVEMENTS } = await import('../src/config/achievements.config');
+    const { freshStats } = await import('../src/meta/save');
+    save.data.stats = freshStats();
+    save.data.achievements = { claimed: {}, notified: {} };
+    save.data.adventure = { cleared: {} };
+    const kills = ACHIEVEMENTS.find((f) => f.id === 'kills')!;
+    const facile = ACHIEVEMENTS.find((f) => f.id === 'survie_facile')!;
+    A.recordRun({ kills: 1200, bossKills: 2, evolutions: 1, level: 12, survie: { difficulty: 'facile', seconds: 11 * 60 } });
+    expect(save.data.stats.runs).toBe(1);
+    expect(A.tierReached(kills)).toBe(2); // 500 et 1 000
+    expect(A.tierReached(facile)).toBe(2); // 5 et 10 min
+    const news = A.takeNewlyReached();
+    expect(news.some((n) => n.family.id === 'kills' && n.tier === 2)).toBe(true);
+    expect(A.takeNewlyReached()).toHaveLength(0); // annoncé une seule fois
+    const before = save.data.coins;
+    expect(A.claim(kills)).toBe(100);
+    expect(A.claim(kills)).toBe(200);
+    expect(A.claim(kills)).toBe(0); // palier 3 pas atteint
+    expect(save.data.coins).toBe(before + 300);
+    // un meilleur temps ne baisse jamais
+    A.recordRun({ kills: 0, bossKills: 0, evolutions: 0, level: 1, survie: { difficulty: 'facile', seconds: 60 } });
+    expect(save.data.stats.survie.facile).toBe(11 * 60);
+    // monde 1 : moitié puis badge
+    const m1 = ACHIEVEMENTS.find((f) => f.id === 'monde_1')!;
+    for (let st = 1; st <= 5; st++) save.data.adventure.cleared[`1-${st}`] = 1;
+    expect(A.tierReached(m1)).toBe(1);
+    for (let st = 6; st <= 10; st++) save.data.adventure.cleared[`1-${st}`] = 1;
+    expect(A.tierReached(m1)).toBe(2);
+    expect(A.claimAll()).toBeGreaterThan(0);
+    expect(A.claimableCount()).toBe(0);
+  });
+});

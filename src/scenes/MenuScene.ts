@@ -13,6 +13,8 @@ import { currentPlayer, setCurrentPlayer } from '../meta/profiles';
 import { label } from '../ui/text';
 import { setupView, VIEW } from '../ui/view';
 import { onAction } from '../meta/keybinds';
+import { claimableCount } from '../meta/achievements';
+import { achievementToast } from '../ui/achievementToast';
 
 interface Entry {
   text: string;
@@ -25,6 +27,7 @@ const ENTRIES: Entry[] = [
   { text: 'POKÉDEX', scene: 'Collection' },
   { text: 'CAPTURE', scene: 'Gacha' },
   { text: 'ENTRAÎNEMENT', scene: 'Training' },
+  { text: 'SUCCÈS', scene: 'Achievements' },
   { text: 'PARAMÈTRES', scene: 'Settings' },
 ];
 
@@ -83,9 +86,9 @@ export class MenuScene extends Phaser.Scene {
     // --- menu à curseur, façon jeux Pokémon
     const mx = width - 300;
     const my = 172;
-    panel(this, mx, my, 270, 40 + ENTRIES.length * 44, 'light');
+    panel(this, mx, my, 270, 36 + ENTRIES.length * 40, 'light');
     this.items = ENTRIES.map((e, i) => {
-      const t = label(this, mx + 52, my + 32 + i * 44, e.text, 22, UI.textDark, { strokeThickness: 0 }).setOrigin(0, 0.5);
+      const t = label(this, mx + 52, my + 30 + i * 40, e.text, 22, UI.textDark, { strokeThickness: 0 }).setOrigin(0, 0.5);
       t.setInteractive({ useHandCursor: true });
       t.on('pointerover', () => this.select(i));
       t.on('pointerup', () => this.activate(i));
@@ -94,6 +97,19 @@ export class MenuScene extends Phaser.Scene {
     this.arrow = label(this, mx + 26, 0, '▶', 20, '#e53935', { strokeThickness: 0 }).setOrigin(0.5);
     this.tweens.add({ targets: this.arrow, x: mx + 30, duration: 350, yoyo: true, repeat: -1 });
     this.select(0, true);
+    // succès à récupérer : pastille rouge avec le nombre de paliers
+    const pending = claimableCount();
+    const si = ENTRIES.findIndex((e) => e.scene === 'Achievements');
+    if (pending > 0 && si >= 0) {
+      const it = this.items[si];
+      const bx = it.x + it.width + 18;
+      const g = this.add.graphics();
+      g.fillStyle(UI.ink).fillCircle(bx, it.y, 12);
+      g.fillStyle(0xe53935).fillCircle(bx, it.y, 10);
+      label(this, bx, it.y - 1, `${pending}`, 12, '#ffffff', { strokeThickness: 2 }).setOrigin(0.5);
+      this.tweens.add({ targets: g, alpha: 0.6, duration: 500, yoyo: true, repeat: -1 });
+    }
+    achievementToast(this);
 
     const coins = coinsBadge(this, width - 16, 12);
     coins.setText(String(save.data.coins));

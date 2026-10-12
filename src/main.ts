@@ -20,6 +20,7 @@ import { applyAudioSettings, unlockAudioOnGesture } from './audio/mixer';
 import { PauseScene } from './scenes/PauseScene';
 import { LoginScene } from './scenes/LoginScene';
 import { QuizScene } from './scenes/QuizScene';
+import { AchievementsScene } from './scenes/AchievementsScene';
 
 applyAudioSettings(save.data.settings);
 unlockAudioOnGesture();
@@ -79,7 +80,7 @@ void fontsReady().then(() => {
       width: GAME.width * RES,
       height: GAME.height * RES,
     },
-    scene: [BootScene, LoginScene, QuizScene, MenuScene, CollectionScene, GachaScene, TrainingScene, SettingsScene, SetupScene, AdventureScene, GameScene, HudScene, LevelUpScene, PauseScene, GameOverScene, StageClearScene],
+    scene: [BootScene, LoginScene, QuizScene, MenuScene, CollectionScene, GachaScene, TrainingScene, SettingsScene, AchievementsScene, SetupScene, AdventureScene, GameScene, HudScene, LevelUpScene, PauseScene, GameOverScene, StageClearScene],
   });
 
   // l'image (déjà agrandie ×RES, pixel art net) est mise à la taille de la fenêtre en douceur :

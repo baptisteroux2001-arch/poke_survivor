@@ -18,6 +18,7 @@ import {
 import { save } from '../meta/save';
 import { label } from '../ui/text';
 import { setupView, VIEW } from '../ui/view';
+import { initNotified } from '../meta/achievements';
 
 /** Styles du formulaire (HTML par-dessus le jeu : vrais champs de texte, clavier du téléphone, etc.). */
 const CSS = `
@@ -232,6 +233,7 @@ export class LoginScene extends Phaser.Scene {
   private enter(name: string, key: string, isNew: boolean): void {
     this.removeForm();
     save.load(key);
+    initNotified();
     if (isNew) {
       save.data.starterChosen = false;
       save.write();

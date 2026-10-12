@@ -14,6 +14,7 @@ import { Button } from '../ui/Button';
 import { label } from '../ui/text';
 import type { GameStart, RunResult } from './GameScene';
 import { setupView, VIEW } from '../ui/view';
+import { achievementToast } from '../ui/achievementToast';
 
 /** Victoire d'une étape d'Aventure : récompenses, badge gagné, étape suivante. */
 export class StageClearScene extends Phaser.Scene {
@@ -23,6 +24,8 @@ export class StageClearScene extends Phaser.Scene {
 
   create(result: RunResult): void {
     setupView(this);
+    // nouveaux paliers de succès atteints pendant la partie
+    achievementToast(this, 1600);
     music.play('menu');
     const { width, height } = VIEW;
     const adv = result.adventure!;
