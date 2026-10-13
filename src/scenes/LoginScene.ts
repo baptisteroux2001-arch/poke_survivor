@@ -77,7 +77,7 @@ export class LoginScene extends Phaser.Scene {
     // le jeu bloquerait ces lettres pendant la saisie du pseudo ou du mot de passe
     this.input.keyboard!.clearCaptures();
 
-    // déjà connecté dans cet onglet (rechargement de la page) : on reprend directement
+    // déjà connecté sur cet appareil (rechargement, ou navigateur rouvert) : on reprend directement
     const current = data?.switchFrom || data?.logout ? null : sessionProfile();
     if (current) {
       this.enter(current, saveKeyFor(current), false);

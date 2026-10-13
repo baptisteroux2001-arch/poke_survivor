@@ -602,3 +602,85 @@ describe('visite guidée', () => {
     for (const sc of scenes) expect(steps.some((s) => s.target === `entry:${sc}`)).toBe(true);
   });
 });
+
+describe('capture : vérification complète des taux (Pokémon réels du jeu)', () => {
+  it('chaque rareté a des Pokémon (sinon ses chances passeraient aux autres)', async () => {
+    const { ROSTER } = await import('../src/config/roster');
+    for (const r of Object.keys(GACHA.rates)) expect(ROSTER.some((p) => p.rarity === r), r).toBe(true);
+  });
+
+  it('un tirage simple suit les taux affichés (500 000 tirages)', async () => {
+    const { ROSTER } = await import('../src/config/roster');
+    const cands = ROSTER.map((p) => ({ id: p.id, rarity: p.rarity }));
+    const rng = seededRng(7);
+    const N = 500_000;
+    const counts: Record<string, number> = {};
+    for (let i = 0; i < N; i++) {
+      const r = drawPack(1, 0, cands, rng).results[0].rarity; // pitié à 0 : le taux « de base »
+      counts[r] = (counts[r] ?? 0) + 1;
+    }
+    for (const [r, rate] of Object.entries(GACHA.rates)) {
+      const got = ((counts[r] ?? 0) / N) * 100;
+      // marge : 5 écarts-types
+      const tol = 5 * 100 * Math.sqrt((rate / 100) * (1 - rate / 100) / N);
+      expect(Math.abs(got - rate), `${r} : ${got.toFixed(3)} % au lieu de ${rate} %`).toBeLessThan(tol);
+    }
+  }, 60000);
+
+  it('en jeu réel (x1 et x10, pitié conservée) : jamais plus de 60 tirages sans Légendaire, toujours un Rare par x10', async () => {
+    const { ROSTER } = await import('../src/config/roster');
+    const cands = ROSTER.map((p) => ({ id: p.id, rarity: p.rarity }));
+    const rng = seededRng(99);
+    const rank = (r: string) => ['commune', 'peu_commune', 'rare', 'epique', 'legendaire', 'secret'].indexOf(r);
+    let pity = 0;
+    let streak = 0;
+    let maxStreak = 0;
+    let total = 0;
+    let legendOrBetter = 0;
+    for (let i = 0; i < 60000; i++) {
+      const n = rng() < 0.5 ? 1 : 10;
+      const { results, pity: p } = drawPack(n, pity, cands, rng);
+      if (n === 10) expect(results.some((x) => rank(x.rarity) >= rank('rare'))).toBe(true);
+      for (const x of results) {
+        total++;
+        if (rank(x.rarity) >= rank('legendaire')) {
+          legendOrBetter++;
+          streak = 0;
+        } else maxStreak = Math.max(maxStreak, ++streak);
+      }
+      // le compteur sauvegardé correspond bien aux tirages sans Légendaire
+      expect(p).toBe(streak);
+      pity = p;
+    }
+    expect(maxStreak).toBeLessThanOrEqual(GACHA.pityLegendary - 1);
+    // avec la pitié, Légendaire + Secret sortent un peu plus souvent que 3 % (environ 3,6 %), jamais moins
+    const eff = (legendOrBetter / total) * 100;
+    expect(eff).toBeGreaterThan(GACHA.rates.legendaire + GACHA.rates.secret);
+    expect(eff).toBeLessThan(4.2);
+  }, 60000);
+});
+
+describe('connexion persistante', () => {
+  it('on reste connecté sur l’appareil (même navigateur fermé) jusqu’à « Se déconnecter »', async () => {
+    const mk = () => {
+      const store = new Map<string, string>();
+      return { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k), key: (i: number) => [...store.keys()][i] ?? null, get length() { return store.size; }, clear: () => store.clear() };
+    };
+    const g = globalThis as unknown as { localStorage: ReturnType<typeof mk>; sessionStorage: ReturnType<typeof mk> };
+    g.localStorage = mk();
+    g.sessionStorage = mk();
+    const P = await import('../src/meta/profiles');
+    await P.createProfile('Sacha', 'pika', false);
+    P.setCurrentPlayer('Sacha');
+    // navigateur fermé puis rouvert : l'onglet est neuf, mais la connexion est gardée
+    g.sessionStorage = mk();
+    expect(P.sessionProfile()).toBe('Sacha');
+    // ancienne connexion gardée seulement dans l'onglet : toujours reconnue
+    g.localStorage.removeItem('poke-survivor-session');
+    g.sessionStorage.setItem('poke-survivor-session', 'Sacha');
+    expect(P.sessionProfile()).toBe('Sacha');
+    // se déconnecter
+    P.setCurrentPlayer(null);
+    expect(P.sessionProfile()).toBeNull();
+  });
+});

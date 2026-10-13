@@ -128,10 +128,13 @@ export function deleteProfile(name: string): void {
   }
 }
 
-/** Joueur connecté dans cet onglet (survit au rechargement de la page, pas à sa fermeture). */
+/**
+ * Joueur connecté sur cet appareil : on reste connecté (même après avoir fermé le navigateur)
+ * jusqu'à « Se déconnecter ». Les anciennes versions gardaient la connexion seulement dans l'onglet.
+ */
 export function sessionProfile(): string | null {
   try {
-    const n = sessionStorage.getItem(SESSION_KEY);
+    const n = localStorage.getItem(SESSION_KEY) ?? sessionStorage.getItem(SESSION_KEY);
     return n && findProfile(n) ? n : null;
   } catch {
     return null;
@@ -140,8 +143,9 @@ export function sessionProfile(): string | null {
 
 export function setSession(name: string | null): void {
   try {
-    if (name) sessionStorage.setItem(SESSION_KEY, name);
-    else sessionStorage.removeItem(SESSION_KEY);
+    if (name) localStorage.setItem(SESSION_KEY, name);
+    else localStorage.removeItem(SESSION_KEY);
+    sessionStorage.removeItem(SESSION_KEY);
   } catch {
     // ignoré
   }
