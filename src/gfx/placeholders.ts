@@ -149,15 +149,13 @@ export function generateCommonTextures(scene: Phaser.Scene): void {
     });
   }
 
-  // Pièce
-  canvas(scene, 'coin', 6, 6, (ctx) => {
-    const rows = ['.xxxx.', 'xoHoox', 'xHooox', 'xooodx', 'xoodox', '.xxxx.'];
+  // Pièce : « Poké Pièce », petite Poké Ball dorée (haut doré, bas or pâle, bande et bouton)
+  canvas(scene, 'coin', 8, 8, (ctx) => {
+    const rows = ['..xxxx..', '.xHttdx.', 'xHttttdx', 'xxxWWxxx', 'xxxWWxxx', 'xlllllex', '.xlllex.', '..xxxx..'];
+    const COLORS: Record<string, number> = { x: 0x6e4600, H: 0xffe680, t: 0xffb800, d: 0xc88a00, W: 0xffffff, l: 0xfff2c4, e: 0xd8b870 };
     rows.forEach((row, y) =>
       [...row].forEach((ch, x) => {
-        if (ch === 'x') px(ctx, 0x8a5a00, x, y);
-        else if (ch === 'o') px(ctx, 0xffc928, x, y);
-        else if (ch === 'H') px(ctx, 0xfff3b0, x, y);
-        else if (ch === 'd') px(ctx, 0xd99a00, x, y);
+        if (COLORS[ch] !== undefined) px(ctx, COLORS[ch], x, y);
       }),
     );
   });
