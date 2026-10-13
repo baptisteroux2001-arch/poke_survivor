@@ -118,6 +118,17 @@ export const sfx = {
       tone(80 + Math.random() * 900, i * 0.07, 0.04, 'square', 0.03);
     }
   },
+  /** Crépitement électrique (petits éclairs). */
+  zap(): void {
+    noise(0, 0.09, 3500, 0.06, 'highpass');
+    sweep(1800, 300, 0, 0.08, 'square', 0.02);
+  },
+  /** Coup de tonnerre (gros éclair qui frappe). */
+  thunder(): void {
+    noise(0, 0.12, 4000, 0.12, 'highpass');
+    noise(0.04, 0.9, 380, 0.22);
+    sweep(140, 32, 0.02, 0.7, 'sine', 0.2);
+  },
   /** Battement de cœur grave (suspense). */
   heartbeat(): void {
     sweep(90, 45, 0, 0.14, 'sine', 0.25);

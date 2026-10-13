@@ -29,6 +29,24 @@ function ensureTextures(scene: Phaser.Scene): void {
     put(4, 4);
     t.refresh();
   }
+  if (!scene.textures.exists('cfx_bigstar')) {
+    // grande étoile à 4 branches effilées, cœur blanc et petites branches en diagonale
+    const N = 15;
+    const t = scene.textures.createCanvas('cfx_bigstar', N * P, N * P)!;
+    const ctx = t.getContext();
+    const put = (x: number, y: number, a: number) => {
+      ctx.fillStyle = `rgba(255,255,255,${a})`;
+      ctx.fillRect(x * P, y * P, P, P);
+    };
+    const c = 7;
+    for (let k = 0; k <= 7; k++) {
+      const a = 1 - k / 9;
+      for (const [dx, dy] of [[k, 0], [-k, 0], [0, k], [0, -k]]) put(c + dx, c + dy, a);
+      if (k <= 2) for (const [dx, dy] of [[k, 1], [k, -1], [-k, 1], [-k, -1], [1, k], [-1, k], [1, -k], [-1, -k]]) put(c + dx, c + dy, a * 0.75);
+    }
+    for (let k = 1; k <= 3; k++) for (const [dx, dy] of [[k, k], [-k, k], [k, -k], [-k, -k]]) put(c + dx, c + dy, 0.55 - k * 0.12);
+    t.refresh();
+  }
   if (!scene.textures.exists('cfx_conf')) {
     const t = scene.textures.createCanvas('cfx_conf', 3 * P, 2 * P)!;
     const ctx = t.getContext();
@@ -113,6 +131,114 @@ export class CaptureFx {
     this.track(this.scene.tweens.add({ targets: g, angle: 360, duration: spin, repeat: -1 }));
     this.track(g);
     return g;
+  }
+
+  /**
+   * Couronne d'étoiles (autour d'une carte ou de la Poké Ball) : grandes étoiles à 4 branches en cercle,
+   * qui tournent et scintillent, avec de petites étoiles entre elles. `colors` : une étoile par couleur, en boucle.
+   * Ajoutée au conteneur `parent` (sous la carte) ou à la scène à la profondeur `depth`.
+   */
+  starRing(
+    x: number,
+    y: number,
+    colors: Colors,
+    opts: { count?: number; radius?: number; spin?: number; size?: number; alpha?: number; parent?: Phaser.GameObjects.Container; depth?: number } = {},
+  ): Phaser.GameObjects.Container {
+    const { count = 10, radius = 120, spin = 7000, size = 1.6, alpha = 1 } = opts;
+    const ring = this.scene.add.container(x, y).setAlpha(alpha);
+    const color = (k: number) => (Array.isArray(colors) ? colors[k % colors.length] : colors);
+    for (let k = 0; k < count; k++) {
+      const a = (k / count) * Math.PI * 2;
+      const big = this.scene.add.image(Math.cos(a) * radius, Math.sin(a) * radius, 'cfx_bigstar').setTint(color(k)).setBlendMode(Phaser.BlendModes.ADD).setScale(size);
+      const a2 = a + Math.PI / count;
+      const small = this.scene.add.image(Math.cos(a2) * radius * 0.86, Math.sin(a2) * radius * 0.86, 'cfx_star').setTint(color(k + 1)).setBlendMode(Phaser.BlendModes.ADD).setScale(size * 0.7);
+      ring.add([big, small]);
+      this.track(this.scene.tweens.add({ targets: big, scale: { from: size * 0.55, to: size * 1.15 }, angle: 45, duration: 420 + (k % 3) * 130, yoyo: true, repeat: -1, delay: k * 70, ease: 'Sine.easeInOut' }));
+      this.track(this.scene.tweens.add({ targets: small, alpha: { from: 1, to: 0.15 }, duration: 300 + (k % 4) * 90, yoyo: true, repeat: -1, delay: k * 50 }));
+    }
+    if (opts.parent) opts.parent.addAt(ring, 0);
+    else ring.setDepth(opts.depth ?? 22);
+    this.track(this.scene.tweens.add({ targets: ring, angle: 360, duration: spin, repeat: -1 }));
+    this.track(ring);
+    return ring;
+  }
+
+  /**
+   * Éclair en zigzag (avec une ou deux ramifications) d'un point à un autre : il claque, vacille et s'efface.
+   * Coordonnées de la scène, ou du conteneur `parent`.
+   */
+  bolt(x1: number, y1: number, x2: number, y2: number, color: number, opts: { width?: number; duration?: number; parent?: Phaser.GameObjects.Container; depth?: number; branches?: number } = {}): void {
+    const { width = 4, duration = 280, branches = 1 } = opts;
+    const g = this.scene.add.graphics().setBlendMode(Phaser.BlendModes.ADD);
+    const zigzag = (ax: number, ay: number, bx: number, by: number, jag: number): Phaser.Math.Vector2[] => {
+      const len = Math.hypot(bx - ax, by - ay);
+      const n = Math.max(3, Math.round(len / 14));
+      const nx = -(by - ay) / (len || 1);
+      const ny = (bx - ax) / (len || 1);
+      const pts = [new Phaser.Math.Vector2(ax, ay)];
+      for (let k = 1; k < n; k++) {
+        const t = k / n;
+        const off = (Math.random() * 2 - 1) * len * jag * Math.sin(t * Math.PI);
+        pts.push(new Phaser.Math.Vector2(ax + (bx - ax) * t + nx * off, ay + (by - ay) * t + ny * off));
+      }
+      pts.push(new Phaser.Math.Vector2(bx, by));
+      return pts;
+    };
+    const main = zigzag(x1, y1, x2, y2, 0.13);
+    const paths = [main];
+    for (let b = 0; b < branches; b++) {
+      const from = main[Phaser.Math.Between(1, main.length - 2)];
+      const ang = Math.atan2(y2 - y1, x2 - x1) + (Math.random() < 0.5 ? -1 : 1) * Phaser.Math.FloatBetween(0.5, 0.9);
+      const l = Math.hypot(x2 - x1, y2 - y1) * Phaser.Math.FloatBetween(0.2, 0.4);
+      paths.push(zigzag(from.x, from.y, from.x + Math.cos(ang) * l, from.y + Math.sin(ang) * l, 0.2));
+    }
+    paths.forEach((pts, i) => {
+      const w = i ? width * 0.6 : width;
+      g.lineStyle(w * 4, color, 0.28).strokePoints(pts);
+      g.lineStyle(w * 2, color, 0.95).strokePoints(pts);
+      g.lineStyle(Math.max(2, w * 0.8), 0xffffff, 1).strokePoints(pts);
+    });
+    if (opts.parent) opts.parent.add(g);
+    else g.setDepth(opts.depth ?? 77);
+    // claque, vacille, s'efface
+    this.scene.tweens.add({ targets: g, alpha: 0, duration, ease: (t: number) => (t < 0.2 ? 0 : t < 0.35 ? 0.75 : t < 0.5 ? 0.1 : t), onComplete: () => g.destroy() });
+    this.track(g);
+  }
+
+  /**
+   * Orage : des éclairs crépitent autour d'un point pendant `duration` ms, toutes les `every` ms.
+   * Certains frappent vers le centre, d'autres courent le long du cercle.
+   */
+  storm(x: number, y: number, radius: number, colors: Colors, opts: { every?: number; duration?: number; width?: number; inward?: number; parent?: Phaser.GameObjects.Container; depth?: number; onBolt?: () => void } = {}): Phaser.Time.TimerEvent {
+    const { every = 120, duration = 1000, width = 3.5, inward = 0.5 } = opts;
+    const timer = this.scene.time.addEvent({
+      delay: every,
+      repeat: Math.max(0, Math.floor(duration / every) - 1),
+      callback: () => {
+        opts.onBolt?.();
+        const a = Math.random() * Math.PI * 2;
+        const r1 = radius * Phaser.Math.FloatBetween(1, 1.3);
+        if (Math.random() < inward) {
+          const r2 = radius * Phaser.Math.FloatBetween(0.25, 0.5);
+          this.bolt(x + Math.cos(a) * r1, y + Math.sin(a) * r1, x + Math.cos(a) * r2, y + Math.sin(a) * r2, pick(colors), { width, parent: opts.parent, depth: opts.depth });
+        } else {
+          const b = a + Phaser.Math.FloatBetween(0.5, 1.1);
+          this.bolt(x + Math.cos(a) * radius, y + Math.sin(a) * radius, x + Math.cos(b) * radius, y + Math.sin(b) * radius, pick(colors), { width: width * 0.8, parent: opts.parent, depth: opts.depth, branches: 0 });
+        }
+      },
+    });
+    return this.track(timer);
+  }
+
+  /** Pluie d'étoiles : de grandes étoiles jaillissent dans toutes les directions en tournant. */
+  starBurst(x: number, y: number, count: number, colors: Colors, distance = 360, depth = 78): void {
+    for (let k = 0; k < count; k++) {
+      const a = (k / count) * Math.PI * 2 + Math.random() * 0.3;
+      const d = distance * Phaser.Math.FloatBetween(0.55, 1);
+      const s = this.scene.add.image(x, y, 'cfx_bigstar').setTint(pick(colors)).setBlendMode(Phaser.BlendModes.ADD).setDepth(depth).setScale(Phaser.Math.FloatBetween(1.4, 2.6));
+      this.track(s);
+      this.scene.tweens.add({ targets: s, x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, angle: Phaser.Math.Between(-180, 180), scale: 0, duration: Phaser.Math.Between(700, 1200), ease: 'Cubic.easeOut', onComplete: () => s.destroy() });
+    }
   }
 
   /** Explosion d'étincelles en croix. */

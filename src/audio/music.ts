@@ -88,6 +88,27 @@ export const TRACKS = {
     echo: 0.22,
     vibrato: 0.1,
   },
+  // Centre de Capture : magique et plein d'attente, la mineur / fa lydien ; clochettes scintillantes,
+  // charleston continu (suspense) et mélodie en carillon, comme une machine à surprises.
+  capture: {
+    bpm: 120,
+    lead: [
+      'A5 - C6 - E6 - D6 C6', 'B5 - - G5 - D5 - .', 'E5 - G5 - B5 - A5 G5', 'A5 - - - E5 - - .',
+      'F5 - A5 - D6 - C6 A5', 'B5 - D6 - G6 - F6 D6', 'E6 - D6 C6 B5 - G5 -', 'G#5 - - - B5 - - .',
+      'C6 . A5 . C6 E6 - D6', 'D6 - B5 . G5 - B5 D6', 'G6 - E6 - B5 - E6 G6', 'A6 - - - E6 - C6 -',
+      'D6 - F6 - A6 - F6 D6', 'B5 - D6 - G6 - F6 D6', 'C6 - E6 - G6 - E6 C6', 'B5 - G#5 - E5 - B4 .',
+    ],
+    bass: ['F2 . C3 . F2 . C3 E3', 'G2 . D3 . G2 . D3 .', 'E2 . B2 . E2 . B2 .', 'A2 . E3 . A2 . E3 .', 'D2 . A2 . D2 . A2 .', 'G2 . D3 . G2 . B2 .', 'C2 . G2 . C3 . G2 .', 'E2 . B2 . E2 . G#2 B2'],
+    arp: [
+      'F5 A5 C6 E6 C6 A5 F5 A5', 'G5 B5 D6 G6 D6 B5 G5 B5', 'E5 G5 B5 E6 B5 G5 E5 G5', 'A5 C6 E6 A6 E6 C6 A5 C6',
+      'D5 F5 A5 D6 A5 F5 D5 F5', 'G5 B5 D6 G6 D6 B5 G5 B5', 'C5 E5 G5 B5 G5 E5 C5 E5', 'E5 G#5 B5 E6 B5 G#5 E5 G#5',
+    ],
+    drums: ['k h h h s h h h', 'k h h k s h h h', 'k h h h s h h h', 'k h s h s h s s'],
+    mix: { lead: 0.1, bass: 0.26, arp: 0.055, drums: 0.18 },
+    waves: { lead: 'square', arp: 'triangle' },
+    echo: 0.28,
+    vibrato: 0.12,
+  },
   // Thème de combat : énergique, la mineur.
   battle: {
     bpm: 150,

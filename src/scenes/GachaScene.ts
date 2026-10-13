@@ -84,7 +84,7 @@ export class GachaScene extends Phaser.Scene {
 
   create(): void {
     setupView(this);
-    music.play('menu');
+    music.play('capture');
     this.busy = false;
     this.overlay = null;
     this.fading = [];
@@ -423,10 +423,12 @@ export class GachaScene extends Phaser.Scene {
       T(t, () => {
         sfx.charge(dur / 1000, high ? 1600 : 900);
         fx.converge(BALL_X, BALL_Y, 230, [tease, 0xffffff], dur, 26);
-        const rays = fx.rays(BALL_X, BALL_Y, high ? [tease, 0xfff3b0] : tease, { count: 14, radius: 440, alpha: 0, spin: 5000, depth: 22 });
-        this.tweens.add({ targets: rays, alpha: 0.45, duration: dur });
+        // couronne d'étoiles qui se resserre et éclairs qui frappent la Poké Ball
+        const rays = fx.starRing(BALL_X, BALL_Y, high ? [tease, 0xfff3b0, 0xffffff] : [tease, 0xffffff], { count: high ? 12 : 10, radius: 150, spin: 3600, size: 1.8, alpha: 0, depth: 22 }).setScale(1.5);
+        this.tweens.add({ targets: rays, alpha: 1, scale: 1, duration: dur, ease: 'Sine.easeIn' });
+        fx.storm(BALL_X, BALL_Y, 110, [tease, 0xffffff], { every: high ? 70 : 110, duration: dur, depth: 26, inward: 0.75, onBolt: () => Math.random() < 0.4 && sfx.zap() });
         const aura = fx.track(this.add.circle(BALL_X, BALL_Y, BALL_R + 20, tease, 1).setAlpha(0).setDepth(24).setBlendMode(Phaser.BlendModes.ADD));
-        this.tweens.add({ targets: aura, alpha: 0.5, scale: 1.7, duration: dur, ease: 'Sine.easeIn' });
+        this.tweens.add({ targets: aura, alpha: 0.3, scale: 1.6, duration: dur, ease: 'Sine.easeIn' });
         this.fading.push(rays, aura);
         this.tweens.add({ targets: this.ball, x: BALL_X + 3, duration: 40, yoyo: true, repeat: Math.floor(dur / 80) - 1 });
       });
@@ -457,11 +459,18 @@ export class GachaScene extends Phaser.Scene {
         fx.track(this.tweens.addCounter({ from: 0, to: 5, duration: 1100, onUpdate: (tw) => this.button.setFillStyle(hue(tw.getValue()!)) }));
         this.ballJitter = fx.track(this.time.addEvent({ delay: 40, repeat: 26, callback: () => this.ball.setPosition(BALL_X + Phaser.Math.Between(-6, 6), BALL_Y + Phaser.Math.Between(-4, 4)) }));
         [0, 300, 650].forEach((d, i) => T(d, () => this.drawCracks(i + 1)));
+        // coup de tonnerre sur la Poké Ball
+        T(120, () => {
+          fx.bolt(BALL_X + 40, -20, BALL_X, BALL_Y - 60, 0xffffff, { width: 5, branches: 2, depth: 27, duration: 360 });
+          fx.flash(0xffffff, 0.5, 300, 45);
+          sfx.thunder();
+        });
         T(350, () => {
           sfx.charge(0.75, 2400);
-          const rays = fx.rays(BALL_X, BALL_Y, RAINBOW, { count: 18, radius: 500, width: 0.07, alpha: 0, spin: 1600, depth: 22 });
-          this.tweens.add({ targets: rays, alpha: 0.75, duration: 700 });
+          const rays = fx.starRing(BALL_X, BALL_Y, RAINBOW, { count: 14, radius: 175, spin: 1400, size: 2, alpha: 0, depth: 22 }).setScale(1.6);
+          this.tweens.add({ targets: rays, alpha: 1, scale: 0.9, duration: 700, ease: 'Sine.easeIn' });
           this.fading.push(rays);
+          fx.storm(BALL_X, BALL_Y, 110, [...RAINBOW, 0xffffff], { every: 50, duration: 750, width: 3, depth: 26, inward: 0.7, onBolt: () => Math.random() < 0.4 && sfx.zap() });
           fx.converge(BALL_X, BALL_Y, 260, RAINBOW, 700, 26);
         });
       });
@@ -576,7 +585,7 @@ export class GachaScene extends Phaser.Scene {
         c.front.setScale(1);
         const col = RARITIES[c.r.rarity].color;
         if (c.tier >= 2) this.halo(c, c.tier >= 5 ? 0xffffff : col, 0.2 + c.tier * 0.05);
-        if (c.tier >= 3) this.cardFx.rays(0, 0, c.tier >= 5 ? RAINBOW : col, { count: 12, radius: c.w * 0.9, alpha: 0.35, spin: 6000, parent: c.under });
+        if (c.tier >= 3) this.cardFx.starRing(0, 0, c.tier >= 5 ? RAINBOW : [col, 0xffffff], { count: c.tier >= 4 ? 12 : 9, radius: c.h * 0.58, spin: 8000, size: 1.4, alpha: 0.9, parent: c.under });
         this.decorate(c);
       }
       sfx.levelUp();
@@ -679,6 +688,7 @@ export class GachaScene extends Phaser.Scene {
     const fx = this.cardFx;
     const col = RARITIES[c.r.rarity].color;
     const T = (ms: number, fn: () => void) => this.time.delayedCall(ms, this.live(() => this.overlay && fn()));
+    const zap = () => Math.random() < 0.45 && sfx.zap();
     switch (c.tier) {
       case 0: {
         this.flip(c);
@@ -710,10 +720,11 @@ export class GachaScene extends Phaser.Scene {
         return;
       }
       case 3: {
-        // Épique : la carte tremble et aspire l'énergie, puis éclate en rayons violets
+        // Épique : la carte tremble, des éclairs violets crépitent autour, puis elle éclate dans une couronne d'étoiles
         this.chargeBack(c, col);
         sfx.charge(0.6, 900);
         fx.converge(c.x, c.y, 130, [col, 0xffffff], 600);
+        fx.storm(c.x, c.y, c.w * 0.62, [col, 0xffffff, 0xe1c8ff], { every: 75, duration: 600, width: 3, depth: 96, onBolt: zap });
         this.tweens.add({ targets: c.back, x: 3, duration: 40, yoyo: true, repeat: 7 });
         this.tweens.add({ targets: c.slot, scale: 1.1, duration: 600, ease: 'Sine.easeIn' });
         T(660, () =>
@@ -721,7 +732,8 @@ export class GachaScene extends Phaser.Scene {
             fx.shockwave(c.x, c.y, col, 3.2, 520);
             fx.shockwave(c.x, c.y, 0xffffff, 2.4, 420, 120);
             fx.burst(c.x, c.y, 40, [col, 0xffffff, 0xe1c8ff], 300);
-            fx.rays(0, 0, col, { count: 10, radius: c.w * 1.1, alpha: 0.45, spin: 7000, parent: c.under });
+            fx.starBurst(c.x, c.y, 10, [col, 0xffffff, 0xe1c8ff], 220, 96);
+            fx.starRing(0, 0, [col, 0xffffff, 0xe1c8ff], { count: 9, radius: c.h * 0.58, spin: 8000, size: 1.4, parent: c.under });
             this.halo(c, col, 0.32);
             this.decorate(c);
             fx.twinkle(c.x, c.y, c.w, c.h, [col, 0xffffff]);
@@ -736,19 +748,30 @@ export class GachaScene extends Phaser.Scene {
         return;
       }
       case 4: {
-        // Légendaire : pénombre, la carte vient au centre et s'élève dans des rayons dorés,
-        // flash blanc, fanfare, confettis, puis elle retourne à sa place
+        // Légendaire : pénombre, la carte vient au centre ; trois éclairs dorés la frappent pendant qu'une couronne
+        // d'étoiles se resserre autour d'elle ; flash blanc, pluie d'étoiles, fanfare, puis elle retourne à sa place
         const st = this.stage(c);
+        const gold = [col, 0xfff3b0, 0xffffff];
         this.focus(c, 0.82);
         this.chargeBack(c, col);
         sfx.heartbeat();
         this.tweens.add({ targets: c.slot, x: st.x, y: st.y, scale: st.scale, duration: 420, ease: 'Back.easeOut' });
-        let rays: Phaser.GameObjects.Graphics | null = null;
+        let ring: Phaser.GameObjects.Container | null = null;
+        const half = (c.h * st.scale) / 2;
         T(420, () => {
           sfx.charge(1.1, 1600);
-          rays = fx.rays(0, 0, [col, 0xfff3b0], { count: 16, radius: c.w * 1.7, alpha: 0, spin: 4000, parent: c.under }).setScale(0.2);
-          this.tweens.add({ targets: rays, alpha: 0.6, scale: 1, duration: 1200, ease: 'Sine.easeIn' });
+          ring = fx.starRing(0, 0, gold, { count: 12, radius: c.h * 0.62, spin: 2600, size: 1.7, alpha: 0, parent: c.under }).setScale(1.9);
+          this.tweens.add({ targets: ring, alpha: 1, scale: 1, duration: 1200, ease: 'Sine.easeIn' });
           fx.converge(st.x, st.y, 230, [col, 0xffffff], 1100);
+          fx.storm(st.x, st.y, c.w * st.scale * 0.6, gold, { every: 95, duration: 1150, width: 3.5, depth: 96, onBolt: zap });
+          [0, 430, 820].forEach((d, k) =>
+            T(d, () => {
+              fx.bolt(st.x + Phaser.Math.Between(-160, 160), -20, st.x + Phaser.Math.Between(-24, 24), st.y - half, k === 2 ? 0xffffff : 0xffe14d, { width: 3.5 + k, branches: 2, depth: 96, duration: 320 });
+              fx.flash(0xfff3b0, 0.18 + k * 0.08, 220, 89);
+              this.cameras.main.shake(140, 0.004 + k * 0.002);
+              sfx.thunder();
+            }),
+          );
           this.tweens.add({ targets: c.slot, y: st.y - 14, scale: st.scale * 1.12, duration: 1200, ease: 'Sine.easeInOut' });
           let n = 0;
           fx.track(this.time.addEvent({ delay: 40, repeat: 28, callback: () => c.back.setX(Phaser.Math.Between(-1, 1) * (1 + (n++ / 28) * 5)) }));
@@ -763,6 +786,7 @@ export class GachaScene extends Phaser.Scene {
             () => {
               for (let k = 0; k < 3; k++) fx.shockwave(st.x, st.y, k === 1 ? 0xffffff : col, 3 + k * 1.4, 620, k * 130);
               fx.burst(st.x, st.y, 80, [col, 0xffffff, 0xfff3b0], 420);
+              fx.starBurst(st.x, st.y, 20, gold, 440, 96);
               fx.confetti([col, 0xfff3b0, 0xffffff, 0xffa000], 2200, 1.4);
               fx.banner('LÉGENDAIRE !', st.bannerY, '#ffcb05', 50, 1100);
               this.halo(c, col, 0.45);
@@ -774,7 +798,7 @@ export class GachaScene extends Phaser.Scene {
             st.scale,
           );
         });
-        T(3700, () => this.backToSlot(c, rays, () => fx.twinkle(c.x, c.y, c.w + 20, c.h + 20, [col, 0xffffff])));
+        T(3700, () => this.backToSlot(c, ring, () => fx.twinkle(c.x, c.y, c.w + 20, c.h + 20, [col, 0xffffff])));
         T(4200, () => {
           this.unfocus();
           next();
@@ -782,51 +806,76 @@ export class GachaScene extends Phaser.Scene {
         return;
       }
       default: {
-        // Secret : noir total, la carte vient au centre, battements de cœur, parasites, « ? ? ? »,
-        // rayons arc-en-ciel, explosion de couleurs, carte irisée
+        // Secret : noir total, la carte vient au centre ; deux battements de cœur où elle luit faiblement ;
+        // un coup de tonnerre la frappe, « ? ? ? » et parasites, un orage arc-en-ciel l'entoure et une couronne
+        // d'étoiles se resserre en tournant de plus en plus vite ; un instant de silence où tout est aspiré dans
+        // la carte… puis une supernova : explosion d'étoiles, carte holographique, couronne arc-en-ciel.
         const st = this.stage(c);
+        const { width } = VIEW;
+        const half = (c.h * st.scale) / 2;
         this.focus(c, 0.95);
         this.tweens.add({ targets: c.slot, x: st.x, y: st.y, scale: st.scale, duration: 420, ease: 'Back.easeOut' });
-        let rays: Phaser.GameObjects.Graphics | null = null;
+        let ring: Phaser.GameObjects.Container | null = null;
         let jitter: Phaser.Time.TimerEvent | null = null;
-        const beat = () => {
+        let tint: Phaser.Tweens.Tween | null = null;
+        const beat = (k: number) => {
           sfx.heartbeat();
           this.tweens.add({ targets: c.slot, scale: st.scale * 1.08, duration: 120, yoyo: true });
+          c.backGlow.setFillStyle(0xffffff, 1).setAlpha(0.18 + k * 0.12);
+          this.tweens.add({ targets: c.backGlow, alpha: 0, duration: 450 });
           this.cameras.main.shake(110, 0.005);
         };
-        T(450, beat);
-        T(1070, beat);
-        const { width } = VIEW;
+        T(450, () => beat(0));
+        T(1050, () => beat(1));
         const q = fx.track(label(this, width / 2, st.bannerY, '? ? ?', 44, '#ffffff', { strokeThickness: 8 }).setOrigin(0.5).setDepth(94).setAlpha(0));
-        T(1700, () => {
-          fx.glitch(1150);
+        // le coup de tonnerre
+        T(1600, () => {
+          fx.bolt(st.x + 40, -30, st.x, st.y - half * 0.4, 0xffffff, { width: 7, branches: 3, depth: 96, duration: 480 });
+          fx.bolt(st.x - 70, -30, st.x - 10, st.y - half, 0xb44dff, { width: 4, branches: 1, depth: 96, duration: 400 });
+          fx.flash(0xffffff, 0.75, 380, 89);
+          sfx.thunder();
+          this.cameras.main.shake(380, 0.014);
+          tint = fx.track(this.tweens.addCounter({ from: 0, to: 1, duration: 700, repeat: -1, onUpdate: (tw) => this.chargeBack(c, hue(tw.getValue()!)) }));
+          fx.glitch(1250);
           sfx.glitch();
-          T(560, () => sfx.glitch());
-          this.cameras.main.shake(1150, 0.007);
+          T(600, () => sfx.glitch());
           jitter = fx.track(
             this.time.addEvent({
               delay: 40,
-              repeat: 28,
+              repeat: 30,
               callback: () => {
                 if (!q.active) return;
-                c.slot.setX(st.x + Phaser.Math.Between(-8, 8));
-                this.chargeBack(c, hue(Math.random()));
+                c.slot.setX(st.x + Phaser.Math.Between(-7, 7));
                 q.setAlpha(Math.random() < 0.7 ? 1 : 0).setX(width / 2 + Phaser.Math.Between(-6, 6)).setColor(Phaser.Display.Color.IntegerToColor(hue(Math.random())).rgba);
               },
             }),
           );
-          T(520, () => {
-            rays = fx.rays(0, 0, RAINBOW, { count: 18, radius: c.w * 2.2, width: 0.09, alpha: 0, spin: 1500, parent: c.under });
-            this.tweens.add({ targets: rays, alpha: 0.75, duration: 600 });
-            fx.converge(st.x, st.y, 300, RAINBOW, 650);
-            sfx.charge(0.7, 2400);
-            this.tweens.add({ targets: c.slot, scale: st.scale * 1.18, duration: 600, ease: 'Sine.easeIn' });
-          });
+          // orage arc-en-ciel, de plus en plus dense
+          fx.storm(st.x, st.y, c.w * st.scale * 0.62, RAINBOW, { every: 110, duration: 650, width: 3.5, depth: 96, onBolt: zap });
+          T(650, () => fx.storm(st.x, st.y, c.w * st.scale * 0.58, [...RAINBOW, 0xffffff], { every: 45, duration: 600, width: 4, depth: 96, inward: 0.7, onBolt: zap }));
+          // la couronne d'étoiles se resserre en accélérant
+          ring = fx.starRing(0, 0, RAINBOW, { count: 14, radius: c.h * 0.66, spin: 1300, size: 1.9, alpha: 0, parent: c.under }).setScale(2.2);
+          this.tweens.add({ targets: ring, alpha: 1, scale: 1, duration: 1250, ease: 'Sine.easeIn' });
+          fx.converge(st.x, st.y, 300, RAINBOW, 1250);
+          T(450, () => sfx.charge(0.8, 2400));
+          this.tweens.add({ targets: c.slot, scale: st.scale * 1.18, duration: 1250, ease: 'Sine.easeIn' });
         });
+        // silence : tout est aspiré dans la carte
         T(2900, () => {
           jitter?.remove();
+          tint?.remove();
           q.destroy();
           c.slot.setX(st.x);
+          this.tweens.add({ targets: this.focusShade, alpha: 1, duration: 120 });
+          if (ring) this.tweens.add({ targets: ring, scale: 0, angle: '+=180', duration: 300, ease: 'Back.easeIn' });
+          this.tweens.add({ targets: c.slot, scale: st.scale * 0.92, duration: 300, ease: 'Back.easeIn' });
+          c.backGlow.setFillStyle(0xffffff, 1);
+          this.tweens.add({ targets: c.backGlow, alpha: 1, duration: 300 });
+        });
+        // supernova
+        T(3250, () => {
+          ring?.destroy();
+          this.tweens.add({ targets: this.focusShade, alpha: 0.95, duration: 400 });
           fx.flash(0xffffff, 1, 650, 90);
           RAINBOW.forEach((rc, i) => this.time.delayedCall(140 + i * 90, this.live(() => fx.flash(rc, 0.3, 260, 89))));
           const cam = this.cameras.main;
@@ -838,30 +887,24 @@ export class GachaScene extends Phaser.Scene {
             () => {
               for (let k = 0; k < 5; k++) fx.shockwave(st.x, st.y, RAINBOW[k], 3 + k * 1.2, 680, k * 100);
               fx.burst(st.x, st.y, 150, RAINBOW, 520);
+              fx.starBurst(st.x, st.y, 34, [...RAINBOW, 0xffffff], 520, 96);
+              T(220, () => fx.starBurst(st.x, st.y, 18, [...RAINBOW, 0xffffff], 300, 96));
               fx.confetti(RAINBOW, 3500, 2.5);
               fx.banner('SECRET !!!', st.bannerY, '#ffffff', 60, 1700, true);
+              ring = fx.starRing(0, 0, RAINBOW, { count: 12, radius: c.h * 0.6, spin: 5000, size: 1.6, parent: c.under });
+              fx.storm(st.x, st.y, c.w * st.scale * 0.62, RAINBOW, { every: 380, duration: 2200, width: 3, depth: 96, inward: 0 });
               const h = this.halo(c, 0xffffff, 0.45);
               this.decorate(c);
-              fx.track(
-                this.tweens.addCounter({
-                  from: 0,
-                  to: 1,
-                  duration: 1400,
-                  repeat: -1,
-                  onUpdate: (tw) => {
-                    const v = tw.getValue()!;
-                    h.setFillStyle(hue(v + 0.5), h.fillAlpha);
-                  },
-                }),
-              );
+              fx.track(this.tweens.addCounter({ from: 0, to: 1, duration: 1400, repeat: -1, onUpdate: (tw) => h.setFillStyle(hue(tw.getValue()! + 0.5), h.fillAlpha) }));
+              this.tweens.add({ targets: c.backGlow, alpha: 0, duration: 200 });
               sfx.boom(true);
               sfx.fanfare(true);
             },
             st.scale,
           );
         });
-        T(5600, () => this.backToSlot(c, rays, () => fx.twinkle(c.x, c.y, c.w + 30, c.h + 30, RAINBOW)));
-        T(6100, () => {
+        T(5900, () => this.backToSlot(c, ring, () => fx.twinkle(c.x, c.y, c.w + 30, c.h + 30, RAINBOW)));
+        T(6400, () => {
           this.unfocus();
           next();
         });
@@ -877,7 +920,7 @@ export class GachaScene extends Phaser.Scene {
   }
 
   /** Renvoie une carte révélée au centre vers sa place dans la grille (ses rayons rapetissent pour ne pas masquer les voisines). */
-  private backToSlot(c: CardSlot, rays: Phaser.GameObjects.Graphics | null, then?: () => void): void {
+  private backToSlot(c: CardSlot, rays: Phaser.GameObjects.Container | null, then?: () => void): void {
     if (rays) this.tweens.add({ targets: rays, scale: 0.55, alpha: 0.35, duration: 450 });
     this.tweens.add({ targets: c.slot, x: c.x, y: c.y, scale: 1, duration: 450, ease: 'Cubic.easeInOut', onComplete: () => then?.() });
   }
