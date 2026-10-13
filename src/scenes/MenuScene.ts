@@ -131,10 +131,7 @@ export class MenuScene extends Phaser.Scene {
     const coins = coinsBadge(this, width - 16, 12);
     coins.setText(String(save.data.coins));
     this.targets.coins = new Phaser.Geom.Rectangle(width - 152, 8, 140, 42);
-    const tabRight = this.accountTab();
-    // revoir la visite guidée
-    const help = new Button(this, tabRight + 24, 29, '?', () => this.tour(), 36, 34, 'gold');
-    void help;
+    this.accountTab();
 
     const kb = this.input.keyboard!;
     onAction(this, 'up', () => !this.touring && this.select(this.cursor - 1));
@@ -214,10 +211,10 @@ export class MenuScene extends Phaser.Scene {
     });
   }
 
-  /** Onglet du compte (en haut à gauche) : pseudo ; au clic, changer de compte ou se déconnecter. Renvoie son bord droit. */
-  private accountTab(): number {
+  /** Onglet du compte (en haut à gauche) : pseudo ; au clic, changer de compte ou se déconnecter. */
+  private accountTab(): void {
     const name = currentPlayer();
-    if (!name) return 0;
+    if (!name) return;
     const t = label(this, 44, 29, name, 16, UI.textDark, { strokeThickness: 0 }).setOrigin(0, 0.5);
     const w = Math.max(150, t.width + 70);
     const bg = panel(this, 12, 12, w, 34, 'light').setInteractive({ useHandCursor: true });
@@ -252,7 +249,6 @@ export class MenuScene extends Phaser.Scene {
       menu.add(new Button(this, 122, 96, 'Changer de compte', () => go(false), 196, 34, 'blue'));
       menu.add(new Button(this, 122, 134, 'Se déconnecter', () => go(true), 196, 34, 'dark'));
     });
-    return 12 + w;
   }
 
   private select(i: number, silent = false): void {

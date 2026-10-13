@@ -7,7 +7,7 @@ import { RARITIES } from './rarities.config';
 
 /**
  * Visite guidée de l'écran titre, montrée une fois après le quiz d'un nouveau compte
- * (et à revoir avec le bouton « ? » ou dans les Paramètres).
+ * (et à revoir dans les Paramètres).
  * Chaque étape met en lumière une zone du menu (`target`) et l'explique dans une bulle.
  */
 export type TutorialTarget = 'hero' | 'coins' | 'account' | `entry:${string}`;
@@ -36,7 +36,7 @@ export function tutorialSteps(partner: string, keys: TutorialKeys): TutorialStep
   return [
     {
       title: 'Bienvenue, dresseur !',
-      text: `Je suis ${partner}, ton partenaire ! Je vais te faire visiter le jeu en quelques étapes.\nTu peux passer la visite à tout moment, et la revoir avec le bouton « ? » en haut à gauche.`,
+      text: `Je suis ${partner}, ton partenaire ! Je vais te faire visiter le jeu en quelques étapes.\nTu peux passer ce tutoriel à tout moment, et le revoir dans les Paramètres.`,
       box: 'center',
     },
     {
@@ -92,7 +92,7 @@ export function tutorialSteps(partner: string, keys: TutorialKeys): TutorialStep
     },
     {
       title: 'Paramètres',
-      text: 'Règle le volume de la musique et des sons, et change les touches du clavier. Tu peux aussi y revoir cette visite.',
+      text: 'Règle le volume de la musique et des sons, et change les touches du clavier. Tu peux aussi y revoir ce tutoriel.',
       target: 'entry:Settings',
       box: 'left',
     },
