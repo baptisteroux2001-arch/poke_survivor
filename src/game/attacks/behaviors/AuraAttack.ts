@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import { attackSound } from '../../../audio/attackSfx';
+import { isEvolvedAttack } from '../../upgrades';
 import { loopFx } from '../../../gfx/fx';
 import { Attack } from '../Attack';
 
@@ -42,6 +44,7 @@ export class AuraAttack extends Attack {
       this.field ??= loopFx(this.game, 'fx_aura', p.x, p.y, { tint: this.color, depth: -5e5, alpha: 0.55 });
       this.field.setPosition(p.x, p.y).setScale(R / 31).setRotation(now / 2500).setAlpha(0.45 + 0.1 * Math.sin(now / 180));
       const tick = this.params.tickMs ?? 500;
+      let touched = false;
       this.game.forEachEnemyNear(p.x, p.y, R + 24, (e) => {
         const d2 = (e.x - p.x) ** 2 + (e.y - p.y) ** 2;
         if (d2 > (R + e.radius) ** 2) return;
@@ -50,8 +53,13 @@ export class AuraAttack extends Attack {
           e.x -= ((e.x - p.x) / d) * pull * dt;
           e.y -= ((e.y - p.y) / d) * pull * dt;
         }
-        if (this.ready(e, tick)) this.hit(e, null, { knockMult: 0.4 });
+        if (this.ready(e, tick)) {
+          this.hit(e, null, { knockMult: 0.4 });
+          touched = true;
+        }
       });
+      // zone permanente : un son discret quand elle brûle des ennemis, espacé
+      if (touched) attackSound(this.id, this.def.type, 'aura', isEvolvedAttack(this.id), 1100);
       return;
     }
 

@@ -16,6 +16,7 @@ import { GachaScene } from './scenes/GachaScene';
 import { TrainingScene } from './scenes/TrainingScene';
 import { save } from './meta/save';
 import { music } from './audio/music';
+import { lastAttackSound } from './audio/attackSfx';
 import { applyAudioSettings, unlockAudioOnGesture } from './audio/mixer';
 import { PauseScene } from './scenes/PauseScene';
 import { LoginScene } from './scenes/LoginScene';
@@ -90,6 +91,7 @@ void fontsReady().then(() => {
   // Accès depuis la console du navigateur pour déboguer (`__game.scene.getScene('Game')`).
   if (import.meta.env.DEV) (window as unknown as { __game: Phaser.Game }).__game = game;
   if (import.meta.env.DEV) (window as unknown as { __music: typeof music }).__music = music;
+  if (import.meta.env.DEV) (window as unknown as { __attackSounds: typeof lastAttackSound }).__attackSounds = lastAttackSound;
   if (import.meta.env.DEV) {
     void import('./config/augments.config').then((m) => ((window as unknown as { __augments: unknown }).__augments = m));
   }

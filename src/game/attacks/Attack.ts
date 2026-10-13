@@ -3,6 +3,8 @@ import { TYPES } from '../../config/types.config';
 import type { GameScene } from '../../scenes/GameScene';
 import type { Enemy } from '../Enemy';
 import { computeAttackStats, effectiveStats } from './attackStats';
+import { attackSound } from '../../audio/attackSfx';
+import { isEvolvedAttack } from '../upgrades';
 
 export interface HitOptions {
   /** Multiplicateur de dégâts de ce coup. */
@@ -59,9 +61,17 @@ export abstract class Attack {
     if (this.timer > 0) return;
     // Si l'attaque n'a rien pu faire (aucune cible), on réessaie bientôt.
     const done = this.trigger();
+    if (done) this.sound();
     // Griffe Éclair : chance de se déclencher une seconde fois
     if (done && Math.random() < this.game.player.stats.doubleCastChance) this.trigger();
     this.timer = done ? this.nextDelay() : 150;
+  }
+
+  /** Son du déclenchement (les auras permanentes, sans onde, n'en font pas). */
+  protected sound(): void {
+    const d = this.def;
+    if (d.behavior === 'aura' && !this.params.pulse) return;
+    attackSound(this.id, d.type, d.behavior, isEvolvedAttack(this.id));
   }
 
   /** Délai avant le déclenchement suivant (ms). */
