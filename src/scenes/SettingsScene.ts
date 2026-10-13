@@ -33,9 +33,8 @@ export class SettingsScene extends Phaser.Scene {
     const px = width / 2 - 440;
 
     // ---------------------------------------------------------------- Son
-    panel(this, px, 62, 880, 128, 'light');
-    label(this, px + 20, 74, '♪ SON', 16, UI.textDark, { strokeThickness: 0 });
-    new Button(this, px + 770, 84, '? Revoir le tutoriel', () => this.scene.start('Menu', { tutorial: true }), 170, 28, 'gold');
+    panel(this, px, 58, 880, 116, 'light');
+    label(this, px + 20, 68, '♪ SON', 16, UI.textDark, { strokeThickness: 0 });
     let lastTest = 0;
     const apply = () => {
       applyAudioSettings(st);
@@ -57,15 +56,15 @@ export class SettingsScene extends Phaser.Scene {
         this.scene.restart();
       }, 150, 34, muted() ? 'red' : 'blue');
     };
-    row(118, 'Musique', () => st.musicVolume, (v) => (st.musicVolume = v), () => st.musicMuted, () => (st.musicMuted = !st.musicMuted));
-    row(162, 'Effets sonores', () => st.sfxVolume, (v) => (st.sfxVolume = v), () => st.sfxMuted, () => {
+    row(108, 'Musique', () => st.musicVolume, (v) => (st.musicVolume = v), () => st.musicMuted, () => (st.musicMuted = !st.musicMuted));
+    row(148, 'Effets sonores', () => st.sfxVolume, (v) => (st.sfxVolume = v), () => st.sfxMuted, () => {
       st.sfxMuted = !st.sfxMuted;
       if (!st.sfxMuted) this.time.delayedCall(60, () => sfx.test());
     }, 0x48b050, true);
 
     // ---------------------------------------------------------------- Touches
-    const ky = 200;
-    panel(this, px, ky, 880, 236, 'light');
+    const ky = 182;
+    panel(this, px, ky, 880, 222, 'light');
     label(this, px + 20, ky + 12, '⌨ TOUCHES', 16, UI.textDark, { strokeThickness: 0 });
     label(this, px + 150, ky + 15, 'Clique sur une touche puis appuie sur la nouvelle (Échap : annuler)', 12, '#5b6fa6', { strokeThickness: 0 });
     new Button(this, px + 790, ky + 22, 'Par défaut', () => {
@@ -77,9 +76,9 @@ export class SettingsScene extends Phaser.Scene {
     const titles = ['En jeu', 'Choix des améliorations'];
     cols.forEach((list, c) => {
       const cx = px + 30 + c * 430;
-      label(this, cx, ky + 48, titles[c].toUpperCase(), 12, '#b07800', { strokeThickness: 0 });
+      label(this, cx, ky + 44, titles[c].toUpperCase(), 12, '#b07800', { strokeThickness: 0 });
       list.forEach((a, i) => {
-        const y = ky + 82 + i * 30;
+        const y = ky + 76 + i * 29;
         label(this, cx, y, a.label, 15, UI.textDark, { strokeThickness: 0 }).setOrigin(0, 0.5);
         const b = new Button(this, cx + 290, y, keyName(keyOf(a.id)), () => this.capture(a.id), 130, 28, 'dark');
         this.keyButtons.set(a.id, b);
@@ -88,21 +87,28 @@ export class SettingsScene extends Phaser.Scene {
       });
     });
 
+    // ---------------------------------------------------------------- Tutoriel
+    const ty = 412;
+    panel(this, px, ty, 880, 48, 'light');
+    label(this, px + 20, ty + 24, '? TUTORIEL', 16, UI.textDark, { strokeThickness: 0 }).setOrigin(0, 0.5);
+    label(this, px + 150, ty + 24, "Revoir la visite guidée de l'écran titre : ce qu'on peut faire dans le jeu.", 12, '#5b6fa6', { strokeThickness: 0 }).setOrigin(0, 0.5);
+    new Button(this, px + 770, ty + 24, 'Revoir le tutoriel', () => this.scene.start('Menu', { tutorial: true }), 190, 32, 'gold');
+
     // ---------------------------------------------------------------- Debug
-    panel(this, px, 446, 880, 86, 'panel');
-    label(this, px + 20, 458, '⚙ DEBUG', 16, UI.textDim);
-    label(this, px + 20, 482, "Tout débloquer : tous les Pokémon et toutes les étapes, sans toucher à ta vraie progression.", 11, UI.textDim, { wordWrap: { width: 260 } });
-    new Button(this, px + 460, 489, st.debugUnlockAll ? 'Tout débloquer : OUI' : 'Tout débloquer : NON', () => {
+    panel(this, px, 468, 880, 64, 'panel');
+    label(this, px + 20, 478, '⚙ DEBUG', 16, UI.textDim);
+    label(this, px + 20, 500, "Tout débloquer : tous les Pokémon et toutes les étapes, sans toucher à ta vraie progression.", 11, UI.textDim, { wordWrap: { width: 300 } });
+    new Button(this, px + 460, 500, st.debugUnlockAll ? 'Tout débloquer : OUI' : 'Tout débloquer : NON', () => {
       st.debugUnlockAll = !st.debugUnlockAll;
       save.write();
       this.scene.restart();
-    }, 270, 42, st.debugUnlockAll ? 'gold' : 'blue');
-    new Button(this, px + 735, 489, '+1000 pièces', () => {
+    }, 270, 40, st.debugUnlockAll ? 'gold' : 'blue');
+    new Button(this, px + 735, 500, '+1000 pièces', () => {
       // debug : ne compte pas dans les statistiques
       save.data.coins += 1000;
       save.write();
       this.scene.restart();
-    }, 230, 42, 'blue');
+    }, 230, 40, 'blue');
   }
 
   /** Attend la prochaine touche pour l'action `id` (avant Phaser, pour que Échap n'ouvre rien d'autre). */
