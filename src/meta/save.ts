@@ -45,6 +45,8 @@ export interface SaveData {
   };
   /** false : nouveau compte qui n'a pas encore choisi son premier Pokémon (quiz). Absent = déjà fait. */
   starterChosen?: boolean;
+  /** Visite guidée de l'écran titre : `false` = à montrer (nouveau compte), vrai = vue ou passée. */
+  tutorialDone?: boolean;
   stats: PlayStats;
   /** Succès : palier récupéré par famille (0 = aucun) et palier déjà annoncé (notification). */
   achievements: { claimed: Record<string, number>; notified: Record<string, number> };

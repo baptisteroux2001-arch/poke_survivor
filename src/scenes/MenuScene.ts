@@ -15,6 +15,9 @@ import { setupView, VIEW } from '../ui/view';
 import { onAction } from '../meta/keybinds';
 import { claimableCount } from '../meta/achievements';
 import { achievementToast } from '../ui/achievementToast';
+import { tutorialSteps, type TutorialTarget } from '../config/tutorial.config';
+import { menuTutorial } from '../ui/menuTutorial';
+import { keyName, keyOf } from '../meta/keybinds';
 
 interface Entry {
   text: string;
@@ -36,12 +39,24 @@ export class MenuScene extends Phaser.Scene {
   private cursor = 0;
   private items: Phaser.GameObjects.Text[] = [];
   private arrow!: Phaser.GameObjects.Text;
+  /** Visite guidée en cours : le menu ne réagit plus au clavier. */
+  private touring = false;
+  private wantTour = false;
+  private targets: Partial<Record<TutorialTarget, Phaser.Geom.Rectangle>> = {};
 
   constructor() {
     super('Menu');
   }
 
+  init(data: { tutorial?: boolean }): void {
+    this.wantTour = !!data?.tutorial;
+    // Phaser garde ces données pour les prochains `start('Menu')` sans données : on les consomme
+    if (data) data.tutorial = false;
+  }
+
   create(): void {
+    this.touring = false;
+    this.targets = {};
     setupView(this);
     music.play('menu');
     const { width, height } = VIEW;
@@ -82,6 +97,7 @@ export class MenuScene extends Phaser.Scene {
       this.add.nineslice(px - 104 + rw / 2, py - 162, 'ui_chip', undefined, rw, 16, cs, cs, cs, cs).setTint(RARITIES[p.rarity].color);
       this.children.bringToTop(rl.setX(px - 104 + rw / 2));
     }
+    this.targets.hero = new Phaser.Geom.Rectangle(px - 128, py - 204, 256, 240);
 
     // --- menu à curseur, façon jeux Pokémon
     const mx = width - 300;
@@ -94,6 +110,7 @@ export class MenuScene extends Phaser.Scene {
       t.on('pointerup', () => this.activate(i));
       return t;
     });
+    ENTRIES.forEach((e, i) => (this.targets[`entry:${e.scene}`] = new Phaser.Geom.Rectangle(mx + 10, this.items[i].y - 19, 250, 38)));
     this.arrow = label(this, mx + 26, 0, '▶', 20, '#e53935', { strokeThickness: 0 }).setOrigin(0.5);
     this.tweens.add({ targets: this.arrow, x: mx + 30, duration: 350, yoyo: true, repeat: -1 });
     this.select(0, true);
@@ -113,13 +130,46 @@ export class MenuScene extends Phaser.Scene {
 
     const coins = coinsBadge(this, width - 16, 12);
     coins.setText(String(save.data.coins));
-    this.accountTab();
+    this.targets.coins = new Phaser.Geom.Rectangle(width - 152, 8, 140, 42);
+    const tabRight = this.accountTab();
+    // revoir la visite guidée
+    const help = new Button(this, tabRight + 24, 29, '?', () => this.tour(), 36, 34, 'gold');
+    void help;
 
     const kb = this.input.keyboard!;
-    onAction(this, 'up', () => this.select(this.cursor - 1));
-    onAction(this, 'down', () => this.select(this.cursor + 1));
-    kb.on('keydown-ENTER', () => this.activate(this.cursor));
-    kb.on('keydown-SPACE', () => this.activate(this.cursor));
+    onAction(this, 'up', () => !this.touring && this.select(this.cursor - 1));
+    onAction(this, 'down', () => !this.touring && this.select(this.cursor + 1));
+    kb.on('keydown-ENTER', () => !this.touring && this.activate(this.cursor));
+    kb.on('keydown-SPACE', () => !this.touring && this.activate(this.cursor));
+
+    // nouveau compte (après le quiz) ou demandé : visite guidée
+    if (this.wantTour || save.data.tutorialDone === false) this.time.delayedCall(450, () => this.tour());
+  }
+
+  /** Visite guidée de l'écran titre ; à la fin (« C'est parti ! »), on part directement en Aventure. */
+  private tour(): void {
+    if (this.touring) return;
+    this.touring = true;
+    sfx.pick();
+    const partner = getRosterEntry(save.data.selected ?? '');
+    const k = (id: Parameters<typeof keyOf>[0]) => keyName(keyOf(id));
+    const keys = {
+      move: `${k('up')}${k('left')}${k('down')}${k('right')}`,
+      choices: `${k('choice1')} à ${k('choice4')}`,
+      reroll: k('reroll'),
+      pause: k('pause'),
+    };
+    const steps = tutorialSteps(partner?.name ?? 'ton Pokémon', keys).filter((s) => !s.target || this.targets[s.target]);
+    menuTutorial(this, steps, this.targets, partner?.id, (finished) => {
+      // un peu plus tard : la touche Entrée qui ferme la visite ne doit pas aussi valider le menu
+      this.time.delayedCall(80, () => (this.touring = false));
+      this.wantTour = false;
+      if (save.data.tutorialDone !== true) {
+        save.data.tutorialDone = true;
+        save.write();
+      }
+      if (finished) this.activate(ENTRIES.findIndex((e) => e.scene === 'Adventure'));
+    });
   }
 
   /**
@@ -164,13 +214,14 @@ export class MenuScene extends Phaser.Scene {
     });
   }
 
-  /** Onglet du compte (en haut à gauche) : pseudo ; au clic, changer de compte ou se déconnecter. */
-  private accountTab(): void {
+  /** Onglet du compte (en haut à gauche) : pseudo ; au clic, changer de compte ou se déconnecter. Renvoie son bord droit. */
+  private accountTab(): number {
     const name = currentPlayer();
-    if (!name) return;
+    if (!name) return 0;
     const t = label(this, 44, 29, name, 16, UI.textDark, { strokeThickness: 0 }).setOrigin(0, 0.5);
     const w = Math.max(150, t.width + 70);
     const bg = panel(this, 12, 12, w, 34, 'light').setInteractive({ useHandCursor: true });
+    this.targets.account = new Phaser.Geom.Rectangle(8, 8, w + 8, 42);
     this.children.bringToTop(t);
     pokeballIcon(this, 30, 29, 8);
     const arrow = label(this, 12 + w - 16, 28, '▾', 14, '#5b6fa6', { strokeThickness: 0 }).setOrigin(0.5);
@@ -201,6 +252,7 @@ export class MenuScene extends Phaser.Scene {
       menu.add(new Button(this, 122, 96, 'Changer de compte', () => go(false), 196, 34, 'blue'));
       menu.add(new Button(this, 122, 134, 'Se déconnecter', () => go(true), 196, 34, 'dark'));
     });
+    return 12 + w;
   }
 
   private select(i: number, silent = false): void {

@@ -222,9 +222,10 @@ export class QuizScene extends Phaser.Scene {
     save.data.owned = { [id]: { level: 1, fragments: 0 } };
     save.data.selected = id;
     save.data.starterChosen = true;
+    save.data.tutorialDone = false;
     save.write();
     sfx.levelUp();
     this.cameras.main.fadeOut(300, 255, 255, 255);
-    this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start('Menu'));
+    this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start('Menu', { tutorial: true }));
   }
 }

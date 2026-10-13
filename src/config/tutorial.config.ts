@@ -1,0 +1,112 @@
+import { WORLDS, ADVENTURE } from './adventure.config';
+import { DIFFICULTIES, STEP_MINUTES } from './difficulty.config';
+import { ECONOMY } from './economy.config';
+import { GACHA, RARITY_ORDER } from './gacha.config';
+import { MAPS } from './maps.config';
+import { RARITIES } from './rarities.config';
+
+/**
+ * Visite guidée de l'écran titre, montrée une fois après le quiz d'un nouveau compte
+ * (et à revoir avec le bouton « ? » ou dans les Paramètres).
+ * Chaque étape met en lumière une zone du menu (`target`) et l'explique dans une bulle.
+ */
+export type TutorialTarget = 'hero' | 'coins' | 'account' | `entry:${string}`;
+
+export interface TutorialStep {
+  title: string;
+  text: string;
+  /** Zone mise en lumière (aucune : toute la scène est assombrie). */
+  target?: TutorialTarget;
+  /** Côté de la bulle (à l'opposé de la zone éclairée). */
+  box: 'left' | 'right' | 'center';
+  /** Petites étiquettes colorées sous le texte (mondes, raretés…). */
+  chips?: { text: string; color: number }[];
+}
+
+/** Touches actuelles du joueur, pour que le texte suive ses réglages. */
+export interface TutorialKeys {
+  move: string;
+  choices: string;
+  reroll: string;
+  pause: string;
+}
+
+export function tutorialSteps(partner: string, keys: TutorialKeys): TutorialStep[] {
+  const fmt = (n: number) => n.toLocaleString('fr-FR');
+  return [
+    {
+      title: 'Bienvenue, dresseur !',
+      text: `Je suis ${partner}, ton partenaire ! Je vais te faire visiter le jeu en quelques étapes.\nTu peux passer la visite à tout moment, et la revoir avec le bouton « ? » en haut à gauche.`,
+      box: 'center',
+    },
+    {
+      title: 'Comment on joue ?',
+      text: `En partie, déplace-moi avec ${keys.move} ou les flèches : j'attaque tout seul ! Les Pokémon sauvages vaincus laissent des gemmes d'XP. À chaque niveau, choisis une nouvelle attaque ou un objet (touches ${keys.choices}, ${keys.reroll} pour relancer les choix). Certaines attaques peuvent même évoluer ! ${keys.pause} met le jeu en pause.`,
+      target: 'hero',
+      box: 'right',
+    },
+    {
+      title: 'Aventure',
+      text: `${WORLDS.length} mondes à explorer, chacun avec ${ADVENTURE.stagesPerWorld} étapes. À l'étape ${ADVENTURE.miniStage}, un mini-boss ; à l'étape ${ADVENTURE.finalStage}, le champion de l'arène : bats-le pour gagner son badge et découvrir le monde suivant. Avec les ${WORLDS.length} badges, la Ligue Pokémon t'attend : les 4 membres du Conseil, puis le Maître !`,
+      target: 'entry:Adventure',
+      box: 'left',
+      chips: WORLDS.map((w) => ({ text: MAPS[w.map].name, color: MAPS[w.map].color })),
+    },
+    {
+      title: 'Survie',
+      text: `Pas de fin : tiens le plus longtemps possible, sur la carte de ton choix. Toutes les ${STEP_MINUTES} minutes, les Pokémon sauvages deviennent plus forts, et des boss arrivent régulièrement. Plus la difficulté est haute, plus tu gagnes de pièces !`,
+      target: 'entry:Setup',
+      box: 'left',
+      chips: Object.values(DIFFICULTIES).map((d) => ({ text: `${d.label} · pièces ×${String(d.coinMult).replace('.', ',')}`, color: d.color })),
+    },
+    {
+      title: 'Les pièces',
+      text: "Ton trésor ! Tu en ramasses pendant les parties, et tu en gagnes en finissant des étapes de l'Aventure et en réussissant des succès. Elles servent à capturer des Pokémon et à t'entraîner.",
+      target: 'coins',
+      box: 'left',
+    },
+    {
+      title: 'Capture',
+      text: `Le Centre de Capture : dépense tes pièces pour obtenir de nouveaux Pokémon ! ${ECONOMY.pullPrice.x1} pièces le tirage, ou ${fmt(ECONOMY.pullPrice.x10)} pour 10 tirages (avec au moins un ${RARITIES[GACHA.tenPullMinRarity].label}). Un Légendaire est garanti au bout de ${GACHA.pityLegendary} tirages. Si tu retombes sur un Pokémon que tu as déjà, tu gagnes des fragments.`,
+      target: 'entry:Gacha',
+      box: 'left',
+      chips: RARITY_ORDER.map((r) => ({ text: RARITIES[r].label, color: RARITIES[r].color })),
+    },
+    {
+      title: 'Pokédex',
+      text: "Tous les Pokémon du jeu, et ceux que tu possèdes. C'est ici que tu choisis avec qui tu pars en partie : chacun a ses types et son attaque signature. Les fragments servent à monter un Pokémon de niveau pour le rendre plus fort.",
+      target: 'entry:Collection',
+      box: 'left',
+    },
+    {
+      title: 'Entraînement',
+      text: "Des améliorations permanentes, achetées avec tes pièces : attaque, défense, PV, vitesse, critiques, chance… Elles comptent pour tous tes Pokémon, dans l'Aventure comme en Survie.",
+      target: 'entry:Training',
+      box: 'left',
+    },
+    {
+      title: 'Succès',
+      text: 'Des missions à paliers : vaincre des Pokémon, battre des boss, finir des mondes, survivre en Survie… Chaque palier atteint rapporte des pièces. Une pastille rouge apparaît quand il y a une récompense à récupérer.',
+      target: 'entry:Achievements',
+      box: 'left',
+    },
+    {
+      title: 'Paramètres',
+      text: 'Règle le volume de la musique et des sons, et change les touches du clavier. Tu peux aussi y revoir cette visite.',
+      target: 'entry:Settings',
+      box: 'left',
+    },
+    {
+      title: 'Ton compte',
+      text: 'Ta progression est sauvegardée sur ton compte, sur cet ordinateur. Clique ici pour changer de compte ou te déconnecter.',
+      target: 'account',
+      box: 'right',
+    },
+    {
+      title: 'À toi de jouer !',
+      text: `Mon conseil : commence par l'Aventure, monde 1 — ${MAPS[WORLDS[0].map].name}. Gagne des pièces, capture de nouveaux Pokémon et entraîne-toi pour aller toujours plus loin. Bonne chance, dresseur !`,
+      target: 'entry:Adventure',
+      box: 'left',
+    },
+  ];
+}

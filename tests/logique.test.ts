@@ -585,3 +585,20 @@ describe('succès', () => {
     expect(A.claimableCount()).toBe(0);
   });
 });
+
+describe('visite guidée', () => {
+  it('chaque étape a un titre, un texte, et vise une zone connue du menu', async () => {
+    const { tutorialSteps } = await import('../src/config/tutorial.config');
+    const steps = tutorialSteps('Carapuce', { move: 'ZQSD', choices: '1 à 4', reroll: 'R', pause: 'Échap' });
+    const scenes = ['Adventure', 'Setup', 'Collection', 'Gacha', 'Training', 'Achievements', 'Settings'];
+    expect(steps.length).toBeGreaterThanOrEqual(8);
+    for (const s of steps) {
+      expect(s.title.length).toBeGreaterThan(0);
+      expect(s.text.length).toBeGreaterThan(20);
+      expect(s.text).not.toMatch(/undefined|NaN/);
+      if (s.target?.startsWith('entry:')) expect(scenes).toContain(s.target.slice(6));
+    }
+    // tous les écrans du menu sont expliqués
+    for (const sc of scenes) expect(steps.some((s) => s.target === `entry:${sc}`)).toBe(true);
+  });
+});

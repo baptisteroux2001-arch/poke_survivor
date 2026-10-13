@@ -35,6 +35,7 @@ export class SettingsScene extends Phaser.Scene {
     // ---------------------------------------------------------------- Son
     panel(this, px, 62, 880, 128, 'light');
     label(this, px + 20, 74, '♪ SON', 16, UI.textDark, { strokeThickness: 0 });
+    new Button(this, px + 770, 84, '? Revoir la visite', () => this.scene.start('Menu', { tutorial: true }), 170, 28, 'gold');
     let lastTest = 0;
     const apply = () => {
       applyAudioSettings(st);
