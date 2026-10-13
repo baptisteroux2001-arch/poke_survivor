@@ -75,7 +75,7 @@ export const ACHIEVEMENTS: AchievementFamily[] = [
     id: 'bosses',
     category: 'combat',
     title: 'Tueur de géants',
-    desc: 'Vaincre {n} boss (micro, mini, boss, champions)',
+    desc: 'Vaincre {n} boss (champions de la Ligue compris)',
     icon: { creature: 'ronflex' },
     color: 0xff7a1a,
     targets: [1, 10, 50, 100, 500, 1000],

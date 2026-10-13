@@ -12,7 +12,8 @@ import { trainingModifiers } from '../meta/training';
 import { BOSSES, SPAWN, type BossRankId } from '../config/waves.config';
 import { MAPS, MAP_IDS, getMap, type FieldId, type MapDef, type MapId } from '../config/maps.config';
 import { difficultyMultiplier, getDifficulty, type DifficultyDef, type DifficultyId } from '../config/difficulty.config';
-import { ADVENTURE, LEAGUE, WORLDS, adventureMult, stageIndex, waveSize } from '../config/adventure.config';
+import { ADVENTURE, LEAGUE, WORLDS, adventureMult, stageBosses, stageIndex, waveSize } from '../config/adventure.config';
+import { bossKit } from '../config/bossKits.config';
 import { recordLeagueClear, recordStageClear } from '../meta/adventure';
 import { weightedPick } from '../utils/random';
 import { EnemyShot } from '../game/EnemyShot';
@@ -38,6 +39,12 @@ import { codesOf, onAction, type ActionId } from '../meta/keybinds';
 import { AttackFx } from '../gfx/attackFx';
 
 /** Couleur de l'aura au sol de chaque rang de boss. */
+/** Bond des boss : durée totale, et part passée accroupi avant de sauter. */
+const LEAP_MS = 1100;
+const LEAP_CROUCH = 0.35;
+/** Tourbillon des boss (ms). */
+const SPIN_MS = 1700;
+
 const BOSS_AURA: Record<BossRankId, number> = { micro: 0xffe066, mini: 0xff9a3c, boss: 0xff3355, champion: 0xd050ff };
 
 /** Paramètres de lancement d'une partie. */
@@ -190,7 +197,7 @@ export class GameScene extends Phaser.Scene {
         const W = WORLDS[world - 1];
         this.mapId = W.map;
         this.adventure = { world, stage, league: 0, g: stageIndex(world, stage), label: `${world}-${stage}`, title: `Étape ${world}-${stage}` };
-        extraBosses.push(...W.micro, W.mini, W.final);
+        extraBosses.push(...W.bosses.flat().filter((id): id is EnemyId => !!id), W.mini, W.final);
       }
       this.difficultyId = 'facile';
     } else {
@@ -379,7 +386,7 @@ export class GameScene extends Phaser.Scene {
       e.kby *= decay;
 
       if (sf !== 0) e.wobble += dt * (6 + e.speed * 0.05) * Math.abs(sf);
-      e.setAngle(Math.sin(e.wobble) * 6);
+      if (e.brain?.phase !== 'spin') e.setAngle(Math.sin(e.wobble) * 6);
       const goingLeft = dx * Math.sign(sf || 1) < 0;
       e.setFlipX(e.facesLeft ? !goingLeft : goingLeft);
       e.setDepth(e.y);
@@ -436,6 +443,23 @@ export class GameScene extends Phaser.Scene {
         if (now >= b.nextLine) {
           b.phase = 'line';
           b.t = 500;
+          return [0, 0];
+        }
+        if (now >= b.nextMelee && b.kit?.contact === 'leap') {
+          // bond sur la position du joueur
+          b.phase = 'leap';
+          b.t = LEAP_MS;
+          b.sx = e.x;
+          b.sy = e.y;
+          b.tx = p.x + p.facingX * (p.moving ? 30 : 0);
+          b.ty = p.y + p.facingY * (p.moving ? 30 : 0);
+          b.baseScale = e.scaleX;
+          return [0, 0];
+        }
+        if (now >= b.nextMelee && b.kit?.contact === 'spin') {
+          b.phase = 'spin';
+          b.t = SPIN_MS;
+          sfx.dash();
           return [0, 0];
         }
         if (now >= b.nextMelee) {
@@ -502,11 +526,80 @@ export class GameScene extends Phaser.Scene {
         b.t -= dtMs;
         blink();
         if (b.t <= 0) {
-          this.bossZones(e, r.zoneCount, r.zoneRadius, r.zoneDelayMs, e.damage * r.zoneDamageMult);
+          const dmg = e.damage * r.zoneDamageMult;
+          switch (b.kit?.zone ?? 'circles') {
+            case 'ring':
+              this.bossRing(e, dmg);
+              break;
+            case 'rain':
+              this.bossRain(e, dmg);
+              break;
+            case 'cross':
+              this.bossCross(e, dmg);
+              break;
+            case 'nova':
+              this.bossNova(e, r.novaShots, r.novaSpeed, e.damage * r.novaDamageMult);
+              break;
+            case 'line':
+              this.bossLine(e, r.lineCount ?? 6, dmg);
+              break;
+            default:
+              this.bossZones(e, r.zoneCount, r.zoneRadius, r.zoneDelayMs, dmg);
+          }
           b.phase = 'chase';
           b.nextZone = now + r.zoneEveryMs;
         }
         return [0, 0];
+      }
+      case 'leap': {
+        // accroupi (clignote), puis bond en arc jusqu'au cercle rouge, et frappe à l'arrivée
+        const k = 1 - Math.max(0, b.t) / LEAP_MS;
+        const R = slamR;
+        this.fxBelow.fillStyle(0xff2a2a, 0.14).fillCircle(b.tx, b.ty, R);
+        this.fxBelow.fillStyle(0xff2a2a, 0.24).fillCircle(b.tx, b.ty, R * k);
+        this.fxBelow.lineStyle(2, 0xff6a6a, 0.8).strokeCircle(b.tx, b.ty, R);
+        b.t -= dtMs;
+        if (k < LEAP_CROUCH) {
+          blink();
+          e.setScale(b.baseScale * (1 - 0.08 * Math.sin((k / LEAP_CROUCH) * Math.PI)), b.baseScale * (1 - 0.12 * Math.sin((k / LEAP_CROUCH) * Math.PI)));
+        } else {
+          const u = Math.min(1, (k - LEAP_CROUCH) / (1 - LEAP_CROUCH));
+          e.x = b.sx + (b.tx - b.sx) * u;
+          e.y = b.sy + (b.ty - b.sy) * u;
+          e.setScale(b.baseScale * (1 + 0.35 * Math.sin(u * Math.PI)));
+          // ombre au sol pendant le saut
+          this.fxBelow.fillStyle(0x000000, 0.25).fillEllipse(e.x, e.y + e.radius * 0.8, e.radius * 2 * (1 - 0.3 * Math.sin(u * Math.PI)), e.radius * 0.7);
+        }
+        if (b.t <= 0) {
+          e.setScale(b.baseScale);
+          e.x = b.tx;
+          e.y = b.ty;
+          this.bossSlam(e, R, r.slamDamageMult);
+          b.phase = 'chase';
+          b.nextMelee = now + r.meleeEveryMs;
+        }
+        // pendant le saut, le boss ne touche pas le joueur
+        e.kbx = e.kby = 0;
+        return [0, 0];
+      }
+      case 'spin': {
+        // tourbillon : fonce vers le joueur en tournant ; l'anneau fait mal au contact
+        b.t -= dtMs;
+        const R = e.radius * 1.7;
+        const color = TYPES[e.types[0]].color;
+        e.setAngle(e.angle + dtMs * 1.1);
+        this.fxBelow.lineStyle(4, color, 0.55 + 0.25 * Math.sin(now / 40)).strokeCircle(e.x, e.y, R);
+        this.fxBelow.lineStyle(2, 0xff6a6a, 0.8).strokeCircle(e.x, e.y, R * 0.8);
+        if (Math.random() < 0.6) this.effects.spark(e.x + Phaser.Math.Between(-R, R), e.y + Phaser.Math.Between(-R, R) * 0.5, color, 1);
+        if (Math.hypot(p.x - e.x, p.y - e.y) < R + p.radius && p.invuln <= 0) this.hurtPlayer(Math.round(e.damage * 0.8));
+        if (b.t <= 0) {
+          e.setAngle(0);
+          b.phase = 'chase';
+          b.nextMelee = now + r.meleeEveryMs;
+          return null;
+        }
+        const v = e.speed * 1.55 * Math.max(0, sf);
+        return [ux * v, uy * v];
       }
       case 'nova': {
         b.t -= dtMs;
@@ -568,6 +661,54 @@ export class GameScene extends Phaser.Scene {
     }
     this.effects.ring(e.x, e.y, color, e.radius * 2, false);
     sfx.charge(0.5, 700);
+  }
+
+  /** Zone au sol (cercle qui se remplit puis explose). */
+  private addZone(x: number, y: number, r: number, delay: number, damage: number, color: number): void {
+    this.zones.push({ x, y, r, t: delay, total: delay, damage: Math.max(1, Math.round(damage)), color });
+  }
+
+  /** Anneau de cercles autour du joueur, avec une seule sortie. */
+  private bossRing(e: Enemy, damage: number): void {
+    const p = this.player;
+    const color = TYPES[e.types[0]].color;
+    const n = 10;
+    const gap = Math.floor(Math.random() * n);
+    const off = Math.random() * Math.PI * 2;
+    for (let k = 0; k < n; k++) {
+      if (k === gap) continue;
+      const a = off + (k / n) * Math.PI * 2;
+      this.addZone(p.x + Math.cos(a) * 92, p.y + Math.sin(a) * 92, 32, 1250, damage, color);
+    }
+    this.effects.ring(e.x, e.y, color, e.radius * 2, false);
+    sfx.charge(0.5, 700);
+  }
+
+  /** Pluie de petits cercles qui tombent les uns après les autres autour du joueur. */
+  private bossRain(e: Enemy, damage: number): void {
+    const p = this.player;
+    const color = TYPES[e.types[0]].color;
+    for (let k = 0; k < 9; k++) {
+      const a = Math.random() * Math.PI * 2;
+      const d = k === 0 ? 0 : Phaser.Math.Between(30, 190);
+      this.addZone(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, 28, 900 + k * 140, damage, color);
+    }
+    this.effects.ring(e.x, e.y, color, e.radius * 2, false);
+    sfx.charge(0.5, 700);
+  }
+
+  /** Croix d'explosions centrée sur le joueur, qui s'étend vers l'extérieur. */
+  private bossCross(e: Enemy, damage: number): void {
+    const p = this.player;
+    const color = TYPES[e.types[0]].color;
+    const diag = Math.random() < 0.5 ? Math.PI / 4 : 0;
+    this.addZone(p.x, p.y, 30, 1000, damage, color);
+    for (let arm = 0; arm < 4; arm++) {
+      const a = diag + (arm * Math.PI) / 2;
+      for (let i = 1; i <= 4; i++) this.addZone(p.x + Math.cos(a) * 54 * i, p.y + Math.sin(a) * 54 * i, 28, 1000 + i * 120, damage, color);
+    }
+    this.effects.ring(e.x, e.y, color, e.radius * 2, false);
+    sfx.charge(0.5, 800);
   }
 
   /** Ligne d'explosions qui part du boss et avance vers le joueur (puis le dépasse). */
@@ -1232,15 +1373,15 @@ export class GameScene extends Phaser.Scene {
       rank = final ? 'champion' : 'mini';
       id = final ? L.champion : L.guard;
     } else {
-      const W = WORLDS[a.world - 1];
-      if (!final) [rank, id] = ['micro', W.micro[0]];
-      else if (a.stage === A.finalStage) [rank, id] = ['boss', W.final];
-      else if (a.stage === A.miniStage) [rank, id] = ['mini', W.mini];
-      else [rank, id] = ['micro', W.micro[1 % W.micro.length]];
+      const S = stageBosses(a.world, a.stage);
+      [rank, id] = final ? [S.rank, S.boss] : ['micro', S.guard];
     }
     const m = adventureMult(a.g);
     const base = A.bosses[rank];
-    return this.spawner.spawnBossAs(rank, id, base.hp * m.hp, base.damage * m.damage);
+    return this.spawner.spawnBossAs(rank, id, base.hp * m.hp, base.damage * m.damage, {
+      kit: rank === 'micro' ? bossKit(id) : undefined,
+      title: !a.league && final && rank === 'boss' ? 'BOSS FINAL' : undefined,
+    });
   }
 
   /** Boss de la manche 20 vaincu : l'étape est gagnée. */

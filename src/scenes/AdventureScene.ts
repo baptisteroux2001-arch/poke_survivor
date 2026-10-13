@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { music } from '../audio/music';
-import { ADVENTURE, LEAGUE, WORLDS, leagueReward, stageReward } from '../config/adventure.config';
+import { ADVENTURE, LEAGUE, WORLDS, leagueReward, stageBosses, stageReward } from '../config/adventure.config';
 import type { EnemyId } from '../config/enemies.config';
 import { MAPS, getMap, type MapId } from '../config/maps.config';
 import { getPokemon } from '../config/pokemon.config';
@@ -483,10 +483,9 @@ export class AdventureScene extends Phaser.Scene {
       title = `ÉTAPE ${this.view}-${s}`;
       const fin = s === ADVENTURE.finalStage;
       const mid = s === ADVENTURE.miniStage;
-      tag = fin ? 'BOSS DU MONDE' : mid ? 'MINI-BOSS' : 'ÉTAPE';
+      tag = fin ? 'BOSS FINAL' : mid ? 'BOSS' : 'ÉTAPE';
       tagColor = fin ? 0xe53935 : mid ? 0xff9a3c : 0x3b6fd8;
-      boss = fin ? W.final : mid ? W.mini : W.micro[1 % W.micro.length];
-      guard = W.micro[0];
+      ({ boss, guard } = stageBosses(this.view, s));
       pool = MAPS[W.map].pool.map((e) => e.enemy);
       reward = stageReward(this.view, s, done === 0);
     }

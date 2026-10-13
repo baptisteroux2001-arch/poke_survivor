@@ -271,7 +271,7 @@ export class HudScene extends Phaser.Scene {
     bands.fillStyle(big ? 0xff1a3a : 0xff7a1a, 0.35).fillRect(0, 0, width, 16).fillRect(0, height - 16, width, 16);
     this.tweens.add({ targets: bands, alpha: 0.2, duration: 220, yoyo: true, repeat: 6, onComplete: () => bands.destroy() });
     const box = this.add.container(width / 2, height / 2 - 90).setScale(0);
-    const t = label(this, 0, 0, `⚠ ${BOSSES[e.rank as BossRankId].label} ⚠`, big ? 46 : 36, big ? '#ff5a6e' : '#ffae5a', { stroke: '#2a0a10', strokeThickness: 9 }).setOrigin(0.5);
+    const t = label(this, 0, 0, `⚠ ${e.title ?? BOSSES[e.rank as BossRankId].label} ⚠`, big ? 46 : 36, big ? '#ff5a6e' : '#ffae5a', { stroke: '#2a0a10', strokeThickness: 9 }).setOrigin(0.5);
     t.setScale(Math.min(1, (width - 60) / t.width));
     const n = label(this, 0, big ? 40 : 34, getPokemon(e.enemyId).name.toUpperCase(), 20, '#ffffff').setOrigin(0.5);
     box.add([t, n]);
@@ -290,7 +290,7 @@ export class HudScene extends Phaser.Scene {
   private bossDefeated(e: Enemy): void {
     const { width, height } = VIEW;
     const big = e.rank === 'boss' || e.rank === 'champion';
-    const t = label(this, width / 2, height / 2 - 90, `${BOSSES[e.rank as BossRankId].label} VAINCU !`, big ? 40 : 30, '#ffcb05', { stroke: '#2a4fa0', strokeThickness: 8 }).setOrigin(0.5).setScale(0);
+    const t = label(this, width / 2, height / 2 - 90, `${e.title ?? BOSSES[e.rank as BossRankId].label} VAINCU !`, big ? 40 : 30, '#ffcb05', { stroke: '#2a4fa0', strokeThickness: 8 }).setOrigin(0.5).setScale(0);
     this.tweens.chain({
       targets: t,
       tweens: [

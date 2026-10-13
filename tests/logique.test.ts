@@ -259,7 +259,7 @@ describe('mode Aventure', () => {
     expect(new Set(WORLDS.map((w) => w.map)).size).toBe(8);
     for (const w of WORLDS) {
       expect(MAPS).toHaveProperty(w.map);
-      for (const id of [...w.micro, w.mini, w.final]) expect(ENEMIES, id).toHaveProperty(id);
+      for (const id of [...w.bosses.flat().filter((x) => x !== null), w.mini, w.final]) expect(ENEMIES, id!).toHaveProperty(id!);
     }
     expect(LEAGUE.levels).toHaveLength(5);
     for (const l of LEAGUE.levels) for (const id of [l.guard, l.champion]) expect(ENEMIES, id).toHaveProperty(id);
@@ -710,5 +710,35 @@ describe('V1', () => {
     expect(save.data.coins).toBe(50000);
     expect(save.data.settings.debugUnlockAll).toBe(false);
     save.unload();
+  });
+});
+
+describe('boss des étapes', () => {
+  it('chaque monde : 10 étapes, boss différents d’une étape à l’autre, aucun plus de 2 fois, des attaques pour chacun', async () => {
+    const { stageBosses } = await import('../src/config/adventure.config');
+    const { bossKit } = await import('../src/config/bossKits.config');
+    for (const [wi, w] of WORLDS.entries()) {
+      expect(w.bosses, w.map).toHaveLength(10);
+      expect(w.bosses[ADVENTURE.miniStage - 1][1], w.map).toBeNull();
+      expect(w.bosses[ADVENTURE.finalStage - 1][1], w.map).toBeNull();
+      const count = new Map<string, number>();
+      const add = (id: string) => count.set(id, (count.get(id) ?? 0) + 1);
+      for (let s = 1; s <= 10; s++) {
+        const b = stageBosses(wi + 1, s);
+        add(b.guard);
+        add(b.boss);
+        expect(b.guard, `${w.map} ${s}`).not.toBe(b.boss);
+        expect(POKEMON, b.guard).toHaveProperty(b.guard);
+        expect(ENEMIES, b.boss).toHaveProperty(b.boss);
+        expect(b.rank).toBe(s === 10 ? 'boss' : s === 5 ? 'mini' : 'micro');
+        if (s > 1) expect(b.boss, `${w.map} ${s}`).not.toBe(stageBosses(wi + 1, s - 1).boss);
+        const k = bossKit(b.guard);
+        expect(['charge', 'leap', 'spin']).toContain(k.contact);
+        expect(['circles', 'ring', 'rain', 'cross', 'nova', 'line']).toContain(k.zone);
+      }
+      for (const [id, n] of count) expect(n, `${w.map} : ${id}`).toBeLessThanOrEqual(2);
+      // au moins 9 Pokémon différents par monde
+      expect(count.size, w.map).toBeGreaterThanOrEqual(9);
+    }
   });
 });

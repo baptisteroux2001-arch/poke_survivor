@@ -55,9 +55,12 @@ export interface WorldDef {
   map: MapId;
   /** Badge gagné en finissant le monde. */
   badge: { name: string; color: number; shape: BadgeShape };
-  /** Micro-boss (manche 10, et manche 20 des étapes normales), pris dans l'ordre. */
-  micro: EnemyId[];
-  /** Mini-boss de l'étape 5 et boss de fin de l'étape 10. */
+  /**
+   * Boss de chaque étape (1 à 10) : [manche 10, manche 20]. La manche 20 des étapes 5 et 10 (null)
+   * est le boss du milieu (`mini`) et le boss final du monde (`final`). Un Pokémon revient au plus deux fois.
+   */
+  bosses: [EnemyId, EnemyId | null][];
+  /** Boss de l'étape 5 et boss final de l'étape 10. */
   mini: EnemyId;
   final: EnemyId;
 }
@@ -66,15 +69,72 @@ export type BadgeShape = 'feuille' | 'goutte' | 'soleil' | 'eclair' | 'roc' | 'f
 
 /** Les 8 mondes, dans l'ordre de l'aventure. Les Pokémon sauvages sont ceux de la carte (maps.config.ts). */
 export const WORLDS: WorldDef[] = [
-  { map: 'prairie', badge: { name: 'Badge Feuille', color: 0x66bb6a, shape: 'feuille' }, micro: ['roucoups', 'machoc'], mini: 'roucarnage', final: 'ronflex' },
-  { map: 'ocean', badge: { name: 'Badge Cascade', color: 0x42a5f5, shape: 'goutte' }, micro: ['staross', 'carabaffe'], mini: 'lokhlass', final: 'tortank' },
-  { map: 'desert', badge: { name: 'Badge Soleil', color: 0xffa726, shape: 'soleil' }, micro: ['insecateur', 'kadabra'], mini: 'feunard', final: 'mackogneur' },
-  { map: 'centrale', badge: { name: 'Badge Foudre', color: 0xffd54f, shape: 'eclair' }, micro: ['electrode', 'voltali'], mini: 'raichu', final: 'elektek' },
-  { map: 'roche', badge: { name: 'Badge Roche', color: 0xa1887f, shape: 'roc' }, micro: ['gravalanch', 'machopeur'], mini: 'ptera', final: 'grolem' },
-  { map: 'volcan', badge: { name: 'Badge Volcan', color: 0xef5350, shape: 'flamme' }, micro: ['magmar', 'reptincel'], mini: 'arcanin', final: 'dracaufeu' },
-  { map: 'tour', badge: { name: 'Badge Spectre', color: 0x9575cd, shape: 'oeil' }, micro: ['spectrum', 'kadabra'], mini: 'ectoplasma', final: 'alakazam' },
-  { map: 'antre', badge: { name: 'Badge Dragon', color: 0x26c6da, shape: 'croc' }, micro: ['draco', 'ptera'], mini: 'leviator', final: 'dracolosse' },
+  {
+    map: 'prairie',
+    badge: { name: 'Badge Feuille', color: 0x66bb6a, shape: 'feuille' },
+    bosses: [['machoc', 'roucoups'], ['racaillou', 'herbizarre'], ['tentacool', 'evoli'], ['voltorbe', 'leveinard'], ['fantominus', null], ['bulbizarre', 'metamorph'], ['herbizarre', 'racaillou'], ['leveinard', 'tentacool'], ['evoli', 'voltorbe'], ['fantominus', null]],
+    mini: 'roucarnage',
+    final: 'ronflex',
+  },
+  {
+    map: 'ocean',
+    badge: { name: 'Badge Cascade', color: 0x42a5f5, shape: 'goutte' },
+    bosses: [['stari', 'carapuce'], ['tentacool', 'staross'], ['magicarpe', 'carabaffe'], ['aquali', 'tentacruel'], ['staross', null], ['carapuce', 'aquali'], ['tentacruel', 'stari'], ['carabaffe', 'leviator'], ['leviator', 'tentacool'], ['magicarpe', null]],
+    mini: 'lokhlass',
+    final: 'tortank',
+  },
+  {
+    map: 'desert',
+    badge: { name: 'Badge Soleil', color: 0xffa726, shape: 'soleil' },
+    bosses: [['goupix', 'machoc'], ['abra', 'insecateur'], ['racaillou', 'kadabra'], ['caninos', 'machopeur'], ['insecateur', null], ['pyroli', 'gravalanch'], ['kadabra', 'caninos'], ['machopeur', 'pyroli'], ['goupix', 'gravalanch'], ['machoc', null]],
+    mini: 'feunard',
+    final: 'mackogneur',
+  },
+  {
+    map: 'centrale',
+    badge: { name: 'Badge Foudre', color: 0xffd54f, shape: 'eclair' },
+    bosses: [['pikachu', 'voltorbe'], ['metamorph', 'electrode'], ['voltorbe', 'kadabra'], ['pikachu', 'voltali'], ['machopeur', null], ['electrode', 'magmar'], ['metamorph', 'voltali'], ['kadabra', 'raichu'], ['magmar', 'evoli'], ['machopeur', null]],
+    mini: 'raichu',
+    final: 'elektek',
+  },
+  {
+    map: 'roche',
+    badge: { name: 'Badge Roche', color: 0xa1887f, shape: 'roc' },
+    bosses: [['racaillou', 'machoc'], ['fantominus', 'minidraco'], ['roucoups', 'gravalanch'], ['machoc', 'spectrum'], ['racaillou', null], ['minidraco', 'machopeur'], ['gravalanch', 'fantominus'], ['roucoups', 'spectrum'], ['machopeur', 'ptera'], ['mackogneur', null]],
+    mini: 'ptera',
+    final: 'grolem',
+  },
+  {
+    map: 'volcan',
+    badge: { name: 'Badge Volcan', color: 0xef5350, shape: 'flamme' },
+    bosses: [['salameche', 'goupix'], ['caninos', 'voltorbe'], ['reptincel', 'pyroli'], ['electrode', 'magmar'], ['goupix', null], ['salameche', 'feunard'], ['caninos', 'gravalanch'], ['electrode', 'reptincel'], ['pyroli', 'magmar'], ['feunard', null]],
+    mini: 'arcanin',
+    final: 'dracaufeu',
+  },
+  {
+    map: 'tour',
+    badge: { name: 'Badge Spectre', color: 0x9575cd, shape: 'oeil' },
+    bosses: [['fantominus', 'abra'], ['metamorph', 'spectrum'], ['kadabra', 'tentacruel'], ['staross', 'leveinard'], ['spectrum', null], ['abra', 'metamorph'], ['fantominus', 'kadabra'], ['tentacruel', 'staross'], ['leveinard', 'ectoplasma'], ['florizarre', null]],
+    mini: 'ectoplasma',
+    final: 'alakazam',
+  },
+  {
+    map: 'antre',
+    badge: { name: 'Badge Dragon', color: 0x26c6da, shape: 'croc' },
+    bosses: [['minidraco', 'magicarpe'], ['carabaffe', 'draco'], ['ptera', 'lokhlass'], ['minidraco', 'roucarnage'], ['draco', null], ['magicarpe', 'dracaufeu'], ['carabaffe', 'ptera'], ['lokhlass', 'tortank'], ['roucarnage', 'dracaufeu'], ['tortank', null]],
+    mini: 'leviator',
+    final: 'dracolosse',
+  },
 ];
+
+/** Boss d'une étape : celui de la manche 10, celui de la manche 20 et son rang. */
+export function stageBosses(world: number, stage: number): { guard: EnemyId; boss: EnemyId; rank: 'micro' | 'mini' | 'boss' } {
+  const W = WORLDS[world - 1];
+  const [guard, boss] = W.bosses[stage - 1] ?? W.bosses[0];
+  if (stage === ADVENTURE.finalStage) return { guard, boss: W.final, rank: 'boss' };
+  if (stage === ADVENTURE.miniStage) return { guard, boss: W.mini, rank: 'mini' };
+  return { guard, boss: boss ?? guard, rank: 'micro' };
+}
 
 export interface LeagueLevel {
   /** Titre du combat. */

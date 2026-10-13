@@ -75,9 +75,10 @@ export interface BossRank {
 export type BossRankId = 'micro' | 'mini' | 'boss' | 'champion';
 
 export const BOSSES: Record<BossRankId, BossRank> = {
-  // Micro-boss (Aventure, manches 10 et 20) : corps à corps seulement
+  // Boss des étapes de l'Aventure (manches 10 et 20) : une attaque de contact et une de zone, propres
+  // à chaque Pokémon (bossKits.config.ts)
   micro: {
-    label: 'MICRO-BOSS',
+    label: 'BOSS',
     everyMinutes: 0,
     hp: 700,
     damage: 14,
@@ -91,18 +92,19 @@ export const BOSSES: Record<BossRankId, BossRank> = {
     dashSpeedMult: 3.6,
     slamRadiusMult: 2.2,
     slamDamageMult: 1.1,
-    zoneEveryMs: 0,
-    zoneCount: 0,
-    zoneRadius: 0,
-    zoneDelayMs: 0,
-    zoneDamageMult: 0,
+    zoneEveryMs: 7000,
+    zoneCount: 3,
+    zoneRadius: 40,
+    zoneDelayMs: 1200,
+    zoneDamageMult: 0.7,
     novaEveryMs: 0,
-    novaShots: 0,
-    novaSpeed: 0,
-    novaDamageMult: 0,
+    novaShots: 10,
+    novaSpeed: 150,
+    novaDamageMult: 0.5,
+    lineCount: 6,
   },
   mini: {
-    label: 'MINI-BOSS',
+    label: 'BOSS',
     everyMinutes: 5,
     hp: 3000,
     damage: 22,

@@ -78,6 +78,12 @@ export const ENEMIES = {
   ectoplasma: { hp: 1, speed: 62, damage: 1, xp: 0, size: 1, knockback: 1 },
   arcanin: { hp: 1, speed: 80, damage: 1, xp: 0, size: 1, knockback: 1 },
   dracaufeu: { hp: 1, speed: 62, damage: 1, xp: 0, size: 1, knockback: 1 },
+  // Boss des étapes de l'Aventure seulement
+  bulbizarre: { hp: 1, speed: 60, damage: 1, xp: 0, size: 1, knockback: 1 },
+  herbizarre: { hp: 1, speed: 58, damage: 1, xp: 0, size: 1, knockback: 1 },
+  leveinard: { hp: 1, speed: 54, damage: 1, xp: 0, size: 1, knockback: 1 },
+  evoli: { hp: 1, speed: 78, damage: 1, xp: 0, size: 1, knockback: 1 },
+  pyroli: { hp: 1, speed: 70, damage: 1, xp: 0, size: 1, knockback: 1 },
   sulfura: { hp: 1, speed: 64, damage: 1, xp: 0, size: 1, knockback: 1 },
   aquali: { hp: 1, speed: 70, damage: 1, xp: 0, size: 1, knockback: 1 },
   lokhlass: { hp: 1, speed: 54, damage: 1, xp: 0, size: 1, knockback: 1 },

@@ -1,3 +1,4 @@
+import type { BossKit } from '../config/bossKits.config';
 import Phaser from 'phaser';
 import { STATUS, type StatusId } from '../config/augments.config';
 import { getEnemy, type EnemyDef, type EnemyId } from '../config/enemies.config';
@@ -23,7 +24,7 @@ export type EnemyRank = 'normal' | 'micro' | 'mini' | 'boss' | 'champion';
  * - zone n°2 (boss) : onde de projectiles (« nova »).
  */
 export interface BossBrain {
-  phase: 'chase' | 'aim' | 'dash' | 'windup' | 'cast' | 'nova' | 'line';
+  phase: 'chase' | 'aim' | 'dash' | 'windup' | 'cast' | 'nova' | 'line' | 'leap' | 'spin';
   /** Temps restant dans la phase (ms). */
   t: number;
   nextMelee: number;
@@ -34,6 +35,14 @@ export interface BossBrain {
   combo: number;
   dirX: number;
   dirY: number;
+  /** Attaques propres au boss (boss des étapes de l'Aventure) ; sinon, celles de son rang. */
+  kit?: BossKit;
+  /** Bond : départ, arrivée, taille au sol. */
+  sx: number;
+  sy: number;
+  tx: number;
+  ty: number;
+  baseScale: number;
 }
 
 /** Ordre de priorité des teintes quand plusieurs statuts sont actifs. */
@@ -48,6 +57,8 @@ export class Enemy extends Phaser.GameObjects.Sprite {
   boss = false;
   rank: EnemyRank = 'normal';
   brain: BossBrain | null = null;
+  /** Titre affiché à l'arrivée (« BOSS FINAL ») ; sinon celui du rang. */
+  title: string | undefined = undefined;
   /** XP de la gemme lâchée. */
   xp = 1;
   /** L'image regarde vers la gauche. */
@@ -134,7 +145,13 @@ export class Enemy extends Phaser.GameObjects.Sprite {
       combo: 0,
       dirX: 1,
       dirY: 0,
+      sx: 0,
+      sy: 0,
+      tx: 0,
+      ty: 0,
+      baseScale: this.scaleX,
     };
+    this.title = undefined;
     this.tintKey = '';
     this.refreshTint(now);
     return this;

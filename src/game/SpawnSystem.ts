@@ -1,3 +1,4 @@
+import type { BossKit } from '../config/bossKits.config';
 import Phaser from 'phaser';
 import type { DifficultyDef } from '../config/difficulty.config';
 import type { EnemyId } from '../config/enemies.config';
@@ -130,7 +131,7 @@ export class SpawnSystem {
   }
 
   /** Fait apparaître un boss d'un rang donné, avec des PV et dégâts précis. */
-  spawnBossAs(rank: BossRankId, id: EnemyId, hp: number, dmg: number): Enemy | null {
+  spawnBossAs(rank: BossRankId, id: EnemyId, hp: number, dmg: number, extra: { kit?: BossKit; title?: string } = {}): Enemy | null {
     const r = BOSSES[rank];
     // on fait de la place si la horde est pleine : le boss doit toujours arriver
     if (this.game.enemies.countActive(true) >= SPAWN.maxEnemies) {
@@ -143,6 +144,8 @@ export class SpawnSystem {
     const angle = this.spawnAngle();
     e.spawn(id, p.x + Math.cos(angle) * SPAWN.spawnDistance * 0.8, p.y + Math.sin(angle) * SPAWN.spawnDistance * 0.8, 1, 1, this.game.enemyTexture(id));
     e.makeBoss(rank, hp, dmg, r.sizeMult, r.speedMult, r.xp, this.game.clock, r);
+    if (e.brain) e.brain.kit = extra.kit;
+    e.title = extra.title;
     this.game.events.emit('boss-spawn', e);
     return e;
   }
