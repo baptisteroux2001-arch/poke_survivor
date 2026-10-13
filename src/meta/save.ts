@@ -89,6 +89,22 @@ function freshSave(): SaveData {
   };
 }
 
+/**
+ * Sortie de la V1 : les parties de test (tout débloqué en debug, pièces ajoutées) repartent de zéro,
+ * une seule fois. Le compte (pseudo et mot de passe) est gardé.
+ */
+const V1_RESET = ['batox'];
+const V1_RESET_FLAG = 'poke-survivor-v1-reset';
+
+function resetForV1(key: string): void {
+  const name = V1_RESET.find((n) => key === `${LEGACY_KEY}:${n}`);
+  if (!name) return;
+  const flag = `${V1_RESET_FLAG}:${name}`;
+  if (localStorage.getItem(flag)) return;
+  localStorage.removeItem(key);
+  localStorage.setItem(flag, '1');
+}
+
 /** Sauvegarde dans localStorage (le jeu fonctionne aussi si le stockage est indisponible). */
 class SaveManager {
   data: SaveData = freshSave();
@@ -100,6 +116,7 @@ class SaveManager {
     this.key = key;
     this.data = freshSave();
     try {
+      resetForV1(key);
       const raw = localStorage.getItem(key);
       if (!raw) this.data.starterChosen = false;
       if (raw) {
@@ -128,6 +145,8 @@ class SaveManager {
       delete this.data.training.aimant;
     }
     if (!(this.data.settings.difficulty in DIFFICULTIES)) this.data.settings.difficulty = 'facile';
+    // V1 : plus de mode debug dans les Paramètres
+    this.data.settings.debugUnlockAll = false;
     // Pokémon retirés de la config : on les ignore
     if (this.data.selected && !ROSTER.some((p) => p.id === this.data.selected)) this.data.selected = null;
     this.data.selected ??= Object.keys(this.data.owned).find((id) => ROSTER.some((p) => p.id === id)) ?? ROSTER[0]?.id ?? null;

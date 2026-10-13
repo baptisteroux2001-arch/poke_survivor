@@ -684,3 +684,27 @@ describe('connexion persistante', () => {
     expect(P.sessionProfile()).toBeNull();
   });
 });
+
+describe('V1', () => {
+  it('la partie de test « Batox » repart de zéro une seule fois, les autres comptes ne bougent pas, plus de debug', () => {
+    const store = new Map<string, string>();
+    (globalThis as unknown as { localStorage: unknown }).localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) };
+    const full = JSON.stringify({ coins: 50000, owned: { mew: { level: 10, fragments: 0 } }, selected: 'mew', starterChosen: true, settings: { debugUnlockAll: true } });
+    store.set('poke-survivor-save:batox', full);
+    store.set('poke-survivor-save:ami', full);
+    save.load('poke-survivor-save:batox');
+    expect(save.data.coins).toBe(0);
+    expect(save.data.starterChosen).toBe(false);
+    expect(save.data.settings.debugUnlockAll).toBe(false);
+    // la nouvelle partie est gardée ensuite
+    save.data.coins = 123;
+    save.write();
+    save.load('poke-survivor-save:batox');
+    expect(save.data.coins).toBe(123);
+    // un autre compte garde sa partie, mais sans le debug
+    save.load('poke-survivor-save:ami');
+    expect(save.data.coins).toBe(50000);
+    expect(save.data.settings.debugUnlockAll).toBe(false);
+    save.unload();
+  });
+});

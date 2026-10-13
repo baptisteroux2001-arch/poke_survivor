@@ -94,21 +94,7 @@ export class SettingsScene extends Phaser.Scene {
     label(this, px + 150, ty + 24, "Revoir la visite guidée de l'écran titre : ce qu'on peut faire dans le jeu.", 12, '#5b6fa6', { strokeThickness: 0 }).setOrigin(0, 0.5);
     new Button(this, px + 770, ty + 24, 'Revoir le tutoriel', () => this.scene.start('Menu', { tutorial: true }), 190, 32, 'gold');
 
-    // ---------------------------------------------------------------- Debug
-    panel(this, px, 468, 880, 64, 'panel');
-    label(this, px + 20, 478, '⚙ DEBUG', 16, UI.textDim);
-    label(this, px + 20, 500, "Tout débloquer : tous les Pokémon et toutes les étapes, sans toucher à ta vraie progression.", 11, UI.textDim, { wordWrap: { width: 300 } });
-    new Button(this, px + 460, 500, st.debugUnlockAll ? 'Tout débloquer : OUI' : 'Tout débloquer : NON', () => {
-      st.debugUnlockAll = !st.debugUnlockAll;
-      save.write();
-      this.scene.restart();
-    }, 270, 40, st.debugUnlockAll ? 'gold' : 'blue');
-    new Button(this, px + 735, 500, '+1000 pièces', () => {
-      // debug : ne compte pas dans les statistiques
-      save.data.coins += 1000;
-      save.write();
-      this.scene.restart();
-    }, 230, 40, 'blue');
+    label(this, width / 2, VIEW.height - 34, 'Poké Survivor · V1', 13, UI.textDim).setOrigin(0.5);
   }
 
   /** Attend la prochaine touche pour l'action `id` (avant Phaser, pour que Échap n'ouvre rien d'autre). */
