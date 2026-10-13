@@ -686,7 +686,7 @@ describe('connexion persistante', () => {
 });
 
 describe('V1', () => {
-  it('la partie de test « Batox » repart de zéro une seule fois, les autres comptes ne bougent pas, plus de debug', () => {
+  it('la partie de test « Batox » repart de zéro, les autres comptes ne bougent pas, plus de debug', () => {
     const store = new Map<string, string>();
     (globalThis as unknown as { localStorage: unknown }).localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) };
     const full = JSON.stringify({ coins: 50000, owned: { mew: { level: 10, fragments: 0 } }, selected: 'mew', starterChosen: true, settings: { debugUnlockAll: true } });
@@ -701,6 +701,10 @@ describe('V1', () => {
     save.write();
     save.load('poke-survivor-save:batox');
     expect(save.data.coins).toBe(123);
+    // un ancien onglet réécrit l'ancienne partie (sans la marque V1) : elle est de nouveau effacée
+    store.set('poke-survivor-save:batox', full);
+    save.load('poke-survivor-save:batox');
+    expect(save.data.coins).toBe(0);
     // un autre compte garde sa partie, mais sans le debug
     save.load('poke-survivor-save:ami');
     expect(save.data.coins).toBe(50000);

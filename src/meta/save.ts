@@ -45,6 +45,8 @@ export interface SaveData {
   };
   /** false : nouveau compte qui n'a pas encore choisi son premier Pokémon (quiz). Absent = déjà fait. */
   starterChosen?: boolean;
+  /** Partie chargée par la V1 (voir `resetForV1`). */
+  v1?: boolean;
   /** Visite guidée de l'écran titre : `false` = à montrer (nouveau compte), vrai = vue ou passée. */
   tutorialDone?: boolean;
   stats: PlayStats;
@@ -90,19 +92,22 @@ function freshSave(): SaveData {
 }
 
 /**
- * Sortie de la V1 : les parties de test (tout débloqué en debug, pièces ajoutées) repartent de zéro,
- * une seule fois. Le compte (pseudo et mot de passe) est gardé.
+ * Sortie de la V1 : les parties de test (tout débloqué en debug, pièces ajoutées) repartent de zéro.
+ * Toute partie chargée par la V1 reçoit la marque `v1` : une partie de test sans cette marque est effacée
+ * (même si un ancien onglet resté ouvert a réécrit l'ancienne partie). Le compte (pseudo, mot de passe) est gardé.
  */
 const V1_RESET = ['batox'];
-const V1_RESET_FLAG = 'poke-survivor-v1-reset';
 
 function resetForV1(key: string): void {
-  const name = V1_RESET.find((n) => key === `${LEGACY_KEY}:${n}`);
-  if (!name) return;
-  const flag = `${V1_RESET_FLAG}:${name}`;
-  if (localStorage.getItem(flag)) return;
+  if (!V1_RESET.some((n) => key === `${LEGACY_KEY}:${n}`)) return;
+  const raw = localStorage.getItem(key);
+  if (!raw) return;
+  try {
+    if ((JSON.parse(raw) as { v1?: boolean }).v1) return;
+  } catch {
+    // illisible : effacée
+  }
   localStorage.removeItem(key);
-  localStorage.setItem(flag, '1');
 }
 
 /** Sauvegarde dans localStorage (le jeu fonctionne aussi si le stockage est indisponible). */
@@ -111,8 +116,17 @@ class SaveManager {
   /** Clé de stockage du compte connecté (null : personne n'est connecté, rien n'est écrit). */
   private key: string | null = null;
 
+  constructor() {
+    // jeu ouvert dans plusieurs onglets : quand un autre onglet enregistre la partie, on la relit
+    // (sinon cet onglet réécrirait plus tard son ancienne version par-dessus)
+    if (typeof window !== 'undefined')
+      window.addEventListener('storage', (e) => {
+        if (this.key && e.key === this.key && e.newValue) this.load(this.key, false);
+      });
+  }
+
   /** Charge la partie d'un compte ; partie neuve : le premier Pokémon sera choisi par le quiz. */
-  load(key: string): void {
+  load(key: string, persist = true): void {
     this.key = key;
     this.data = freshSave();
     try {
@@ -147,10 +161,11 @@ class SaveManager {
     if (!(this.data.settings.difficulty in DIFFICULTIES)) this.data.settings.difficulty = 'facile';
     // V1 : plus de mode debug dans les Paramètres
     this.data.settings.debugUnlockAll = false;
+    this.data.v1 = true;
     // Pokémon retirés de la config : on les ignore
     if (this.data.selected && !ROSTER.some((p) => p.id === this.data.selected)) this.data.selected = null;
     this.data.selected ??= Object.keys(this.data.owned).find((id) => ROSTER.some((p) => p.id === id)) ?? ROSTER[0]?.id ?? null;
-    this.write();
+    if (persist) this.write();
   }
 
   /** Déconnexion : on repart d'une partie neuve en mémoire, sans rien écrire. */

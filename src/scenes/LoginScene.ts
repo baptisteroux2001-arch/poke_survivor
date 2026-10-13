@@ -39,6 +39,7 @@ const CSS = `
   color: #fff; background: #e53935; border: 3px solid #10121a; border-radius: 8px; box-shadow: inset 0 -4px 0 rgba(0,0,0,.25); text-shadow: 1px 1px 0 #10121a; }
 .ps-btn:hover { filter: brightness(1.1); }
 .ps-btn.blue { background: #3b6fd8; }
+.ps-btn.red { background: #c62828; }
 .ps-btn.ghost { background: transparent; color: #5b6fa6; border: none; box-shadow: none; text-shadow: none; font-weight: 400; font-size: .95em; margin-top: .4em; }
 .ps-list { display: flex; flex-direction: column; gap: .45em; max-height: min(30vh, 17vw); overflow-y: auto; }
 .ps-player { display: flex; justify-content: space-between; align-items: center; width: 100%; font: inherit; font-weight: 700; font-size: 1.05em;
@@ -170,13 +171,25 @@ export class LoginScene extends Phaser.Scene {
       });
       el('button', { className: 'ps-btn ghost', textContent: '◀ Changer de dresseur' }).onclick = () => this.show({ kind: 'home' });
       backToGame();
-      el('button', { className: 'ps-btn ghost', textContent: 'Supprimer ce profil' }).onclick = async () => {
+      // suppression en deux temps (pas de window.confirm : les fenêtres de confirmation sont bloquées dans l'artefact)
+      const del = el('button', { className: 'ps-btn ghost', textContent: 'Supprimer ce profil' });
+      let armed = false;
+      del.onclick = async () => {
         if (!(await login(view.name, pw.value))) {
           err.textContent = 'Entre le mot de passe pour supprimer le profil';
+          armed = false;
+          del.className = 'ps-btn ghost';
+          del.textContent = 'Supprimer ce profil';
           pw.focus();
           return;
         }
-        if (!window.confirm(`Supprimer définitivement le profil « ${view.name} » et toute sa partie ?`)) return;
+        if (!armed) {
+          armed = true;
+          err.textContent = `Toute la partie de ${view.name} sera effacée. Clique encore pour confirmer.`;
+          del.className = 'ps-btn red';
+          del.textContent = `⚠ Oui, supprimer ${view.name}`;
+          return;
+        }
         deleteProfile(view.name);
         if (this.switchFrom && this.switchFrom.toLowerCase() === view.name.toLowerCase()) {
           // le compte en cours vient d'être supprimé : plus de retour possible
