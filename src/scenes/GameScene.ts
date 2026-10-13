@@ -762,9 +762,12 @@ export class GameScene extends Phaser.Scene {
         continue;
       }
       if (d2 < pick2) {
-        if (g.kind === 'coin') this.coins += g.value * p.stats.coinMult * this.difficulty.coinMult;
-        else if (g.kind === 'magnet') this.activateMagnet();
+        if (g.kind === 'coin') {
+          this.coins += g.value * p.stats.coinMult * this.difficulty.coinMult;
+          sfx.coin();
+        } else if (g.kind === 'magnet') this.activateMagnet();
         else {
+          sfx.gem();
           this.gainXp(g.value);
           if (Math.random() < p.stats.gemVacuumChance) this.vacuumGems();
         }
@@ -954,6 +957,7 @@ export class GameScene extends Phaser.Scene {
     if (heal > 0) this.healPlayer(heal, false);
 
     this.effects.number(e.x, e.y - e.radius, hit.amount, opts.small ? 'dot' : hit.crit ? 'crit' : hit.effectiveness);
+    if (!opts.small) sfx.hit(hit.crit || hit.effectiveness === 'fort');
     if (e.hp <= 0) this.killEnemy(e);
   }
 
@@ -981,6 +985,7 @@ export class GameScene extends Phaser.Scene {
   private killEnemy(e: Enemy): void {
     if (!e.active) return;
     this.kills++;
+    if (!e.boss) sfx.kill();
     const p = this.player;
     if (e.boss) {
       this.bossKills++;

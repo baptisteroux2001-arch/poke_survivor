@@ -61,7 +61,51 @@ function noise(start: number, dur: number, freq: number, vol = 0.12, type: Biqua
   src.stop(t + dur + 0.02);
 }
 
+/**
+ * Sons très fréquents (coups, Pokémon vaincus, butin) : discrets et espacés d'au moins `gap` ms,
+ * pour donner du retour sans devenir envahissants.
+ */
+const lastAt: Record<string, number> = {};
+function throttled(key: string, gap: number): boolean {
+  const now = performance.now();
+  if (now - (lastAt[key] ?? -1e9) < gap) return false;
+  lastAt[key] = now;
+  return true;
+}
+/** Gemmes ramassées à la suite : chaque gemme monte un peu plus haut (série). */
+let gemStreak = 0;
+let gemLast = -1e9;
+const jitter = (f: number) => f * (0.96 + Math.random() * 0.08);
+
 export const sfx = {
+  /** Coup porté à un Pokémon sauvage : petit « tac » (plus brillant sur un critique ou un super efficace). */
+  hit(strong = false): void {
+    if (!throttled('hit', strong ? 40 : 55)) return;
+    noise(0, 0.035, jitter(strong ? 3200 : 2200), strong ? 0.035 : 0.022, 'bandpass');
+    tone(jitter(strong ? 520 : 300), 0, 0.04, 'triangle', strong ? 0.03 : 0.018);
+  },
+  /** Pokémon sauvage vaincu : petit « pouf ». */
+  kill(): void {
+    if (!throttled('kill', 70)) return;
+    sweep(jitter(620), 150, 0, 0.08, 'sine', 0.05);
+    noise(0, 0.07, jitter(1400), 0.025);
+  },
+  /** Gemme d'XP ramassée : note claire qui monte quand on en ramasse plusieurs à la suite. */
+  gem(): void {
+    const now = performance.now();
+    gemStreak = now - gemLast < 450 ? Math.min(gemStreak + 1, 14) : 0;
+    gemLast = now;
+    if (!throttled('gem', 38)) return;
+    const f = 880 * Math.pow(2, gemStreak / 12);
+    tone(f, 0, 0.06, 'triangle', 0.028);
+    tone(f * 2, 0.012, 0.04, 'sine', 0.012);
+  },
+  /** Pièce ramassée : petit « ding » à deux notes. */
+  coin(): void {
+    if (!throttled('coin', 70)) return;
+    tone(jitter(1976), 0, 0.05, 'square', 0.014);
+    tone(2637, 0.045, 0.12, 'square', 0.014);
+  },
   levelUp(): void {
     [523, 659, 784].forEach((f, i) => tone(f, i * 0.07, 0.12));
   },
@@ -147,8 +191,14 @@ export const sfx = {
     sweep(300, 120, 0, 0.25, 'sawtooth', 0.03);
   },
   /** Ouverture d'un coffre. */
+  /** Coffre ouvert : grincement du couvercle, déclic, puis petite cascade de notes scintillantes. */
   chest(): void {
-    [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, i * 0.06, 0.14, 'square', 0.045));
+    sweep(140, 260, 0, 0.18, 'sawtooth', 0.018);
+    noise(0, 0.18, 700, 0.05, 'bandpass');
+    noise(0.18, 0.05, 2500, 0.09, 'bandpass');
+    tone(196, 0.18, 0.08, 'square', 0.04);
+    [784, 988, 1175, 1568, 1976].forEach((f, i) => tone(f, 0.26 + i * 0.055, 0.16, 'triangle', 0.045));
+    tone(2637, 0.55, 0.35, 'sine', 0.025);
   },
   /** Aimant ramassé : tout le butin arrive. */
   magnet(): void {
