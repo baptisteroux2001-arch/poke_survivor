@@ -713,8 +713,7 @@ describe('V1', () => {
     save.load('poke-survivor-save:batox');
     expect(save.data.coins).toBe(0);
     expect(save.data.starterChosen).toBe(false);
-    // phase de test des régions : « Tout débloquer » activé une fois
-    expect(save.data.settings.debugUnlockAll).toBe(true);
+    expect(save.data.settings.debugUnlockAll).toBe(false);
     // la nouvelle partie est gardée ensuite
     save.data.coins = 123;
     save.write();
@@ -724,10 +723,10 @@ describe('V1', () => {
     store.set('poke-survivor-save:batox', full);
     save.load('poke-survivor-save:batox');
     expect(save.data.coins).toBe(0);
-    // un autre compte garde sa partie (et son réglage debug, de retour dans les Paramètres)
+    // un autre compte garde sa partie, mais sans le debug
     save.load('poke-survivor-save:ami');
     expect(save.data.coins).toBe(50000);
-    expect(save.data.settings.debugUnlockAll).toBe(true);
+    expect(save.data.settings.debugUnlockAll).toBe(false);
     save.unload();
   });
 });

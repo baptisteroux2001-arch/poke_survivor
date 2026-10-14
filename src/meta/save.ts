@@ -172,11 +172,8 @@ class SaveManager {
       this.data.coins += [25, 35, 49, 69, 96].slice(0, oldMagnet).reduce((a, b) => a + b, 0);
       delete this.data.training.aimant;
     }
-    // phase de test des régions : « Tout débloquer » est activé une fois (désactivable dans les Paramètres)
-    if (!this.data.debugRegions) {
-      this.data.debugRegions = true;
-      this.data.settings.debugUnlockAll = true;
-    }
+    // fin des tests : plus de mode debug dans les Paramètres
+    this.data.settings.debugUnlockAll = false;
     if (!(this.data.settings.difficulty in DIFFICULTIES)) this.data.settings.difficulty = 'facile';
     this.data.v1 = true;
     // Pokémon retirés de la config : on les ignore
