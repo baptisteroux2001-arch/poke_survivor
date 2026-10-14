@@ -73,6 +73,9 @@ export class CollectionScene extends Phaser.Scene {
     this.filterSummary = label(this, PANEL_X - 152, 27, '', 12, UI.textDim).setOrigin(1, 0.5).setVisible(false);
     // monte d'un coup tous les Pokémon qui ont assez de fragments
     this.upgradeAllButton = new Button(this, PANEL_X - 232, 27, '▲ Tout améliorer', () => this.upgradeAll(), 180, 36, 'gold');
+    // au-dessus des vignettes de la grille : celles qui défilent sous le bandeau (masquées) restent cliquables
+    this.filterButton.setDepth(10);
+    this.upgradeAllButton.setDepth(10);
 
     // fond de la grille
     panel(this, GRID_X - 10, GRID_Y - 8, COLS * CELL_W + 14, GRID_H + 8, 'panel');
@@ -367,6 +370,7 @@ export class CollectionScene extends Phaser.Scene {
     bg.setInteractive({ useHandCursor: true });
     bg.on('pointerup', (ptr: Phaser.Input.Pointer) => {
       if (Math.abs(ptr.upY - ptr.downY) > 12) return; // c'était un défilement
+      if (ptr.worldY < GRID_Y - 4 || ptr.worldY > GRID_Y + GRID_H + 4) return; // vignette cachée par le masque
       this.selectedId = p.id;
       this.refresh();
     });
