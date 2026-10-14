@@ -46,6 +46,7 @@ export class CollectionScene extends Phaser.Scene {
   private counter!: Phaser.GameObjects.Text;
   private coinsText!: Phaser.GameObjects.Text;
   private filterButton!: Button;
+  private upgradeAllButton!: Button;
   private filterSummary!: Phaser.GameObjects.Text;
   private filterPanel: Phaser.GameObjects.Container | null = null;
   private scrollY = 0;
@@ -66,9 +67,11 @@ export class CollectionScene extends Phaser.Scene {
     menuBackdrop(this, 0x6e1418, 0x1e070b);
     // Échap ferme d'abord la fenêtre des filtres
     this.coinsText = screenHeader(this, 'POKÉDEX', UI.red, undefined, () => (this.filterPanel ? this.toggleFilterPanel() : this.scene.start('Menu')));
-    this.counter = label(this, 236, 27, '', 14, UI.text).setOrigin(0, 0.5);
-    this.filterButton = new Button(this, PANEL_X - 80, 27, '▼ Filtres', () => this.toggleFilterPanel(), 130, 36, 'blue');
-    this.filterSummary = label(this, PANEL_X - 152, 27, '', 12, UI.textDim).setOrigin(1, 0.5);
+    this.counter = label(this, 232, 27, '', 12, UI.text).setOrigin(0, 0.5);
+    this.filterButton = new Button(this, PANEL_X - 75, 27, '▼ Filtres', () => this.toggleFilterPanel(), 120, 36, 'blue');
+    this.filterSummary = label(this, PANEL_X - 152, 27, '', 12, UI.textDim).setOrigin(1, 0.5).setVisible(false);
+    // monte d'un coup tous les Pokémon qui ont assez de fragments
+    this.upgradeAllButton = new Button(this, PANEL_X - 232, 27, '▲ Tout améliorer', () => this.upgradeAll(), 180, 36, 'gold');
 
     // fond de la grille
     panel(this, GRID_X - 10, GRID_Y - 8, COLS * CELL_W + 14, GRID_H + 8, 'panel');
@@ -227,8 +230,55 @@ export class CollectionScene extends Phaser.Scene {
     });
   }
 
+  /** Niveaux que l'on peut gagner tout de suite avec les fragments (et pièces) en stock. */
+  private pendingLevels(): number {
+    let n = 0;
+    let coins = save.data.coins;
+    for (const p of ROSTER) {
+      const o = save.data.owned[p.id];
+      if (!o || !save.reallyOwned(p.id)) continue;
+      let level = o.level;
+      let frags = o.fragments;
+      for (let cost = levelUpCost(level, p.rarity); cost && frags >= cost.fragments && coins >= cost.coins; cost = levelUpCost(level, p.rarity)) {
+        frags -= cost.fragments;
+        coins -= cost.coins;
+        level++;
+        n++;
+      }
+    }
+    return n;
+  }
+
+  /** « Tout améliorer » : chaque Pokémon monte d'autant de niveaux que ses fragments le permettent. */
+  private upgradeAll(): void {
+    let levels = 0;
+    let pokemon = 0;
+    for (const p of ROSTER) {
+      if (!save.reallyOwned(p.id)) continue;
+      let up = 0;
+      for (let o = save.data.owned[p.id]; o && save.levelUp(p.id, levelUpCost(o.level, p.rarity)); ) up++;
+      if (up) {
+        levels += up;
+        pokemon++;
+      }
+    }
+    const b = this.upgradeAllButton;
+    const msg = levels ? `+${levels} niveau${levels > 1 ? 'x' : ''} (${pokemon} Pokémon)` : 'Rien à améliorer pour l’instant';
+    const t = label(this, b.x, b.y + 30, msg, 13, levels ? '#69f08a' : '#c9d3ea', { stroke: '#10121a', strokeThickness: 3 }).setOrigin(0.5).setDepth(50);
+    this.tweens.add({ targets: t, y: t.y + 14, alpha: 0, delay: 900, duration: 500, onComplete: () => t.destroy() });
+    if (levels) {
+      sfx.levelUp();
+      this.levelParticles.setParticleTint(0xffd54f);
+      this.levelParticles.explode(40, b.x, b.y);
+      if (this.selectedId && save.data.owned[this.selectedId]) this.justLeveled = this.selectedId;
+    } else sfx.pick();
+    this.refresh();
+  }
+
   private refresh(): void {
     this.updateFilterSummary();
+    const pending = this.pendingLevels();
+    this.upgradeAllButton.setLabel(pending ? `▲ Tout améliorer (${pending})` : '▲ Tout améliorer').setAlpha(pending ? 1 : 0.55);
     this.coinsText.setText(`${save.data.coins}`);
     const ownedCount = ROSTER.filter((p) => save.isOwned(p.id)).length;
     this.counter.setText(`Obtenus ${ownedCount}/${ROSTER.length}${save.data.settings.debugUnlockAll ? ' (debug)' : ''}`);
@@ -295,7 +345,7 @@ export class CollectionScene extends Phaser.Scene {
         this.tweens.add({ targets: up, y: -1, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
       }
     }
-    const name = label(this, (CELL_W - 6) / 2, CELL_H - 19, hidden ? '???' : p.name, 11, owned ? '#ffffff' : '#9aa6c4', { strokeThickness: 2 }).setOrigin(0.5);
+    const name = label(this, (CELL_W - 6) / 2, CELL_H - 19, owned ? p.name : '???', 11, owned ? '#ffffff' : '#9aa6c4', { strokeThickness: 2 }).setOrigin(0.5);
     if (name.width > CELL_W - 14) name.setScale((CELL_W - 14) / name.width);
     c.addAt([bg, img, num, name], 0); // sous le badge de niveau et le curseur
     bg.setInteractive({ useHandCursor: true });
@@ -356,7 +406,7 @@ export class CollectionScene extends Phaser.Scene {
     D.add(this.add.nineslice(w - 20 - rw / 2, 48, 'ui_chip', undefined, rw, 18, rs, rs, rs, rs).setTint(rar.color));
     D.add(rl.setPosition(w - 20 - rw / 2, 47));
 
-    D.add(label(this, w / 2, 150, hidden ? '???' : p.name.toUpperCase(), 20).setOrigin(0.5));
+    D.add(label(this, w / 2, 150, owned ? p.name.toUpperCase() : '???', 20).setOrigin(0.5));
     if (hidden) {
       D.add(label(this, w / 2, 200, 'Pokémon secret.\nObtiens-le pour découvrir\nsa fiche.', 14, '#f0c8cc', { align: 'center' }).setOrigin(0.5, 0));
       return;
