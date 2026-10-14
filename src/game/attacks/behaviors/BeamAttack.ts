@@ -62,6 +62,11 @@ export class BeamAttack extends Attack {
       const t = Math.random() * len;
       this.game.vfx.trail(p.x + Math.cos(dir) * t, p.y + Math.sin(dir) * t, this.color);
     }
+    if (this.params.sparkle && Math.random() < 0.45) {
+      // gerbes d'étincelles le long du rayon et au bout
+      const t = Math.random() < 0.4 ? len : Math.random() * len;
+      this.game.vfx.impact(p.x + Math.cos(dir) * t, p.y + Math.sin(dir) * t, 0xffffff, 0.8);
+    }
 
     const ux = Math.cos(dir);
     const uy = Math.sin(dir);

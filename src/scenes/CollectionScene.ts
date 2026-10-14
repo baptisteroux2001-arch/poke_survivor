@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { music } from '../audio/music';
 import { ATTACKS } from '../config/augments.config';
 import { RARITIES, type RarityId } from '../config/rarities.config';
-import { ROSTER, type RosterEntry } from '../config/roster';
+import { GENERATIONS, ROSTER, type GenerationId, type RosterEntry } from '../config/roster';
 import { TYPES, type TypeId } from '../config/types.config';
 import { toCss } from '../gfx/color';
 import { creatureKey, fitToSize } from '../gfx/textures';
@@ -40,6 +40,7 @@ const STAT_ROWS: { key: keyof RosterEntry['stats']; label: string; color: number
 export class CollectionScene extends Phaser.Scene {
   private rarityFilter = new Set<RarityId>();
   private typeFilter = new Set<TypeId>();
+  private genFilter = new Set<GenerationId>();
   private ownedFilter: OwnedFilter = 'tous';
   private grid!: Phaser.GameObjects.Container;
   private detail!: Phaser.GameObjects.Container;
@@ -115,7 +116,7 @@ export class CollectionScene extends Phaser.Scene {
     const shade = this.add.rectangle(0, 0, width, height, 0x05060a, 0.6).setOrigin(0).setInteractive();
     shade.on('pointerup', () => this.toggleFilterPanel());
     const pw = 640;
-    const ph = 330;
+    const ph = 390;
     const px = (width - pw) / 2;
     const py = (height - ph) / 2;
     box.add([shade, panel(this, px, py, pw, ph, 'light').setInteractive()]);
@@ -173,7 +174,20 @@ export class CollectionScene extends Phaser.Scene {
       py + 142,
     );
 
-    section('Obtention', py + 230);
+    section('Génération', py + 230);
+    place(
+      ([1, 2] as GenerationId[]).map((g) => {
+        const chip: Chip = new Chip(this, 0, 0, `${GENERATIONS[g].label} · ${GENERATIONS[g].region}`, g === 1 ? 0xe5533d : 0x5b8fd8, () => {
+          this.toggle(this.genFilter, g);
+          chip.setOn(this.genFilter.has(g));
+          this.refresh();
+        });
+        return chip.setOn(this.genFilter.has(g));
+      }),
+      py + 260,
+    );
+
+    section('Obtention', py + 290);
     const owned: [OwnedFilter, string][] = [
       ['tous', 'Tous'],
       ['possedes', 'Obtenus'],
@@ -186,12 +200,13 @@ export class CollectionScene extends Phaser.Scene {
         this.refresh();
       }).setOn(this.ownedFilter === key),
     );
-    place(ownedChips, py + 260);
+    place(ownedChips, py + 320);
 
     box.add(
       new Button(this, px + pw - 250, py + ph - 30, 'Réinitialiser', () => {
         this.rarityFilter.clear();
         this.typeFilter.clear();
+        this.genFilter.clear();
         this.ownedFilter = 'tous';
         this.toggleFilterPanel();
         this.refresh();
@@ -202,7 +217,7 @@ export class CollectionScene extends Phaser.Scene {
 
   /** Nombre de filtres actifs et résumé affiché à côté du bouton. */
   private updateFilterSummary(): void {
-    const n = this.rarityFilter.size + this.typeFilter.size + (this.ownedFilter === 'tous' ? 0 : 1);
+    const n = this.rarityFilter.size + this.typeFilter.size + this.genFilter.size + (this.ownedFilter === 'tous' ? 0 : 1);
     this.filterButton.setLabel(n ? `▼ Filtres (${n})` : '▼ Filtres');
     const parts = [
       ...[...this.rarityFilter].map((r) => RARITIES[r].label),
@@ -223,6 +238,7 @@ export class CollectionScene extends Phaser.Scene {
     return ROSTER.filter((p) => {
       if (this.rarityFilter.size && !this.rarityFilter.has(p.rarity)) return false;
       if (this.typeFilter.size && !p.types.some((t) => this.typeFilter.has(t))) return false;
+      if (this.genFilter.size && !this.genFilter.has(p.generation)) return false;
       const owned = save.isOwned(p.id);
       if (this.ownedFilter === 'possedes' && !owned) return false;
       if (this.ownedFilter === 'manquants' && owned) return false;

@@ -39,7 +39,11 @@ export function rollRarity(available: Set<RarityId>, rng: Rng, minRarity: Rarity
  */
 export function drawPack(count: number, pity: number, candidates: Candidate[], rng: Rng = Math.random): { results: PullResult[]; pity: number } {
   const byRarity = new Map<RarityId, Candidate[]>();
-  for (const c of candidates) byRarity.set(c.rarity, [...(byRarity.get(c.rarity) ?? []), c]);
+  for (const c of candidates) {
+    const list = byRarity.get(c.rarity);
+    if (list) list.push(c);
+    else byRarity.set(c.rarity, [c]);
+  }
   const available = new Set(byRarity.keys());
   const pick = (r: RarityId) => {
     const list = byRarity.get(r)!;

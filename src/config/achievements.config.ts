@@ -144,8 +144,8 @@ export const ACHIEVEMENTS: AchievementFamily[] = [
     desc: 'Posséder {n} Pokémon différents',
     icon: { creature: 'bulbizarre' },
     color: 0xe53935,
-    targets: [5, 10, 20, 40, 75, 110, ROSTER.length],
-    rewards: [100, 250, 600, 1500, 3000, 6000, 12000],
+    targets: [5, 10, 20, 40, 75, 110, 151, 200, ROSTER.length],
+    rewards: [100, 250, 600, 1500, 3000, 6000, 10000, 15000, 25000],
     progress: (d) => Object.keys(d.owned).length,
   },
   {

@@ -42,6 +42,8 @@ const BY_TYPE: Record<TypeId, BossKit> = {
   roche: { contact: 'leap', zone: 'rain' },
   spectre: { contact: 'charge', zone: 'ring' },
   dragon: { contact: 'charge', zone: 'line' },
+  acier: { contact: 'charge', zone: 'cross' },
+  tenebres: { contact: 'leap', zone: 'ring' },
 };
 
 /** Pokémon au style particulier (sinon : selon le type). */

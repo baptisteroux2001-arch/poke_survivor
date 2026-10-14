@@ -67,6 +67,10 @@ export class ConeAttack extends Attack {
       if (!sw.done && now >= sw.at) {
         sw.done = true;
         this.hitCone(p.x, p.y, sw.dir, 0);
+        if (this.params.claws) {
+          this.claw(p.x, p.y, sw.dir, this.params.claws);
+          continue;
+        }
         // coup tranchant pixel art orienté dans la direction du coup
         const s = playFx(this.game, 'fx_slash', p.x + Math.cos(sw.dir) * this.range * 0.25, p.y + Math.sin(sw.dir) * this.range * 0.25, {
           tint: this.color,
@@ -81,6 +85,27 @@ export class ConeAttack extends Attack {
       }
     }
     this.swings = this.swings.filter((sw) => !sw.done);
+  }
+
+  /** Griffe : `n` griffures fines et parallèles, en biais, avec des étincelles métalliques au bout. */
+  private claw(x: number, y: number, dir: number, n: number): void {
+    const R = this.range;
+    const nx = -Math.sin(dir);
+    const ny = Math.cos(dir);
+    const gap = R * 0.2;
+    for (let k = 0; k < n; k++) {
+      const off = (k - (n - 1) / 2) * gap;
+      const cx = x + Math.cos(dir) * R * 0.45 + nx * off;
+      const cy = y + Math.sin(dir) * R * 0.45 + ny * off;
+      // griffure étroite et longue, légèrement inclinée, décalée dans le temps
+      this.game.time.delayedCall(k * 40, () => {
+        const s = playFx(this.game, 'fx_slash', cx, cy, { tint: this.color, rotation: dir + 0.5, glow: true });
+        s.setScale((R * 0.95) / 23, (R * 0.32) / 23);
+        const tip = R * 0.55;
+        this.game.vfx.impact(cx + Math.cos(dir + 0.5) * tip, cy + Math.sin(dir + 0.5) * tip, 0xffffff, 0.7);
+      });
+    }
+    this.game.vfx.impact(x + Math.cos(dir) * R * 0.8, y + Math.sin(dir) * R * 0.8, this.color, 1.6);
   }
 
   private breathEmitter(): Phaser.GameObjects.Particles.ParticleEmitter {

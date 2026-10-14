@@ -82,6 +82,13 @@ const SHAPES: Record<string, Shape> = {
     extra: (x, y) => (circle(5.5, 6, 5.3)(x, y) && !circle(5.5, 7.5, 4.6)(x, y) && y < 4 ? 'w' : null),
   },
   star: { mask: star(5.5, 6, 5.8, 2.5), light: [5.5, 5.5], size: 6, core: true },
+  // croissant de lune fin et pointu (lame d'ombre), tranchant vers la droite
+  crescent: {
+    mask: (x, y) => circle(5, 5.5, 5.4)(x, y) && !circle(2.6, 5.5, 4.6)(x, y),
+    light: [9.5, 5.5],
+    size: 6,
+    extra: (x, y) => (circle(5, 5.5, 5.4)(x, y) && !circle(3.6, 5.5, 4.9)(x, y) && x >= 8 ? 'w' : null),
+  },
   bone: {
     mask: or(circle(1.8, 3.6, 1.6), circle(1.8, 7.4, 1.6), circle(9.2, 3.6, 1.6), circle(9.2, 7.4, 1.6), (x, y) => x >= 2 && x <= 9 && y >= 5 && y <= 6),
     light: [3, 3],
@@ -258,6 +265,25 @@ export class AttackFx {
     this.scene.tweens.add({ targets: w, alpha: 0, duration: duration * 0.6, onComplete: () => w.destroy() });
     this.sparks.setParticleTint(mix(color, 0xffffff, 0.4));
     this.sparks.emitParticleAt(x, y, 8);
+  }
+
+  /** Anneau d'ombre opaque qui s'élargit (ténèbres : assombrit au lieu d'éclairer). */
+  shadowRing(x: number, y: number, radius: number, duration = 400): void {
+    const g = this.scene.add.graphics().setDepth(1e7 - 21);
+    const st = { r: radius * 0.2, a: 0.55 };
+    this.scene.tweens.add({
+      targets: st,
+      r: radius * 1.05,
+      a: 0,
+      duration,
+      ease: 'Sine.easeOut',
+      onUpdate: () => {
+        g.clear();
+        g.lineStyle(10, 0x140a1e, st.a).strokeCircle(x, y, st.r);
+        g.lineStyle(4, 0x2a1240, st.a).strokeCircle(x, y, st.r - 7);
+      },
+      onComplete: () => g.destroy(),
+    });
   }
 
   /** Anneau de choc qui s'élargit (impacts, ondes). */

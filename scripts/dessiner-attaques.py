@@ -18,7 +18,7 @@ OUT = os.path.join(os.path.dirname(__file__), '..', 'public', 'sprites', 'attack
 # Couleurs des types (identiques à src/config/types.config.ts)
 TYPE = dict(normal=0xa8a878, feu=0xf08030, eau=0x6890f0, plante=0x78c850, electrik=0xf8d030, glace=0x98d8d8,
             combat=0xc03028, poison=0xa040a0, sol=0xe0c068, vol=0xa890f0, psy=0xf85888, insecte=0xa8b820,
-            roche=0xb8a038, spectre=0x705898, dragon=0x7038f8)
+            roche=0xb8a038, spectre=0x705898, dragon=0x7038f8, acier=0xb8b8d0, tenebres=0x7a5c4a)
 
 ICONS = {}
 
@@ -575,6 +575,76 @@ def _(i):
     tornado(i, 17, 8, 22, 4, 0xe8eaf6, 0x7986cb)
     for x, y in ((3, 8), (21, 6)):
         i.line(x, y, x + 2, y - 1, 0xffffff)
+    evo_marks(i)
+
+
+# ==================================================================== ACIER
+
+def claw_mark(i, x0, y0, x1, y1, c=0xeceff1, edge=0x78909c):
+    """Griffure : trait épais au milieu, effilé aux deux bouts."""
+    n = 10
+    for k in range(n + 1):
+        t = k / n
+        x, y = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
+        w = 1.4 * math.sin(math.pi * t) + 0.3
+        i.circle(x + 0.6, y + 0.6, w + 0.5, edge)
+    for k in range(n + 1):
+        t = k / n
+        x, y = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
+        i.circle(x, y, 1.2 * math.sin(math.pi * t) + 0.2, c)
+
+
+@icon('griffe_acier', 'acier')
+def _(i):
+    # trois griffures d'acier en biais, avec étincelles
+    for dx in (-5, 0, 5):
+        claw_mark(i, 6 + dx, 4, 15 + dx, 20)
+    i.sparkle(19, 6)
+    i.sparkle(4, 19)
+
+
+@icon('luminocanon', 'acier', True)
+def _(i):
+    # canon de lumière : rayon blanc-bleu qui part d'un éclat
+    i.poly([(4, 19), (20, 5), (22, 8), (7, 21)], 0x90a4ae)
+    i.poly([(5, 19), (20, 6), (21, 8), (7, 20)], 0xe3f2fd)
+    i.line(6, 19, 20, 7, 0xffffff)
+    star(i, 6, 18, 4.5, 0xffffff, 0.4)
+    i.circle(6, 18, 1.5, 0xb3e5fc)
+    i.sparkle(15, 15)
+    evo_marks(i)
+
+
+# ==================================================================== TÉNÈBRES
+
+def crescent(i, cx, cy, r, ang, c=0x9575cd, light=0xd1c4e9):
+    """Croissant de lune tranchant, ouvert vers `ang` + pi."""
+    ox, oy = math.cos(ang + math.pi) * r * 0.5, math.sin(ang + math.pi) * r * 0.5
+    for y in range(24):
+        for x in range(24):
+            px, py = x + 0.5, y + 0.5
+            if (px - cx) ** 2 + (py - cy) ** 2 <= r * r and (px - cx - ox) ** 2 + (py - cy - oy) ** 2 > (r * 0.9) ** 2:
+                edge = (px - cx) ** 2 + (py - cy) ** 2 > (r - 1.2) ** 2
+                i.px(x, y, light if edge else c)
+
+
+@icon('tranche_nuit', 'tenebres')
+def _(i):
+    # grande lame d'ombre en croissant de lune, traînée violette derrière
+    crescent(i, 12, 12, 8.5, -0.75, 0x7e57c2, 0xd1c4e9)
+    for x, y in ((5, 15), (7, 18), (4, 11)):
+        i.px(x, y, 0x5e35b1)
+    i.sparkle(20, 4)
+    i.px(5, 6, 0xd1c4e9, True)
+
+
+@icon('vibrobscur', 'tenebres', True)
+def _(i):
+    # ondes de ténèbres concentriques autour d'un cœur sombre
+    i.ring(12, 13, 10, 8.5, 0x7e57c2)
+    i.ring(12, 13, 7, 5.5, 0xb39ddb)
+    i.circle(12, 13, 3.5, 0x311b92)
+    i.circle(11, 12, 1.4, 0xd1c4e9)
     evo_marks(i)
 
 

@@ -11,6 +11,8 @@ interface Ring {
 }
 
 const PULSE_MS = 340;
+/** Délai entre deux échos d'une onde (`echoes`). */
+const ECHO_MS = 180;
 
 /** aura : zone autour du joueur, permanente (coups réguliers) ou pulsée (onde à chaque recharge). */
 export class AuraAttack extends Attack {
@@ -24,10 +26,18 @@ export class AuraAttack extends Attack {
   protected trigger(): boolean {
     if (!this.params.pulse) return true;
     const p = this.game.player;
-    const sprite = loopFx(this.game, 'fx_ring', p.x, p.y, { tint: this.color, glow: true, scale: 0.05 });
-    this.rings.push({ start: this.game.clock, hits: new Set(), sprite });
+    const echoes = this.params.echoes ?? 1;
+    for (let k = 0; k < echoes; k++) {
+      // échos : ondes suivantes un peu plus tard, chacune touche à nouveau
+      const sprite = loopFx(this.game, 'fx_ring', p.x, p.y, { tint: this.color, glow: true, scale: 0.05 }).setVisible(k === 0);
+      this.rings.push({ start: this.game.clock + k * ECHO_MS, hits: new Set(), sprite });
+    }
     this.game.vfx.flash(p.x, p.y, this.color, 30, 260);
     this.game.vfx.ring(p.x, p.y, this.color, this.radius, PULSE_MS + 80, 4);
+    if (echoes > 1) {
+      this.game.vfx.shadowRing(p.x, p.y, this.radius, PULSE_MS + 160);
+      for (let k = 1; k < echoes; k++) this.game.time.delayedCall(k * ECHO_MS, () => this.game.vfx.ring(this.game.player.x, this.game.player.y, this.color, this.radius, PULSE_MS + 80, 3));
+    }
     const heal = this.params.heal ?? 0;
     if (heal > 0) this.game.healPlayer(this.game.player.stats.maxHp * heal);
     return true;
@@ -64,8 +74,10 @@ export class AuraAttack extends Attack {
     }
 
     for (const ring of this.rings) {
+      if (now < ring.start) continue;
       const k = Math.min(1, (now - ring.start) / PULSE_MS);
       const r = R * k;
+      ring.sprite.setVisible(true);
       ring.sprite.setPosition(p.x, p.y).setScale(Math.max(0.05, r / 31)).setAlpha(1 - k * 0.8);
       this.game.forEachEnemyNear(p.x, p.y, r + 24, (e) => {
         if (ring.hits.has(e.uid)) return;

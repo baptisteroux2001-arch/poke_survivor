@@ -166,8 +166,16 @@ export interface AttackParams {
   split?: number;
   /** Coups toujours critiques. */
   alwaysCrit?: boolean;
-  /** Texture des projectiles : orb, leaf, bubble, blade, star, bone, rock, wisp, seed, dart, gust ; strike : bolt ou meteor. */
+  /** Texture des projectiles : orb, leaf, bubble, blade, star, bone, rock, wisp, seed, dart, gust, crescent ; strike : bolt ou meteor. */
   sprite?: string;
+  /** Couleur des effets (sinon : couleur du type). Les ténèbres, trop sombres, s'affichent en violet nuit. */
+  fxColor?: number;
+  /** cone : nombre de griffures parallèles par coup (griffe), avec étincelles. */
+  claws?: number;
+  /** beam : étincelles métalliques le long du rayon. */
+  sparkle?: boolean;
+  /** aura pulsée : nombre d'ondes à chaque déclenchement (échos). */
+  echoes?: number;
 }
 
 export interface AttackLevel {
@@ -683,6 +691,47 @@ export const ATTACKS = {
     learnable: true,
   },
 
+  // ---------------------------------------------------------------- Acier
+  griffe_acier: {
+    name: 'Griffe Acier',
+    description: "Griffures d'acier devant et derrière le joueur. Étincelles !",
+    type: 'acier',
+    behavior: 'cone',
+    base: { damage: 12, cooldown: 1100, count: 2, knockback: 220 },
+    params: { range: 70, angle: 95, alternate: true, claws: 3, fxColor: 0xd4def0 },
+    levels: [
+      { desc: '+5 dégâts', add: { damage: 5 } },
+      { desc: 'Portée +20 %', add: { area: 0.2 } },
+      { desc: 'Cadence +15 %', add: { cooldown: -160 } },
+      { desc: '+1 griffure', add: { count: 1 } },
+      { desc: '+6 dégâts', add: { damage: 6 } },
+      { desc: 'Portée +20 %, recul +25 %', add: { area: 0.2, knockback: 60 } },
+      { desc: '+1 griffure, +7 dégâts', add: { count: 1, damage: 7 } },
+    ],
+    learnable: true,
+  },
+
+  // ---------------------------------------------------------------- Ténèbres
+  tranche_nuit: {
+    name: 'Tranche-Nuit',
+    description: "Lames d'ombre qui traquent les ennemis. Peuvent effrayer.",
+    type: 'tenebres',
+    behavior: 'homing',
+    base: { damage: 9, cooldown: 1300, count: 2, speed: 260, duration: 2200, statusChance: 0.2, knockback: 90 },
+    params: { turnRate: 300, spread: 40, sprite: 'crescent', fxColor: 0x9a62e0 },
+    status: 'peur',
+    levels: [
+      { desc: '+1 lame', add: { count: 1 } },
+      { desc: '+4 dégâts', add: { damage: 4 } },
+      { desc: 'Vitesse +20 %, peur +10 %', add: { speed: 50, statusChance: 0.1 } },
+      { desc: '+1 lame', add: { count: 1 } },
+      { desc: 'Traverse +1 ennemi', add: { pierce: 1 } },
+      { desc: '+5 dégâts', add: { damage: 5 } },
+      { desc: '+2 lames', add: { count: 2 } },
+    ],
+    learnable: true,
+  },
+
   // ---------------------------------------------------------------- Évolutions max
   // Une attaque au niveau max évolue au choix suivant en une version bien plus forte (niveau unique).
   anneau_de_feu: {
@@ -884,6 +933,27 @@ export const ATTACKS = {
     behavior: 'beam',
     base: { damage: 28, cooldown: 1500, duration: 2200, area: 3.2, knockback: 120 },
     params: { range: 480, tickMs: 200 },
+    levels: [],
+    learnable: false,
+  },
+  luminocanon: {
+    name: 'Luminocanon',
+    description: "Rayon d'acier éclatant qui transperce tout, dans une gerbe d'étincelles.",
+    type: 'acier',
+    behavior: 'beam',
+    base: { damage: 30, cooldown: 1400, duration: 2000, area: 2.6, knockback: 160 },
+    params: { range: 440, tickMs: 200, sparkle: true, fxColor: 0xe2eaff },
+    levels: [],
+    learnable: false,
+  },
+  vibrobscur: {
+    name: 'Vibrobscur',
+    description: "Ondes de ténèbres en écho autour du joueur. Effraient presque toujours.",
+    type: 'tenebres',
+    behavior: 'aura',
+    base: { damage: 30, cooldown: 1400, area: 2, statusChance: 0.75, knockback: 240 },
+    params: { radius: 110, pulse: true, echoes: 2, fxColor: 0x9a62e0 },
+    status: 'peur',
     levels: [],
     learnable: false,
   },
@@ -1105,6 +1175,8 @@ export const EVOLUTIONS: EvolutionDef[] = [
   { from: 'poing_karate', to: 'mach_punch' },
   { from: 'os_merang', to: 'seisme_d_os' },
   { from: 'tornade', to: 'ouragan' },
+  { from: 'griffe_acier', to: 'luminocanon' },
+  { from: 'tranche_nuit', to: 'vibrobscur' },
 ];
 
 export function evolutionOf(id: AttackId): AttackId | undefined {

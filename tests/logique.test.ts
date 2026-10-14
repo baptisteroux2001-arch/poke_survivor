@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ATTACKS, BONUSES, EVOLUTIONS, ITEMS, ITEM_STARS, attackMaxLevel, evolutionOf, itemStepBonus, type AttackId, type ItemId } from '../src/config/augments.config';
 import { POKEMON } from '../src/config/pokemon.config';
+import { ROSTER } from '../src/config/roster';
 import { ENEMIES } from '../src/config/enemies.config';
 import { GAME } from '../src/config/game.config';
 import { BOSSES } from '../src/config/waves.config';
@@ -185,12 +186,15 @@ describe('level-up', () => {
 });
 
 describe('roster', () => {
-  it('les 151 Pokémon de la 1re génération, numéros uniques, sprites présents', async () => {
+  it('les Pokémon des générations 1 et 2 (sauf Scorplane), numéros uniques, sprites présents', async () => {
     const { existsSync } = await import('node:fs');
     const list = Object.values(POKEMON);
-    expect(list).toHaveLength(151);
+    expect(list).toHaveLength(250);
     expect(new Set(list.map((p) => p.dex)).size).toBe(list.length);
-    for (let d = 1; d <= 151; d++) expect(list.some((p) => p.dex === d), `n° ${d}`).toBe(true);
+    // n° 207 (Scorplane) : pas d'image fournie
+    for (let d = 1; d <= 251; d++) if (d !== 207) expect(list.some((p) => p.dex === d), `n° ${d}`).toBe(true);
+    expect(ROSTER.filter((p) => p.generation === 1)).toHaveLength(151);
+    expect(ROSTER.filter((p) => p.generation === 2)).toHaveLength(99);
     for (const p of list) expect(existsSync(`public/${p.sprite}`), p.sprite).toBe(true);
   });
 
@@ -199,6 +203,7 @@ describe('roster', () => {
       feu: 'flammeche', eau: 'bulles_d_o', plante: 'tranch_herbe', electrik: 'eclair', psy: 'choc_mental', spectre: 'ball_ombre',
       glace: 'laser_glace', roche: 'piege_de_roc', dragon: 'draco_meteore', normal: 'meteores', poison: 'detritus',
       insecte: 'double_dard', combat: 'poing_karate', sol: 'os_merang', vol: 'tornade',
+      acier: 'griffe_acier', tenebres: 'tranche_nuit',
     };
     for (const p of Object.values(POKEMON)) {
       const main = p.types[0] === 'normal' && p.types[1] ? p.types[1] : p.types[0];
@@ -437,13 +442,13 @@ describe('entraînement', () => {
 });
 
 describe('capture : équité des tirages', () => {
-  it('dans une même rareté, chaque Pokémon a la même chance (± 8 %)', () => {
-    const cands = Object.entries(POKEMON).map(([id, p]) => ({ id, rarity: p.rarity }));
-    const rng = seededRng(2024);
+  it.each([1, 2])('booster génération %i : dans une même rareté, chaque Pokémon a la même chance (± 8 %)', (gen) => {
+    const cands = ROSTER.filter((p) => p.generation === gen).map((p) => ({ id: p.id as string, rarity: p.rarity }));
+    const rng = seededRng(2024 + gen);
     const counts: Record<string, number> = {};
     const perRarity: Record<string, number> = {};
     let pity = 0;
-    for (let i = 0; i < 150000; i++) {
+    for (let i = 0; i < 110000; i++) {
       const r = drawPack(10, pity, cands, rng);
       pity = r.pity;
       for (const x of r.results) {

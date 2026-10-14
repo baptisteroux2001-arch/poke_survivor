@@ -79,9 +79,9 @@ export abstract class Attack {
     return this.stats.cooldown;
   }
 
-  /** Couleur du type de l'attaque. */
+  /** Couleur des effets de l'attaque (celle du type, sauf couleur propre). */
   get color(): number {
-    return TYPES[this.def.type].color;
+    return this.def.params.fxColor ?? TYPES[this.def.type].color;
   }
 
   /** Direction du regard du joueur (radians). */

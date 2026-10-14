@@ -41,6 +41,10 @@ const VOICES: Record<TypeId, Voice> = {
   roche: { wave: 'square', f: 115, glide: 0.6, thump: 1, noise: ['lowpass', 1100, 400, 1] },
   spectre: { wave: 'triangle', f: 420, glide: 0.62, vib: [5, 1.6], noise: ['bandpass', 500, 300, 0.3] },
   dragon: { wave: 'sawtooth', f: 150, glide: 0.7, vib: [6, 0.5], noise: ['lowpass', 1500, 600, 0.8] },
+  // acier : « cling » métallique aigu qui résonne, avec un raclement
+  acier: { wave: 'square', f: 1250, glide: 0.92, vib: [14, 0.25], noise: ['highpass', 7000, 4000, 0.55] },
+  // ténèbres : souffle grave et inquiétant qui descend
+  tenebres: { wave: 'sawtooth', f: 210, glide: 0.55, vib: [4, 0.9], noise: ['bandpass', 600, 260, 0.5] },
 };
 
 /** Forme du son selon le comportement : durée, volume, nombre de répétitions, hauteur. */

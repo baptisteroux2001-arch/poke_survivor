@@ -21,6 +21,8 @@ export const TYPES = {
   roche: { label: 'Roche', color: 0xb8a038 },
   spectre: { label: 'Spectre', color: 0x705898 },
   dragon: { label: 'Dragon', color: 0x7038f8 },
+  acier: { label: 'Acier', color: 0xb8b8d0 },
+  tenebres: { label: 'Ténèbres', color: 0x7a5c4a },
 } as const satisfies Record<string, { label: string; color: number }>;
 
 export type TypeId = keyof typeof TYPES;
@@ -36,21 +38,23 @@ export const TYPE_MULT_MIN = 0.44;
 export const TYPE_MULT_MAX = 2.25;
 
 export const TYPE_CHART: Partial<Record<TypeId, Partial<Record<TypeId, number>>>> = {
-  normal: { roche: FAIBLE, spectre: FAIBLE },
-  feu: { plante: FORT, glace: FORT, insecte: FORT, feu: FAIBLE, eau: FAIBLE, roche: FAIBLE, dragon: FAIBLE },
+  normal: { roche: FAIBLE, spectre: FAIBLE, acier: FAIBLE },
+  feu: { plante: FORT, glace: FORT, insecte: FORT, acier: FORT, feu: FAIBLE, eau: FAIBLE, roche: FAIBLE, dragon: FAIBLE },
   eau: { feu: FORT, sol: FORT, roche: FORT, eau: FAIBLE, plante: FAIBLE, dragon: FAIBLE },
-  plante: { eau: FORT, sol: FORT, roche: FORT, feu: FAIBLE, plante: FAIBLE, poison: FAIBLE, vol: FAIBLE, insecte: FAIBLE, dragon: FAIBLE },
+  plante: { eau: FORT, sol: FORT, roche: FORT, feu: FAIBLE, plante: FAIBLE, poison: FAIBLE, vol: FAIBLE, insecte: FAIBLE, dragon: FAIBLE, acier: FAIBLE },
   electrik: { eau: FORT, vol: FORT, plante: FAIBLE, electrik: FAIBLE, sol: FAIBLE, dragon: FAIBLE },
-  glace: { plante: FORT, sol: FORT, vol: FORT, dragon: FORT, feu: FAIBLE, eau: FAIBLE, glace: FAIBLE },
-  combat: { normal: FORT, glace: FORT, roche: FORT, poison: FAIBLE, vol: FAIBLE, psy: FAIBLE, insecte: FAIBLE, spectre: FAIBLE },
-  poison: { plante: FORT, insecte: FORT, poison: FAIBLE, sol: FAIBLE, roche: FAIBLE, spectre: FAIBLE },
-  sol: { feu: FORT, electrik: FORT, poison: FORT, roche: FORT, plante: FAIBLE, insecte: FAIBLE, vol: FAIBLE },
-  vol: { plante: FORT, combat: FORT, insecte: FORT, electrik: FAIBLE, roche: FAIBLE },
-  psy: { combat: FORT, poison: FORT, psy: FAIBLE },
-  insecte: { plante: FORT, psy: FORT, poison: FORT, feu: FAIBLE, combat: FAIBLE, vol: FAIBLE, spectre: FAIBLE },
-  roche: { feu: FORT, glace: FORT, vol: FORT, insecte: FORT, combat: FAIBLE, sol: FAIBLE },
-  spectre: { psy: FORT, spectre: FORT, normal: FAIBLE },
-  dragon: { dragon: FORT },
+  glace: { plante: FORT, sol: FORT, vol: FORT, dragon: FORT, feu: FAIBLE, eau: FAIBLE, glace: FAIBLE, acier: FAIBLE },
+  combat: { normal: FORT, glace: FORT, roche: FORT, acier: FORT, tenebres: FORT, poison: FAIBLE, vol: FAIBLE, psy: FAIBLE, insecte: FAIBLE, spectre: FAIBLE },
+  poison: { plante: FORT, insecte: FORT, poison: FAIBLE, sol: FAIBLE, roche: FAIBLE, spectre: FAIBLE, acier: FAIBLE },
+  sol: { feu: FORT, electrik: FORT, poison: FORT, roche: FORT, acier: FORT, plante: FAIBLE, insecte: FAIBLE, vol: FAIBLE },
+  vol: { plante: FORT, combat: FORT, insecte: FORT, electrik: FAIBLE, roche: FAIBLE, acier: FAIBLE },
+  psy: { combat: FORT, poison: FORT, psy: FAIBLE, acier: FAIBLE, tenebres: FAIBLE },
+  insecte: { plante: FORT, psy: FORT, poison: FORT, tenebres: FORT, acier: FAIBLE, feu: FAIBLE, combat: FAIBLE, vol: FAIBLE, spectre: FAIBLE },
+  roche: { feu: FORT, glace: FORT, vol: FORT, insecte: FORT, combat: FAIBLE, sol: FAIBLE, acier: FAIBLE },
+  spectre: { psy: FORT, spectre: FORT, normal: FAIBLE, tenebres: FAIBLE, acier: FAIBLE },
+  dragon: { dragon: FORT, acier: FAIBLE },
+  acier: { glace: FORT, roche: FORT, feu: FAIBLE, eau: FAIBLE, electrik: FAIBLE, acier: FAIBLE },
+  tenebres: { psy: FORT, spectre: FORT, combat: FAIBLE, tenebres: FAIBLE, acier: FAIBLE },
 };
 
 /** Multiplicateur d'une attaque contre un défenseur à un ou deux types (produit, borné). */
