@@ -4,12 +4,12 @@ import type { RarityId } from './rarities.config';
 export const GACHA = {
   /** Taux par rareté, en % (le total doit faire 100). */
   rates: {
-    commune: 45,
-    peu_commune: 28,
-    rare: 17,
-    epique: 7,
-    legendaire: 2.5,
-    secret: 0.5,
+    commune: 50,
+    peu_commune: 30,
+    rare: 14,
+    epique: 4.4,
+    legendaire: 1.5,
+    secret: 0.1,
   } satisfies Record<RarityId, number>,
   /** Tirage x10 : au moins un Pokémon de cette rareté ou mieux. */
   tenPullMinRarity: 'rare' as RarityId,

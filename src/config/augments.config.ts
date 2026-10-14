@@ -1026,8 +1026,8 @@ export const ITEMS = {
     evolution: { name: 'Baie Enigma', desc: '+60 % PV max', bonus: { maxHpPct: 0.6 }, icon: 'baie_enigma' },
   },
   restes: {
-    name: 'Restes', desc: '+0,3 PV / seconde', perStar: { regen: 0.3 }, icon: 'restes', color: 0x66bb6a,
-    evolution: { name: 'Lait Meumeu', desc: '+1,5 PV / seconde', bonus: { regen: 1.5 }, icon: 'lait_meumeu' },
+    name: 'Restes', desc: '+0,1 PV / seconde', perStar: { regen: 0.1 }, icon: 'restes', color: 0x66bb6a,
+    evolution: { name: 'Lait Meumeu', desc: '+0,5 PV / seconde', bonus: { regen: 0.5 }, icon: 'lait_meumeu' },
   },
   evoluroc: {
     name: 'Évoluroc', desc: '+1 armure (dégâts reçus -1)', perStar: { armor: 1 }, icon: 'evoluroc', color: 0xab47bc,
@@ -1163,7 +1163,7 @@ export const BONUSES: Record<BonusId, BonusDef> = {
   agilite: { name: 'Agilité', icon: 'mouchoir_choix', color: 0x4dd0e1, mods: { moveSpeedPct: 0.05 } },
   precision: { name: 'Précision', icon: 'lentilscope', color: 0xff7043, mods: { critChance: 0.03 } },
   puissance: { name: 'Puissance', icon: 'ceinture_pro', color: 0x8d6e63, mods: { critDamagePct: 0.12 } },
-  regeneration: { name: 'Régénération', icon: 'restes', color: 0x66bb6a, mods: { regen: 0.3 } },
+  regeneration: { name: 'Régénération', icon: 'restes', color: 0x66bb6a, mods: { regen: 0.1 } },
   chance: { name: 'Veine', icon: 'trefle', color: 0x43a047, mods: { luck: 1 } },
   savoir: { name: 'Savoir', icon: 'oeuf_chance', color: 0xfff9c4, mods: { xpGainPct: 0.06 } },
   portee: { name: 'Portée', icon: 'poudre_claire', color: 0x90caf9, mods: { areaPct: 0.06 } },
