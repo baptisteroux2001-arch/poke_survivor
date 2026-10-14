@@ -301,6 +301,119 @@ export const TRACKS = {
     echo: 0.12,
     vibrato: 0.1,
   },
+  // ================================================================ Ligue de Johto : un thème par combat
+
+  // Raikou (Foudre) : galop électrique, la mineur, très rapide.
+  johto1: {
+    bpm: 168,
+    lead: ['A5 . A5 C6 . E6 . D6', 'C6 . A5 . F5 . A5 .', 'G5 . G5 C6 . E6 . G6', 'F6 - E6 - D6 - B5 .', 'A5 . C6 . E6 . A6 .', 'G6 . F6 . E6 . C6 .', 'D6 . C6 . B5 . G5 .', 'A5 - - - E5 - G#5 .'],
+    bass: ['A1 A2 A1 A2 A1 A2 A1 A2', 'F1 F2 F1 F2 F1 F2 F1 F2', 'C2 C3 C2 C3 C2 C3 C2 C3', 'G1 G2 G1 G2 E2 E3 G#2 B2'],
+    arp: ['A4 C5 E5 C5 A4 C5 E5 C5', 'F4 A4 C5 A4 F4 A4 C5 A4', 'C5 E5 G5 E5 C5 E5 G5 E5', 'G4 B4 D5 B4 E4 G#4 B4 G#4'],
+    drums: ['k h s h k h s k', 'k h s k k h s s'],
+    mix: { lead: 0.09, bass: 0.3, arp: 0.04, drums: 0.42 },
+    waves: { lead: 'sawtooth' },
+  },
+  // Entei (Feu) : martelé et brûlant, ré mineur.
+  johto2: {
+    bpm: 146,
+    lead: ['D5 . D5 F5 . A5 . G5', 'F5 . E5 . D5 . A4 .', 'Bb4 . D5 . F5 . E5 .', 'C#5 - - . E5 . A5 .', 'D6 . C6 . Bb5 . A5 .', 'G5 . F5 . E5 . D5 .', 'Bb5 . A5 . G5 . E5 .', 'D5 - - - A4 - C#5 .'],
+    bass: ['D2 D2 D3 D2 D2 D2 D3 D2', 'Bb1 Bb1 Bb2 Bb1 Bb1 Bb1 Bb2 Bb1', 'G1 G1 G2 G1 G1 G1 G2 G1', 'A1 A1 A2 A1 A1 A1 C#2 E2'],
+    arp: ['D4 F4 A4 F4 D4 F4 A4 F4', 'Bb3 D4 F4 D4 Bb3 D4 F4 D4', 'G3 Bb3 D4 Bb3 G3 Bb3 D4 Bb3', 'A3 C#4 E4 C#4 A3 C#4 E4 C#4'],
+    drums: ['k k s h k k s h', 'k h s k k k s s'],
+    mix: { lead: 0.14, bass: 0.32, arp: 0.045, drums: 0.42 },
+  },
+  // Suicune (Eau) : fluide et clair comme une source, mi majeur, écho.
+  johto3: {
+    bpm: 124,
+    lead: ['E5 - G#5 - B5 - E6 -', 'D#6 - C#6 - B5 - G#5 .', 'A5 - C#6 - E6 - C#6 .', 'B5 - - - F#5 - - .', 'G#5 . B5 . E6 . G#6 .', 'F#6 . E6 . C#6 . B5 .', 'A5 . G#5 . F#5 . D#5 .', 'E5 - - - - . . .'],
+    bass: ['E2 . B2 . E3 . B2 .', 'C#2 . G#2 . C#3 . G#2 .', 'A1 . E2 . A2 . E2 .', 'B1 . F#2 . B2 . D#3 .'],
+    arp: ['E5 G#5 B5 E6 B5 G#5 E5 B4', 'C#5 E5 G#5 C#6 G#5 E5 C#5 G#4', 'A4 C#5 E5 A5 E5 C#5 A4 E4', 'B4 D#5 F#5 B5 F#5 D#5 B4 F#4'],
+    drums: ['k . h . s . h .', 'k . h h s . h h'],
+    mix: { lead: 0.2, bass: 0.3, arp: 0.06, drums: 0.32 },
+    waves: { lead: 'triangle', arp: 'sine' },
+    echo: 0.3,
+    vibrato: 0.1,
+  },
+  // Lugia (Abysses) : profond et majestueux, si mineur, lent, grand écho.
+  johto4: {
+    bpm: 108,
+    lead: ['B4 - - - F#5 - - .', 'E5 - D5 - C#5 - - .', 'D5 - - - B4 - G4 .', 'A#4 - - - C#5 - F#5 .', 'B5 - - . A5 - F#5 .', 'G5 - F#5 - E5 - D5 .', 'E5 - D5 - C#5 - A#4 .', 'B4 - - - - . . .'],
+    bass: ['B1 . . . F#2 . . .', 'G1 . . . D2 . . .', 'E1 . . . B1 . . .', 'F#1 . . . C#2 . A#1 .'],
+    arp: ['B3 D4 F#4 B4 D5 B4 F#4 D4', 'G3 B3 D4 G4 B4 G4 D4 B3', 'E3 G3 B3 E4 G4 E4 B3 G3', 'F#3 A#3 C#4 F#4 A#4 F#4 C#4 A#3'],
+    drums: ['k . . . s . . h', 'k . . h s . h .'],
+    mix: { lead: 0.2, bass: 0.34, arp: 0.06, drums: 0.3 },
+    waves: { lead: 'triangle', arp: 'sine' },
+    echo: 0.4,
+    vibrato: 0.18,
+  },
+  // Maître de Johto (Celebi) : grand final lumineux, sol majeur, comme une forêt qui s'éveille.
+  johto5: {
+    bpm: 164,
+    lead: ['G5 - D6 - G6 - F#6 E6', 'D6 - B5 - G5 - B5 D6', 'E6 - C6 - G5 - C6 E6', 'F#6 - - - D6 E6 F#6 A6', 'G6 - F#6 E6 D6 - B5 G5', 'C6 - B5 A5 G5 - E5 G5', 'A5 - B5 - C6 - D6 -', 'G6 - - - D6 - B5 -'],
+    bass: ['G1 G1 G2 G1 G1 G1 G2 G1', 'E1 E1 E2 E1 E1 E1 E2 E1', 'C2 C2 C3 C2 C2 C2 C3 C2', 'D2 D2 D3 D2 D2 D2 F#2 A2'],
+    arp: ['G4 B4 D5 G5 B5 G5 D5 B4', 'E4 G4 B4 E5 G5 E5 B4 G4', 'C4 E4 G4 C5 E5 C5 G4 E4', 'D4 F#4 A4 D5 F#5 D5 A4 F#4'],
+    drums: ['k h s k k h s h', 'k k s k k k s s'],
+    mix: { lead: 0.1, bass: 0.32, arp: 0.045, drums: 0.44 },
+    waves: { lead: 'sawtooth' },
+    echo: 0.12,
+    vibrato: 0.1,
+  },
+
+  // ================================================================ Ligue de Hoenn : un thème par combat
+
+  // Golems (Regice, Registeel) : mécanique et ancien, do mineur, bips en pointillé.
+  hoenn1: {
+    bpm: 132,
+    lead: ['C5 . C5 . G5 . C5 .', 'Eb5 . D5 . C5 . G4 .', 'Ab4 . C5 . Eb5 . Ab5 .', 'G5 . F5 . D5 . B4 .', 'C6 . G5 . Eb5 . C5 .', 'F5 . Ab5 . C6 . F6 .', 'Eb6 . D6 . C6 . B5 .', 'C6 - - . G5 . B4 .'],
+    bass: ['C2 . C2 . C3 . C2 .', 'Ab1 . Ab1 . Ab2 . Ab1 .', 'F1 . F1 . F2 . F1 .', 'G1 . G1 . G2 . B1 .'],
+    arp: ['C5 G5 C6 G5 C5 G5 C6 G5', 'Ab4 Eb5 Ab5 Eb5 Ab4 Eb5 Ab5 Eb5', 'F4 C5 F5 C5 F4 C5 F5 C5', 'G4 D5 G5 D5 B4 D5 G5 D5'],
+    drums: ['k . h k s . h .', 'k . h k s h s .'],
+    mix: { lead: 0.12, bass: 0.32, arp: 0.05, drums: 0.38 },
+    echo: 0.2,
+  },
+  // Éon (Latios, Latias) : envolée au-dessus de la mer, ré majeur.
+  hoenn2: {
+    bpm: 140,
+    lead: ['D5 - F#5 - A5 - D6 -', 'C#6 - B5 - A5 - F#5 .', 'G5 - B5 - D6 - G6 -', 'F#6 - E6 - - - A5 .', 'B5 . D6 . F#6 . E6 D6', 'C#6 . B5 . A5 . F#5 .', 'G5 . A5 . B5 . C#6 .', 'D6 - - - A5 - - .'],
+    bass: ['D2 . A2 . D3 . A2 .', 'B1 . F#2 . B2 . F#2 .', 'G1 . D2 . G2 . D2 .', 'A1 . E2 . A2 . C#3 .'],
+    arp: ['D5 F#5 A5 D6 A5 F#5 D5 A4', 'B4 D5 F#5 B5 F#5 D5 B4 F#4', 'G4 B4 D5 G5 D5 B4 G4 D4', 'A4 C#5 E5 A5 E5 C#5 A4 E4'],
+    drums: ['k . h . s . h h', 'k h h . s . h k'],
+    mix: { lead: 0.17, bass: 0.3, arp: 0.06, drums: 0.34 },
+    waves: { lead: 'triangle', arp: 'sine' },
+    echo: 0.28,
+    vibrato: 0.12,
+  },
+  // Terre (Regirock, Groudon) : lourd et tellurique, mi phrygien.
+  hoenn3: {
+    bpm: 138,
+    lead: ['E5 . E5 F5 . E5 . B4', 'C5 . B4 . A4 . G4 .', 'E5 . G5 . F5 . E5 .', 'D5 - - . F5 . A5 .', 'B5 . C6 . B5 . G5 .', 'A5 . G5 . F5 . E5 .', 'F5 . E5 . D5 . C5 .', 'E5 - - - B4 - - .'],
+    bass: ['E2 E2 E3 E2 E2 E2 E3 E2', 'F2 F2 F3 F2 F2 F2 F3 F2', 'E2 E2 E3 E2 E2 E2 E3 E2', 'D2 D2 D3 D2 D2 D2 F2 A2'],
+    arp: ['E4 G4 B4 G4 E4 G4 B4 G4', 'F4 A4 C5 A4 F4 A4 C5 A4', 'E4 G4 B4 G4 E4 G4 B4 G4', 'D4 F4 A4 F4 D4 F4 A4 F4'],
+    drums: ['k k s k k k s h', 'k k s k k s s s'],
+    mix: { lead: 0.13, bass: 0.34, arp: 0.045, drums: 0.44 },
+  },
+  // Ciel (Kyogre, Rayquaza) : tempête dans les nuages, sol mineur, très rapide.
+  hoenn4: {
+    bpm: 176,
+    lead: ['G5 . Bb5 . D6 . G6 F6', 'Eb6 . D6 . Bb5 . G5 .', 'Bb5 . D6 . F6 . Bb6 A6', 'A6 - G6 - F6 - D6 .', 'G6 . F6 . Eb6 . D6 .', 'C6 . Bb5 . A5 . G5 .', 'F5 . G5 . A5 . F#5 .', 'G5 - - - D5 - F#5 .'],
+    bass: ['G1 G2 G1 G2 G1 G2 G1 G2', 'Eb1 Eb2 Eb1 Eb2 Eb1 Eb2 Eb1 Eb2', 'Bb1 Bb2 Bb1 Bb2 Bb1 Bb2 Bb1 Bb2', 'F1 F2 F1 F2 D2 D3 F#2 A2'],
+    arp: ['G4 Bb4 D5 Bb4 G4 Bb4 D5 Bb4', 'Eb4 G4 Bb4 G4 Eb4 G4 Bb4 G4', 'Bb4 D5 F5 D5 Bb4 D5 F5 D5', 'F4 A4 C5 A4 D4 F#4 A4 F#4'],
+    drums: ['k h s h k h s k', 'k h s k k k s s'],
+    mix: { lead: 0.09, bass: 0.3, arp: 0.04, drums: 0.42 },
+    waves: { lead: 'sawtooth' },
+    echo: 0.1,
+  },
+  // Maître de Hoenn (Jirachi, Deoxys) : étrange et cosmique, si bémol mineur, mélodie chromatique.
+  hoenn5: {
+    bpm: 170,
+    lead: ['Bb5 . A5 . Bb5 . F6 .', 'E6 . F6 . Db6 . Bb5 .', 'Gb5 . F5 . Gb5 . Db6 .', 'C6 . Db6 . Bb5 . Gb5 .', 'Eb6 . D6 . Eb6 . Bb6 .', 'A6 . Bb6 . Gb6 . Eb6 .', 'F6 . E6 . F6 . C6 .', 'A5 - C6 - Eb6 - F6 -'],
+    bass: ['Bb1 Bb1 Bb2 Bb1 Bb1 Bb1 Bb2 Bb1', 'Gb1 Gb1 Gb2 Gb1 Gb1 Gb1 Gb2 Gb1', 'Eb1 Eb1 Eb2 Eb1 Eb1 Eb1 Eb2 Eb1', 'F1 F1 F2 F1 F1 F1 A1 C2'],
+    arp: ['Bb3 Db4 F4 Bb4 Db5 Bb4 F4 Db4', 'Gb3 Bb3 Db4 Gb4 Bb4 Gb4 Db4 Bb3', 'Eb3 Gb3 Bb3 Eb4 Gb4 Eb4 Bb3 Gb3', 'F3 A3 C4 F4 A4 F4 C4 A3'],
+    drums: ['k h s k k h s h', 'k s k s k k s s'],
+    mix: { lead: 0.1, bass: 0.32, arp: 0.05, drums: 0.44 },
+    echo: 0.25,
+    vibrato: 0.2,
+  },
 } satisfies Record<string, Track>;
 
 export type TrackId = keyof typeof TRACKS;

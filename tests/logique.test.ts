@@ -519,6 +519,13 @@ describe('musiques', () => {
     const { TRACKS, noteFreq } = await import('../src/audio/music');
     for (const [id, m] of Object.entries(MAPS)) expect(TRACKS, id).toHaveProperty((m as { music?: string }).music ?? id);
     for (let l = 1; l <= LEAGUE.levels.length; l++) expect(TRACKS).toHaveProperty(`league${l}`);
+    const { REGIONS } = await import('../src/config/adventure.config');
+    // Johto et Hoenn : une musique propre à chaque combat de Ligue
+    for (const r of ['johto', 'hoenn'] as const) {
+      const ids = REGIONS[r].league.map((L) => L.music);
+      expect(new Set(ids).size, r).toBe(5);
+      for (const id of ids) expect(TRACKS, `${r} : ${id}`).toHaveProperty(id!);
+    }
     for (const [id, t] of Object.entries(TRACKS) as [string, { lead: string[]; bass: string[]; arp?: string[]; drums: string[] }][]) {
       for (const bar of [...t.lead, ...t.bass, ...(t.arp ?? []), ...t.drums]) expect(bar.trim().split(/\s+/).length, `${id} : « ${bar} »`).toBe(8);
       for (const bar of [...t.lead, ...t.bass, ...(t.arp ?? [])])

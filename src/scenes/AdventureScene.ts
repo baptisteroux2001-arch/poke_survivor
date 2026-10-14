@@ -972,6 +972,49 @@ export class AdventureScene extends Phaser.Scene {
       const g1 = glow(...at(ROOM_W / 2, ROOM_WALL + ROOM_DAIS_DY - 12), 0xb070f0, 2.4, 0.35);
       const g2 = glow(...at(ROOM_W / 2, ROOM_WALL + ROOM_DAIS_DY - 12), 0xff8a3a, 1.4, 0.2);
       this.tweens.add({ targets: [g1, g2], alpha: 0.12, duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    } else if (n === 9) {
+      // Abysses de Lugia : bulles qui montent, reflets de l'eau, plumes d'argent qui flottent
+      for (let q = 0; q < 16; q++) {
+        const b = this.add.circle(r.x + rnd(8, r.w - 8), r.y + r.h - 6, rnd(1, 2.4), 0xd8f6ff, 0).setStrokeStyle(1, 0xd8f6ff, 0.8);
+        c.add(b);
+        this.tweens.add({ targets: b, y: r.y + rnd(8, 40), x: b.x + rnd(-8, 8), duration: rnd(2400, 4200), repeat: -1, delay: rnd(0, 3000), onRepeat: () => b.setY(r.y + r.h - 6) });
+      }
+      for (let q = 0; q < 4; q++) {
+        const f = this.add.rectangle(r.x + rnd(10, r.w - 10), r.y + rnd(10, r.h * 0.6), 2, 6, 0xe8f0ff).setAlpha(0.8);
+        c.add(f);
+        this.tweens.add({ targets: f, y: f.y + 16, angle: 40, duration: rnd(2200, 3200), yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      }
+      const g = glow(...at(ROOM_W / 2, ROOM_WALL + ROOM_DAIS_DY - 12), 0x6ab8ff, 2.4, 0.3);
+      this.tweens.add({ targets: g, alpha: 0.12, scale: 2.8, duration: 1800, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    } else if (n === 10) {
+      // Chambre des Golems : les points des emblèmes s'allument l'un après l'autre, poussière dans l'air
+      for (let q = 0; q < 14; q++) {
+        const d = this.add.rectangle(r.x + rnd(8, r.w - 8), r.y + rnd(4, ROOM_WALL * k - 4), 2, 2, [0xd8a060, 0x9ad8ff, 0xd0d8e8][q % 3]).setAlpha(0);
+        c.add(d);
+        this.tweens.add({ targets: d, alpha: 1, duration: 300, yoyo: true, repeat: -1, delay: q * 220, repeatDelay: 2600 });
+      }
+      for (let q = 0; q < 10; q++) {
+        const p = this.add.rectangle(r.x + rnd(8, r.w - 8), r.y + rnd(10, r.h - 10), 2, 2, 0xd8c8a8).setAlpha(0);
+        c.add(p);
+        this.tweens.add({ targets: p, alpha: 0.6, x: p.x + rnd(6, 16), duration: rnd(1600, 2600), yoyo: true, repeat: -1, delay: rnd(0, 2000) });
+      }
+      for (const [col, dx] of [[0xd8a060, -0.25], [0x9ad8ff, 0], [0xd0d8e8, 0.25]] as [number, number][]) {
+        const gl = glow(...at(ROOM_W * (0.5 + dx), ROOM_WALL * 0.45), col, 0.9, 0.25);
+        this.tweens.add({ targets: gl, alpha: 0.05, duration: 1200, yoyo: true, repeat: -1, delay: (dx + 0.25) * 2400 });
+      }
+    } else if (n === 11) {
+      // Île du Sud : reflets du couchant, pétales, la Rosée Âme qui pulse en rouge et bleu
+      for (let q = 0; q < 12; q++) {
+        const pe = this.add.rectangle(r.x + rnd(6, r.w - 6), r.y + rnd(4, r.h * 0.3), 3, 2, q % 2 ? 0xffb0d0 : 0xfff0a0);
+        c.add(pe);
+        this.tweens.add({ targets: pe, y: r.y + r.h - 6, x: pe.x + rnd(10, 40), angle: 360, duration: rnd(3600, 5600), repeat: -1, delay: rnd(0, 3000), onRepeat: () => pe.setY(r.y + 4) });
+      }
+      const red = glow(...at(ROOM_W / 2 - 6, ROOM_WALL + ROOM_DAIS_DY - 14), 0xff5a7a, 1.2, 0.35);
+      const blue = glow(...at(ROOM_W / 2 + 6, ROOM_WALL + ROOM_DAIS_DY - 14), 0x5a8aff, 1.2, 0.15);
+      this.tweens.add({ targets: red, alpha: 0.1, duration: 900, yoyo: true, repeat: -1 });
+      this.tweens.add({ targets: blue, alpha: 0.4, duration: 900, yoyo: true, repeat: -1 });
+      const sun = glow(r.x + r.w / 2, r.y + 10, 0xffa040, 3, 0.2);
+      this.tweens.add({ targets: sun, alpha: 0.32, duration: 2400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     } else {
       const rays = this.add.graphics().setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.12);
       for (const dx of [-0.3, -0.1, 0.1, 0.3]) rays.fillStyle(0xffe9a0).fillTriangle(r.x + r.w * (0.5 + dx) - 10, r.y, r.x + r.w * (0.5 + dx) + 10, r.y, r.x + r.w * (0.5 + dx * 1.4), r.y + r.h);

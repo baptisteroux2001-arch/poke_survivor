@@ -780,12 +780,12 @@ export const ARENAS = {
     bosses: ['suicune'],
   },
   johto_4: {
-    name: 'Salle Ténèbres · Johto',
+    name: 'Abysses de Lugia',
     weight: 0,
-    color: 0xd88aff,
-    enemyOutline: { color: 0x0e0618, width: 2, rim: { color: 0xe8d0ff, alpha: 0.5, width: 1 } },
-    ambient: 'cristaux',
-    look: 'arene_psy',
+    color: 0x6a9ae8,
+    enemyOutline: { color: 0x040a14, width: 2, rim: { color: 0xd8f0ff, alpha: 0.45, width: 1 } },
+    ambient: 'bulles',
+    look: 'arene_abysses',
     pool: [
       { enemy: 'cornebre', weight: 5, fromMinute: 0 },
       { enemy: 'farfuret', weight: 5, fromMinute: 0 },
@@ -817,12 +817,12 @@ export const ARENAS = {
     bosses: ['celebi'],
   },
   hoenn_1: {
-    name: 'Salle des Golems · Hoenn',
+    name: 'Chambre des Golems',
     weight: 0,
-    color: 0x9ad8ff,
-    enemyOutline: { color: 0x0e1a3a, width: 2 },
-    ambient: 'neige',
-    look: 'arene_glace',
+    color: 0xb8c4d8,
+    enemyOutline: { color: 0x0c0a08, width: 2 },
+    ambient: 'poussiere',
+    look: 'arene_golems',
     pool: [
       { enemy: 'galekid', weight: 5, fromMinute: 0 },
       { enemy: 'galegon', weight: 4, fromMinute: 0 },
@@ -835,12 +835,12 @@ export const ARENAS = {
     bosses: ['regice'],
   },
   hoenn_2: {
-    name: 'Salle Éon · Hoenn',
+    name: 'Île du Sud',
     weight: 0,
-    color: 0xd88aff,
-    enemyOutline: { color: 0x0e0618, width: 2, rim: { color: 0xe8d0ff, alpha: 0.5, width: 1 } },
-    ambient: 'cristaux',
-    look: 'arene_psy',
+    color: 0xf08ad0,
+    enemyOutline: { color: 0x140a10, width: 2 },
+    ambient: 'paillettes',
+    look: 'arene_eon',
     pool: [
       { enemy: 'kirlia', weight: 5, fromMinute: 0 },
       { enemy: 'groret', weight: 4, fromMinute: 0 },
@@ -916,7 +916,7 @@ export type WorldMapId = keyof typeof MAPS;
 export type ArenaId = keyof typeof ARENAS;
 export type FieldId = WorldMapId | ArenaId;
 /** Cartes qui ont leurs propres textures de sol et de décor (les arènes de Johto et Hoenn reprennent celles de Kanto, voir `look`). */
-export type LookId = WorldMapId | 'arene_glace' | 'arene_foudre' | 'arene_feu' | 'arene_psy' | 'arene_maitre' | 'arene_sanctuaire' | 'arene_ciel' | 'arene_cosmos';
+export type LookId = WorldMapId | 'arene_glace' | 'arene_foudre' | 'arene_feu' | 'arene_psy' | 'arene_maitre' | 'arene_sanctuaire' | 'arene_ciel' | 'arene_cosmos' | 'arene_abysses' | 'arene_golems' | 'arene_eon';
 
 /** Toutes les cartes des mondes (les 3 régions). */
 export const MAP_IDS = Object.keys(MAPS) as WorldMapId[];
