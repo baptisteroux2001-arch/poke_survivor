@@ -224,10 +224,13 @@ describe('roster', () => {
 });
 
 describe('mode Survie', () => {
-  it('les 8 cartes ont la même chance', () => {
+  it('les 24 cartes (8 par région) ont la même chance', async () => {
+    const { REGION_MAPS } = await import('../src/config/maps.config');
     const w = Object.values(MAPS).map((m) => m.weight);
-    expect(w).toHaveLength(8);
-    for (const x of w) expect(x / w.reduce((a, b) => a + b, 0)).toBeCloseTo(1 / 8);
+    expect(w).toHaveLength(24);
+    for (const x of w) expect(x / w.reduce((a, b) => a + b, 0)).toBeCloseTo(1 / 24);
+    expect(new Set(Object.values(REGION_MAPS).flat()).size).toBe(24);
+    for (const ids of Object.values(REGION_MAPS)) expect(ids).toHaveLength(8);
   });
   it('la difficulté monte de Facile à Difficile', () => {
     const { facile, moyen, difficile } = DIFFICULTIES;
@@ -514,7 +517,7 @@ describe('quiz du premier Pokémon', () => {
 describe('musiques', () => {
   it('chaque monde et chaque membre de la Ligue a sa musique, bien écrite', async () => {
     const { TRACKS, noteFreq } = await import('../src/audio/music');
-    for (const id of Object.keys(MAPS)) expect(TRACKS, id).toHaveProperty(id);
+    for (const [id, m] of Object.entries(MAPS)) expect(TRACKS, id).toHaveProperty((m as { music?: string }).music ?? id);
     for (let l = 1; l <= LEAGUE.levels.length; l++) expect(TRACKS).toHaveProperty(`league${l}`);
     for (const [id, t] of Object.entries(TRACKS) as [string, { lead: string[]; bass: string[]; arp?: string[]; drums: string[] }][]) {
       for (const bar of [...t.lead, ...t.bass, ...(t.arp ?? []), ...t.drums]) expect(bar.trim().split(/\s+/).length, `${id} : « ${bar} »`).toBe(8);
@@ -694,7 +697,7 @@ describe('connexion persistante', () => {
 });
 
 describe('V1', () => {
-  it('la partie de test « Batox » repart de zéro, les autres comptes ne bougent pas, plus de debug', () => {
+  it('la partie de test « Batox » repart de zéro, les autres comptes ne bougent pas', () => {
     const store = new Map<string, string>();
     (globalThis as unknown as { localStorage: unknown }).localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) };
     const full = JSON.stringify({ coins: 50000, owned: { mew: { level: 10, fragments: 0 } }, selected: 'mew', starterChosen: true, settings: { debugUnlockAll: true } });
@@ -713,11 +716,82 @@ describe('V1', () => {
     store.set('poke-survivor-save:batox', full);
     save.load('poke-survivor-save:batox');
     expect(save.data.coins).toBe(0);
-    // un autre compte garde sa partie, mais sans le debug
+    // un autre compte garde sa partie (et son réglage debug, de retour dans les Paramètres)
     save.load('poke-survivor-save:ami');
     expect(save.data.coins).toBe(50000);
-    expect(save.data.settings.debugUnlockAll).toBe(false);
+    expect(save.data.settings.debugUnlockAll).toBe(true);
     save.unload();
+  });
+});
+
+describe('régions de l’Aventure', () => {
+  it('Kanto, Johto, Hoenn : 8 mondes, une Ligue de 5, uniquement des Pokémon de leur génération', async () => {
+    const { REGIONS, stageBosses } = await import('../src/config/adventure.config');
+    const { REGION_MAPS, getMap } = await import('../src/config/maps.config');
+    const { bossKit } = await import('../src/config/bossKits.config');
+    const gen = (id: string) => ROSTER.find((p) => p.id === id)!.generation;
+    for (const [r, R] of Object.entries(REGIONS)) {
+      expect(R.worlds.map((w) => w.map), r).toEqual(REGION_MAPS[r as keyof typeof REGION_MAPS]);
+      expect(R.league, r).toHaveLength(5);
+      const ids: string[] = [];
+      R.worlds.forEach((w, wi) => {
+        const m = getMap(w.map);
+        ids.push(...m.pool.map((e) => e.enemy), ...m.miniBosses, ...m.bosses, w.mini, w.final);
+        const count = new Map<string, number>();
+        for (let st = 1; st <= 10; st++) {
+          const b = stageBosses(wi + 1, st, r as 'kanto');
+          ids.push(b.guard, b.boss);
+          count.set(b.guard, (count.get(b.guard) ?? 0) + 1);
+          count.set(b.boss, (count.get(b.boss) ?? 0) + 1);
+          expect(b.guard, `${w.map} ${st}`).not.toBe(b.boss);
+          expect(ENEMIES, b.boss).toHaveProperty(b.boss);
+          if (st > 1) expect(b.boss, `${w.map} ${st}`).not.toBe(stageBosses(wi + 1, st - 1, r as 'kanto').boss);
+          expect(['charge', 'leap', 'spin']).toContain(bossKit(b.guard).contact);
+        }
+        for (const [id, n] of count) expect(n, `${w.map} : ${id}`).toBeLessThanOrEqual(2);
+        expect(count.size, w.map).toBeGreaterThanOrEqual(9);
+      });
+      for (const L of R.league) {
+        const m = getMap(L.map);
+        ids.push(L.guard, L.champion, ...m.pool.map((e) => e.enemy));
+        if (r !== 'kanto') expect(m.look, L.map).toBeTruthy();
+      }
+      for (const id of ids) {
+        expect(ENEMIES, `${r} : ${id}`).toHaveProperty(id);
+        expect(gen(id), `${r} : ${id}`).toBe(R.generation);
+      }
+    }
+  });
+  it('Johto s’ouvre avec le Maître de Kanto, Hoenn avec celui de Johto ; chaque région a ses clés', async () => {
+    const { REGIONS } = await import('../src/config/adventure.config');
+    const A = await import('../src/meta/adventure');
+    save.data.settings.debugUnlockAll = false;
+    save.data.adventure = { cleared: {}, revealed: [] };
+    expect(A.isRegionUnlocked('kanto')).toBe(true);
+    expect(A.isRegionUnlocked('johto')).toBe(false);
+    expect(A.isStageUnlocked(1, 1, 'johto')).toBe(false);
+    save.data.adventure.cleared['L-5'] = 1;
+    expect(A.isRegionUnlocked('johto')).toBe(true);
+    expect(A.isStageUnlocked(1, 1, 'johto')).toBe(true);
+    expect(A.pendingReveal(A.worldReveal(1, 'johto'))).toBe(true);
+    expect(A.isRegionUnlocked('hoenn')).toBe(false);
+    const r = A.recordStageClear(1, 1, 'johto');
+    expect(save.data.adventure.cleared['J1-1']).toBe(1);
+    expect(r.reward).toBeGreaterThan(stageReward(1, 1, true));
+    expect(A.isStageUnlocked(1, 2, 'johto')).toBe(true);
+    expect(A.isStageUnlocked(1, 2)).toBe(false);
+    for (let w = 1; w <= 8; w++) save.data.adventure.cleared[`J${w}-10`] = 1;
+    expect(A.badges('johto')).toHaveLength(8);
+    expect(A.isLeagueUnlocked('johto')).toBe(true);
+    expect(A.isLeagueUnlocked('kanto')).toBe(false);
+    save.data.adventure.cleared[`JL-${REGIONS.johto.league.length}`] = 1;
+    expect(A.isRegionUnlocked('hoenn')).toBe(true);
+    // la difficulté et les pièces montent d'une région à l'autre
+    expect(stageIndex(1, 1, 'johto')).toBeGreaterThan(stageIndex(1, 1));
+    expect(stageIndex(1, 1, 'hoenn')).toBeGreaterThan(stageIndex(1, 1, 'johto'));
+    for (const reg of ['johto', 'hoenn'] as const)
+      for (let w = 1; w <= 8; w++) for (let st = 1; st <= 10; st++) expect(stageReward(w, st, true, reg) % 10).toBe(0);
+    save.data.adventure = { cleared: {} };
   });
 });
 

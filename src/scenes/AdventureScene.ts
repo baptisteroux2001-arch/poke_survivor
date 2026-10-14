@@ -1,8 +1,8 @@
 import Phaser from 'phaser';
 import { music } from '../audio/music';
-import { ADVENTURE, LEAGUE, WORLDS, leagueReward, stageBosses, stageReward } from '../config/adventure.config';
+import { ADVENTURE, REGIONS, leagueReward, stageBosses, stageReward, type LeagueLevel, type WorldDef } from '../config/adventure.config';
 import type { EnemyId } from '../config/enemies.config';
-import { MAPS, getMap, type MapId } from '../config/maps.config';
+import { MAPS, REGION_IDS, getMap, type MapId, type RegionId } from '../config/maps.config';
 import { getPokemon } from '../config/pokemon.config';
 import { getRosterEntry } from '../config/roster';
 import { GAME } from '../config/game.config';
@@ -16,7 +16,9 @@ import { ensureGlowTexture } from '../gfx/attackFx';
 import { generateGyms, generateIslands, generateWorldMap, GYM_BX, GYM_BY, GYM_H, GYM_W, generateLeagueIsland, ISLAND_CX, ISLAND_CY, ISLAND_H, ISLAND_W, LEAGUE_ISL_CX, LEAGUE_ISL_CY, LEAGUE_ISL_H, LEAGUE_ISL_W } from '../gfx/islands';
 import { panel, UI } from '../gfx/uiKit';
 import {
-  LEAGUE_REVEAL,
+  leagueReveal,
+  isRegionUnlocked,
+  previousRegion,
   isRevealed,
   markRevealed,
   pendingReveal,
@@ -80,6 +82,8 @@ const STAGE_POS: [number, number][] = [
 
 /** Mode Aventure : carte de la région (mondes, Ligue), carte de chaque monde (10 étapes), boîte à badges. */
 export class AdventureScene extends Phaser.Scene {
+  /** Région affichée (onglets Kanto, Johto, Hoenn). */
+  private region: RegionId = 'kanto';
   private view = 0;
   private selected = 1;
   private info!: Phaser.GameObjects.Container;
@@ -99,12 +103,31 @@ export class AdventureScene extends Phaser.Scene {
     super('Adventure');
   }
 
-  create(data?: { world?: number }): void {
+  private get worlds(): WorldDef[] {
+    return REGIONS[this.region].worlds;
+  }
+
+  private get levels(): LeagueLevel[] {
+    return REGIONS[this.region].league;
+  }
+
+  /** Décor de salle et trophée d'un niveau de la Ligue (les Ligues de Johto et Hoenn reprennent ceux de Kanto). */
+  private room(level: number): number {
+    return this.levels[level - 1]?.room ?? level;
+  }
+
+  create(data?: { world?: number; region?: RegionId }): void {
     setupView(this);
     music.play('menu');
+    const wanted = data?.region ?? save.data.settings.adventureRegion ?? 'kanto';
+    this.region = isRegionUnlocked(wanted) ? wanted : 'kanto';
+    if (save.data.settings.adventureRegion !== this.region) {
+      save.data.settings.adventureRegion = this.region;
+      save.write();
+    }
     this.view = data?.world ?? 0;
-    if (this.view >= 1 && this.view <= WORLDS.length && !isWorldUnlocked(this.view)) this.view = 0;
-    if (this.view === LEAGUE_VIEW && !isLeagueUnlocked()) this.view = 0;
+    if (this.view >= 1 && this.view <= this.worlds.length && !isWorldUnlocked(this.view, this.region)) this.view = 0;
+    if (this.view === LEAGUE_VIEW && !isLeagueUnlocked(this.region)) this.view = 0;
     this.badgeBox = null;
     this.reveals = [];
     this.tower = null;
@@ -114,17 +137,57 @@ export class AdventureScene extends Phaser.Scene {
 
     const back = () => {
       if (this.badgeBox) this.closeBadges();
-      else if (this.view) this.scene.restart({ world: 0 });
+      else if (this.view) this.scene.restart({ world: 0, region: this.region });
       else this.scene.start('Menu');
     };
+    const rname = REGIONS[this.region].name;
     const title = this.view === 0 ? 'AVENTURE' : this.view === LEAGUE_VIEW ? 'LIGUE' : `MONDE ${this.view}`;
-    const sub = this.view === 0 ? 'Gagne les 8 badges, puis affronte la Ligue' : this.view === LEAGUE_VIEW ? '5 combats contre les plus forts' : MAPS[WORLDS[this.view - 1].map].name;
-    screenHeader(this, title, this.view === 0 ? UI.red : this.view === LEAGUE_VIEW ? 0x7e57c2 : MAPS[WORLDS[this.view - 1].map].color, sub, back, this.view ? '◀ Carte' : '◀ Menu').setText(`${save.data.coins}`);
-    new Button(this, 616, 27, `★ Badges ${badges().length}/${WORLDS.length}`, () => this.openBadges(), 142, 36, 'gold');
+    // carte de la région : les onglets des régions prennent la place du sous-titre
+    const sub = this.view === 0 ? undefined : this.view === LEAGUE_VIEW ? `${rname} · 5 combats contre les plus forts` : `${rname} · ${MAPS[this.worlds[this.view - 1].map].name}`;
+    screenHeader(this, title, this.view === 0 ? REGIONS[this.region].color : this.view === LEAGUE_VIEW ? 0x7e57c2 : MAPS[this.worlds[this.view - 1].map].color, sub, back, this.view ? '◀ Carte' : '◀ Menu').setText(`${save.data.coins}`);
+    if (this.view === 0) this.regionTabs();
+    new Button(this, 616, 27, `★ Badges ${badges(this.region).length}/${this.worlds.length}`, () => this.openBadges(), 142, 36, 'gold');
 
     if (this.view === 0) this.buildRegion();
     else this.buildWorld();
     this.playReveals();
+  }
+
+  // ------------------------------------------------------------------ onglets des régions
+
+  /** Onglets Kanto, Johto, Hoenn : une région s'ouvre en devenant Maître de la Ligue de la précédente. */
+  private regionTabs(): void {
+    REGION_IDS.forEach((r, i) => {
+      const R = REGIONS[r];
+      const open = isRegionUnlocked(r);
+      const on = r === this.region;
+      const x = 292 + i * 92;
+      const b = new Button(this, x, 27, open ? R.name.toUpperCase() : `🔒 ${R.name.toUpperCase()}`, () => this.openRegion(r), 88, 34, on ? 'gold' : open ? 'blue' : 'dark');
+      if (!open) b.setAlpha(0.7);
+      // nouvelle région pas encore visitée : pastille qui clignote
+      if (open && !on && pendingReveal(worldReveal(1, r))) {
+        const dot = this.add.circle(x + 38, 13, 6, 0xe53935).setStrokeStyle(2, 0xffffff);
+        this.tweens.add({ targets: dot, scale: 1.3, duration: 400, yoyo: true, repeat: -1 });
+      }
+    });
+  }
+
+  private openRegion(r: RegionId): void {
+    if (r === this.region) return;
+    if (!isRegionUnlocked(r)) {
+      this.cameras.main.shake(120, 0.004);
+      const prev = previousRegion(r)!;
+      this.toast(`Deviens Maître de la Ligue de ${REGIONS[prev].name} pour ouvrir ${REGIONS[r].name}`);
+      return;
+    }
+    sfx.pick();
+    this.scene.restart({ world: 0, region: r });
+  }
+
+  /** Petit message en bas de l'écran. */
+  private toast(text: string): void {
+    const t = label(this, VIEW.width / 2, VIEW.height - 40, text, 14, '#ffffff', { stroke: '#10121a', strokeThickness: 4 }).setOrigin(0.5).setDepth(400);
+    this.tweens.add({ targets: t, alpha: 0, delay: 1800, duration: 500, onComplete: () => t.destroy() });
   }
 
   // ------------------------------------------------------------------ carte de la région
@@ -143,12 +206,13 @@ export class AdventureScene extends Phaser.Scene {
     // la mer, avec ses vaguelettes
     const sea = this.add.graphics();
     c.add(sea);
-    sea.fillStyle(0x3f8fd8).fillRect(X, Y, W, H);
-    for (let k = 0; k < 520; k++) sea.fillStyle(k % 2 ? 0x4c9ce2 : 0x3584cc, 0.8).fillRect(X + Math.floor(Math.random() * (W / 4)) * 4, Y + Math.floor(Math.random() * (H / 4)) * 4, 4, 4);
+    const [seaC, seaL, seaD] = REGIONS[this.region].sea;
+    sea.fillStyle(seaC).fillRect(X, Y, W, H);
+    for (let k = 0; k < 520; k++) sea.fillStyle(k % 2 ? seaL : seaD, 0.8).fillRect(X + Math.floor(Math.random() * (W / 4)) * 4, Y + Math.floor(Math.random() * (H / 4)) * 4, 4, 4);
     for (let k = 0; k < 46; k++) c.add(this.add.image(X + 10 + Math.random() * (W - 20), Y + 10 + Math.random() * (H - 20), 'rg_wave').setAlpha(0.6));
 
-    const unlocked = WORLDS.map((_, i) => isWorldUnlocked(i + 1));
-    const leagueOpen = isLeagueUnlocked();
+    const unlocked = this.worlds.map((_, i) => isWorldUnlocked(i + 1, this.region));
+    const leagueOpen = isLeagueUnlocked(this.region);
 
     // route maritime (pointillés) d'une pastille à l'autre, puis la montée vers la Ligue
     const nodes = REGION_POS.map(([px, py]) => ({ x: X + px, y: Y + py + NODE_DY }));
@@ -172,17 +236,17 @@ export class AdventureScene extends Phaser.Scene {
     dots([nodes[nodes.length - 1], { x: nodes[nodes.length - 1].x, y: Y + 112 }, { x: leagueNode.x - 40, y: Y + 112 }, leagueNode], leagueOpen, true);
 
     // les îles des mondes (cachées sous les nuages, avec un cadenas, tant qu'elles ne sont pas dévoilées)
-    WORLDS.forEach((w, i) => {
+    this.worlds.forEach((w, i) => {
       const n = i + 1;
       const [px, py] = REGION_POS[i];
       const open = unlocked[i];
-      const done = badges().includes(n);
-      const key = worldReveal(n);
+      const done = badges(this.region).includes(n);
+      const key = worldReveal(n, this.region);
       const hidden = !isRevealed(key);
       const img = this.add.image(X + px, Y + py, `isl_${w.map}`).setOrigin(ISLAND_CX / ISLAND_W, ISLAND_CY / ISLAND_H);
       c.add(img);
       const name = `${n}. ${MAPS[w.map].name.toUpperCase()}`;
-      const sub = done ? '★ Badge' : `${worldProgress(n)}/${ADVENTURE.stagesPerWorld}`;
+      const sub = done ? '★ Badge' : `${worldProgress(n, this.region)}/${ADVENTURE.stagesPerWorld}`;
       const state = done ? 'cleared' : 'open';
       if (!hidden) {
         this.townMarker(c, nodes[i].x, nodes[i].y, 10, state);
@@ -202,21 +266,21 @@ export class AdventureScene extends Phaser.Scene {
       const fly = this.add.image(X + px, Y + py, 'isl_ligue').setOrigin(LEAGUE_ISL_CX / LEAGUE_ISL_W, LEAGUE_ISL_CY / LEAGUE_ISL_H);
       c.add(fly);
       this.tweens.add({ targets: fly, y: Y + py - 5, duration: 1800, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-      const champion = isCleared(leagueKey(LEAGUE.levels.length));
-      const sub = `${leagueProgress()}/${LEAGUE.levels.length}`;
-      if (isRevealed(LEAGUE_REVEAL)) {
+      const champion = isCleared(leagueKey(this.levels.length, this.region));
+      const sub = `${leagueProgress(this.region)}/${this.levels.length}`;
+      if (isRevealed(leagueReveal(this.region))) {
         this.townMarker(c, leagueNode.x, leagueNode.y, 11, champion ? 'cleared' : 'open');
         this.plaque(c, X + px + 168, Y + py - 4, 'LIGUE POKÉMON', sub, true, champion);
       } else {
-        const reveal = this.hiddenIsland(c, fly, X + px, Y + py - 10, leagueNode, 11, X + px + 168, Y + py - 4, 'LIGUE POKÉMON', sub, champion ? 'cleared' : 'open', `${WORLDS.length} badges requis`);
-        if (pendingReveal(LEAGUE_REVEAL)) this.reveals.push(() => reveal(LEAGUE_REVEAL));
+        const reveal = this.hiddenIsland(c, fly, X + px, Y + py - 10, leagueNode, 11, X + px + 168, Y + py - 4, 'LIGUE POKÉMON', sub, champion ? 'cleared' : 'open', `${this.worlds.length} badges requis`);
+        if (pendingReveal(leagueReveal(this.region))) this.reveals.push(() => reveal(leagueReveal(this.region)));
       }
       const hit = this.add.zone(X + px, Y + py, 180, 140).setInteractive({ useHandCursor: leagueOpen });
       hit.on('pointerup', () => this.openWorld(LEAGUE_VIEW));
       c.add(hit);
     }
 
-    label(this, VIEW.width / 2, VIEW.height - 6, 'Clique sur une île  •  Le boss de l’étape 10 donne le badge', 12, UI.textDim).setOrigin(0.5, 1);
+    label(this, VIEW.width / 2, VIEW.height - 6, `${REGIONS[this.region].name} : gagne les 8 badges, puis affronte la Ligue  •  Le boss de l’étape 10 donne le badge`, 12, UI.textDim).setOrigin(0.5, 1);
   }
 
   /**
@@ -301,13 +365,13 @@ export class AdventureScene extends Phaser.Scene {
   }
 
   private openWorld(n: number): void {
-    const open = n === LEAGUE_VIEW ? isLeagueUnlocked() : isWorldUnlocked(n);
+    const open = n === LEAGUE_VIEW ? isLeagueUnlocked(this.region) : isWorldUnlocked(n, this.region);
     if (!open) {
       this.cameras.main.shake(120, 0.004);
       return;
     }
     sfx.pick();
-    this.scene.restart({ world: n });
+    this.scene.restart({ world: n, region: this.region });
   }
 
   // ------------------------------------------------------------------ carte d'un monde / de la Ligue
@@ -317,15 +381,15 @@ export class AdventureScene extends Phaser.Scene {
   }
 
   private get count(): number {
-    return this.isLeague ? LEAGUE.levels.length : ADVENTURE.stagesPerWorld;
+    return this.isLeague ? this.levels.length : ADVENTURE.stagesPerWorld;
   }
 
   private unlocked(s: number): boolean {
-    return this.isLeague ? isLeagueLevelUnlocked(s) : isStageUnlocked(this.view, s);
+    return this.isLeague ? isLeagueLevelUnlocked(s, this.region) : isStageUnlocked(this.view, s, this.region);
   }
 
   private cleared(s: number): boolean {
-    return isCleared(this.isLeague ? leagueKey(s) : stageKey(this.view, s));
+    return isCleared(this.isLeague ? leagueKey(s, this.region) : stageKey(this.view, s, this.region));
   }
 
   private buildWorld(): void {
@@ -340,7 +404,7 @@ export class AdventureScene extends Phaser.Scene {
     if (this.isLeague) this.buildLeagueRooms(c, X, Y, W, H);
     else {
       this.points = STAGE_POS.map(([px, py]) => ({ x: X + px, y: Y + py }));
-      c.add(this.add.image(X, Y, generateWorldMap(this, WORLDS[this.view - 1].map, STAGE_POS)).setOrigin(0));
+      c.add(this.add.image(X, Y, generateWorldMap(this, this.worlds[this.view - 1].map, STAGE_POS)).setOrigin(0));
       // tronçons de route pas encore ouverts : assombris
       const lock = this.add.graphics();
       c.add(lock);
@@ -356,7 +420,7 @@ export class AdventureScene extends Phaser.Scene {
     for (let s = 1; s <= this.count && !this.isLeague; s++) {
       const { x, y } = this.points[s - 1];
       const state = this.cleared(s) ? 'cleared' : this.unlocked(s) ? 'open' : 'locked';
-      if (s === ADVENTURE.finalStage) this.gym(c, x, y, WORLDS[this.view - 1].map, state);
+      if (s === ADVENTURE.finalStage) this.gym(c, x, y, this.worlds[this.view - 1].map, state);
       else this.townMarker(c, x, y, s === ADVENTURE.miniStage ? 11 : 8, state, s === ADVENTURE.miniStage);
       const tagY = s === ADVENTURE.finalStage ? y - 58 : y - 20;
       c.add(label(this, x, tagY, `${this.view}-${s}`, 11, state === 'locked' ? '#9aa6c4' : '#ffffff', { stroke: '#10121a', strokeThickness: 3 }).setOrigin(0.5));
@@ -368,8 +432,8 @@ export class AdventureScene extends Phaser.Scene {
 
     // badge du monde, en bas à gauche de la carte
     if (!this.isLeague) {
-      const b = WORLDS[this.view - 1].badge;
-      const has = badges().includes(this.view);
+      const b = this.worlds[this.view - 1].badge;
+      const has = badges(this.region).includes(this.view);
       panel(this, X + 6, Y + 6, 196, 44, 'panel');
       const img = this.add.image(X + 30, Y + 28, `badge_${b.shape}`).setScale(1.2);
       if (!has) img.setTintFill(0x3a3f52);
@@ -459,8 +523,8 @@ export class AdventureScene extends Phaser.Scene {
     const dark = { strokeThickness: 0 };
     const open = this.unlocked(s);
     // étage de la Ligue encore caché : on ne dévoile ni le boss ni les Pokémon sauvages
-    const secret = this.isLeague && !isRevealed(roomReveal(s));
-    const done = clearCount(this.isLeague ? leagueKey(s) : stageKey(this.view, s));
+    const secret = this.isLeague && !isRevealed(roomReveal(s, this.region));
+    const done = clearCount(this.isLeague ? leagueKey(s, this.region) : stageKey(this.view, s, this.region));
 
     let title: string;
     let tag: string;
@@ -470,24 +534,24 @@ export class AdventureScene extends Phaser.Scene {
     let pool: EnemyId[];
     let reward: number;
     if (this.isLeague) {
-      const L = LEAGUE.levels[s - 1];
-      title = s === LEAGUE.levels.length ? (secret ? 'SOMMET' : 'MAÎTRE') : secret ? `ÉTAGE ${s}` : `CONSEIL 4 — ${s}`;
+      const L = this.levels[s - 1];
+      title = s === this.levels.length ? (secret ? 'SOMMET' : 'MAÎTRE') : secret ? `ÉTAGE ${s}` : `CONSEIL 4 — ${s}`;
       tag = secret ? '? ? ?' : L.title.split('—').pop()!.trim().toUpperCase();
       tagColor = 0x7e57c2;
       boss = L.champion;
       guard = L.guard;
       pool = getMap(L.map).pool.map((e) => e.enemy);
-      reward = leagueReward(s, done === 0);
+      reward = leagueReward(s, done === 0, this.region);
     } else {
-      const W = WORLDS[this.view - 1];
+      const W = this.worlds[this.view - 1];
       title = `ÉTAPE ${this.view}-${s}`;
       const fin = s === ADVENTURE.finalStage;
       const mid = s === ADVENTURE.miniStage;
       tag = fin ? 'BOSS FINAL' : mid ? 'BOSS' : 'ÉTAPE';
       tagColor = fin ? 0xe53935 : mid ? 0xff9a3c : 0x3b6fd8;
-      ({ boss, guard } = stageBosses(this.view, s));
+      ({ boss, guard } = stageBosses(this.view, s, this.region));
       pool = MAPS[W.map].pool.map((e) => e.enemy);
-      reward = stageReward(this.view, s, done === 0);
+      reward = stageReward(this.view, s, done === 0, this.region);
     }
 
     c.add(label(this, cx, 82, title, 20, UI.textDark, dark).setOrigin(0.5));
@@ -542,7 +606,7 @@ export class AdventureScene extends Phaser.Scene {
       this.cameras.main.shake(120, 0.004);
       return;
     }
-    const data = this.isLeague ? { mode: 'adventure' as const, league: this.selected } : { mode: 'adventure' as const, world: this.view, stage: this.selected };
+    const data = this.isLeague ? { mode: 'adventure' as const, league: this.selected, region: this.region } : { mode: 'adventure' as const, world: this.view, stage: this.selected, region: this.region };
     this.cameras.main.fadeOut(220, 0, 0, 0);
     this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start('Game', data));
   }
@@ -602,7 +666,7 @@ export class AdventureScene extends Phaser.Scene {
     const left = X + Math.round((W - rw) / 2);
     const slab = 18;
     const roofH = 130;
-    const heights = LEAGUE.levels.map((_, i) => (i === LEAGUE.levels.length - 1 ? MASTER_H : ROOM_H) * 2 * K);
+    const heights = this.levels.map((_, i) => (i === this.levels.length - 1 ? MASTER_H : ROOM_H) * 2 * K);
     // étages du bas (1) vers le haut (5)
     let y = Y + roofH + heights.reduce((a, b) => a + b + slab, 0);
     const baseY = y;
@@ -657,18 +721,18 @@ export class AdventureScene extends Phaser.Scene {
     base.fillStyle(0xd84a3a).fillRect(cx - 12, baseY + 34, 24, 30);
     tower.add(label(this, cx, baseY + 74, 'LIGUE POKÉMON', 14, '#ffcb05', { stroke: '#10121a', strokeThickness: 4 }).setOrigin(0.5));
 
-    LEAGUE.levels.forEach((L, i) => {
+    this.levels.forEach((L, i) => {
       const n = i + 1;
       const r = this.rooms[i];
       const done = this.cleared(n);
-      const master = n === LEAGUE.levels.length;
-      const key = roomReveal(n);
+      const master = n === this.levels.length;
+      const key = roomReveal(n, this.region);
       const hidden = !isRevealed(key);
-      const room = this.add.image(r.x, r.y, `room_${n}`).setOrigin(0).setScale(K);
+      const room = this.add.image(r.x, r.y, `room_${this.room(n)}`).setOrigin(0).setScale(K);
       tower.add(room);
       const ambience = this.add.container(0, 0);
       tower.add(ambience);
-      this.roomAmbience(ambience, n, r, K * 2);
+      this.roomAmbience(ambience, this.room(n), r, K * 2);
       // le boss qui attend sur son estrade
       const bx = r.x + r.w / 2;
       const by = r.y + (ROOM_WALL + ROOM_DAIS_DY - 1) * 2 * K;
@@ -685,7 +749,7 @@ export class AdventureScene extends Phaser.Scene {
       tower.add(plate);
       tower.add(t.setPosition(r.x + 13, r.y + 8));
       if (done) {
-        tower.add(this.add.image(r.x + r.w - 34, r.y + 46, `trophy_${n}`).setScale(0.7).setOrigin(0.5, 1));
+        tower.add(this.add.image(r.x + r.w - 34, r.y + 46, `trophy_${this.room(n)}`).setScale(0.7).setOrigin(0.5, 1));
         tower.add(label(this, r.x + r.w - 34, r.y + 48, '★ Vaincu', 11, '#ffcb05', { strokeThickness: 3 }).setOrigin(0.5, 0));
       }
       const hit = this.add.zone(r.x, r.y, r.w, r.h).setOrigin(0).setInteractive({ useHandCursor: true });
@@ -795,7 +859,7 @@ export class AdventureScene extends Phaser.Scene {
           this.tweens.add({ targets: boss, scale: boss.scaleX * 5, duration: 520, delay: 200, ease: 'Back.easeOut' });
           sfx.fanfare(false);
         }, () => {
-          markRevealed(roomReveal(n));
+          markRevealed(roomReveal(n, this.region));
           cover.destroy();
           this.refreshInfo();
           resolve();
@@ -887,8 +951,8 @@ export class AdventureScene extends Phaser.Scene {
     // onglets
     const tab = (i: number, text: string) =>
       box.add(new Button(this, width / 2 + (i ? 92 : -92), py + 26, text, () => i !== page && (sfx.pick(), this.openBadges(i)), 170, 34, i === page ? 'gold' : 'dark'));
-    tab(0, `Badges ${badges().length}/${WORLDS.length}`);
-    tab(1, `Trophées ${trophies().length}/${LEAGUE.levels.length}`);
+    tab(0, `Badges ${badges(this.region).length}/${this.worlds.length}`);
+    tab(1, `Trophées ${trophies(this.region).length}/${this.levels.length}`);
     if (page === 0) this.badgePage(box, px, py);
     else this.trophyPage(box, px, py);
     box.add(new Button(this, px + 530, py + 342, 'Fermer', () => this.closeBadges(), 140, 40, 'blue'));
@@ -905,8 +969,8 @@ export class AdventureScene extends Phaser.Scene {
     g.fillStyle(0x6d3a1e).fillRect(px + 30, py + 54, 580, 230);
     g.fillStyle(0x8a4e2a).fillRect(px + 36, py + 60, 568, 218);
     box.add(g);
-    const owned = badges();
-    WORLDS.forEach((w, i) => {
+    const owned = badges(this.region);
+    this.worlds.forEach((w, i) => {
       const bx = px + 100 + (i % 4) * 146;
       const by = py + 110 + Math.floor(i / 4) * 110;
       // emplacement découpé dans le cuir à la forme exacte du badge
@@ -924,8 +988,8 @@ export class AdventureScene extends Phaser.Scene {
       box.add(label(this, bx, by + 40, has ? w.badge.name : `Monde ${i + 1}`, 11, has ? '#ffe9a0' : '#c8a080', { strokeThickness: 3 }).setOrigin(0.5, 0));
     });
     const ty = py + 342;
-    box.add(label(this, px + 36, ty - 12, owned.length === WORLDS.length ? 'Tous les badges ! La Ligue t’attend.' : 'Le boss de l’étape 10 de chaque monde donne son badge.', 13, UI.textDark, { strokeThickness: 0 }).setOrigin(0, 0.5));
-    box.add(label(this, px + 36, ty + 10, `${owned.length}/${WORLDS.length} badges`, 12, '#5b6fa6', { strokeThickness: 0 }).setOrigin(0, 0.5));
+    box.add(label(this, px + 36, ty - 12, owned.length === this.worlds.length ? 'Tous les badges ! La Ligue t’attend.' : 'Le boss de l’étape 10 de chaque monde donne son badge.', 13, UI.textDark, { strokeThickness: 0 }).setOrigin(0, 0.5));
+    box.add(label(this, px + 36, ty + 10, `${owned.length}/${this.worlds.length} badges`, 12, '#5b6fa6', { strokeThickness: 0 }).setOrigin(0, 0.5));
   }
 
   /** Page 2 : la vitrine des trophées de la Ligue (4 conseils, la coupe du Maître au centre). */
@@ -949,7 +1013,7 @@ export class AdventureScene extends Phaser.Scene {
     box.add(g);
     const shelfY = iy + ih - 34;
     new CaptureFx(this); // textures des étincelles
-    const owned = trophies();
+    const owned = trophies(this.region);
     const slots = [
       { level: 1, dx: -228, s: 1.25 },
       { level: 2, dx: -118, s: 1.25 },
@@ -964,7 +1028,7 @@ export class AdventureScene extends Phaser.Scene {
     for (const sl of slots) {
       if (!owned.includes(sl.level)) continue;
       const x = cx + sl.dx;
-      const c = LEAGUE.levels[sl.level - 1].trophy.color;
+      const c = this.levels[sl.level - 1].trophy.color;
       for (let k = 0; k < 4; k++) {
         const spread = 18 + k * 9 + (sl.level === 5 ? 10 : 0);
         lights.fillStyle(c, 0.05).fillTriangle(x - 4, iy, x + 4, iy, x + spread, shelfY).fillTriangle(x - 4, iy, x - spread, shelfY, x + spread, shelfY);
@@ -982,11 +1046,11 @@ export class AdventureScene extends Phaser.Scene {
     sh.fillStyle(0x3e2010).fillRect(cx - 50, shelfY - 2, 100, 2);
     box.add(sh);
     for (const sl of slots) {
-      const L = LEAGUE.levels[sl.level - 1];
+      const L = this.levels[sl.level - 1];
       const x = cx + sl.dx;
       const base = sl.level === 5 ? shelfY - 14 : shelfY;
       const has = owned.includes(sl.level);
-      const img = this.add.image(x, base + 4, `trophy_${sl.level}`).setOrigin(0.5, 1).setScale(sl.s);
+      const img = this.add.image(x, base + 4, `trophy_${this.room(sl.level)}`).setOrigin(0.5, 1).setScale(sl.s);
       if (!has) img.setTintFill(0x0a0814).setAlpha(0.9);
       box.add(img);
       if (has) {
@@ -1008,9 +1072,9 @@ export class AdventureScene extends Phaser.Scene {
     glass.fillStyle(0xffffff, 0.04).fillTriangle(ix + iw - 120, iy + ih, ix + iw - 60, iy + ih, ix + iw, iy + ih - 110);
     box.add(glass);
     const ty = py + 342;
-    const master = owned.includes(LEAGUE.levels.length);
+    const master = owned.includes(this.levels.length);
     box.add(label(this, px + 36, ty - 12, master ? 'Tu es Maître de la Ligue !' : 'Bats les champions de la Ligue pour remplir la vitrine.', 13, master ? '#b07800' : UI.textDark, { strokeThickness: 0 }).setOrigin(0, 0.5));
-    box.add(label(this, px + 36, ty + 10, `${owned.length}/${LEAGUE.levels.length} trophées  •  ${badges().length}/${WORLDS.length} badges`, 12, '#5b6fa6', { strokeThickness: 0 }).setOrigin(0, 0.5));
+    box.add(label(this, px + 36, ty + 10, `${owned.length}/${this.levels.length} trophées  •  ${badges(this.region).length}/${this.worlds.length} badges`, 12, '#5b6fa6', { strokeThickness: 0 }).setOrigin(0, 0.5));
   }
 
   private closeBadges(): void {
@@ -1020,6 +1084,7 @@ export class AdventureScene extends Phaser.Scene {
 }
 
 /** Couleur d'un monde (pour d'autres écrans). */
-export function worldColor(world: number): number {
-  return world >= 1 && world <= WORLDS.length ? MAPS[WORLDS[world - 1].map].color : 0x7e57c2;
+export function worldColor(world: number, region: RegionId = 'kanto'): number {
+  const W = REGIONS[region].worlds;
+  return world >= 1 && world <= W.length ? MAPS[W[world - 1].map].color : 0x7e57c2;
 }

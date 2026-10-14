@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { music } from '../audio/music';
-import { ADVENTURE, LEAGUE, WORLDS } from '../config/adventure.config';
+import { ADVENTURE, REGIONS } from '../config/adventure.config';
+import { REGION_IDS, type RegionId } from '../config/maps.config';
 import { getMap } from '../config/maps.config';
 import { getRosterEntry } from '../config/roster';
 import { menuBackdrop } from '../gfx/backdrops';
@@ -9,7 +10,7 @@ import { toCss } from '../gfx/color';
 import { sfx } from '../gfx/sfx';
 import { creatureKey, fitToSize } from '../gfx/textures';
 import { panel, UI } from '../gfx/uiKit';
-import { isLeagueLevelUnlocked, isStageUnlocked, LEAGUE_REVEAL, pendingReveal, roomReveal, worldReveal } from '../meta/adventure';
+import { isLeagueLevelUnlocked, isStageUnlocked, leagueReveal, pendingReveal, roomReveal, worldReveal } from '../meta/adventure';
 import { Button } from '../ui/Button';
 import { label } from '../ui/text';
 import type { GameStart, RunResult } from './GameScene';
@@ -29,15 +30,18 @@ export class StageClearScene extends Phaser.Scene {
     music.play('menu');
     const { width, height } = VIEW;
     const adv = result.adventure!;
+    const R = REGIONS[adv.region];
+    const LEVELS = R.league;
+    const WORLDS = R.worlds;
     menuBackdrop(this, 0x3a3410, 0x0c0a06);
     const fx = new CaptureFx(this);
     fx.confetti([0xffcb05, 0xffffff, 0x48d058, 0x42a5f5, 0xe53935], 2500, 1.2, 5);
 
-    const title = adv.league ? (adv.league === LEAGUE.levels.length ? 'MAÎTRE DE LA LIGUE !' : 'VICTOIRE !') : adv.stage === ADVENTURE.finalStage ? 'MONDE TERMINÉ !' : 'VICTOIRE !';
+    const title = adv.league ? (adv.league === LEVELS.length ? 'MAÎTRE DE LA LIGUE !' : 'VICTOIRE !') : adv.stage === ADVENTURE.finalStage ? 'MONDE TERMINÉ !' : 'VICTOIRE !';
     const t = label(this, width / 2, 54, title, 50, '#ffcb05', { stroke: '#2a4fa0', strokeThickness: 10 }).setOrigin(0.5).setScale(0);
     t.setData('s', Math.min(1, (width - 60) / t.width));
     this.tweens.add({ targets: t, scale: t.getData('s'), duration: 420, ease: 'Back.easeOut' });
-    label(this, width / 2, 96, `${adv.title}  •  ${getMap(result.mapId).name}`, 15, '#fff3b0').setOrigin(0.5);
+    label(this, width / 2, 96, `${R.name} · ${adv.title}  •  ${getMap(result.mapId).name}`, 15, '#fff3b0').setOrigin(0.5);
 
     // le Pokémon du joueur qui saute de joie sur sa plateforme
     const plat = this.add.graphics();
@@ -83,10 +87,11 @@ export class StageClearScene extends Phaser.Scene {
       });
     } else if (adv.league && adv.firstClear) {
       // trophée de la Ligue : il monte sur son socle, rayons à sa couleur
-      const T = LEAGUE.levels[adv.league - 1].trophy;
+      const L = LEVELS[adv.league - 1];
+      const T = L.trophy;
       const cy = 440;
       fx.rays(width / 2, cy - 50, [T.color, 0xffffff], { count: 14, radius: 150, alpha: 0.35, spin: 9000, depth: 0 });
-      const trophy = this.add.image(width / 2, cy + 40, `trophy_${adv.league}`).setOrigin(0.5, 1).setScale(1.4).setAlpha(0).setDepth(2);
+      const trophy = this.add.image(width / 2, cy + 40, `trophy_${L.room ?? adv.league}`).setOrigin(0.5, 1).setScale(1.4).setAlpha(0).setDepth(2);
       this.tweens.add({ targets: trophy, y: cy, alpha: 1, duration: 800, delay: 400, ease: 'Back.easeOut' });
       const tt = label(this, width / 2, cy + 6, `${T.name.toUpperCase()} OBTENUE !`, 20, toCss(T.color), { stroke: '#10121a', strokeThickness: 6 }).setOrigin(0.5, 0).setAlpha(0).setDepth(2);
       this.tweens.add({ targets: tt, alpha: 1, delay: 1100, duration: 300 });
@@ -97,14 +102,19 @@ export class StageClearScene extends Phaser.Scene {
     }
 
     // étape suivante (si une île ou un étage de la tour vient de se débloquer : d'abord la carte, pour l'animation)
-    const next = this.nextStage(adv.world, adv.stage, adv.league);
-    const map = () => this.scene.start('Adventure', { world: adv.league ? 9 : adv.world });
+    const region = adv.region;
+    const next = this.nextStage(adv.world, adv.stage, adv.league, region);
+    const map = () => this.scene.start('Adventure', { world: adv.league ? 9 : adv.world, region });
+    // Maître de la Ligue : la région suivante s'ouvre
+    const nextRegion: RegionId | undefined = REGION_IDS[REGION_IDS.indexOf(region) + 1];
     const unlockKey = adv.league
-      ? adv.league < LEAGUE.levels.length ? roomReveal(adv.league + 1) : null
-      : adv.stage === ADVENTURE.finalStage ? (adv.world < WORLDS.length ? worldReveal(adv.world + 1) : LEAGUE_REVEAL) : null;
+      ? adv.league < LEVELS.length ? roomReveal(adv.league + 1, region) : nextRegion ? worldReveal(1, nextRegion) : null
+      : adv.stage === ADVENTURE.finalStage ? (adv.world < WORLDS.length ? worldReveal(adv.world + 1, region) : leagueReveal(region)) : null;
     if (unlockKey && pendingReveal(unlockKey)) {
-      const discover = () => this.scene.start('Adventure', { world: adv.league ? 9 : 0 });
-      new Button(this, width / 2, height - 46, adv.league ? '▶ Monter à l’étage suivant' : '▶ Découvrir la suite', discover, 330, 46, 'red');
+      const toRegion = adv.league === LEVELS.length && nextRegion;
+      const discover = () => this.scene.start('Adventure', toRegion ? { world: 0, region: nextRegion } : { world: adv.league ? 9 : 0, region });
+      const text = toRegion ? `▶ Découvrir ${REGIONS[nextRegion].name} !` : adv.league ? '▶ Monter à l’étage suivant' : '▶ Découvrir la suite';
+      new Button(this, width / 2, height - 46, text, discover, 330, 46, 'red');
       this.input.keyboard!.once('keydown-ENTER', discover);
     } else if (next) {
       new Button(this, width / 2 - 135, height - 46, '▶ Étape suivante', () => this.scene.start('Game', next), 250, 46, 'red');
@@ -116,10 +126,11 @@ export class StageClearScene extends Phaser.Scene {
     }
   }
 
-  private nextStage(world: number, stage: number, league: number): GameStart | null {
-    if (league) return league < LEAGUE.levels.length && isLeagueLevelUnlocked(league + 1) ? { mode: 'adventure', league: league + 1 } : null;
-    if (stage < ADVENTURE.stagesPerWorld) return isStageUnlocked(world, stage + 1) ? { mode: 'adventure', world, stage: stage + 1 } : null;
-    if (world < WORLDS.length) return isStageUnlocked(world + 1, 1) ? { mode: 'adventure', world: world + 1, stage: 1 } : null;
-    return isLeagueLevelUnlocked(1) ? { mode: 'adventure', league: 1 } : null;
+  private nextStage(world: number, stage: number, league: number, region: RegionId): GameStart | null {
+    const R = REGIONS[region];
+    if (league) return league < R.league.length && isLeagueLevelUnlocked(league + 1, region) ? { mode: 'adventure', league: league + 1, region } : null;
+    if (stage < ADVENTURE.stagesPerWorld) return isStageUnlocked(world, stage + 1, region) ? { mode: 'adventure', world, stage: stage + 1, region } : null;
+    if (world < R.worlds.length) return isStageUnlocked(world + 1, 1, region) ? { mode: 'adventure', world: world + 1, stage: 1, region } : null;
+    return isLeagueLevelUnlocked(1, region) ? { mode: 'adventure', league: 1, region } : null;
   }
 }

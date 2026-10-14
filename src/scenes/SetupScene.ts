@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import { music } from '../audio/music';
 import { DIFFICULTIES, DIFFICULTY_IDS, STEP_MINUTES, type DifficultyId } from '../config/difficulty.config';
-import { MAPS, MAP_IDS } from '../config/maps.config';
+import { MAPS, MAP_IDS, REGION_IDS, REGION_MAPS, type RegionId } from '../config/maps.config';
+import { REGIONS } from '../config/adventure.config';
 import { menuBackdrop } from '../gfx/backdrops';
 import { toCss } from '../gfx/color';
 import { sfx } from '../gfx/sfx';
@@ -17,8 +18,14 @@ const CARD_W = 270;
 const CARD_H = 238;
 
 /** Préparation du mode Survie : choix de la difficulté, aperçu des cartes possibles (tirées au hasard). */
+type SurvivalRegion = RegionId | 'melange';
+
 export class SetupScene extends Phaser.Scene {
   private choice: DifficultyId = 'facile';
+  /** Région des cartes tirées au hasard (« melange » : les 3). */
+  private region: SurvivalRegion = 'melange';
+  private regionButtons: { r: SurvivalRegion; b: Button }[] = [];
+  private mapsBox: Phaser.GameObjects.Container | null = null;
   private cards: { id: DifficultyId; box: Phaser.GameObjects.Container; cursor: Phaser.GameObjects.Graphics }[] = [];
 
   constructor() {
@@ -30,6 +37,8 @@ export class SetupScene extends Phaser.Scene {
     music.play('menu');
     const { width, height } = VIEW;
     this.choice = save.data.settings.difficulty;
+    this.region = save.data.settings.survivalRegion ?? 'melange';
+    this.mapsBox = null;
     menuBackdrop(this, 0x163a2a, 0x08140e);
     screenHeader(this, 'SURVIE', 0x2e9a4e, 'Survis le plus longtemps possible').setText(`${save.data.coins}`);
 
@@ -74,24 +83,15 @@ export class SetupScene extends Phaser.Scene {
       return { id, box, cursor };
     });
 
-    // Cartes possibles
-    const my = 330;
-    label(this, width / 2, my, 'CARTES', 15, '#ffcb05').setOrigin(0.5);
-    // les cartes, sur 2 lignes
-    const cols = Math.ceil(MAP_IDS.length / 2);
-    const pw = 196;
-    const ph = 46;
-    MAP_IDS.forEach((id, i) => {
-      const m = MAPS[id];
-      const x = width / 2 + ((i % cols) - (cols - 1) / 2) * (pw + 14);
-      const y = my + 22 + ph / 2 + Math.floor(i / cols) * (ph + 14);
-      panel(this, x - pw / 2 - 5, y - ph / 2 - 5, pw + 10, ph + 10, 'panel');
-      // aperçu à mi-échelle pour voir plusieurs éléments du décor
-      this.add.tileSprite(x - pw / 2, y - ph / 2, pw, ph, `ground_${id}`).setOrigin(0).setTileScale(0.5);
-      this.add.tileSprite(x - pw / 2, y - ph / 2, pw, ph, `decor_${id}`).setOrigin(0).setTileScale(0.5).setTilePosition(60, 120);
-      this.add.rectangle(x - pw / 2, y + ph / 2 - 18, pw, 18, 0x000000, 0.55).setOrigin(0);
-      label(this, x, y + ph / 2 - 9, m.name.toUpperCase(), 12, toCss(m.color)).setOrigin(0.5);
-    });
+    // Région, puis les cartes possibles (tirées au hasard)
+    const my = 340;
+    label(this, 196, my, 'CARTES', 15, '#ffcb05').setOrigin(0.5);
+    const choices: SurvivalRegion[] = [...REGION_IDS, 'melange'];
+    this.regionButtons = choices.map((r, i) => ({
+      r,
+      b: new Button(this, width / 2 - 165 + i * 110, my, r === 'melange' ? 'MÉLANGE' : REGIONS[r].name.toUpperCase(), () => this.pickRegion(r), 104, 28, 'blue'),
+    }));
+    this.pickRegion(this.region, false);
 
     new Button(this, width / 2, height - 36, '▶  JOUER', () => this.start(), 280, 48, 'red');
     const kb = this.input.keyboard!;
@@ -100,6 +100,38 @@ export class SetupScene extends Phaser.Scene {
     kb.on('keydown-ENTER', () => this.start());
     kb.on('keydown-SPACE', () => this.start());
     this.select(this.choice, false);
+  }
+
+  /** Région choisie : boutons et aperçu des cartes de la région (ou des 24 cartes en mélange). */
+  private pickRegion(r: SurvivalRegion, sound = true): void {
+    this.region = r;
+    this.regionButtons.forEach(({ r: id, b }) => b.setAlpha(id === r ? 1 : 0.55).setScale(id === r ? 1.06 : 1));
+    this.mapsBox?.destroy();
+    const box = this.add.container(0, 0);
+    this.mapsBox = box;
+    const { width } = VIEW;
+    const ids = r === 'melange' ? MAP_IDS : REGION_MAPS[r];
+    const small = ids.length > 8;
+    const cols = small ? 8 : 4;
+    const pw = small ? 104 : 196;
+    const ph = small ? 26 : 46;
+    const gap = small ? 6 : 14;
+    const y0 = 340 + 18;
+    ids.forEach((id, i) => {
+      const m = MAPS[id];
+      const x = width / 2 + ((i % cols) - (cols - 1) / 2) * (pw + gap);
+      const y = y0 + ph / 2 + Math.floor(i / cols) * (ph + gap);
+      box.add(panel(this, x - pw / 2 - 4, y - ph / 2 - 4, pw + 8, ph + 8, 'panel'));
+      // aperçu à mi-échelle pour voir plusieurs éléments du décor
+      box.add(this.add.tileSprite(x - pw / 2, y - ph / 2, pw, ph, `ground_${id}`).setOrigin(0).setTileScale(0.5));
+      box.add(this.add.tileSprite(x - pw / 2, y - ph / 2, pw, ph, `decor_${id}`).setOrigin(0).setTileScale(0.5).setTilePosition(60, 120));
+      const bh = small ? 13 : 18;
+      box.add(this.add.rectangle(x - pw / 2, y + ph / 2 - bh, pw, bh, 0x000000, 0.55).setOrigin(0));
+      const t = label(this, x, y + ph / 2 - bh / 2, m.name.toUpperCase(), small ? 9 : 12, toCss(m.color)).setOrigin(0.5);
+      if (t.width > pw - 6) t.setScale((pw - 6) / t.width);
+      box.add(t);
+    });
+    if (sound) sfx.pick();
   }
 
   private step(d: number): void {
@@ -119,8 +151,9 @@ export class SetupScene extends Phaser.Scene {
 
   private start(): void {
     save.data.settings.difficulty = this.choice;
+    save.data.settings.survivalRegion = this.region;
     save.write();
     this.cameras.main.fadeOut(200, 0, 0, 0);
-    this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start('Game', { difficulty: this.choice }));
+    this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start('Game', { difficulty: this.choice, region: this.region }));
   }
 }

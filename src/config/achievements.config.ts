@@ -1,5 +1,5 @@
 import type { SaveData } from '../meta/save';
-import { LEAGUE, WORLDS } from './adventure.config';
+import { ADVENTURE, LEAGUE, REGIONS, WORLDS } from './adventure.config';
 import { MAPS } from './maps.config';
 import { ROSTER } from './roster';
 
@@ -136,6 +136,37 @@ export const ACHIEVEMENTS: AchievementFamily[] = [
     rewards: [500, 750, 1000, 1500, 3000],
     progress: (d) => LEAGUE.levels.filter((_, k) => cleared(d, `L-${k + 1}`)).length,
   },
+  // ---------------------------------------------------------------- aventure : Johto et Hoenn (badges, puis Ligue)
+  ...(['johto', 'hoenn'] as const).flatMap((r, k): AchievementFamily[] => {
+    const R = REGIONS[r];
+    const m = k === 0 ? 1 : 1.4;
+    const p = R.prefix;
+    return [
+      {
+        id: `badges_${r}`,
+        category: 'aventure',
+        title: `Badges de ${R.name}`,
+        desc: `Gagner {n} badges à ${R.name}`,
+        icon: { tex: `badge_${R.worlds[0].badge.shape}` },
+        color: R.color,
+        targets: [1, 2, 4, 6, 8],
+        rewards: [300, 500, 800, 1200, 2000].map((x) => Math.round((x * m) / 50) * 50),
+        progress: (d) => R.worlds.filter((_, w) => cleared(d, `${p}${w + 1}-${ADVENTURE.finalStage}`)).length,
+      },
+      {
+        id: `ligue_${r}`,
+        category: 'aventure',
+        title: `Ligue de ${R.name}`,
+        desc: '',
+        tierDesc: R.league.map((L, i) => (i === R.league.length - 1 ? `Devenir Maître de la Ligue de ${R.name}` : `Vaincre ${L.title.replace('Conseil 4 — ', 'le Conseil ')}`)),
+        icon: { tex: 'trophy_5' },
+        color: R.color,
+        targets: R.league.map((_, i) => i + 1),
+        rewards: [750, 1100, 1500, 2250, 4500].map((x) => Math.round((x * m) / 50) * 50),
+        progress: (d) => R.league.filter((_, i) => cleared(d, `${p}L-${i + 1}`)).length,
+      },
+    ];
+  }),
   // ---------------------------------------------------------------- collection
   {
     id: 'pokedex',

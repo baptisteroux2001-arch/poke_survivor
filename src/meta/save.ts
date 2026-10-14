@@ -1,3 +1,4 @@
+import type { RegionId } from '../config/maps.config';
 import { STARTERS } from '../config/quiz.config';
 import { DIFFICULTIES, type DifficultyId } from '../config/difficulty.config';
 import { ROSTER } from '../config/roster';
@@ -77,6 +78,10 @@ export interface SaveData {
     keys: Partial<Record<string, number>>;
     /** Dernière difficulté choisie pour le mode Survie. */
     difficulty: DifficultyId;
+    /** Dernière région vue dans l'Aventure. */
+    adventureRegion?: RegionId;
+    /** Région choisie pour le mode Survie (« melange » : les cartes des 3 régions). */
+    survivalRegion?: RegionId | 'melange';
   };
 }
 
@@ -166,8 +171,6 @@ class SaveManager {
       delete this.data.training.aimant;
     }
     if (!(this.data.settings.difficulty in DIFFICULTIES)) this.data.settings.difficulty = 'facile';
-    // V1 : plus de mode debug dans les Paramètres
-    this.data.settings.debugUnlockAll = false;
     this.data.v1 = true;
     // Pokémon retirés de la config : on les ignore
     if (this.data.selected && !ROSTER.some((p) => p.id === this.data.selected)) this.data.selected = null;

@@ -1,5 +1,5 @@
 import type { EnemyId } from './enemies.config';
-import type { ArenaId, MapId } from './maps.config';
+import type { ArenaId, MapId, RegionId } from './maps.config';
 
 /**
  * Mode Aventure : 8 mondes de 10 étapes (1-1 … 8-10), puis la Ligue (5 niveaux).
@@ -65,9 +65,14 @@ export interface WorldDef {
   final: EnemyId;
 }
 
-export type BadgeShape = 'feuille' | 'goutte' | 'soleil' | 'eclair' | 'roc' | 'flamme' | 'oeil' | 'croc';
+export type BadgeShape =
+  | 'feuille' | 'goutte' | 'soleil' | 'eclair' | 'roc' | 'flamme' | 'oeil' | 'croc'
+  // Johto
+  | 'essaim' | 'maree' | 'runes' | 'plaine' | 'brasier' | 'mineral' | 'brume' | 'glacier'
+  // Hoenn
+  | 'feuillage' | 'pluie' | 'dune' | 'dynamo' | 'chaleur' | 'meteore' | 'esprit' | 'plume';
 
-/** Les 8 mondes, dans l'ordre de l'aventure. Les Pokémon sauvages sont ceux de la carte (maps.config.ts). */
+/** Les 8 mondes de Kanto, dans l'ordre de l'aventure. Les Pokémon sauvages sont ceux de la carte (maps.config.ts). */
 export const WORLDS: WorldDef[] = [
   {
     map: 'prairie',
@@ -127,9 +132,129 @@ export const WORLDS: WorldDef[] = [
   },
 ];
 
+/** Les 8 mondes de Johto (Pokémon de la 2e génération seulement). */
+export const JOHTO_WORLDS: WorldDef[] = [
+  {
+    map: 'bois_chenes',
+    badge: { name: 'Badge Essaim', color: 0xa8c838, shape: 'essaim' },
+    bosses: [['coxy', 'mimigal'], ['hoothoot', 'fouinar'], ['yanma', 'macronium'], ['coxyclaque', 'migalos'], ['noarfang', null], ['coxy', 'hoothoot'], ['fouinar', 'yanma'], ['mimigal', 'macronium'], ['coxyclaque', 'migalos'], ['noarfang', null]],
+    mini: 'foretress',
+    final: 'meganium',
+  },
+  {
+    map: 'iles_tourbillon',
+    badge: { name: 'Badge Marée', color: 0x3a9ae8, shape: 'maree' },
+    bosses: [['marill', 'loupio'], ['remoraid', 'qwilfish'], ['corayon', 'crocrodil'], ['demanta', 'lanturn'], ['octillery', null], ['azumarill', 'loupio'], ['marill', 'remoraid'], ['qwilfish', 'crocrodil'], ['corayon', 'lanturn'], ['demanta', null]],
+    mini: 'tarpaud',
+    final: 'aligatueur',
+  },
+  {
+    map: 'ruines_alpha',
+    badge: { name: 'Badge Runes', color: 0xd8a050, shape: 'runes' },
+    bosses: [['zarbi', 'natu'], ['axoloto', 'phanpy'], ['simularbre', 'girafarig'], ['maraiste', 'qulbutoke'], ['xatu', null], ['zarbi', 'natu'], ['axoloto', 'phanpy'], ['simularbre', 'maraiste'], ['girafarig', 'xatu'], ['qulbutoke', null]],
+    mini: 'donphan',
+    final: 'mentali',
+  },
+  {
+    map: 'ferme',
+    badge: { name: 'Badge Plaine', color: 0xf0d050, shape: 'plaine' },
+    bosses: [['wattouat', 'snubbull'], ['teddiursa', 'elekid'], ['cerfrousse', 'lainergie'], ['capumain', 'granbull'], ['ecremeuh', null], ['wattouat', 'elekid'], ['snubbull', 'teddiursa'], ['cerfrousse', 'capumain'], ['lainergie', 'granbull'], ['ecremeuh', null]],
+    mini: 'ursaring',
+    final: 'pharamp',
+  },
+  {
+    map: 'tour_cendree',
+    badge: { name: 'Badge Brasier', color: 0xf06a2a, shape: 'brasier' },
+    bosses: [['limagma', 'magby'], ['malosse', 'cornebre'], ['feurisson', 'volcaropod'], ['hericendre', 'noctali'], ['airmure', null], ['magby', 'limagma'], ['malosse', 'feurisson'], ['cornebre', 'volcaropod'], ['noctali', 'airmure'], ['hericendre', null]],
+    mini: 'demolosse',
+    final: 'typhlosion',
+  },
+  {
+    map: 'mont_argente',
+    badge: { name: 'Badge Minéral', color: 0xa8b0c8, shape: 'mineral' },
+    bosses: [['embrylex', 'debugant'], ['caratroc', 'insolourdo'], ['ymphect', 'donphan'], ['kapoera', 'scarhino'], ['airmure', null], ['embrylex', 'debugant'], ['caratroc', 'insolourdo'], ['ymphect', 'donphan'], ['kapoera', 'airmure'], ['scarhino', null]],
+    mini: 'steelix',
+    final: 'tyranocif',
+  },
+  {
+    map: 'tour_carillon',
+    badge: { name: 'Badge Brume', color: 0xb88ae0, shape: 'brume' },
+    bosses: [['feuforeve', 'melo'], ['toudoudou', 'togepi'], ['queulorior', 'togetic'], ['cornebre', 'xatu'], ['mentali', null], ['melo', 'feuforeve'], ['toudoudou', 'queulorior'], ['togepi', 'cornebre'], ['xatu', 'togetic'], ['mentali', null]],
+    mini: 'porygon2',
+    final: 'noctali',
+  },
+  {
+    map: 'grotte_glace',
+    badge: { name: 'Badge Glacier', color: 0x8ae0f8, shape: 'glacier' },
+    bosses: [['marcacrin', 'lippouti'], ['cadoizo', 'farfuret'], ['demanta', 'lanturn'], ['steelix', 'tarpaud'], ['airmure', null], ['lippouti', 'marcacrin'], ['cadoizo', 'demanta'], ['farfuret', 'lanturn'], ['tarpaud', 'steelix'], ['airmure', null]],
+    mini: 'cochignon',
+    final: 'hyporoi',
+  },
+];
+
+/** Les 8 mondes de Hoenn (Pokémon de la 3e génération seulement). */
+export const HOENN_WORLDS: WorldDef[] = [
+  {
+    map: 'foret_tropicale',
+    badge: { name: 'Badge Feuillage', color: 0x4ad86a, shape: 'feuillage' },
+    bosses: [['zigzaton', 'balignon'], ['grainipiot', 'muciole'], ['lumivole', 'lineon'], ['charmillon', 'papinox'], ['massko', null], ['pifeuil', 'zigzaton'], ['balignon', 'grainipiot'], ['lineon', 'muciole'], ['lumivole', 'papinox'], ['charmillon', null]],
+    mini: 'chapignon',
+    final: 'jungko',
+  },
+  {
+    map: 'fonds_marins',
+    badge: { name: 'Badge Pluie', color: 0x4a8af0, shape: 'pluie' },
+    bosses: [['gobou', 'carvanha'], ['ecrapince', 'barloche'], ['wailmer', 'relicanth'], ['serpang', 'rosabyss'], ['colhomard', null], ['gobou', 'carvanha'], ['ecrapince', 'wailmer'], ['barloche', 'rosabyss'], ['relicanth', 'colhomard'], ['serpang', null]],
+    mini: 'sharpedo',
+    final: 'laggron',
+  },
+  {
+    map: 'desert_tempete',
+    badge: { name: 'Badge Dune', color: 0xe89850, shape: 'dune' },
+    bosses: [['kraknoix', 'cacnea'], ['balbuto', 'ningale'], ['seviper', 'mangriff'], ['vibrava', 'cacturne'], ['ninjask', null], ['kraknoix', 'balbuto'], ['cacnea', 'ningale'], ['cacturne', 'mangriff'], ['seviper', 'ninjask'], ['vibrava', null]],
+    mini: 'kaorine',
+    final: 'libegon',
+  },
+  {
+    map: 'lavandia',
+    badge: { name: 'Badge Dynamo', color: 0xf8d838, shape: 'dynamo' },
+    bosses: [['dynavolt', 'posipi'], ['negapi', 'galekid'], ['mysdibule', 'terhal'], ['galegon', 'elecsprint'], ['metang', null], ['dynavolt', 'posipi'], ['galekid', 'negapi'], ['galegon', 'mysdibule'], ['elecsprint', 'metang'], ['terhal', null]],
+    mini: 'galeking',
+    final: 'metalosse',
+  },
+  {
+    map: 'mont_chimnee',
+    badge: { name: 'Badge Chaleur', color: 0xe85a3a, shape: 'chaleur' },
+    bosses: [['poussifeu', 'chamallot'], ['medhyena', 'makuhita'], ['galifeu', 'chartor'], ['grahyena', 'hariyama'], ['charmina', null], ['poussifeu', 'medhyena'], ['chamallot', 'makuhita'], ['galifeu', 'chartor'], ['grahyena', 'hariyama'], ['charmina', null]],
+    mini: 'camerupt',
+    final: 'brasegali',
+  },
+  {
+    map: 'chute_meteore',
+    badge: { name: 'Badge Météore', color: 0x9a8af8, shape: 'meteore' },
+    bosses: [['stalgamin', 'seleroc'], ['solaroc', 'tarinor'], ['draby', 'lilia'], ['anorith', 'oniglali'], ['drackhaus', null], ['vacilys', 'stalgamin'], ['seleroc', 'solaroc'], ['draby', 'tarinor'], ['anorith', 'lilia'], ['oniglali', null]],
+    mini: 'armaldo',
+    final: 'drattak',
+  },
+  {
+    map: 'mont_memoria',
+    badge: { name: 'Badge Esprit', color: 0xc8a0e8, shape: 'esprit' },
+    bosses: [['polichombr', 'skelenox'], ['tarsal', 'spoink'], ['tenefix', 'eoko'], ['kirlia', 'branette'], ['teraclope', null], ['groret', 'polichombr'], ['skelenox', 'spoink'], ['tarsal', 'eoko'], ['tenefix', 'kirlia'], ['branette', null]],
+    mini: 'absol',
+    final: 'gardevoir',
+  },
+  {
+    map: 'pilier_celeste',
+    badge: { name: 'Badge Plume', color: 0x88d0f8, shape: 'plume' },
+    bosses: [['tylton', 'goelise'], ['nirondelle', 'bekipan'], ['heledelle', 'maskadra'], ['tropius', 'ninjask'], ['drackhaus', null], ['drattak', 'tylton'], ['goelise', 'heledelle'], ['nirondelle', 'bekipan'], ['tropius', 'maskadra'], ['ninjask', null]],
+    mini: 'altaria',
+    final: 'milobellus',
+  },
+];
+
 /** Boss d'une étape : celui de la manche 10, celui de la manche 20 et son rang. */
-export function stageBosses(world: number, stage: number): { guard: EnemyId; boss: EnemyId; rank: 'micro' | 'mini' | 'boss' } {
-  const W = WORLDS[world - 1];
+export function stageBosses(world: number, stage: number, region: RegionId = 'kanto'): { guard: EnemyId; boss: EnemyId; rank: 'micro' | 'mini' | 'boss' } {
+  const W = REGIONS[region].worlds[world - 1];
   const [guard, boss] = W.bosses[stage - 1] ?? W.bosses[0];
   if (stage === ADVENTURE.finalStage) return { guard, boss: W.final, rank: 'boss' };
   if (stage === ADVENTURE.miniStage) return { guard, boss: W.mini, rank: 'mini' };
@@ -145,8 +270,10 @@ export interface LeagueLevel {
   guard: EnemyId;
   champion: EnemyId;
   reward: number;
-  /** Trophée gagné en battant le champion (texture `trophy_<niveau>`). */
+  /** Trophée gagné en battant le champion (texture `trophy_<room>`). */
   trophy: { name: string; color: number };
+  /** Décor de la salle et forme du trophée (1 Glace, 2 Foudre, 3 Feu, 4 Psy, 5 Maître ; par défaut : le niveau). */
+  room?: number;
 }
 
 /**
@@ -166,9 +293,60 @@ export const LEAGUE = {
   ] as LeagueLevel[],
 };
 
+/** Ligues de Johto et de Hoenn : les légendaires et les Pokémon secrets de leur génération. */
+export const JOHTO_LEAGUE: LeagueLevel[] = [
+    { title: 'Conseil 4 — Foudre', map: 'johto_1', guard: 'pharamp', champion: 'raikou', reward: 600, trophy: { name: 'Coupe Orage', color: 0xffd84a }, room: 2 },
+    { title: 'Conseil 4 — Feu', map: 'johto_2', guard: 'typhlosion', champion: 'entei', reward: 800, trophy: { name: 'Coupe Volcan', color: 0xf08a3c }, room: 3 },
+    { title: 'Conseil 4 — Eau', map: 'johto_3', guard: 'aligatueur', champion: 'suicune', reward: 1000, trophy: { name: 'Coupe Aurore', color: 0x7ad8f0 }, room: 1 },
+    { title: 'Conseil 4 — Ténèbres', map: 'johto_4', guard: 'tyranocif', champion: 'lugia', reward: 1200, trophy: { name: 'Coupe Abysses', color: 0x9ab0ff }, room: 4 },
+    { title: 'Maître de la Ligue', map: 'johto_5', guard: 'ho_oh', champion: 'celebi', reward: 1800, trophy: { name: 'Coupe Arc-en-ciel', color: 0xffcb05 }, room: 5 },
+];
+export const HOENN_LEAGUE: LeagueLevel[] = [
+    { title: 'Conseil 4 — Golems', map: 'hoenn_1', guard: 'regirock', champion: 'regice', reward: 600, trophy: { name: 'Coupe Glacier', color: 0x9fd8f0 }, room: 1 },
+    { title: 'Conseil 4 — Éon', map: 'hoenn_2', guard: 'registeel', champion: 'latias', reward: 800, trophy: { name: 'Coupe Éon', color: 0xf08ad0 }, room: 4 },
+    { title: 'Conseil 4 — Terre', map: 'hoenn_3', guard: 'latios', champion: 'groudon', reward: 1000, trophy: { name: 'Coupe Magma', color: 0xe8603c }, room: 3 },
+    { title: 'Conseil 4 — Ciel', map: 'hoenn_4', guard: 'kyogre', champion: 'rayquaza', reward: 1200, trophy: { name: 'Coupe Céleste', color: 0x5ae890 }, room: 2 },
+    { title: 'Maître de la Ligue', map: 'hoenn_5', guard: 'jirachi', champion: 'deoxys', reward: 1800, trophy: { name: 'Coupe Étoile', color: 0xffcb05 }, room: 5 },
+];
+
+export interface RegionDef {
+  name: string;
+  /** Génération des Pokémon de la région. */
+  generation: 1 | 2 | 3;
+  color: number;
+  /** Couleurs de la mer sur la carte de la région : fond, vaguelettes claires, vaguelettes sombres. */
+  sea: [number, number, number];
+  worlds: WorldDef[];
+  league: LeagueLevel[];
+  /** Préfixe des clés de sauvegarde (« 1-3 » à Kanto, « J1-3 » à Johto, « H1-3 » à Hoenn). */
+  prefix: '' | 'J' | 'H';
+  /** Décalage de l'index de difficulté : chaque région commence plus fort que la précédente. */
+  offset: number;
+  /** Multiplicateur des pièces gagnées. */
+  rewardMult: number;
+}
+
+/**
+ * Les 3 régions de l'Aventure, dans l'ordre : Johto s'ouvre en devenant Maître de la Ligue de Kanto,
+ * Hoenn en devenant Maître de celle de Johto.
+ */
+export const REGIONS: Record<RegionId, RegionDef> = {
+  kanto: { name: 'Kanto', generation: 1, color: 0xe53935, sea: [0x3f8fd8, 0x4c9ce2, 0x3584cc], worlds: WORLDS, league: LEAGUE.levels, prefix: '', offset: 0, rewardMult: 1 },
+  johto: { name: 'Johto', generation: 2, color: 0x5b8fd8, sea: [0x2f7fb8, 0x3c8cc4, 0x2674aa], worlds: JOHTO_WORLDS, league: JOHTO_LEAGUE, prefix: 'J', offset: 40, rewardMult: 1.5 },
+  hoenn: { name: 'Hoenn', generation: 3, color: 0x3fae6a, sea: [0x28a8c8, 0x38b8d4, 0x1e98b8], worlds: HOENN_WORLDS, league: HOENN_LEAGUE, prefix: 'H', offset: 80, rewardMult: 2 },
+};
+
+/** Tous les mondes des 3 régions (badges, cartes). */
+export const ALL_WORLDS: WorldDef[] = [...WORLDS, ...JOHTO_WORLDS, ...HOENN_WORLDS];
+
+/** Index global de difficulté d'un niveau de Ligue. */
+export function leagueIndex(level: number, region: RegionId = 'kanto'): number {
+  return REGIONS[region].offset + LEAGUE.firstStage + (level - 1) * LEAGUE.stepPerLevel;
+}
+
 /** Index global de difficulté d'une étape (monde 1-8, étape 1-10). */
-export function stageIndex(world: number, stage: number): number {
-  return (world - 1) * ADVENTURE.stagesPerWorld + (stage - 1);
+export function stageIndex(world: number, stage: number, region: RegionId = 'kanto'): number {
+  return REGIONS[region].offset + (world - 1) * ADVENTURE.stagesPerWorld + (stage - 1);
 }
 
 /** Nombre de Pokémon sauvages d'une manche (0 à la dernière : seulement le boss). */
@@ -193,15 +371,15 @@ export function roundReward(n: number): number {
 }
 
 /** Pièces gagnées pour une étape (1re victoire ou partie rejouée), toujours un chiffre rond. */
-export function stageReward(world: number, stage: number, firstClear: boolean): number {
+export function stageReward(world: number, stage: number, firstClear: boolean, region: RegionId = 'kanto'): number {
   const R = ADVENTURE.rewards;
-  let coins = R.base + R.perWorld * (world - 1) + R.perStage * (stage - 1);
+  let coins = (R.base + R.perWorld * (world - 1) + R.perStage * (stage - 1)) * REGIONS[region].rewardMult;
   if (stage === ADVENTURE.miniStage) coins *= R.miniMult;
   if (stage === ADVENTURE.finalStage) coins *= R.finalMult;
   return roundReward(firstClear ? coins : coins * R.replayMult);
 }
 
-export function leagueReward(level: number, firstClear: boolean): number {
-  const r = LEAGUE.levels[level - 1]?.reward ?? 0;
+export function leagueReward(level: number, firstClear: boolean, region: RegionId = 'kanto'): number {
+  const r = (REGIONS[region].league[level - 1]?.reward ?? 0) * REGIONS[region].rewardMult;
   return roundReward(firstClear ? r : r * ADVENTURE.rewards.replayMult);
 }

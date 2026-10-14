@@ -10,7 +10,7 @@ import type { GameScene } from './GameScene';
 import type { Enemy } from '../game/Enemy';
 import { getPokemon } from '../config/pokemon.config';
 import { BOSSES, type BossRankId } from '../config/waves.config';
-import { ADVENTURE, WORLDS } from '../config/adventure.config';
+import { ADVENTURE, REGIONS } from '../config/adventure.config';
 import { getMap } from '../config/maps.config';
 
 /** Le boss le plus important est suivi par la barre de vie. */
@@ -100,7 +100,7 @@ export class HudScene extends Phaser.Scene {
     if (adv) {
       // Aventure : la manche à la place du temps, l'étape à la place du multiplicateur
       this.timer.setFontSize(17).setY(24);
-      const wc = adv.league ? 0xd050ff : getMap(WORLDS[adv.world - 1].map).color;
+      const wc = adv.league ? 0xd050ff : getMap(REGIONS[adv.region].worlds[adv.world - 1].map).color;
       this.multText.setText(adv.label).setColor(toCss(wc));
     }
     panel(this, width - 156, 6, 150, 44, 'panel');

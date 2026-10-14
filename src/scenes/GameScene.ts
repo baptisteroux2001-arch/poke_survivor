@@ -10,9 +10,9 @@ import { save } from '../meta/save';
 import { recordRun } from '../meta/achievements';
 import { trainingModifiers } from '../meta/training';
 import { BOSSES, SPAWN, type BossRankId } from '../config/waves.config';
-import { MAPS, MAP_IDS, getMap, type FieldId, type MapDef, type MapId } from '../config/maps.config';
+import { MAPS, MAP_IDS, REGION_MAPS, getMap, type FieldId, type MapDef, type MapId, type RegionId } from '../config/maps.config';
 import { difficultyMultiplier, getDifficulty, type DifficultyDef, type DifficultyId } from '../config/difficulty.config';
-import { ADVENTURE, LEAGUE, WORLDS, adventureMult, stageBosses, stageIndex, waveSize } from '../config/adventure.config';
+import { ADVENTURE, REGIONS, adventureMult, leagueIndex, stageBosses, stageIndex, waveSize } from '../config/adventure.config';
 import { bossKit } from '../config/bossKits.config';
 import { recordLeagueClear, recordStageClear } from '../meta/adventure';
 import { weightedPick } from '../utils/random';
@@ -52,14 +52,17 @@ export interface GameStart {
   mode?: 'infinite' | 'adventure';
   map?: MapId;
   difficulty?: DifficultyId;
-  /** Aventure : monde (1-8) et étape (1-10), ou niveau de Ligue (1-5). */
+  /** Aventure : monde (1-8) et étape (1-10), ou niveau de Ligue (1-5), dans une région (Kanto par défaut). */
   world?: number;
   stage?: number;
   league?: number;
+  /** Aventure : région. Survie : région des cartes tirées au hasard (« melange » : les 3). */
+  region?: RegionId | 'melange';
 }
 
 /** Étape d'Aventure en cours. */
 export interface AdventureInfo {
+  region: RegionId;
   world: number;
   stage: number;
   /** 0 hors Ligue, sinon niveau 1-5. */
@@ -189,28 +192,35 @@ export class GameScene extends Phaser.Scene {
     if (this.mode === 'adventure') {
       // Aventure : la carte est celle du monde (ou du niveau de Ligue), la difficulté vient de l'étape
       const league = data?.league ?? 0;
+      const region: RegionId = data?.region && data.region !== 'melange' ? data.region : 'kanto';
+      const R = REGIONS[region];
+      const pre = R.prefix;
       if (league) {
-        const L = LEAGUE.levels[league - 1];
+        const L = R.league[league - 1];
         this.mapId = L.map;
-        this.adventure = { world: 0, stage: 0, league, g: LEAGUE.firstStage + (league - 1) * LEAGUE.stepPerLevel, label: `L${league}`, title: L.title };
+        this.adventure = { region, world: 0, stage: 0, league, g: leagueIndex(league, region), label: `${pre}L${league}`, title: L.title };
         extraBosses.push(L.guard, L.champion);
       } else {
         const world = data?.world ?? 1;
         const stage = data?.stage ?? 1;
-        const W = WORLDS[world - 1];
+        const W = R.worlds[world - 1];
         this.mapId = W.map;
-        this.adventure = { world, stage, league: 0, g: stageIndex(world, stage), label: `${world}-${stage}`, title: `Étape ${world}-${stage}` };
+        this.adventure = { region, world, stage, league: 0, g: stageIndex(world, stage, region), label: `${pre}${world}-${stage}`, title: `Étape ${world}-${stage}` };
         extraBosses.push(...W.bosses.flat().filter((id): id is EnemyId => !!id), W.mini, W.final);
       }
       this.difficultyId = 'facile';
     } else {
       // Mode Survie : carte au hasard (même chance pour chacune), difficulté choisie avant la partie
       this.difficultyId = data?.difficulty ?? save.data.settings.difficulty;
-      this.mapId = data?.map ?? weightedPick(MAP_IDS, (id) => MAPS[id].weight) ?? 'prairie';
+      // région choisie avant la partie (Kanto, Johto, Hoenn, ou mélange des trois)
+      const region = data?.region ?? save.data.settings.survivalRegion ?? 'melange';
+      const ids = region === 'melange' ? MAP_IDS : REGION_MAPS[region];
+      this.mapId = data?.map ?? weightedPick(ids, (id) => MAPS[id].weight) ?? 'prairie';
     }
     this.map = getMap(this.mapId);
     // musique : thème de la carte (monde de l'Aventure ou carte de la Survie), ou du membre de la Ligue
-    music.play(this.adventure?.league ? (`league${this.adventure.league}` as TrackId) : (this.mapId as TrackId));
+    const room = this.adventure?.league ? (REGIONS[this.adventure.region].league[this.adventure.league - 1].room ?? this.adventure.league) : 0;
+    music.play(room ? (`league${room}` as TrackId) : ((this.map.music ?? this.mapId) as TrackId));
     this.difficulty = getDifficulty(this.difficultyId);
     // sprites des Pokémon sauvages de la carte, contournés pour bien ressortir sur ce sol
     this.enemyTextures.clear();
@@ -244,8 +254,8 @@ export class GameScene extends Phaser.Scene {
     this.runBonuses = {};
 
     const { width, height } = VIEW;
-    this.ground = this.add.tileSprite(0, 0, width, height, `ground_${this.mapId}`).setOrigin(0).setScrollFactor(0).setDepth(-1e7);
-    this.decor = this.add.tileSprite(0, 0, width, height, `decor_${this.mapId}`).setOrigin(0).setScrollFactor(0).setDepth(-1e7 + 1);
+    this.ground = this.add.tileSprite(0, 0, width, height, `ground_${this.map.look ?? this.mapId}`).setOrigin(0).setScrollFactor(0).setDepth(-1e7);
+    this.decor = this.add.tileSprite(0, 0, width, height, `decor_${this.map.look ?? this.mapId}`).setOrigin(0).setScrollFactor(0).setDepth(-1e7 + 1);
     this.createAmbient();
     this.fxBelow = this.add.graphics().setDepth(-1e6);
     this.fxAbove = this.add.graphics().setDepth(1e7 - 10).setBlendMode(Phaser.BlendModes.ADD);
@@ -820,6 +830,8 @@ export class GameScene extends Phaser.Scene {
     const zone = (x: number, y: number, w: number, h: number) => ({ type: 'random' as const, source: new Phaser.Geom.Rectangle(x, y, w, h) as Phaser.Types.GameObjects.Particles.RandomZoneSource });
     let cfg: Phaser.Types.GameObjects.Particles.ParticleEmitterConfig;
     let overlay: [number, number] | null = null;
+    // second émetteur (étoiles filantes de la Chute Météore)
+    let extra: Phaser.Types.GameObjects.Particles.ParticleEmitterConfig | null = null;
     switch (this.map.ambient) {
       case 'sable':
         cfg = { emitZone: zone(-60, 0, 40, height), speedX: { min: 260, max: 400 }, speedY: { min: -8, max: 24 }, lifespan: 3200, frequency: 28, scaleX: { min: 2, max: 3.5 }, scaleY: 0.6, alpha: { start: 0.55, end: 0 }, tint: [0xf4e2b0, 0xe2c27a, 0xffffff] };
@@ -856,10 +868,48 @@ export class GameScene extends Phaser.Scene {
         cfg = { emitZone: zone(0, 0, width, height), speedX: { min: -6, max: 6 }, speedY: { min: -20, max: -6 }, lifespan: 2400, frequency: 60, scale: { start: 1.4, end: 0 }, alpha: { start: 1, end: 0 }, tint: [0xffcb05, 0xfff3b0, 0xff9ad8] };
         overlay = [0xffc040, 0.04];
         break;
+      case 'lucioles':
+        cfg = { emitZone: zone(0, 0, width, height), speedX: { min: -14, max: 14 }, speedY: { min: -12, max: 8 }, lifespan: 3600, frequency: 150, scale: { min: 1.2, max: 1.8 }, alpha: { start: 0, end: 1, ease: 'Sine.easeInOut' }, tint: [0xd8ff6a, 0xfff36a, 0xa8ff8a] };
+        overlay = [0x003010, 0.07];
+        break;
+      case 'embruns':
+        cfg = { emitZone: zone(-40, 0, 30, height), speedX: { min: 140, max: 240 }, speedY: { min: -14, max: 14 }, lifespan: 3600, frequency: 45, scale: { min: 1, max: 2.2 }, alpha: { start: 0.65, end: 0 }, tint: [0xffffff, 0xd8f6ff] };
+        overlay = [0x2080c0, 0.04];
+        break;
+      case 'cendres':
+        cfg = { emitZone: zone(-40, -20, width + 80, 20), speedX: { min: -16, max: 16 }, speedY: { min: 22, max: 50 }, lifespan: 10000, frequency: 38, scale: { min: 1, max: 2 }, alpha: { start: 0.85, end: 0.3 }, tint: [0x9a9490, 0xc8c2bc, 0x6a6460] };
+        overlay = [0x803010, 0.04];
+        break;
+      case 'vent':
+        cfg = { emitZone: zone(-60, 0, 40, height), speedX: { min: 420, max: 580 }, speedY: { min: -6, max: 14 }, lifespan: 2200, frequency: 55, scaleX: { min: 4, max: 6 }, scaleY: 0.4, alpha: { start: 0.35, end: 0 }, tint: [0xffffff, 0xdfe8f4] };
+        overlay = [0x8090b0, 0.04];
+        break;
+      case 'feuilles':
+        cfg = { emitZone: zone(-40, -20, width + 80, 20), speedX: { min: 18, max: 60 }, speedY: { min: 28, max: 60 }, lifespan: 10000, frequency: 110, scale: { min: 1.6, max: 2.4 }, rotate: { min: 0, max: 360 }, alpha: { start: 0.95, end: 0.6 }, tint: [0xe8602a, 0xf0a030, 0xc8401a, 0xf8d040] };
+        overlay = [0xff9020, 0.04];
+        break;
+      case 'pluie':
+        cfg = { emitZone: zone(-40, -30, width + 120, 20), speedX: { min: -70, max: -50 }, speedY: { min: 560, max: 700 }, lifespan: 1100, frequency: 7, quantity: 2, scaleX: 0.5, scaleY: { min: 4, max: 6 }, alpha: { start: 0.5, end: 0.25 }, tint: [0xc8e8ff, 0xffffff] };
+        overlay = [0x204870, 0.07];
+        break;
+      case 'tempete':
+        cfg = { emitZone: zone(-60, 0, 40, height), speedX: { min: 440, max: 640 }, speedY: { min: -10, max: 30 }, lifespan: 2200, frequency: 9, scaleX: { min: 3, max: 5 }, scaleY: 0.6, alpha: { start: 0.7, end: 0 }, tint: [0xf0b070, 0xe08a4a, 0xffd8a0] };
+        overlay = [0xff8040, 0.08];
+        break;
+      case 'etoiles':
+        cfg = { emitZone: zone(0, 0, width, height), speedX: { min: -4, max: 4 }, speedY: { min: -10, max: -2 }, lifespan: 2600, frequency: 90, scale: { start: 1.6, end: 0 }, alpha: { start: 1, end: 0 }, tint: [0xc8b8ff, 0xffffff, 0x8ac8ff] };
+        extra = { emitZone: zone(-40, -40, width * 0.6, 40), speedX: { min: 320, max: 440 }, speedY: { min: 170, max: 240 }, lifespan: 1000, frequency: 700, scaleX: 4, scaleY: 0.7, rotate: 28, alpha: { start: 1, end: 0 }, tint: [0xffffff, 0xd8c8ff] };
+        overlay = [0x4030a0, 0.06];
+        break;
+      case 'plumes':
+        cfg = { emitZone: zone(-40, -20, width + 80, 20), speedX: { min: -30, max: 30 }, speedY: { min: 18, max: 40 }, lifespan: 11000, frequency: 160, scaleX: { min: 1, max: 1.4 }, scaleY: { min: 2.4, max: 3.2 }, rotate: { min: -40, max: 40 }, alpha: { start: 0.9, end: 0.5 }, tint: [0xffffff, 0xe8f4ff] };
+        overlay = [0x80c0ff, 0.04];
+        break;
       default:
         cfg = { emitZone: zone(0, 0, width, height), speedX: { min: -12, max: 12 }, speedY: { min: -14, max: 6 }, lifespan: 4200, frequency: 220, scale: { min: 0.8, max: 1.3 }, alpha: { start: 0, end: 0.7, ease: 'Sine.easeInOut' }, tint: [0xfff3b0, 0xffffff] };
     }
     this.add.particles(0, 0, this.map.ambient === 'bulles' ? 'bubble' : this.map.ambient === 'brume' ? 'fog' : 'px', cfg).setScrollFactor(0).setDepth(1e7 - 40);
+    if (extra) this.add.particles(0, 0, 'px', extra).setScrollFactor(0).setDepth(1e7 - 40);
     if (overlay) this.add.rectangle(0, 0, width, height, overlay[0], overlay[1]).setOrigin(0).setScrollFactor(0).setDepth(1e7 - 41).setBlendMode(Phaser.BlendModes.ADD);
   }
 
@@ -1239,10 +1289,10 @@ export class GameScene extends Phaser.Scene {
     const a = this.adventure;
     let adventure: RunResult['adventure'];
     if (a) {
-      const clear = this.won ? (a.league ? recordLeagueClear(a.league) : recordStageClear(a.world, a.stage)) : { firstClear: false, reward: 0, badge: false };
+      const clear = this.won ? (a.league ? recordLeagueClear(a.league, a.region) : recordStageClear(a.world, a.stage, a.region)) : { firstClear: false, reward: 0, badge: false };
       adventure = { ...a, won: this.won, round: this.round, ...clear };
     }
-    const replay: GameStart = this.mode === 'adventure' ? this.startData : { difficulty: this.difficultyId, map: this.startData.map };
+    const replay: GameStart = this.mode === 'adventure' ? this.startData : { difficulty: this.difficultyId, map: this.startData.map, region: this.startData.region };
     this.finalResult = { mode: this.mode, replay, adventure, creatureId: this.player.creatureId, mapId: this.mapId, difficulty: this.difficultyId, timeMs: this.elapsedMs, level: this.level, kills: this.kills, coins: Math.floor(this.coins) };
     return this.finalResult;
   }
@@ -1403,11 +1453,11 @@ export class GameScene extends Phaser.Scene {
     let rank: BossRankId;
     let id: EnemyId;
     if (a.league) {
-      const L = LEAGUE.levels[a.league - 1];
+      const L = REGIONS[a.region].league[a.league - 1];
       rank = final ? 'champion' : 'mini';
       id = final ? L.champion : L.guard;
     } else {
-      const S = stageBosses(a.world, a.stage);
+      const S = stageBosses(a.world, a.stage, a.region);
       [rank, id] = final ? [S.rank, S.boss] : ['micro', S.guard];
     }
     const m = adventureMult(a.g);
