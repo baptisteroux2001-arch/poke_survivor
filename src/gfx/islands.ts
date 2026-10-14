@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
-import type { MapId } from '../config/maps.config';
+import { REGIONS } from '../config/adventure.config';
+import { regionOfMap, type MapId } from '../config/maps.config';
 import { seededRng } from '../utils/random';
 import { toCss } from './color';
 import { P } from './uiKit';
@@ -32,8 +33,12 @@ interface Biome {
   cliffH?: number;
   /** Détails du sol (dessinés avant le contour, sur la surface seulement). */
   floor?: (put: Put, on: (x: number, y: number) => boolean, rng: () => number) => void;
-  /** Décors et monument (coordonnées absolues dans la texture). */
-  decor: (d: Decor, rng: () => number) => void;
+  /** Décors et monument (coordonnées absolues dans la texture) ; `on` = surface de l'île. */
+  decor: (d: Decor, rng: () => number, on: (x: number, y: number) => boolean) => void;
+  /** Détails sur l'eau autour de l'île (tourbillons, récif…), dessinés après les hauts-fonds, sans contour. */
+  water?: (put: Put, rng: () => number) => void;
+  /** Île flottante : des nuages [x, y, rayon] remplacent les hauts-fonds et l'écume. */
+  clouds?: [number, number, number][];
 }
 
 /** Union d'îlots elliptiques [cx, cy, rayon] (aplatis verticalement). */
@@ -175,25 +180,34 @@ class Decor {
     this.put(0xffd600, x + 3, y - 11);
   }
 
-  mountain(x: number, y: number, w: number, h: number, snow = true): void {
+  mountain(x: number, y: number, w: number, h: number, snow = true, pal = [0x9a948c, 0x6e6862, 0xffffff, 0xc8d0dc]): void {
     for (let j = 0; j < h; j++) {
       const half = Math.round((j / h) * w);
       for (let i = -half; i <= half; i++) {
-        let c = i <= 0 ? 0x9a948c : 0x6e6862;
-        if (snow && j < h * 0.32) c = i <= 0 ? 0xffffff : 0xc8d0dc;
+        let c = i <= 0 ? pal[0] : pal[1];
+        if (snow && j < h * 0.32) c = i <= 0 ? pal[2] : pal[3];
         this.put(c, x + i, y - h + j);
       }
     }
   }
 
-  volcano(x: number, y: number): void {
+  volcano(x: number, y: number, ash = false): void {
     const h = 21;
     for (let j = 0; j < h; j++) {
       const half = 3 + Math.round((j / h) * 17);
       for (let i = -half; i <= half; i++) {
         const u = (i + half) / (2 * half);
-        put3(this, u < 0.35 ? 0xa86a48 : u < 0.7 ? 0x844e36 : 0x5e3626, x + i, y - h + j);
+        if (ash) put3(this, u < 0.35 ? (j < 6 ? 0xe0dcd8 : 0xb8b4b0) : u < 0.7 ? (j % 5 === 0 && u > 0.5 ? 0x6e6a66 : 0x8e8a86) : 0x5e5a58, x + i, y - h + j);
+        else put3(this, u < 0.35 ? 0xa86a48 : u < 0.7 ? 0x844e36 : 0x5e3626, x + i, y - h + j);
       }
+    }
+    if (ash) {
+      // Mont Chimnée : cratère rougeoyant et grosse colonne de fumée grise
+      this.rect(0x3a2a26, x - 3, y - h, 7, 1);
+      this.rect(0xd8501c, x - 2, y - h, 5, 1);
+      this.put(0xffb02a, x, y - h);
+      for (const [dx, dy, r, c] of [[0, -3, 2.6, 0x6a6466], [2, -7, 3.2, 0x8a8486], [-1, -12, 3.6, 0xa8a4a6], [3, -17, 3.2, 0xc4c0c2]] as const) this.disc(c, x + dx, y - h + dy, r);
+      return;
     }
     // cratère et lave
     this.rect(0x3a1e16, x - 3, y - h, 7, 1);
@@ -240,6 +254,324 @@ class Decor {
     this.put(0xff5a3a, x - 1, y - 2);
     this.put(0xff5a3a, x + 2, y - 2);
   }
+
+  // ------------------------------------------------------------------ Johto et Hoenn
+
+  /** Grand chêne sombre au feuillage étagé. */
+  oak(x: number, y: number, s = 1, pal = [0x143018, 0x1f4a24, 0x2e6a32, 0x5a9a4a]): void {
+    this.rect(0x3a2414, x - 1, y - 4 * s, 3, 4 * s);
+    this.put(0x3a2414, x - 2, y - 1);
+    this.put(0x3a2414, x + 2, y - 1);
+    for (const [dx, dy, r] of [[-3, -7, 3.6], [3, -7, 3.6], [0, -10, 4.2]]) this.disc(pal[0], x + dx * s, y + dy * s, r * s);
+    for (const [dx, dy, r] of [[-3, -7.5, 2.8], [3, -7.5, 2.8], [0, -10.5, 3.4]]) this.disc(pal[1], x + dx * s - 0.4, y + dy * s - 0.4, r * s);
+    for (const [dx, dy, r] of [[-3.5, -8.5, 1.4], [2.5, -8.5, 1.4], [-0.5, -12, 1.8]]) this.disc(pal[2], x + dx * s, y + dy * s, r * s);
+    this.put(pal[3], x - 1, y - Math.round(13 * s));
+  }
+
+  /** Petit sanctuaire de bois (toit à deux pentes, offrande). */
+  shrine(x: number, y: number): void {
+    this.rect(0x8a8a96, x - 5, y - 2, 11, 2);
+    this.rect(0xb8b8c4, x - 5, y - 2, 11, 1);
+    this.rect(0x6a4422, x - 3, y - 8, 7, 6);
+    this.rect(0x4a2e18, x + 2, y - 8, 2, 6);
+    this.rect(0x1a1008, x - 1, y - 6, 3, 4);
+    this.put(0x8ad85a, x, y - 5);
+    for (let j = 0; j < 4; j++) for (let i = -5 + j; i <= 5 - j; i++) this.put(i < 0 ? 0x5a3a20 : 0x3a2414, x + i, y - 9 - j);
+    this.rect(0x8a5a32, x - 6, y - 9, 13, 1);
+    this.rect(0xf4ead8, x - 2, y - 8, 5, 1);
+  }
+
+  /** Aiguille rocheuse plantée dans la mer. */
+  seaStack(x: number, y: number, h = 9, pal = [0x3a424c, 0x5e6670, 0x9aa2ac]): void {
+    for (let j = 0; j < h; j++) {
+      const half = Math.max(0, Math.round(3.5 * (j / h) ** 0.7));
+      for (let i = -half; i <= half; i++) this.put(i < 0 ? pal[2] : i < 2 ? pal[1] : pal[0], x + i + (j < h / 3 ? 1 : 0), y - h + j);
+    }
+    for (const i of [-5, -4, 4, 5, 6]) this.put(0xeafcff, x + i, y);
+  }
+
+  /** Colonne antique (éventuellement brisée). */
+  column(x: number, y: number, h = 8, broken = false, pal = [0x8a7e68, 0xc8bca0, 0xf0e4c8]): void {
+    this.rect(pal[0], x - 2, y - 1, 5, 1);
+    for (let j = 0; j < h; j++) {
+      const top = broken && j === 0 ? 1 : 0;
+      this.rect(pal[1], x - 1 + top, y - 1 - h + j, 3 - top, 1);
+      this.put(pal[2], x - 1, y - 1 - h + j);
+    }
+    if (!broken) this.rect(pal[0], x - 2, y - 2 - h, 5, 1);
+  }
+
+  /** Petit temple antique à degrés, glyphe au-dessus de la porte. */
+  temple(x: number, y: number): void {
+    const pal = [0x8a7e68, 0xb0a48a, 0xd8ccb0, 0xf0e4c8];
+    for (let k = 0; k < 3; k++) {
+      const half = 11 - k * 3;
+      this.rect(pal[1], x - half, y - 4 - k * 4, half * 2 + 1, 4);
+      this.rect(pal[3], x - half, y - 4 - k * 4, half * 2 + 1, 1);
+      this.rect(pal[0], x + half - 2, y - 4 - k * 4, 3, 4);
+    }
+    this.rect(0x2a2018, x - 2, y - 5, 5, 5);
+    for (const [dx, dy] of [[-1, -10], [0, -11], [1, -10], [-1, -9], [1, -9], [0, -10]]) this.put(dx === 0 && dy === -10 ? 0x2a2018 : 0xffe9a0, x + dx, y + dy);
+  }
+
+  /** Grange rouge au toit brisé, bordures blanches. */
+  barn(x: number, y: number): void {
+    this.rect(0xc8302a, x - 7, y - 8, 15, 8);
+    this.rect(0x9a2420, x + 5, y - 8, 3, 8);
+    for (let j = 0; j < 5; j++) {
+      const half = j < 2 ? 4 + j * 2 : 8;
+      this.rect(j % 2 ? 0x6a3a2a : 0x8a4a34, x - half, y - 13 + j, half * 2 + 1, 1);
+    }
+    this.rect(0xf4f0e8, x - 8, y - 9, 17, 1);
+    this.rect(0xf4f0e8, x - 3, y - 6, 7, 6);
+    this.rect(0x7a1a14, x - 2, y - 5, 5, 5);
+    this.put(0xf4f0e8, x - 1, y - 4);
+    this.put(0xf4f0e8, x + 1, y - 4);
+    this.put(0xf4f0e8, x, y - 3);
+    this.put(0xf4f0e8, x - 1, y - 2);
+    this.put(0xf4f0e8, x + 1, y - 2);
+    this.rect(0xf8e080, x - 1, y - 11, 3, 2);
+  }
+
+  /** Silo à grain. */
+  silo(x: number, y: number): void {
+    this.rect(0xb8c0c8, x - 2, y - 11, 5, 11);
+    this.rect(0xe8ecf0, x - 2, y - 11, 1, 11);
+    this.rect(0x8a929c, x + 2, y - 11, 1, 11);
+    this.disc(0xc8302a, x, y - 11, 2.6, 0.7);
+    for (let j = 0; j < 11; j += 3) this.rect(0x8a929c, x - 2, y - 10 + j, 5, 1);
+  }
+
+  /** Clôture de bois (largeur `w`). */
+  fence(x: number, y: number, w: number): void {
+    for (let i = 0; i < w; i++) {
+      this.put(i % 3 === 0 ? 0x6a4422 : 0xc89060, x + i, y - 2);
+      if (i % 3 === 0) this.rect(0x8a5a32, x + i, y - 3, 1, 3);
+    }
+  }
+
+  /** Botte de foin ronde. */
+  hay(x: number, y: number): void {
+    this.disc(0xc89a38, x, y - 2, 2.6, 0.9);
+    this.disc(0xf0d070, x - 0.5, y - 2.5, 1.8, 0.9);
+    this.put(0xa87a2a, x + 1, y - 1);
+  }
+
+  /** Écrémeuh au pré (rose et crème). */
+  cow(x: number, y: number, dir = 1): void {
+    this.rect(0xf8b8c8, x - 2, y - 3, 5, 2);
+    this.rect(0xfff0e0, x - 1, y - 3, 2, 1);
+    this.put(0x3a2a2a, x - 2, y - 1);
+    this.put(0x3a2a2a, x + 2, y - 1);
+    this.rect(0xf8b8c8, x + dir * 3, y - 4, 2, 2);
+    this.put(0x1a1420, x + dir * 4 - (dir < 0 ? 1 : 0), y - 4);
+    this.put(0xfff0e0, x + dir * 3, y - 5);
+  }
+
+  /** Pagode à plusieurs toits ; `burned` : toits cassés et murs noircis. */
+  pagoda(x: number, y: number, tiers: number, pal: [number, number, number, number], burned = false, half0 = 7): void {
+    // pal = [mur, toit clair, toit sombre, liseré]
+    let yy = y;
+    for (let k = 0; k < tiers; k++) {
+      const half = half0 - k * 1.5;
+      const wh = k === 0 ? 5 : 3;
+      this.rect(pal[0], x - Math.round(half) + 2, yy - wh, Math.round(half) * 2 - 3, wh);
+      this.rect(shade(pal[0], 0.7), x + Math.round(half) - 3, yy - wh, 2, wh);
+      if (k === 0) this.rect(burned ? 0x120c0a : 0x2a1a10, x - 1, yy - 3, 3, 3);
+      else this.rect(burned ? 0x1a110c : 0xffe066, x - 1, yy - wh + 1, 2, 1);
+      yy -= wh;
+      const rh = Math.round(half);
+      for (let i = -rh - 1; i <= rh + 1; i++) {
+        if (burned && (i * 7 + k * 5) % 6 === 0) continue; // trous dans le toit
+        this.put(i < 0 ? pal[1] : pal[2], x + i, yy - 1);
+        if (Math.abs(i) < rh) this.put(i < 0 ? pal[1] : pal[2], x + i, yy - 2);
+      }
+      this.put(pal[3], x - rh - 2, yy - 2);
+      this.put(pal[3], x + rh + 2, yy - 2);
+      if (!burned) this.rect(pal[3], x - rh, yy, rh * 2 + 1, 1);
+      yy -= 2;
+    }
+    this.rect(burned ? 0x2a1c16 : pal[3], x, yy - 3, 1, 3);
+    if (!burned) this.put(0xfff3b0, x, yy - 4);
+  }
+
+  /** Lanterne de pierre. */
+  lantern(x: number, y: number): void {
+    this.rect(0x7a746c, x - 1, y - 3, 3, 3);
+    this.rect(0x9a948a, x - 2, y - 4, 5, 1);
+    this.rect(0x5a544c, x - 1, y - 6, 3, 2);
+    this.put(0xffd24a, x, y - 6);
+    this.rect(0x9a948a, x - 2, y - 7, 5, 1);
+    this.put(0x9a948a, x, y - 8);
+  }
+
+  /** Mont de glace escarpé creusé d'une grotte en arche, stalactites. */
+  iceCave(x: number, y: number): void {
+    const pal = [0xc8e4f8, 0x6a98c0, 0xffffff, 0xa8d0ec];
+    this.mountain(x - 4, y, 8, 13, true, pal);
+    this.mountain(x + 5, y, 7, 10, true, pal);
+    this.mountain(x, y, 10, 16, true, pal);
+    this.rect(0x0e1a2a, x - 2, y - 5, 5, 5);
+    this.rect(0x0e1a2a, x - 1, y - 6, 3, 1);
+    for (const i of [-2, 0, 2]) this.put(0xeaf8ff, x + i, y - 5);
+  }
+
+  /** Grand arbre de la jungle : tronc élancé, feuillage large. */
+  jungleTree(x: number, y: number, h = 8): void {
+    this.rect(0x6a4a2a, x, y - h, 2, h);
+    this.rect(0x8a6a3a, x, y - h, 1, h);
+    this.put(0x3aa040, x - 1, y - Math.floor(h / 2));
+    this.disc(0x1e6a2a, x + 1, y - h - 2, 5.2, 0.65);
+    this.disc(0x2e9a3a, x + 0.5, y - h - 2.5, 4.4, 0.6);
+    this.disc(0x5ad05a, x - 1, y - h - 3.5, 2.4, 0.55);
+    this.put(0xff6a8a, x + 3, y - h - 1);
+  }
+
+  /** Fougère / buisson tropical. */
+  fern(x: number, y: number): void {
+    for (const [dx, dy] of [[-3, -1], [-2, -2], [-1, -3], [0, -3], [1, -3], [2, -2], [3, -1], [0, -2], [-1, -1], [1, -1], [0, -1]]) this.put(dy < -2 ? 0x6ad05a : dy < -1 ? 0x3ab048 : 0x2a8034, x + dx, y + dy);
+  }
+
+  /** Cascade qui tombe de (x, y) sur `h` pixels, avec écume en bas. */
+  waterfall(x: number, y: number, h: number, w = 3): void {
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this.put((j + i * 2) % 4 === 0 ? 0xffffff : i === 0 ? 0xb8ecff : 0x6ac8f8, x + i, y + j);
+    for (let i = -2; i < w + 2; i++) this.put(0xffffff, x + i, y + h);
+    this.put(0xeafcff, x - 1, y + h - 1);
+    this.put(0xeafcff, x + w, y + h - 1);
+  }
+
+  /** Corail branchu. */
+  coral(x: number, y: number, c = 0xf06a8a): void {
+    const l = shade(c, 1.3);
+    for (const [dx, dy] of [[0, -1], [0, -2], [-1, -3], [1, -3], [-2, -4], [2, -4], [0, -4], [-2, -2], [2, -2]]) this.put(dy < -3 ? l : c, x + dx, y + dy);
+    this.put(shade(c, 0.7), x, y);
+  }
+
+  /** Bouée de plongée (drapeau rouge à bande blanche). */
+  buoy(x: number, y: number): void {
+    this.disc(0xff7a1a, x, y - 1, 2, 0.8);
+    this.put(0xffffff, x - 1, y - 2);
+    this.rect(0x3a3a48, x, y - 7, 1, 5);
+    this.rect(0xe53935, x + 1, y - 7, 4, 3);
+    for (let i = 0; i < 3; i++) this.put(0xffffff, x + 1 + i + 1, y - 7 + i);
+    for (const i of [-4, -3, 3, 4]) this.put(0xeafcff, x + i, y + 1);
+  }
+
+  /** Arbre mort, branches nues. */
+  deadTree(x: number, y: number, c = 0x5a3a24): void {
+    this.rect(c, x, y - 7, 1, 7);
+    for (const [dx, dy] of [[-1, -4], [-2, -5], [1, -5], [2, -6], [-1, -7], [1, -8], [3, -7], [-3, -6]]) this.put(c, x + dx, y + dy);
+  }
+
+  /** Tourbillon de sable (tempête) : arcs de sable clair. */
+  sandstorm(x: number, y: number, r: number): void {
+    for (let a = 0; a < Math.PI * 5; a += 0.05) {
+      const rr = r * (1 - a / (Math.PI * 5.4));
+      const px = x + Math.cos(a) * rr;
+      const py = y + Math.sin(a) * rr * 0.45;
+      if (Math.floor(a * 3) % 4 === 3) continue;
+      this.put(Math.floor(a * 2) % 3 ? 0xf8d8b0 : 0xe8a878, px, py);
+    }
+  }
+
+  /** Cuve industrielle ronde. */
+  tank(x: number, y: number): void {
+    this.rect(0x5a6474, x - 3, y - 7, 7, 7);
+    this.rect(0x8a94a4, x - 3, y - 7, 2, 7);
+    this.rect(0x3a4250, x + 2, y - 7, 2, 7);
+    this.disc(0x9aa4b4, x, y - 7, 3.4, 0.45);
+    this.rect(0x3ae0f0, x - 1, y - 4, 3, 1);
+  }
+
+  /** Centrale de Lavandia : bâtiment sombre, bandes néon, cheminée. */
+  powerStation(x: number, y: number): void {
+    this.rect(0x2a323e, x - 9, y - 9, 19, 9);
+    this.rect(0x1c222c, x + 6, y - 9, 4, 9);
+    this.rect(0x3ae0f0, x - 9, y - 9, 19, 1);
+    for (let i = 0; i < 4; i++) this.rect(i % 2 ? 0xe05ae0 : 0x3ae0f0, x - 7 + i * 4, y - 6, 2, 2);
+    this.rect(0x10141a, x - 1, y - 3, 3, 3);
+    this.rect(0x4a5262, x + 3, y - 17, 3, 8);
+    this.rect(0x8a94a4, x + 3, y - 17, 1, 8);
+    this.disc(0xc8ccd4, x + 5, y - 19, 1.6);
+    for (const [dx, dy] of [[1, 0], [0, 1], [-1, 2], [0, 2], [1, 2], [0, 3], [-1, 4]]) this.put(0xffe600, x - 5 + dx, y - 16 + dy);
+  }
+
+  /** Bassin de source chaude fumant. */
+  hotSpring(x: number, y: number): void {
+    this.disc(0x6a6466, x, y - 1, 5, 0.5);
+    this.disc(0x8ad8e8, x, y - 1, 4, 0.42);
+    this.put(0xd8f8ff, x - 2, y - 2);
+    for (const [dx, dy] of [[-2, -4], [-1, -5], [1, -4], [2, -6], [0, -7], [-1, -8]]) this.put(0xf0eeec, x + dx, y + dy);
+  }
+
+  /** Cratère d'impact et météorite qui luit. */
+  crater(x: number, y: number, r = 6): void {
+    this.disc(0x2a2c40, x, y - 1, r, 0.5);
+    this.disc(0x4a4e66, x - 0.5, y - 1.5, r - 1.2, 0.42);
+    this.disc(0x6a6e8a, x - 1, y - 2, r - 2.5, 0.35);
+    this.disc(0x3a3648, x, y - 2, 2, 0.8);
+    this.put(0xb89aff, x - 1, y - 3);
+    this.put(0xe8dcff, x, y - 3);
+    this.put(0x9a7af0, x + 1, y - 2);
+  }
+
+  /** Bougie allumée. */
+  candle(x: number, y: number): void {
+    this.rect(0xf2ead8, x, y - 3, 1, 3);
+    this.put(0xffb74d, x, y - 4);
+    this.put(0xfff59d, x, y - 5);
+  }
+
+  /** Voile de brume (bandes claires tramées). */
+  mist(x: number, y: number, w: number): void {
+    for (let i = -w; i <= w; i++) {
+      const yy = y + Math.round(Math.sin(i * 0.3));
+      this.put(Math.abs(i) > w - 3 ? 0xc0c0d8 : 0xe4e4f4, x + i, yy);
+      if (Math.abs(i) < w - 3) this.put(0xc8c8e0, x + i, yy + 1);
+    }
+  }
+
+  /** Haute tour du Pilier Céleste : fût cylindrique à étages, toit vert. */
+  skyPillar(x: number, y: number, h: number, w = 6): void {
+    for (let j = 0; j < h; j++) {
+      const ring = j % 7 === 0;
+      for (let i = -w; i <= w; i++) {
+        const u = (i + w) / (2 * w);
+        let c = u < 0.25 ? 0xb8c8c4 : u < 0.7 ? 0x8a9a96 : 0x5e6c6a;
+        if (ring) c = shade(c, 0.78);
+        if ((j * 3 + i * 5) % 23 === 0) c = 0x5a7a5a; // mousse
+        this.put(c, x + i, y - h + j);
+      }
+    }
+    for (let j = 6; j < h - 4; j += 7) this.rect(0x2a3a3a, x - 1, y - h + j + 2, 2, 3);
+    this.rect(0x6a7a76, x - w - 1, y - h - 1, 2 * w + 3, 2);
+    for (let j = 0; j < 4; j++) this.rect(j % 2 ? 0x2e8a5a : 0x3aa86a, x - w + j, y - h - 2 - j, 2 * (w - j) + 1, 1);
+    this.put(0xffe066, x, y - h - 6);
+  }
+
+  /** Petit nuage. */
+  cloud(x: number, y: number, r: number): void {
+    this.disc(0xc4d4e8, x, y, r * 1.5, 0.55);
+    this.disc(0xe8f0fa, x - r * 0.4, y - r * 0.3, r * 1.1, 0.55);
+    this.disc(0xffffff, x - r * 0.5, y - r * 0.5, r * 0.7, 0.55);
+  }
+}
+
+/** Tourbillon sur l'eau : spirale d'écume à deux bras autour d'un œil sombre (aplati). */
+function whirl(put: Put, cx: number, cy: number, r: number): void {
+  const ry = r * 0.5;
+  for (let y = Math.floor(-ry); y <= Math.ceil(ry); y++)
+    for (let x = Math.floor(-r); x <= Math.ceil(r); x++) {
+      const d = (x / r) ** 2 + (y / ry) ** 2;
+      if (d > 1) continue;
+      const rr = Math.sqrt(d) * r;
+      const a = Math.atan2(y / 0.5, x);
+      const f = (((a - rr * 0.7) / Math.PI) % 1 + 1) % 1;
+      let c: number | null = d < 0.3 ? 0x1e568e : d < 0.75 ? 0x2a6aa8 : null;
+      if (rr < 1.3) c = 0x0e2c50;
+      else if (f < 0.24 * (1.3 - d * 0.6)) c = f < 0.11 ? 0xeefaff : 0xa8daf4;
+      if (c !== null) put(c, cx + x, cy + y);
+    }
 }
 
 function put3(d: Decor, c: number, x: number, y: number): void {
@@ -441,6 +773,464 @@ const BIOMES: Record<MapId, Biome> = {
       d.rock(24, 44, 2, [0x223438, 0x3e5a5e, 0x6a9094]);
     },
   },
+  // ------------------------------------------------------------------ Johto
+  bois_chenes: {
+    ground: [0x4a9a42, 0x377f36, 0x28652c],
+    rim: 0x7ac45a,
+    cliff: [0x6a4a2a, 0x523820, 0x3a2614],
+    seed: 101,
+    floor: (put, on, rng) => {
+      // sous-bois sombre et feuilles mortes ; clairière plus claire au centre
+      for (let k = 0; k < 60; k++) {
+        const x = Math.floor(rng() * 96);
+        const y = Math.floor(rng() * 76);
+        if (on(x, y)) put(k % 3 ? 0x24582a : 0xa8742c, x, y);
+      }
+      for (let y = 40; y < 54; y++) for (let x = 36; x < 62; x++) if (on(x, y) && ((x - 48) / 12) ** 2 + ((y - 47) / 6) ** 2 < 1 && (x + y) % 2) put(0x5aaa4a, x, y);
+    },
+    decor: (d, rng) => {
+      // forêt dense en couronne, clairière au centre avec le petit sanctuaire de Celebi
+      const oaks: [number, number][] = [
+        [14, 46], [20, 39], [28, 35], [37, 32], [47, 31], [58, 32], [67, 35], [75, 39], [82, 45],
+        [19, 52], [27, 57], [37, 61], [60, 61], [70, 57], [78, 52], [30, 44], [66, 44],
+      ];
+      const items: [number, () => void][] = oaks.map(([x, y]) => [y, () => d.oak(x, y)]);
+      items.push([47, () => d.shrine(48, 47)]);
+      items.sort((a, b) => a[0] - b[0]);
+      for (const [, draw] of items) draw();
+      d.flowers(48, 51, rng, 5, [0xff8ab0, 0xffffff, 0x8ad85a]);
+    },
+  },
+  iles_tourbillon: {
+    ground: [0xa8aeb8, 0x8a909c, 0x6e7480],
+    rim: 0xd0d6de,
+    cliff: [0x5e6670, 0x464c56, 0x30343c],
+    seed: 113,
+    cliffH: 5,
+    // îlots rocheux au milieu des tourbillons
+    shape: islets([[46, 42, 14], [72, 52, 9], [22, 50, 8], [52, 61, 5], [78, 34, 5]]),
+    floor: (put, on, rng) => {
+      for (let k = 0; k < 50; k++) {
+        const x = Math.floor(rng() * 96);
+        const y = Math.floor(rng() * 76);
+        if (on(x, y)) put(k % 4 ? 0x5e6670 : 0x6a9a5a, x, y);
+      }
+    },
+    decor: (d) => {
+      // entrée de grotte sur le grand îlot, aiguilles rocheuses sur les autres
+      d.mountain(46, 42, 11, 12, false, [0x9aa2ac, 0x5e6670, 0, 0]);
+      d.mountain(52, 42, 6, 8, false, [0x9aa2ac, 0x5e6670, 0, 0]);
+      d.disc(0x0e141c, 46, 39, 2.6, 1);
+      d.rect(0x0e141c, 44, 39, 5, 3);
+      d.rect(0x3a9ae8, 44, 41, 5, 1);
+      d.seaStack(72, 50, 10);
+      d.seaStack(77, 53, 6);
+      d.seaStack(22, 48, 8);
+      d.seaStack(78, 33, 6);
+      d.rock(52, 61, 2, [0x3a424c, 0x5e6670, 0x9aa2ac]);
+      d.rock(36, 46, 2, [0x3a424c, 0x5e6670, 0x9aa2ac]);
+    },
+    water: (put) => {
+      for (const [x, y, r] of [[11, 34, 9], [87, 46, 8], [32, 69, 9], [72, 69, 7], [62, 25, 7]]) whirl(put, x, y, r);
+    },
+  },
+  ruines_alpha: {
+    ground: [0xe4cc8a, 0xd0b070, 0xb89858],
+    rim: 0xf8ecc0,
+    cliff: [0xb08a50, 0x8a6a3a, 0x6a4e2a],
+    seed: 127,
+    floor: (put, on, rng) => {
+      // esplanade dallée devant le temple
+      for (let y = 40; y < 58; y++)
+        for (let x = 28; x < 70; x++) {
+          if (!on(x, y) || ((x - 48) / 19) ** 2 + ((y - 49) / 7.5) ** 2 > 1) continue;
+          put((x + (Math.floor(y / 3) % 2) * 2) % 5 === 0 || y % 3 === 0 ? 0xb4a88c : (x * 3 + y) % 7 === 0 ? 0xd8ccb0 : 0xc8bca0, x, y);
+        }
+      for (let k = 0; k < 30; k++) {
+        const x = Math.floor(rng() * 96);
+        const y = Math.floor(rng() * 76);
+        if (on(x, y) && ((x - 48) / 19) ** 2 + ((y - 49) / 7.5) ** 2 > 1) put(k % 2 ? 0x9aa850 : 0xb8945a, x, y);
+      }
+    },
+    decor: (d) => {
+      d.temple(48, 41);
+      d.column(30, 45, 9);
+      d.column(66, 45, 9);
+      d.column(24, 53, 5, true);
+      d.column(73, 53, 6, true);
+      d.column(38, 58, 4, true);
+      d.rock(60, 58, 2, SAND_ROCK);
+      d.rock(18, 46, 2, SAND_ROCK);
+      d.rect(0xc8bca0, 56, 57, 4, 2);
+      d.rect(0xf0e4c8, 56, 57, 4, 1);
+    },
+  },
+  ferme: {
+    ground: [0x9ad85a, 0x7cc04a, 0x62a83e],
+    rim: 0xc8f090,
+    cliff: [0x9a6a3e, 0x7a5030, 0x5a3820],
+    seed: 131,
+    floor: (put, on) => {
+      // chemin de terre jusqu'à la grange
+      for (let t = 0; t < 1; t += 0.01) {
+        const x = Math.round(46 + Math.sin(t * Math.PI * 1.5) * 4);
+        const y = Math.round(64 - t * 20);
+        for (const [dx, dy] of [[0, 0], [1, 0], [2, 0]]) if (on(x + dx, y + dy)) put(0xd8b878, x + dx, y + dy);
+      }
+      for (let y = 0; y < 76; y++) for (let x = 0; x < 96; x++) if (on(x, y) && (x + y * 3) % 17 === 0) put(0xffe066, x, y);
+    },
+    decor: (d, rng) => {
+      d.silo(59, 41);
+      d.barn(45, 43);
+      d.fence(16, 52, 19);
+      d.fence(61, 55, 19);
+      d.hay(30, 45);
+      d.hay(34, 47);
+      d.hay(68, 47);
+      d.cow(24, 58);
+      d.cow(31, 55, -1);
+      d.cow(70, 61, -1);
+      d.tree(16, 46);
+      d.tree(78, 46);
+      d.flowers(58, 60, rng, 5);
+    },
+  },
+  tour_cendree: {
+    ground: [0x948272, 0x7a6a5c, 0x625448],
+    rim: 0xb4a290,
+    cliff: [0x5a4636, 0x46362a, 0x30241c],
+    seed: 137,
+    floor: (put, on, rng) => {
+      for (let k = 0; k < 70; k++) {
+        const x = Math.floor(rng() * 96);
+        const y = Math.floor(rng() * 76);
+        if (on(x, y)) put(k % 7 === 0 ? 0xff7a1a : k % 2 ? 0x9a948e : 0x3a2c24, x, y);
+      }
+    },
+    decor: (d) => {
+      // pagode calcinée et fumante
+      d.pagoda(48, 45, 3, [0x5a4030, 0x7a6252, 0x3a2e26, 0xff7a1a], true, 11);
+      d.disc(0x6a625e, 46, 19, 2.6);
+      d.disc(0x8a8480, 49, 13, 3.2);
+      d.disc(0xa8a29c, 47, 7, 2.8);
+      d.deadTree(24, 48, 0x2a1c16);
+      d.deadTree(72, 47, 0x2a1c16);
+      d.deadTree(66, 57, 0x2a1c16);
+      d.rect(0x2a1c16, 30, 52, 1, 5);
+      d.rect(0x2a1c16, 34, 55, 1, 4);
+      d.rect(0xff7a1a, 30, 52, 1, 1);
+      d.pine(18, 56, 7, [0x2a2a1e, 0x3e3a2a, 0x5a5440]);
+      d.pine(80, 54, 8, [0x2a2a1e, 0x3e3a2a, 0x5a5440]);
+    },
+  },
+  mont_argente: {
+    ground: [0xc8d0dc, 0xa8b0be, 0x8a92a2],
+    rim: 0xeef2f8,
+    cliff: [0x7a8292, 0x5e6676, 0x444a58],
+    seed: 139,
+    floor: (put, on, rng) => {
+      for (let k = 0; k < 50; k++) {
+        const x = Math.floor(rng() * 96);
+        const y = Math.floor(rng() * 76);
+        if (on(x, y)) put(k % 3 ? 0xffffff : 0x6e7686, x, y);
+      }
+    },
+    decor: (d) => {
+      const silver = [0xb8c0cc, 0x7e8696, 0xffffff, 0xd0d8e4];
+      d.mountain(30, 48, 9, 15, true, silver);
+      d.mountain(66, 47, 10, 17, true, silver);
+      d.mountain(48, 46, 17, 34, true, silver);
+      d.pine(18, 54, 8, [0x2a4a4a, 0x3a6a6a, 0xe8f2f8]);
+      d.pine(24, 58, 7, [0x2a4a4a, 0x3a6a6a, 0xe8f2f8]);
+      d.pine(78, 54, 8, [0x2a4a4a, 0x3a6a6a, 0xe8f2f8]);
+      d.rock(62, 58, 2, [0x5e6676, 0x9aa2b0, 0xffffff]);
+      d.rock(36, 58, 2, [0x5e6676, 0x9aa2b0, 0xffffff]);
+    },
+  },
+  tour_carillon: {
+    ground: [0xe8b058, 0xd09440, 0xb07830],
+    rim: 0xf8dc98,
+    cliff: [0x9a6a3e, 0x7a5030, 0x5a3820],
+    seed: 149,
+    floor: (put, on, rng) => {
+      // feuilles d'érable tombées et allée de pierre
+      for (let k = 0; k < 60; k++) {
+        const x = Math.floor(rng() * 96);
+        const y = Math.floor(rng() * 76);
+        if (on(x, y)) put([0xd8401c, 0xf07a1a, 0xc0301c][k % 3], x, y);
+      }
+      for (let y = 46; y < 66; y++) for (const x of [47, 48, 49]) if (on(x, y)) put(y % 2 ? 0xc8bca0 : 0xa89c84, x, y);
+    },
+    decor: (d) => {
+      const maple = [0x7a2010, 0xc0301c, 0xf07a1a, 0xffc04a];
+      d.tree(20, 46, maple);
+      d.tree(28, 52, maple);
+      d.tree(70, 44, [0x8a4a10, 0xd87a1a, 0xf0b030, 0xfff080]);
+      d.tree(77, 50, maple);
+      d.tree(34, 41, [0x8a4a10, 0xd87a1a, 0xf0b030, 0xfff080]);
+      d.pagoda(48, 45, 5, [0xd8a040, 0xf0c040, 0xb08020, 0xc8302a], false, 10);
+      d.lantern(42, 56);
+      d.lantern(55, 56);
+      d.lantern(64, 52);
+    },
+  },
+  grotte_glace: {
+    ground: [0xf0f8ff, 0xd0e4f2, 0xb0cce4],
+    rim: 0xffffff,
+    cliff: [0x8ab8d8, 0x6a98c0, 0x4a78a0],
+    seed: 151,
+    floor: (put, on, rng) => {
+      // fissures dans la glace bleue
+      for (let k = 0; k < 8; k++) {
+        let x = Math.floor(18 + rng() * 60);
+        let y = Math.floor(38 + rng() * 20);
+        for (let s = 0; s < 6; s++) {
+          if (on(x, y)) put(0x8ab8d8, x, y);
+          x += rng() < 0.5 ? 1 : -1;
+          y += rng() < 0.5 ? 1 : 0;
+        }
+      }
+    },
+    decor: (d) => {
+      const ice = [0x4a8ac0, 0x9ad4f4, 0xeaf8ff];
+      d.mountain(36, 46, 9, 12, true, [0xc8e4f8, 0x6a98c0, 0xffffff, 0xa8d0ec]);
+      d.mountain(62, 46, 10, 14, true, [0xc8e4f8, 0x6a98c0, 0xffffff, 0xa8d0ec]);
+      d.iceCave(48, 47);
+      d.crystal(26, 50, 9, ice);
+      d.crystal(30, 53, 6, ice);
+      d.crystal(70, 50, 10, ice);
+      d.crystal(74, 54, 6, ice);
+      d.pine(18, 50, 8, [0x2a4a5a, 0x3a6a7a, 0xffffff]);
+      d.pine(80, 48, 8, [0x2a4a5a, 0x3a6a7a, 0xffffff]);
+      d.rock(60, 58, 2, [0x6a98c0, 0xb0d4ec, 0xffffff]);
+    },
+  },
+
+  // ------------------------------------------------------------------ Hoenn
+  foret_tropicale: {
+    ground: [0x5ad05a, 0x3ab048, 0x2a9038],
+    rim: 0xa0f080,
+    cliff: [0x8a6a3e, 0x6a5030, 0x4a3820],
+    seed: 163,
+    floor: (put, on) => {
+      // rivière qui serpente jusqu'au bord de la falaise
+      for (let t = 0; t < 1; t += 0.005) {
+        const x = Math.round(54 + t * 12 + Math.sin(t * Math.PI * 3) * 3);
+        const y = Math.round(40 + t * 26);
+        for (const dx of [0, 1, 2]) if (on(x + dx, y)) put(dx === 1 && Math.round(t * 200) % 5 === 0 ? 0xffffff : 0x4ab0f0, x + dx, y);
+      }
+    },
+    decor: (d, rng, on) => {
+      // cascade : là où la rivière quitte l'île
+      let fx = 66;
+      let fy = 60;
+      for (let t = 0; t < 1; t += 0.005) {
+        const x = Math.round(54 + t * 12 + Math.sin(t * Math.PI * 3) * 3);
+        const y = Math.round(40 + t * 26);
+        if (on(x, y)) {
+          fx = x;
+          fy = y;
+        }
+      }
+      d.waterfall(fx, fy + 1, 7);
+      const trees: [number, number, number][] = [[18, 46, 7], [26, 40, 9], [36, 37, 10], [46, 35, 11], [72, 40, 9], [80, 46, 7], [24, 54, 6], [40, 50, 8], [78, 56, 6]];
+      for (const [x, y, h] of trees.sort((a, b) => a[1] - b[1])) d.jungleTree(x, y, h);
+      d.palm(32, 60, 1);
+      d.palm(58, 64, -1);
+      d.fern(30, 48);
+      d.fern(62, 50);
+      d.fern(48, 58);
+      d.flowers(38, 56, rng, 5, [0xff4a6a, 0xffa0c8, 0xffe066]);
+    },
+  },
+  fonds_marins: {
+    ground: [0xf4e8c0, 0xe8d4a0, 0xd0b880],
+    rim: 0xfff8e0,
+    cliff: [0xc8a870, 0xa88a58, 0x806840],
+    seed: 167,
+    cliffH: 2,
+    // atoll : bancs de sable en anneau autour d'un lagon où l'on plonge
+    shape: islets([[48, 34, 10], [26, 42, 8], [72, 42, 8], [32, 56, 6], [64, 56, 6]], 0.5),
+    decor: (d) => {
+      d.palm(46, 34, 1);
+      d.palm(25, 42, -1);
+      d.palm(74, 42, 1);
+      d.coral(30, 56, 0xf06a8a);
+      d.coral(64, 56, 0xf0a040);
+      d.rock(52, 36, 2, [0x8a7a5a, 0xc8b080, 0xf0e0b0]);
+    },
+    water: (put, rng) => {
+      // récif de corail sous l'eau du lagon, et bouée de plongée
+      for (let x = 30; x < 68; x++)
+        for (let y = 40; y < 58; y++) {
+          const k = ((x - 48) / 15) ** 2 + ((y - 48) / 6) ** 2;
+          if (k < 1) put(k < 0.45 ? 0x1e5aa8 : (x + y) % 2 ? 0x2a74c0 : 0x3a8ad0, x, y);
+        }
+      for (const [cx, cy] of [[38, 45], [58, 45], [36, 52], [60, 52], [47, 55]])
+        for (let k = 0; k < 7; k++) {
+          const c = [0xf06a8a, 0xf0a040, 0xb070e0, 0xff8ab0][(k + cx) % 4];
+          const x = cx + Math.round((rng() - 0.5) * 6);
+          const y = cy + Math.round((rng() - 0.5) * 3);
+          put(c, x, y);
+          put(shade(c, 0.7), x, y + 1);
+        }
+      const d = new Decor(put);
+      d.buoy(48, 52);
+      d.boat(80, 60, -1);
+    },
+  },
+  desert_tempete: {
+    ground: [0xf0a060, 0xd8844a, 0xb86a38],
+    rim: 0xffc890,
+    cliff: [0xa85a30, 0x8a4424, 0x6a3018],
+    seed: 173,
+    floor: (put, on) => {
+      // traînées de vent
+      for (let y = 30; y < 66; y += 3)
+        for (let x = 10; x < 88; x++) if (on(x, y) && (x * 5 + y * 7) % 23 < 6) put(0xffc890, x, y + Math.floor((x % 12) / 6));
+    },
+    decor: (d) => {
+      const red = [0xc86a3c, 0x8a3e22, 0xffffff, 0xffffff];
+      // butte de grès rouge à sommet plat, prise dans un tourbillon de sable
+      for (let j = 0; j < 14; j++) {
+        const half = 7 + Math.round(j * 0.55);
+        for (let i = -half; i <= half; i++) d.rect(j === 0 ? 0xf0a060 : j % 4 === 3 ? 0x8a3e22 : i < -half / 3 ? 0xd8804a : i > half / 2 ? 0x8a3e22 : 0xb05a34, 46 + i, 31 + j, 1, 1);
+      }
+      d.mountain(60, 46, 6, 9, false, red);
+      d.sandstorm(48, 40, 26);
+      d.cactus(24, 50, 6);
+      d.cactus(72, 54, 7);
+      d.deadTree(66, 46, 0x6a3018);
+      d.rock(30, 56, 2, [0x6a3018, 0xa85a30, 0xe8905a]);
+      d.rock(78, 46, 2, [0x6a3018, 0xa85a30, 0xe8905a]);
+      d.rect(0xf4ead8, 58, 58, 5, 1);
+      d.rect(0xf4ead8, 59, 57, 1, 1);
+      d.rect(0xf4ead8, 61, 57, 1, 1);
+    },
+  },
+  lavandia: {
+    ground: [0x6a7484, 0x566070, 0x444c5c],
+    rim: 0x9aa4b4,
+    cliff: [0x4a5262, 0x3a4250, 0x2a303c],
+    seed: 179,
+    cliffH: 5,
+    // plateforme industrielle rectangulaire, à moitié noyée
+    shape: (x, y, grow) => {
+      const dx = Math.max(0, Math.abs(x + 0.5 - 46) - 30 - grow);
+      const dy = Math.max(0, Math.abs(y + 0.5 - 44) - 11 - grow);
+      return dx * dx + dy * dy <= 16 + grow * 4;
+    },
+    floor: (put, on) => {
+      for (let y = 0; y < 76; y++)
+        for (let x = 0; x < 96; x++) {
+          if (!on(x, y)) continue;
+          if (x % 10 === 0 || y % 7 === 0) put(0x3a4250, x, y);
+          // partie inondée à droite : eau sombre et reflets néon
+          if (x > 56 + Math.sin(y * 0.6) * 3 && y > 38) put(y % 4 === 1 && (x * 5 + y) % 9 < 3 ? 0x3ae0f0 : y % 4 === 3 && (x * 3 + y) % 11 < 2 ? 0xe05ae0 : (x + y) % 2 ? 0x1e3a5a : 0x22405e, x, y);
+          if (y === 58 && x < 56) put(x % 4 < 2 ? 0xffd600 : 0x1a1a1a, x, y);
+        }
+    },
+    decor: (d) => {
+      d.powerStation(36, 46);
+      d.tank(56, 40);
+      d.tank(64, 38);
+      d.pylon(20, 52);
+      d.pylon(72, 46);
+      d.rect(0x2a303c, 46, 41, 8, 1);
+      d.rect(0x8a94a4, 46, 40, 8, 1);
+    },
+  },
+  mont_chimnee: {
+    ground: [0xb8b4b0, 0x9a9692, 0x7e7a76],
+    rim: 0xe0dcd8,
+    cliff: [0x5a5452, 0x46403e, 0x302a2a],
+    seed: 181,
+    floor: (put, on, rng) => {
+      for (let k = 0; k < 60; k++) {
+        const x = Math.floor(rng() * 96);
+        const y = Math.floor(rng() * 76);
+        if (on(x, y)) put(k % 3 ? 0xd8d4d0 : 0x4a4442, x, y);
+      }
+    },
+    decor: (d) => {
+      d.volcano(46, 46, true);
+      d.hotSpring(70, 54);
+      d.deadTree(24, 50, 0x3a3032);
+      d.deadTree(76, 46, 0x3a3032);
+      d.rock(30, 56, 3, DARK_ROCK);
+      d.rock(60, 60, 2, DARK_ROCK);
+      d.rock(18, 46, 2, DARK_ROCK);
+    },
+  },
+  chute_meteore: {
+    ground: [0x8a8ea8, 0x70748e, 0x585c74],
+    rim: 0xb8bcd4,
+    cliff: [0x4a4e66, 0x383c52, 0x262a3c],
+    seed: 191,
+    floor: (put, on, rng) => {
+      for (let k = 0; k < 30; k++) {
+        const x = Math.floor(rng() * 96);
+        const y = Math.floor(rng() * 76);
+        if (on(x, y)) put(k % 2 ? 0x9a7af0 : 0x4a4e66, x, y);
+      }
+      // ruisseau de la cascade
+      for (let y = 46; y < 70; y++) for (const dx of [0, 1]) if (on(40 + dx + Math.round(Math.sin(y * 0.4)), y)) put(0x4ab0f0, 40 + dx + Math.round(Math.sin(y * 0.4)), y);
+    },
+    decor: (d) => {
+      d.mountain(42, 44, 14, 20, false, [0x7a7e98, 0x4a4e66, 0, 0]);
+      d.disc(0x14141e, 42, 38, 3, 0.9);
+      d.waterfall(40, 33, 12, 3);
+      d.crater(64, 50, 8);
+      d.crystal(24, 50, 8, [0x6a4ad0, 0x9a7af0, 0xe8e0ff]);
+      d.crystal(28, 53, 5, [0x6a4ad0, 0x9a7af0, 0xe8e0ff]);
+      d.crystal(76, 54, 7, [0x4a6ad8, 0x8ab8ff, 0xe8f0ff]);
+      d.rock(54, 60, 2, [0x262a3c, 0x4a4e66, 0x8a8ea8]);
+    },
+  },
+  mont_memoria: {
+    ground: [0xa8b498, 0x8a9a7e, 0x707e66],
+    rim: 0xd0dcc0,
+    cliff: [0x6a6a7a, 0x52525e, 0x3a3a46],
+    seed: 193,
+    floor: (put, on, rng) => {
+      for (let k = 0; k < 40; k++) {
+        const x = Math.floor(rng() * 96);
+        const y = Math.floor(rng() * 76);
+        if (on(x, y)) put(k % 3 ? 0x5e7a52 : 0xd8c8f0, x, y);
+      }
+    },
+    decor: (d) => {
+      d.mountain(48, 44, 15, 26, false, [0x9a94a8, 0x6a6478, 0, 0]);
+      d.mist(46, 30, 12);
+      d.mist(50, 36, 16);
+      for (const [x, y] of [[24, 48], [30, 52], [36, 56], [62, 56], [68, 52], [74, 48], [44, 60], [54, 60]]) d.grave(x, y);
+      d.candle(27, 50);
+      d.candle(71, 50);
+      d.candle(49, 61);
+      d.pine(16, 52, 8, [0x2a3038, 0x3a4450, 0x52606c]);
+      d.pine(82, 50, 8, [0x2a3038, 0x3a4450, 0x52606c]);
+      d.mist(30, 58, 8);
+      d.mist(70, 60, 9);
+    },
+  },
+  pilier_celeste: {
+    ground: [0xa8b8b4, 0x8a9a96, 0x6e7e7a],
+    rim: 0xd0dcd8,
+    cliff: [0x6a7a76, 0x52605c, 0x3a4644],
+    seed: 197,
+    cliffH: 10,
+    // rocher suspendu au-dessus des nuages, d'où s'élève la tour
+    shape: islets([[48, 50, 22]], 0.45),
+    decor: (d) => {
+      d.skyPillar(48, 52, 40, 6);
+      d.column(30, 53, 5, true, [0x52605c, 0x8a9a96, 0xc8d4d0]);
+      d.column(66, 53, 6, true, [0x52605c, 0x8a9a96, 0xc8d4d0]);
+      d.rock(36, 56, 2, [0x52605c, 0x8a9a96, 0xc8d4d0]);
+      d.rock(62, 57, 2, [0x52605c, 0x8a9a96, 0xc8d4d0]);
+      d.fern(26, 50);
+    },
+    clouds: [[16, 62, 5], [26, 68, 6], [42, 72, 5], [58, 71, 6], [72, 66, 6], [82, 58, 5], [10, 54, 4], [88, 50, 4], [20, 30, 3], [80, 24, 3]],
+  },
 };
 
 /** Forme de l'île : ellipse aux bords irréguliers (stable pour une graine donnée). */
@@ -515,22 +1305,38 @@ export function generateIslands(scene: Phaser.Scene): void {
       }
     const rng = seededRng(b.seed * 7);
     b.floor?.(put, top, rng);
-    b.decor(new Decor(put), rng);
+    b.decor(new Decor(put), rng, top);
     // contour sombre net autour de tout ce qui est dessiné
     const filled = (x: number, y: number) => x >= 0 && y >= 0 && x < ISLAND_W && y < ISLAND_H && px[y][x] !== null;
     const out: [number, number][] = [];
     for (let y = 0; y < ISLAND_H; y++)
       for (let x = 0; x < ISLAND_W; x++) if (!filled(x, y) && (filled(x - 1, y) || filled(x + 1, y) || filled(x, y - 1) || filled(x, y + 1))) out.push([x, y]);
     for (const [x, y] of out) px[y][x] = OUTLINE;
-    // hauts-fonds et écume autour (sous le contour)
-    for (let y = 0; y < ISLAND_H; y++)
-      for (let x = 0; x < ISLAND_W; x++) {
-        if (px[y][x] !== null) continue;
-        const inFoam = mask(x, y - CLIFF + 1, 2.2) || mask(x, y, 2.2);
-        const inShallow = mask(x, y - CLIFF / 2, 6) || mask(x, y, 5);
-        if (inFoam && (x + y) % 3 !== 0) px[y][x] = 0xeafcff;
-        else if (inShallow) px[y][x] = (x + y) % 2 ? 0x6cc4f0 : 0x5ab4e8;
-      }
+    const solid = px.map((row) => row.map((c) => c !== null));
+    if (b.clouds) {
+      // île flottante : nuages devant et autour du rocher (sans contour)
+      for (const [ccx, ccy, r] of b.clouds)
+        for (let y = Math.floor(ccy - r); y <= ccy + r; y++)
+          for (let x = Math.floor(ccx - r * 1.6); x <= ccx + r * 1.6; x++) {
+            const k = ((x - ccx) / (r * 1.6)) ** 2 + ((y - ccy) / r) ** 2;
+            if (k > 1 || x < 0 || y < 0 || x >= ISLAND_W || y >= ISLAND_H) continue;
+            px[y][x] = y < ccy - r * 0.3 ? 0xffffff : k > 0.7 ? 0xb8cce8 : 0xe4eefa;
+          }
+    } else
+      // hauts-fonds et écume autour (sous le contour)
+      for (let y = 0; y < ISLAND_H; y++)
+        for (let x = 0; x < ISLAND_W; x++) {
+          if (px[y][x] !== null) continue;
+          const inFoam = mask(x, y - CLIFF + 1, 2.2) || mask(x, y, 2.2);
+          const inShallow = mask(x, y - CLIFF / 2, 6) || mask(x, y, 5);
+          if (inFoam && (x + y) % 3 !== 0) px[y][x] = 0xeafcff;
+          else if (inShallow) px[y][x] = (x + y) % 2 ? 0x6cc4f0 : 0x5ab4e8;
+        }
+    b.water?.((c, x, y) => {
+      x = Math.round(x);
+      y = Math.round(y);
+      if (x >= 0 && y >= 0 && x < ISLAND_W && y < ISLAND_H && !solid[y][x]) px[y][x] = c;
+    }, rng);
     for (let y = 0; y < ISLAND_H; y++)
       for (let x = 0; x < ISLAND_W; x++) {
         const c = px[y][x];
@@ -685,6 +1491,16 @@ interface WorldStyle {
   decor: [number, (d: Decor, x: number, y: number, rng: () => number) => void][];
   /** Grands monuments : rayon d'encombrement et dessin, posés sur les premiers emplacements libres de LANDMARK_SPOTS. */
   landmarks?: [number, (d: Decor, x: number, y: number) => void][];
+  /** Nombre de décors posés au hasard (46 par défaut ; plus pour une forêt dense). */
+  density?: number;
+  /** Sol de la grande île, s'il diffère de celui de la petite île de la région. */
+  land?: { ground: [number, number, number]; rim: number; cliff: [number, number, number] };
+  /** Couleurs de la mer : fond, fond tramé, hauts-fonds (×2), écume, vaguelettes (par défaut : la mer de la région). */
+  sea?: [number, number, number, number, number, number];
+  /** Archipel (une petite île par étape) au lieu d'une grande île, et dessin des îlots décoratifs. */
+  islets?: (d: Decor, x: number, y: number, r: number, big: boolean) => void;
+  /** Détails sur la mer (tourbillons, nuages…) : nombre et dessin, loin des côtes. */
+  seaDecor?: [number, (put: Put, x: number, y: number, rng: () => number) => void];
 }
 
 const DARK_ROCK = [0x2a1e1c, 0x4a3a34, 0x6a5248];
@@ -794,6 +1610,314 @@ const WORLD_STYLES: Record<MapId, WorldStyle> = {
     ],
     landmarks: [[14, (d, x, y) => d.cave(x, y)]],
   },
+  // ------------------------------------------------------------------ Johto
+  bois_chenes: {
+    road: [0xc8a070, 0xa88050, 0x4a3020],
+    specks: [0x24582a, 0xa8742c, 0x6ab05a, 0x1e4a24, 0xd84a3a],
+    density: 110,
+    decor: [
+      [9, (d, x, y, r) => d.oak(x, y, r() < 0.3 ? 1.2 : 1)],
+      [1, (d, x, y) => {
+        d.rect(0xe8dcc0, x, y - 2, 1, 2);
+        d.rect(0xd84a3a, x - 1, y - 3, 3, 1);
+        d.rect(0xe8dcc0, x + 2, y - 1, 1, 1);
+        d.rect(0xa8743a, x + 2, y - 2, 1, 1);
+      }],
+      [1, (d, x, y, r) => d.flowers(x, y, r, 4, [0xa8742c, 0xc08a34, 0x8ad85a])],
+    ],
+    landmarks: [
+      [12, (d, x, y) => d.shrine(x, y)],
+      [10, (d, x, y) => {
+        d.rect(0x3a2616, x - 4, y - 3, 9, 3);
+        d.rect(0x6a4a2a, x - 3, y - 4, 7, 1);
+        d.rect(0xc89a62, x - 2, y - 4, 5, 1);
+        d.rect(0x4a7a3a, x - 4, y - 1, 2, 1);
+      }],
+    ],
+  },
+  iles_tourbillon: {
+    road: [0xd0d6de, 0xb0b6c0, 0x5e6670],
+    specks: [0x6e7480, 0xc8ced6, 0x6a9a5a],
+    decor: [
+      [3, (d, x, y, r) => d.rock(x, y, 2 + Math.floor(r() * 2), [0x3a424c, 0x5e6670, 0x9aa2ac])],
+      [1, (d, x, y) => d.fern(x, y)],
+    ],
+    islets: (d, x, y, r, big) => {
+      d.seaStack(x - 1, y, big ? 14 : 7 + Math.floor(r / 2));
+      if (r >= 8) d.rock(x + 5, y + 2, 2, [0x3a424c, 0x5e6670, 0x9aa2ac]);
+    },
+    seaDecor: [9, (put, x, y, r) => whirl(put, x, y, 10 + Math.floor(r() * 6))],
+  },
+  ruines_alpha: {
+    road: [0xf0e4c8, 0xd8ccb0, 0x8a7e68],
+    specks: [0xf8ecc0, 0xb89858, 0x9aa850, 0xc4b89c],
+    decor: [
+      [3, (d, x, y, r) => d.column(x, y, 6 + Math.floor(r() * 4), false)],
+      [3, (d, x, y, r) => d.column(x, y, 2 + Math.floor(r() * 3), true)],
+      [2, (d, x, y) => d.rock(x, y, 2, SAND_ROCK)],
+      [2, (d, x, y) => {
+        d.rect(0x8a7e68, x - 3, y - 2, 7, 2);
+        d.rect(0xd8ccb0, x - 3, y - 2, 6, 1);
+      }],
+      [2, (d, x, y) => {
+        for (const [dx, dy] of [[-2, 0], [-1, -1], [0, -2], [0, -1], [1, -1], [2, 0], [0, 0]]) d.rect(dy < -1 ? 0xb8c870 : 0x8a9a48, x + dx, y + dy, 1, 1);
+      }],
+    ],
+    landmarks: [
+      [14, (d, x, y) => d.temple(x, y)],
+      [14, (d, x, y) => d.temple(x, y)],
+    ],
+  },
+  ferme: {
+    road: [0xd8b878, 0xb89858, 0x7a5a32],
+    specks: [0xc8f090, 0x62a83e, 0xffe066, 0xffffff],
+    decor: [
+      [3, (d, x, y) => d.tree(x, y)],
+      [3, (d, x, y) => d.hay(x, y)],
+      [3, (d, x, y, r) => d.cow(x, y, r() < 0.5 ? 1 : -1)],
+      [2, (d, x, y) => d.fence(x - 4, y, 9)],
+      [1, (d, x, y, r) => d.flowers(x, y, r, 6)],
+    ],
+    landmarks: [
+      [14, (d, x, y) => {
+        d.barn(x, y);
+        d.silo(x + 12, y);
+      }],
+      [12, (d, x, y) => d.barn(x, y)],
+    ],
+  },
+  tour_cendree: {
+    road: [0x9a8a7e, 0x7a6a5e, 0x241a14],
+    specks: [0xff7a1a, 0x3a2c24, 0x9a948e, 0x2a1c16],
+    decor: [
+      [3, (d, x, y) => d.deadTree(x, y, 0x2a1c16)],
+      [2, (d, x, y) => d.rock(x, y, 2, DARK_ROCK)],
+      [2, (d, x, y) => {
+        d.rect(0x2a1c16, x, y - 5, 2, 5);
+        d.rect(0x4a3426, x, y - 5, 1, 5);
+        d.rect(0xff7a1a, x, y - 6, 1, 1);
+      }],
+      [1, (d, x, y) => d.pine(x, y, 8, [0x2a2a1e, 0x3e3a2a, 0x5a5440])],
+    ],
+    landmarks: [
+      [16, (d, x, y) => {
+        d.pagoda(x, y, 3, [0x5a4030, 0x7a6252, 0x3a2e26, 0xff7a1a], true, 10);
+        d.disc(0x6a625e, x - 2, y - 26, 2.4);
+        d.disc(0x8a8480, x + 1, y - 31, 3);
+      }],
+    ],
+  },
+  mont_argente: {
+    road: [0xf0f4f8, 0xd0d8e4, 0x6a7282],
+    specks: [0xffffff, 0x6e7686, 0xd8e0ea],
+    decor: [
+      [3, (d, x, y) => d.rock(x, y, 3, [0x5e6676, 0x9aa2b0, 0xffffff])],
+      [3, (d, x, y) => d.pine(x, y, 9, [0x2a4a4a, 0x3a6a6a, 0xe8f2f8])],
+      [2, (d, x, y, r) => d.mountain(x, y, 5 + Math.floor(r() * 4), 9 + Math.floor(r() * 5), true, [0xb8c0cc, 0x7e8696, 0xffffff, 0xd0d8e4])],
+    ],
+    landmarks: [
+      [20, (d, x, y) => d.mountain(x, y, 19, 30, true, [0xb8c0cc, 0x7e8696, 0xffffff, 0xd0d8e4])],
+      [14, (d, x, y) => d.mountain(x, y, 13, 20, true, [0xb8c0cc, 0x7e8696, 0xffffff, 0xd0d8e4])],
+    ],
+  },
+  tour_carillon: {
+    road: [0xd8c8a0, 0xb8a880, 0x7a5a32],
+    specks: [0xd8401c, 0xf07a1a, 0xf8dc98, 0xc0301c],
+    decor: [
+      [5, (d, x, y, r) => d.tree(x, y, r() < 0.6 ? [0x7a2010, 0xc0301c, 0xf07a1a, 0xffc04a] : [0x8a4a10, 0xd87a1a, 0xf0b030, 0xfff080])],
+      [2, (d, x, y) => d.lantern(x, y)],
+      [1, (d, x, y, r) => d.flowers(x, y, r, 6, [0xd8401c, 0xf07a1a, 0xf0b030])],
+    ],
+    landmarks: [
+      [14, (d, x, y) => d.pagoda(x, y, 5, [0xd8a040, 0xf0c040, 0xb08020, 0xc8302a], false, 8)],
+      [10, (d, x, y) => d.pagoda(x, y, 2, [0xb8a080, 0xc8402a, 0x8a2a1a, 0xf0c040], false, 6)],
+    ],
+  },
+  grotte_glace: {
+    road: [0xffffff, 0xd8ecf8, 0x6a98c0],
+    specks: [0x8ab8d8, 0xffffff, 0xb0cce4],
+    decor: [
+      [3, (d, x, y, r) => d.crystal(x, y, 5 + Math.floor(r() * 6), [0x4a8ac0, 0x9ad4f4, 0xeaf8ff])],
+      [3, (d, x, y) => d.pine(x, y, 9, [0x2a4a5a, 0x3a6a7a, 0xffffff])],
+      [1, (d, x, y) => d.rock(x, y, 3, [0x6a98c0, 0xb0d4ec, 0xffffff])],
+    ],
+    landmarks: [
+      [16, (d, x, y) => {
+        d.mountain(x - 9, y, 8, 11, true, [0xc8e4f8, 0x6a98c0, 0xffffff, 0xa8d0ec]);
+        d.iceCave(x, y);
+      }],
+      [12, (d, x, y) => d.iceCave(x, y)],
+    ],
+  },
+
+  // ------------------------------------------------------------------ Hoenn
+  foret_tropicale: {
+    road: [0xc8a070, 0xa88050, 0x4a3820],
+    specks: [0x9af07a, 0x2a9038, 0xff4a6a, 0xffe066, 0x4ab0f0],
+    density: 100,
+    decor: [
+      [6, (d, x, y, r) => d.jungleTree(x, y, 6 + Math.floor(r() * 5))],
+      [3, (d, x, y, r) => d.palm(x, y, r() < 0.5 ? 1 : -1)],
+      [3, (d, x, y) => d.fern(x, y)],
+      [1, (d, x, y, r) => d.flowers(x, y, r, 6, [0xff4a6a, 0xffa0c8, 0xffe066])],
+    ],
+    landmarks: [
+      // falaise moussue, cascade et bassin
+      [16, (d, x, y) => {
+        d.disc(0x2a7ad8, x, y + 1, 8, 0.4);
+        d.disc(0x4ab0f0, x - 0.5, y + 0.5, 6.5, 0.35);
+        d.mountain(x, y - 3, 11, 14, false, [0x6a8a4a, 0x4a6a34, 0, 0]);
+        d.disc(0x3ab048, x - 2, y - 15, 4, 0.5);
+        d.waterfall(x - 1, y - 13, 12, 3);
+      }],
+    ],
+  },
+  fonds_marins: {
+    road: [0x9ab8e0, 0x7a9ac8, 0x14285a],
+    specks: [0x5a86c8, 0x1e3a78, 0xf0a0a0, 0xe8c8b0],
+    land: { ground: [0x3a62a8, 0x30559a, 0x284a88], rim: 0x5a86c8, cliff: [0x1e3a78, 0x162e64, 0x0e2048] },
+    sea: [0x0e2654, 0x12305e, 0x1a3e78, 0x1e4480, 0x4a78c0, 0x2a5aa0],
+    decor: [
+      [4, (d, x, y) => {
+        for (let k = -1; k <= 1; k++) for (let i = 0; i < 7 + ((k + 2) % 3) * 2; i++) d.rect(i % 3 ? 0x2a6a3a : 0x5aa04a, x + k * 2 + Math.round(Math.sin(i * 0.6 + k)), y - i, 1, 1);
+      }],
+      [3, (d, x, y, r) => d.coral(x, y, [0xf06a8a, 0xf0a040, 0xb070e0][Math.floor(r() * 3)])],
+      [2, (d, x, y) => d.rock(x, y, 3, [0x0e2048, 0x2a4478, 0x5a7ab0])],
+      [1, (d, x, y) => {
+        d.rect(0xf0dcc8, x - 1, y - 1, 3, 1);
+        d.rect(0xd8b8a0, x, y - 2, 1, 1);
+      }],
+    ],
+    landmarks: [
+      // épave engloutie
+      [14, (d, x, y) => {
+        for (let i = -9; i <= 9; i++) {
+          const yy = y - Math.round(i * 0.15);
+          d.rect(0x4a2e1a, x + i, yy - 3, 1, 3);
+          d.rect(0x6a4422, x + i, yy - 4, 1, 1);
+        }
+        d.rect(0x3a2414, x - 2, y - 15, 1, 12);
+        d.rect(0x6a8a9a, x - 1, y - 13, 4, 5);
+        d.rect(0x2a6a3a, x + 6, y - 7, 1, 3);
+      }],
+      [12, (d, x, y) => {
+        d.disc(0x6a8ac0, x, y - 4, 7, 0.75);
+        d.disc(0xa8d8ff, x - 0.5, y - 4.5, 6, 0.7);
+        d.disc(0xe8f8ff, x - 2.5, y - 6.5, 1.8, 0.7);
+        d.rect(0x3a4a6a, x - 7, y - 1, 15, 2);
+      }],
+    ],
+  },
+  desert_tempete: {
+    road: [0xf8c890, 0xe0a870, 0x8a4424],
+    specks: [0xffc890, 0xb86a38, 0xf8d8b0],
+    decor: [
+      [3, (d, x, y) => {
+        d.disc(0x2a6a2a, x, y - 3, 3, 0.9);
+        d.disc(0x46a044, x - 0.5, y - 3.5, 2.2, 0.9);
+        d.rect(0xffd24a, x, y - 6, 1, 1);
+      }],
+      [2, (d, x, y) => d.rock(x, y, 3, [0x6a3018, 0xa85a30, 0xe8905a])],
+      [2, (d, x, y) => d.deadTree(x, y, 0x6a3018)],
+      [2, (d, x, y) => d.sandstorm(x, y - 3, 7)],
+    ],
+    landmarks: [
+      [18, (d, x, y) => {
+        d.mountain(x, y, 11, 16, false, [0xc86a3c, 0x8a3e22, 0, 0]);
+        d.rect(0xe8905a, x - 6, y - 17, 13, 1);
+        d.sandstorm(x, y - 10, 18);
+      }],
+      [12, (d, x, y) => d.mountain(x, y, 8, 11, false, [0xc86a3c, 0x8a3e22, 0, 0])],
+    ],
+  },
+  lavandia: {
+    road: [0xc0c8d8, 0x9aa4b8, 0x1c222c],
+    specks: [0x3a4250, 0x3ae0f0, 0x8a94a4],
+    decor: [
+      [3, (d, x, y) => d.tank(x, y)],
+      [3, (d, x, y) => d.pylon(x, y)],
+      [2, (d, x, y) => {
+        d.disc(0x1e3a5a, x, y - 1, 6, 0.45);
+        d.rect(0x3ae0f0, x - 3, y - 2, 5, 1);
+        d.rect(0xe05ae0, x - 1, y, 4, 1);
+      }],
+    ],
+    landmarks: [
+      [14, (d, x, y) => d.powerStation(x, y)],
+      [14, (d, x, y) => d.powerStation(x, y)],
+    ],
+  },
+  mont_chimnee: {
+    road: [0xd8d4d0, 0xb8b4b0, 0x3a3436],
+    specks: [0xe0dcd8, 0x4a4442, 0x6e6a66, 0xd8c040],
+    decor: [
+      [3, (d, x, y) => d.rock(x, y, 3, DARK_ROCK)],
+      [2, (d, x, y) => d.deadTree(x, y, 0x3a3032)],
+      [2, (d, x, y) => {
+        d.disc(0xd8c040, x, y - 1, 2.6, 0.5);
+        d.rect(0x1a1416, x - 1, y - 1, 2, 1);
+        d.rect(0xe8e4e0, x, y - 4, 1, 1);
+        d.rect(0xd0ccc8, x + 1, y - 6, 1, 1);
+      }],
+      [1, (d, x, y) => d.hotSpring(x, y)],
+    ],
+    landmarks: [
+      [20, (d, x, y) => d.volcano(x, y, true)],
+      [10, (d, x, y) => d.hotSpring(x, y)],
+    ],
+  },
+  chute_meteore: {
+    road: [0xb8bcd4, 0x9a9eb8, 0x1e2232],
+    specks: [0x9a7af0, 0x4a4e66, 0xb8bcd4, 0x4ab0f0],
+    decor: [
+      [3, (d, x, y, r) => d.crystal(x, y, 5 + Math.floor(r() * 5), r() < 0.5 ? [0x6a4ad0, 0x9a7af0, 0xe8e0ff] : [0x4a6ad8, 0x8ab8ff, 0xe8f0ff])],
+      [3, (d, x, y) => d.rock(x, y, 3, [0x262a3c, 0x4a4e66, 0x8a8ea8])],
+      [1, (d, x, y) => d.crater(x, y, 4)],
+    ],
+    landmarks: [
+      [18, (d, x, y) => {
+        d.mountain(x, y, 14, 20, false, [0x7a7e98, 0x4a4e66, 0, 0]);
+        d.disc(0x14141e, x, y - 2, 3.4, 0.9);
+        d.waterfall(x - 2, y - 14, 10, 3);
+      }],
+      [14, (d, x, y) => d.crater(x, y, 9)],
+    ],
+  },
+  mont_memoria: {
+    road: [0xd8dcd0, 0xb8bcb0, 0x4a4e48],
+    specks: [0x5e7a52, 0xd8c8f0, 0xd0dcc0],
+    decor: [
+      [4, (d, x, y) => d.grave(x, y)],
+      [2, (d, x, y) => {
+        d.candle(x - 2, y);
+        d.candle(x + 1, y - 1);
+      }],
+      [2, (d, x, y) => d.pine(x, y, 9, [0x2a3038, 0x3a4450, 0x52606c])],
+      [1, (d, x, y) => d.mist(x, y - 2, 7)],
+    ],
+    landmarks: [
+      [18, (d, x, y) => {
+        d.mountain(x, y, 16, 28, false, [0x9a94a8, 0x6a6478, 0, 0]);
+        d.mist(x, y - 18, 12);
+        d.mist(x + 2, y - 10, 16);
+      }],
+      [10, (d, x, y) => d.shrine(x, y)],
+    ],
+  },
+  pilier_celeste: {
+    road: [0xd8e4e0, 0xb8c8c4, 0x3a4644],
+    specks: [0x5a7a5a, 0xd0dcd8, 0x6e7e7a, 0xffffff],
+    land: { ground: [0xa8b8b4, 0x8a9a96, 0x6e7e7a], rim: 0xd0dcd8, cliff: [0x6a7a76, 0x52605c, 0x3a4644] },
+    // ciel au lieu de la mer : bleu clair, nuages autour de l'île
+    sea: [0x8ac8f0, 0x9ad4f6, 0xe0eef8, 0xd0e4f4, 0xffffff, 0xeaf6ff],
+    seaDecor: [12, (put, x, y, r) => new Decor(put).cloud(x, y, 3 + Math.floor(r() * 3))],
+    decor: [
+      [3, (d, x, y, r) => d.column(x, y, 3 + Math.floor(r() * 4), true, [0x52605c, 0x8a9a96, 0xc8d4d0])],
+      [2, (d, x, y) => d.rock(x, y, 2, [0x52605c, 0x8a9a96, 0xc8d4d0])],
+      [1, (d, x, y) => d.fern(x, y)],
+    ],
+    landmarks: [[16, (d, x, y) => d.skyPillar(x, y, 44, 7)]],
+  },
 };
 
 /** Emplacements candidats des grands monuments (gros pixels), du plus beau au moins bon. */
@@ -817,8 +1941,10 @@ function segDist(px: number, py: number, ax: number, ay: number, bx: number, by:
 export function generateWorldMap(scene: Phaser.Scene, map: MapId, stages: [number, number][]): string {
   const key = `wld_${map}`;
   if (scene.textures.exists(key)) return key;
-  const b = BIOMES[map];
   const st = WORLD_STYLES[map];
+  const b = { ...BIOMES[map], ...st.land };
+  const region = REGIONS[regionOfMap(map)].sea;
+  const [seaA, seaB, shalA, shalB, foam, wave] = st.sea ?? [region[0], region[1], 0x6cc4f0, 0x5ab4e8, 0xeafcff, 0xb8e4ff];
   const W = WORLD_W;
   const H = WORLD_H;
   const tex = scene.textures.createCanvas(key, W * P, H * P);
@@ -840,7 +1966,7 @@ export function generateWorldMap(scene: Phaser.Scene, map: MapId, stages: [numbe
   };
   // Océan : un archipel (une petite île par étape, plus grandes pour le mini-boss et l'arène, et des îlots
   // décoratifs) dans une grande mer ; ailleurs, une grande île.
-  const archipelago = map === 'ocean';
+  const archipelago = map === 'ocean' || !!st.islets;
   let mask: (x: number, y: number, grow?: number) => boolean;
   /** Îlots décoratifs de l'archipel (sans étape). */
   const extras: [number, number, number][] = [];
@@ -869,16 +1995,26 @@ export function generateWorldMap(scene: Phaser.Scene, map: MapId, stages: [numbe
   // mer : bleu tramé, vaguelettes, hauts-fonds et écume autour de l'île
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++) {
-      let c = (BAYER[y & 3][x & 3] + ((x * 7 + y * 13) % 5)) % 9 === 0 ? 0x4c9ce2 : 0x3f8fd8;
-      if (mask(x, y - CL / 2, archipelago ? 6 : 10) || mask(x, y, archipelago ? 5 : 9)) c = (x + y) % 2 ? 0x6cc4f0 : 0x5ab4e8;
-      if ((mask(x, y - CL + 1, 2) || mask(x, y, 2)) && (x + y) % 3 !== 0) c = 0xeafcff;
+      let c = (BAYER[y & 3][x & 3] + ((x * 7 + y * 13) % 5)) % 9 === 0 ? seaB : seaA;
+      if (mask(x, y - CL / 2, archipelago ? 6 : 10) || mask(x, y, archipelago ? 5 : 9)) c = (x + y) % 2 ? shalA : shalB;
+      if ((mask(x, y - CL + 1, 2) || mask(x, y, 2)) && (x + y) % 3 !== 0) c = foam;
       put(c, x, y);
     }
   for (let k = 0; k < 60; k++) {
     const x = Math.floor(rng() * W);
     const y = Math.floor(rng() * H);
     if (mask(x, y, 12) || mask(x, y - CL, 12) || (archipelago && laneDist(x, y) < 4)) continue;
-    for (const [dx, dy] of [[0, 0], [1, -1], [2, -1], [3, 0]]) put(0xb8e4ff, x + dx, y + dy);
+    for (const [dx, dy] of [[0, 0], [1, -1], [2, -1], [3, 0]]) put(wave, x + dx, y + dy);
+  }
+  if (st.seaDecor) {
+    const [n, draw] = st.seaDecor;
+    for (let k = 0, done = 0; k < 400 && done < n; k++) {
+      const x = Math.floor(14 + rng() * (W - 28));
+      const y = Math.floor(10 + rng() * (H - 20));
+      if (mask(x, y, 16) || mask(x, y - CL, 16) || (archipelago && laneDist(x, y) < 12)) continue;
+      draw(put, x, y, rng);
+      done++;
+    }
   }
   // falaise
   for (let k = CL; k >= 1; k--)
@@ -947,7 +2083,7 @@ export function generateWorldMap(scene: Phaser.Scene, map: MapId, stages: [numbe
   }
   const total = st.decor.reduce((n, [w]) => n + w, 0);
   const placed: [number, number, number][] = [];
-  for (let k = 0; k < 400 && placed.length < 46; k++) {
+  for (let k = 0; k < 400 + (st.density ?? 46) * 4 && placed.length < (st.density ?? 46); k++) {
     const x = Math.round(W_CX + (rng() * 2 - 1) * W_RX);
     const y = Math.round(W_CY + (rng() * 2 - 1) * W_RY);
     if (!free(x, y, 5)) continue;
@@ -963,7 +2099,8 @@ export function generateWorldMap(scene: Phaser.Scene, map: MapId, stages: [numbe
     extras.forEach(([x, y, r], i) => {
       const cx = Math.round(x);
       const cy = Math.round(y + 2);
-      if (i === big) draws.push([cy, () => d.lighthouse(cx, cy)]);
+      if (st.islets) draws.push([cy, () => st.islets!(d, cx, cy, r, i === big)]);
+      else if (i === big) draws.push([cy, () => d.lighthouse(cx, cy)]);
       else {
         draws.push([cy, () => d.palm(cx - 1, cy, i % 2 ? 1 : -1)]);
         if (r >= 8) draws.push([cy + 2, () => d.rock(cx + 5, cy + 2, 2)]);
@@ -971,7 +2108,7 @@ export function generateWorldMap(scene: Phaser.Scene, map: MapId, stages: [numbe
       }
     });
   }
-  if (archipelago)
+  if (map === 'ocean')
     for (const i of [2, 5, 8]) {
       const [ax, ay] = pts[i - 1];
       const [bx, by] = pts[i];
@@ -1158,6 +2295,326 @@ const GYMS: Record<MapId, (d: Decor, x: number, y: number) => void> = {
       d.rect(0xe8dcc0, x + hx + (hx < 0 ? -1 : 1), y - 31, 1, 2);
     }
     gymDoor(d, x, y, 0x8a1a1a, y - 21);
+  },
+  // ------------------------------------------------------------------ Johto
+  // sanctuaire de la forêt : cabane de bois sombre, grand toit pentu moussu, chênes de part et d'autre
+  bois_chenes: (d, x, y) => {
+    d.oak(x - 15, y + 1, 1.5);
+    d.oak(x + 15, y + 1, 1.5);
+    d.rect(0x3a2414, x - 12, y - 2, 25, 2);
+    d.rect(0x6a4422, x - 10, y - 14, 21, 12);
+    d.rect(0x4a2e18, x + 7, y - 14, 4, 12);
+    for (const px of [-10, -4, 4, 10]) d.rect(0x3a2414, x + px, y - 14, 1, 12);
+    roof(d, x, y - 14, 15, 12, 0x5a3a20, 0x3a2414);
+    for (let j = 0; j < 12; j += 3) for (let i = -Math.round((j / 11) * 15); i <= Math.round((j / 11) * 15); i += 4) d.rect(0x4a7a3a, x + i, y - 25 + j, 2, 1);
+    d.rect(0x8a5a32, x - 16, y - 14, 33, 1);
+    // corde sacrée et papiers
+    d.rect(0xf4ead8, x - 9, y - 12, 19, 1);
+    for (const px of [-6, 0, 6]) d.rect(0xffffff, x + px, y - 11, 1, 2);
+    d.rect(0x8ad85a, x, y - 27, 1, 2);
+    gymDoor(d, x, y - 2, 0x3a2414, y - 18);
+  },
+  // tour de pierre battue par les vagues, créneaux, bannière bleue
+  iles_tourbillon: (d, x, y) => {
+    d.rect(0x5e6670, x - 10, y - 26, 21, 26);
+    d.rect(0x8a929c, x - 10, y - 26, 5, 26);
+    d.rect(0x3a424c, x + 6, y - 26, 5, 26);
+    for (let j = 0; j < 26; j += 4) d.rect(0x464c56, x - 10, y - 26 + j, 21, 1);
+    for (let i = -11; i <= 9; i += 4) d.rect(0x7a828c, x + i, y - 30, 3, 4);
+    d.rect(0x3a9ae8, x - 7, y - 24, 3, 8);
+    d.rect(0x3a9ae8, x + 5, y - 24, 3, 8);
+    d.rect(0xffffff, x - 6, y - 21, 1, 2);
+    d.rect(0xffffff, x + 6, y - 21, 1, 2);
+    d.rect(0x1a2a3a, x - 1, y - 20, 3, 3);
+    // vagues et écume au pied
+    for (let i = -18; i <= 18; i++) {
+      d.rect(Math.sin(i * 0.8) > 0 ? 0x3a9ae8 : 0x6ac8f8, x + i, y - 1 + Math.round(Math.sin(i * 0.8)), 1, 2);
+      if (i % 3 === 0) d.rect(0xeafcff, x + i, y - 2 + Math.round(Math.sin(i * 0.8)), 1, 1);
+    }
+    d.seaStack(x - 16, y - 1, 9);
+    d.seaStack(x + 17, y - 1, 7);
+    gymDoor(d, x, y - 1, 0x2a3038, y - 26);
+  },
+  // petit temple antique : degrés, colonnes, fronton et glyphe
+  ruines_alpha: (d, x, y) => {
+    const pal = [0x8a7e68, 0xb0a48a, 0xd8ccb0, 0xf0e4c8];
+    d.rect(pal[1], x - 17, y - 3, 35, 3);
+    d.rect(pal[3], x - 17, y - 3, 35, 1);
+    d.rect(pal[2], x - 14, y - 18, 29, 15);
+    d.rect(pal[0], x + 11, y - 18, 4, 15);
+    for (const px of [-13, -8, 7, 12]) {
+      d.rect(pal[3], x + px, y - 18, 2, 15);
+      d.rect(pal[0], x + px + 2, y - 18, 1, 15);
+    }
+    d.rect(pal[1], x - 16, y - 20, 33, 2);
+    roof(d, x, y - 20, 16, 8, pal[3], pal[1]);
+    // glyphe façon Zarbi au fronton
+    for (const [dx, dy] of [[-1, -24], [1, -24], [-2, -23], [2, -23], [-2, -22], [2, -22], [-1, -21], [1, -21], [0, -21], [0, -24]]) d.rect(0x3a2e22, x + dx, y + dy, 1, 1);
+    d.rect(0xffe9a0, x, y - 23, 1, 2);
+    d.column(x - 19, y, 8, true, pal);
+    d.column(x + 19, y, 5, true, pal);
+    gymDoor(d, x, y - 3, pal[0], y - 32);
+  },
+  // grange rouge au toit brisé, silo, bottes de foin
+  ferme: (d, x, y) => {
+    d.rect(0xb8c0c8, x + 13, y - 24, 6, 24);
+    d.rect(0xe8ecf0, x + 13, y - 24, 2, 24);
+    for (let j = 0; j < 24; j += 4) d.rect(0x8a929c, x + 13, y - 23 + j, 6, 1);
+    d.disc(0xc8302a, x + 16, y - 24, 3.4, 0.7);
+    d.rect(0xc8302a, x - 14, y - 15, 27, 15);
+    d.rect(0x9a2420, x + 9, y - 15, 4, 15);
+    for (let j = 0; j < 15; j += 3) d.rect(0xa82a24, x - 14, y - 14 + j, 27, 1);
+    for (let j = 0; j < 9; j++) {
+      const half = j < 4 ? 6 + j * 2 : 14;
+      d.rect(j % 2 ? 0x6a3a2a : 0x8a4a34, x - half, y - 24 + j, half * 2 + 1, 1);
+    }
+    d.rect(0xf4f0e8, x - 15, y - 16, 29, 1);
+    d.rect(0xf4f0e8, x - 5, y - 13, 11, 13);
+    d.rect(0xf8e080, x - 2, y - 21, 5, 3);
+    for (const hx of [-17, -12]) {
+      d.disc(0xc89a38, x + hx, y - 3, 3, 0.9);
+      d.disc(0xf0d070, x + hx - 0.5, y - 3.5, 2, 0.9);
+    }
+    gymDoor(d, x, y, 0xf4f0e8, y - 30);
+  },
+  // pagode calcinée : toits cassés, poutres noircies, braises et fumée
+  tour_cendree: (d, x, y) => {
+    d.rect(0x3a2a20, x - 13, y - 13, 27, 13);
+    d.rect(0x241a14, x + 9, y - 13, 5, 13);
+    for (const px of [-12, -6, 6, 11]) d.rect(0x1a110c, x + px, y - 13, 2, 13);
+    const tier = (yy: number, half: number) => {
+      for (let i = -half; i <= half; i++) {
+        if ((i * 5 + yy) % 7 === 0) continue;
+        d.rect(i < 0 ? 0x5a4a40 : 0x3a302a, x + i, yy, 1, 2);
+      }
+      d.rect(0x1a110c, x - half - 1, yy - 1, 2, 1);
+      d.rect(0x1a110c, x + half, yy - 1, 2, 1);
+    };
+    tier(y - 15, 17);
+    d.rect(0x3a2a20, x - 9, y - 21, 19, 6);
+    tier(y - 23, 13);
+    d.rect(0x3a2a20, x - 5, y - 27, 9, 4);
+    // toit du haut effondré
+    for (let i = -8; i <= 5; i++) d.rect(0x2e241e, x + i, y - 29 + Math.round(Math.abs(i + 2) * 0.3), 1, 2);
+    for (const [ex, ey] of [[-9, -16], [8, -15], [-4, -24], [5, -23], [0, -29], [-14, -2], [13, -1]]) d.rect(0xff7a1a, x + ex, y + ey, 1, 1);
+    d.rect(0xffd24a, x - 9, y - 17, 1, 1);
+    d.disc(0x6a625e, x - 3, y - 32, 2);
+    d.disc(0x8a8480, x + 1, y - 35, 2.4);
+    gymDoor(d, x, y, 0x1a110c, y - 19);
+  },
+  // refuge de montagne : murs de pierre, toit enneigé, cheminée qui fume, stalactites
+  mont_argente: (d, x, y) => {
+    d.rect(0x7e8696, x - 14, y - 15, 29, 15);
+    for (let j = 0; j < 15; j += 3) for (let i = (j / 3) % 2 ? 0 : 3; i < 29; i += 6) d.rect(0x5e6676, x - 14 + i, y - 15 + j, 1, 3);
+    for (let j = 0; j < 15; j += 3) d.rect(0x5e6676, x - 14, y - 15 + j, 29, 1);
+    d.rect(0x4a5262, x + 11, y - 15, 4, 15);
+    d.rect(0x6a4a2a, x + 7, y - 30, 4, 10);
+    d.disc(0xc8ccd4, x + 10, y - 33, 2);
+    d.disc(0xe0e4ea, x + 12, y - 36, 1.6);
+    roof(d, x, y - 15, 17, 10, 0xffffff, 0xd0d8e4);
+    d.rect(0xb8c4d4, x - 17, y - 16, 35, 1);
+    for (let i = -16; i <= 16; i += 3) d.rect(0xd8ecf8, x + i, y - 15, 1, 2 + (i % 2 ? 1 : 0));
+    for (const wx of [-11, 8]) {
+      d.rect(0xffd24a, x + wx, y - 11, 3, 3);
+      d.rect(0x6a4a2a, x + wx + 1, y - 11, 1, 3);
+    }
+    d.rock(x - 18, y, 3, [0x5e6676, 0x9aa2b0, 0xffffff]);
+    gymDoor(d, x, y, 0x6a4a2a, y - 20);
+  },
+  // pagode dorée à trois toits, piliers rouges, cloche au sommet, érables
+  tour_carillon: (d, x, y) => {
+    d.tree(x - 18, y + 1, [0x7a2010, 0xc0301c, 0xf07a1a, 0xffc04a]);
+    d.tree(x + 18, y + 1, [0x8a4a10, 0xd87a1a, 0xf0b030, 0xfff080]);
+    d.rect(0xd8a040, x - 12, y - 12, 25, 12);
+    for (const px of [-12, -6, 6, 11]) d.rect(0xc8302a, x + px, y - 12, 2, 12);
+    const tier = (yy: number, half: number) => {
+      d.rect(0xb08020, x - half, yy, half * 2 + 1, 2);
+      d.rect(0xf0c040, x - half + 2, yy - 2, half * 2 - 3, 2);
+      d.rect(0xb08020, x - half - 2, yy - 1, 3, 1);
+      d.rect(0xb08020, x + half, yy - 1, 3, 1);
+      d.rect(0xfff3b0, x - half + 2, yy - 2, half * 2 - 3, 1);
+    };
+    tier(y - 14, 16);
+    d.rect(0xd8a040, x - 9, y - 19, 19, 5);
+    d.rect(0xc8302a, x - 9, y - 19, 2, 5);
+    d.rect(0xc8302a, x + 8, y - 19, 2, 5);
+    tier(y - 21, 12);
+    d.rect(0xd8a040, x - 6, y - 26, 13, 5);
+    tier(y - 28, 8);
+    // cloche
+    d.rect(0x6a4a10, x, y - 33, 1, 3);
+    d.rect(0xc89a32, x - 2, y - 32, 5, 2);
+    d.rect(0xf0c860, x - 1, y - 33, 3, 1);
+    gymDoor(d, x, y, 0x8a2a1a, y - 23);
+  },
+  // entrée de grotte de glace : mont gelé, stalactites, cristaux bleus
+  grotte_glace: (d, x, y) => {
+    d.disc(0x4a78a0, x, y - 10, 19, 0.65);
+    d.disc(0x8ab8d8, x - 1, y - 11, 17.5, 0.6);
+    d.disc(0xc8e4f8, x - 4, y - 14, 11, 0.55);
+    d.disc(0xffffff, x - 7, y - 18, 5, 0.5);
+    d.rect(0x4a78a0, x - 19, y - 2, 39, 2);
+    d.disc(0x0e1a2a, x, y - 5, 7, 0.95);
+    d.rect(0x0e1a2a, x - 7, y - 5, 15, 5);
+    for (const i of [-6, -4, -2, 0, 2, 4, 6]) d.rect(0xeaf8ff, x + i, y - 11 + Math.abs(i) * 0.5, 1, 2 + (i % 4 === 0 ? 1 : 0));
+    for (const [cx, h] of [[-15, 9], [-12, 6], [13, 10], [16, 6]]) d.crystal(x + cx, y, h, [0x2a5ab8, 0x8ab8ff, 0xd8ecff]);
+    gymDoor(d, x, y, 0x6a98c0, y - 21);
+  },
+
+  // ------------------------------------------------------------------ Hoenn
+  // cabane perchée dans un grand arbre, échelle, feuillage tropical
+  foret_tropicale: (d, x, y) => {
+    d.rect(0x5a3a1e, x - 5, y - 18, 11, 18);
+    d.rect(0x8a6a3a, x - 5, y - 18, 3, 18);
+    d.rect(0x4a2e18, x + 4, y - 18, 2, 18);
+    for (const [dx, len] of [[-9, 4], [6, 4]]) d.rect(0x5a3a1e, x + dx, y - 2, len, 2);
+    // plateforme et cabane
+    d.rect(0x6a4422, x - 15, y - 20, 31, 2);
+    d.rect(0xc8905a, x - 11, y - 28, 23, 8);
+    d.rect(0x9a6a3a, x + 8, y - 28, 4, 8);
+    for (let j = 0; j < 8; j += 2) d.rect(0xa87a4a, x - 11, y - 28 + j, 23, 1);
+    d.rect(0x4ab0f0, x - 8, y - 26, 3, 3);
+    d.rect(0x4ab0f0, x + 5, y - 26, 3, 3);
+    for (const [cx, cy, r] of [[-12, -31, 6], [12, -31, 6], [0, -33, 8]]) [0x1e6a2a, 0x2e9a3a, 0x5ad05a].forEach((c, k) => d.disc(c, x + cx - k * 0.6, y + cy - k * 0.8, r - k * 1.6, 0.7));
+    // échelle
+    for (let j = 0; j < 18; j += 3) d.rect(0xc8a070, x - 13, y - 18 + j, 4, 1);
+    d.rect(0x8a6a3a, x - 13, y - 18, 1, 18);
+    d.rect(0x8a6a3a, x - 10, y - 18, 1, 18);
+    d.fern(x + 13, y);
+    d.fern(x - 17, y);
+    gymDoor(d, x, y, 0x3a2414, y - 23);
+  },
+  // dôme sous-marin : coupole de verre, socle, coraux et bulles
+  fonds_marins: (d, x, y) => {
+    d.rect(0x2a3a5a, x - 17, y - 5, 35, 5);
+    d.rect(0x4a5a7a, x - 17, y - 5, 35, 1);
+    for (const px of [-14, -7, 7, 14]) d.rect(0x6ac8f8, x + px, y - 3, 2, 1);
+    d.disc(0x2a4a8a, x, y - 6, 15, 0.95);
+    d.disc(0x5a9ae0, x - 0.5, y - 6.5, 14, 0.92);
+    d.disc(0x8ac8f8, x - 3, y - 10, 9, 0.85);
+    d.disc(0xd8f4ff, x - 7, y - 14, 2.6, 0.8);
+    d.rect(0x2a3a5a, x - 15, y - 6, 31, 1);
+    for (let i = -11; i <= 11; i += 5) d.rect(0x2a4a8a, x + i, y - 18 + Math.round(Math.abs(i) * 0.6), 1, 12 - Math.round(Math.abs(i) * 0.6));
+    d.coral(x - 19, y, 0xf06a8a);
+    d.coral(x + 18, y, 0xf0a040);
+    d.coral(x + 15, y, 0xb070e0);
+    for (const [bx, by] of [[12, -24], [14, -28], [11, -31], [-13, -22], [-12, -27]]) {
+      d.rect(0xd8f4ff, x + bx, y + by, 2, 1);
+      d.rect(0x8ac8f8, x + bx, y + by + 1, 2, 1);
+    }
+    gymDoor(d, x, y - 5, 0x2a3a5a, y - 26);
+  },
+  // fort de grès rouge : murailles crénelées, deux tours, fanions
+  desert_tempete: (d, x, y) => {
+    d.rect(0xd8844a, x - 13, y - 14, 27, 14);
+    d.rect(0xb86a38, x + 10, y - 14, 4, 14);
+    for (let i = -13; i <= 11; i += 4) d.rect(0xe8a070, x + i, y - 17, 2, 3);
+    for (const sx of [-1, 1]) {
+      const tx = x + sx * 15;
+      d.rect(0xc87440, tx - 4, y - 24, 9, 24);
+      d.rect(0xa85a30, tx + 2, y - 24, 3, 24);
+      for (let i = -4; i <= 4; i += 3) d.rect(0xe8a070, tx + i, y - 27, 2, 3);
+      d.rect(0x3a1a0e, tx - 1, y - 18, 2, 3);
+      d.rect(0x3a2a20, tx, y - 34, 1, 7);
+      d.rect(0xe89850, tx + 1, y - 34, 4, 2);
+      d.rect(0xffe0b0, tx + 1, y - 34, 2, 1);
+    }
+    for (let j = 0; j < 14; j += 4) d.rect(0xb86a38, x - 13, y - 14 + j, 27, 1);
+    gymDoor(d, x, y, 0x6a3018, y - 21);
+  },
+  // centrale de Nouvelle Lavandia : bâtiment sombre, bandes néon, tour de refroidissement, flaques
+  lavandia: (d, x, y) => {
+    d.rect(0x4a5262, x + 6, y - 32, 9, 14);
+    for (let j = 0; j < 14; j++) d.rect(0x5a6474, x + 6 + Math.round(Math.abs(j - 7) * 0.3), y - 32 + j, 9 - Math.round(Math.abs(j - 7) * 0.6), 1);
+    d.rect(0x8a94a4, x + 7, y - 32, 2, 14);
+    d.disc(0xc8ccd4, x + 10, y - 35, 2.6);
+    d.disc(0xe0e4ea, x + 7, y - 37, 2);
+    d.rect(0x2a323e, x - 16, y - 18, 33, 18);
+    d.rect(0x1c222c, x + 12, y - 18, 5, 18);
+    d.rect(0x3ae0f0, x - 16, y - 18, 33, 1);
+    d.rect(0x3ae0f0, x - 16, y - 10, 33, 1);
+    for (const wx of [-13, -9, 6, 10]) d.rect(wx % 2 ? 0xe05ae0 : 0x3ae0f0, x + wx, y - 15, 2, 3);
+    const bolt = [[1, 0], [0, 1], [-1, 2], [-2, 3], [-1, 3], [0, 3], [1, 3], [0, 4], [-1, 5]];
+    for (const [bx, by] of bolt) d.rect(0xf8d838, x - 13 + bx, y - 28 + by * 1.2, 2, 2);
+    d.rect(0x0c141c, x - 19, y, 10, 1);
+    d.rect(0x3ae0f0, x - 17, y, 4, 1);
+    d.rect(0x0c141c, x + 12, y, 8, 1);
+    d.rect(0xe05ae0, x + 14, y, 3, 1);
+    gymDoor(d, x, y, 0x10141a, y - 23);
+  },
+  // auberge des sources chaudes : chalet de bois, bassin fumant, lanterne
+  mont_chimnee: (d, x, y) => {
+    d.rect(0xa87a4a, x - 12, y - 14, 25, 14);
+    d.rect(0x7a5430, x + 9, y - 14, 4, 14);
+    for (let j = 0; j < 14; j += 3) d.rect(0x8a6038, x - 12, y - 14 + j, 25, 1);
+    roof(d, x, y - 14, 16, 9, 0x6a6466, 0x4a4446);
+    d.rect(0x3a3032, x - 17, y - 14, 35, 1);
+    // rideau de l'entrée (noren) et lanterne
+    d.rect(0x2a4a8a, x - 5, y - 12, 11, 3);
+    d.rect(0xffffff, x - 1, y - 11, 3, 1);
+    d.rect(0xe84a2a, x + 9, y - 10, 3, 4);
+    d.rect(0xffd24a, x + 10, y - 9, 1, 2);
+    // bassin fumant
+    d.disc(0x5a5456, x - 16, y - 1, 6, 0.45);
+    d.disc(0x8ad8e8, x - 16, y - 1, 5, 0.38);
+    d.rect(0xd8f8ff, x - 18, y - 2, 2, 1);
+    for (const [dx, dy] of [[-18, -5], [-17, -7], [-15, -6], [-14, -9], [-16, -10], [-17, -12], [-15, -13]]) d.rect(0xf0eeec, x + dx, y + dy, 1, 1);
+    d.rect(0xf0eeec, x + 2, y - 27, 1, 2);
+    d.rect(0xe0dcd8, x + 3, y - 30, 1, 2);
+    gymDoor(d, x, y, 0x4a3022, y - 19);
+  },
+  // grotte de cristal : arche de roche bleutée, cristaux violets, météorite
+  chute_meteore: (d, x, y) => {
+    d.disc(0x262a3c, x, y - 11, 18, 0.7);
+    d.disc(0x4a4e66, x - 1, y - 12, 16.5, 0.65);
+    d.disc(0x7a7e98, x - 5, y - 16, 8, 0.55);
+    d.rect(0x262a3c, x - 18, y - 2, 37, 2);
+    d.disc(0x0e0c18, x, y - 5, 7, 0.95);
+    d.rect(0x0e0c18, x - 7, y - 5, 15, 5);
+    for (const [cx, h, pal] of [[-15, 10, 0], [-11, 6, 1], [12, 11, 0], [16, 7, 1], [-5, -20, 0], [6, -19, 1]] as const) {
+      const p = pal ? [0x4a6ad8, 0x8ab8ff, 0xe8f0ff] : [0x6a4ad0, 0x9a7af0, 0xe8e0ff];
+      if (h > 0) d.crystal(x + cx, y, h, p);
+      else d.crystal(x + cx, y + h, 6, p);
+    }
+    d.disc(0x3a3648, x + 2, y - 27, 3);
+    d.rect(0xb89aff, x + 1, y - 28, 2, 1);
+    d.rect(0xe8dcff, x + 3, y - 27, 1, 1);
+    gymDoor(d, x, y, 0x4a4e66, y - 19);
+  },
+  // sanctuaire du sommet : petit temple de pierre, bougies, orbes rouge et bleu, brume
+  mont_memoria: (d, x, y) => {
+    d.rect(0x6a6a7a, x - 16, y - 3, 33, 3);
+    d.rect(0x9a9aa8, x - 16, y - 3, 33, 1);
+    d.rect(0x8a8a9a, x - 11, y - 17, 23, 14);
+    d.rect(0x6a6a7a, x + 8, y - 17, 4, 14);
+    roof(d, x, y - 17, 15, 9, 0x6a5a8a, 0x4a3e6a);
+    d.rect(0xb8a8e0, x - 15, y - 17, 31, 1);
+    d.rect(0x9a7ad0, x - 8, y - 15, 2, 6);
+    d.rect(0x9a7ad0, x + 7, y - 15, 2, 6);
+    // orbes sur leurs socles
+    for (const [ox, c, l] of [[-15, 0xd83a3a, 0xff9a8a], [15, 0x3a5ad8, 0x9ab8ff]] as const) {
+      d.rect(0x6a6a7a, x + ox - 1, y - 9, 3, 6);
+      d.disc(c, x + ox, y - 11, 2.2);
+      d.rect(l, x + ox - 1, y - 12, 1, 1);
+    }
+    for (const cx of [-11, -8, 8, 11]) d.candle(x + cx, y - 3);
+    gymDoor(d, x, y - 3, 0x4a3e6a, y - 21);
+  },
+  // sommet du Pilier Céleste : rotonde de pierre sur le fût de la tour, au-dessus des nuages
+  pilier_celeste: (d, x, y) => {
+    d.skyPillar(x, y, 14, 10);
+    d.rect(0x6a7a76, x - 13, y - 16, 27, 2);
+    d.rect(0xa4b2ae, x - 13, y - 16, 27, 1);
+    for (const px of [-11, -6, 5, 10]) {
+      d.rect(0xb8c8c4, x + px, y - 27, 2, 11);
+      d.rect(0x6a7a76, x + px + 2, y - 27, 1, 11);
+    }
+    d.rect(0x8a9a96, x - 13, y - 29, 27, 2);
+    d.disc(0x2e8a5a, x, y - 30, 11, 0.4);
+    d.disc(0x3aa86a, x - 1, y - 31, 9, 0.35);
+    d.rect(0xffe066, x, y - 36, 1, 2);
+    for (const [cx, cy, r] of [[-17, -2, 4], [17, -1, 4], [-10, 1, 3], [11, 1, 3]] as const) d.cloud(x + cx, y + cy, r);
+    gymDoor(d, x, y - 16, 0x52605c, y - 33);
   },
 };
 

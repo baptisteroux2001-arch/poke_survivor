@@ -1,11 +1,11 @@
 import Phaser from 'phaser';
 import type { BadgeShape } from '../config/adventure.config';
-import { WORLDS } from '../config/adventure.config';
+import { ALL_WORLDS } from '../config/adventure.config';
 import { toCss } from './color';
 import { P } from './uiKit';
 
 /**
- * Badges des mondes, en pixel art 16×16, générés au démarrage : `badge_<forme>`. Volume automatique : reflet en haut à gauche, ombre en bas à droite.
+ * Badges des mondes des 3 régions, en pixel art 16×16, générés au démarrage : `badge_<forme>`. Volume automatique : reflet en haut à gauche, ombre en bas à droite.
  */
 const N = 16;
 
@@ -62,6 +62,143 @@ const SHAPES: Record<BadgeShape, Mask> = {
     const curve = ((y - 1) / 14) ** 2 * 3;
     return Math.abs(x - 7.5 + curve) <= half;
   },
+
+  // ------------------------------------------------------------------ Johto
+  // coccinelle : corps rond et petite tête
+  essaim: (x, y) => (x - 7.5) ** 2 + (y - 9) ** 2 <= 38 || (x - 7.5) ** 2 + ((y - 2.6) * 1.3) ** 2 <= 9,
+  // vague qui s'enroule
+  maree: (x, y) => {
+    const d = Math.hypot(x - 7.5, y - 7.5);
+    if (d > 7.6) return false;
+    if (y >= 10.5) return true;
+    const c = Math.hypot(x - 7, y - 7.4);
+    const a = Math.atan2(y - 7.4, x - 7);
+    // creux de la vague : ouvert vers le bas à gauche
+    if (c < 2.2) return false;
+    if (c < 4.6 && a > Math.PI * 0.35 && a < Math.PI * 1.05) return false;
+    return x > 1.5 || y > 6;
+  },
+  // tablette en losange
+  runes: (x, y) => Math.abs(x - 7.5) + Math.abs(y - 7.5) * 0.92 <= 7.6,
+  // fer à cheval, ouvert vers le bas
+  plaine: (x, y) => {
+    const d = Math.hypot(x - 7.5, (y - 7) * 1.05);
+    if (y > 7) return Math.abs(Math.abs(x - 7.5) - 5.1) <= 1.9 && y <= 15;
+    return d >= 3.2 && d <= 7;
+  },
+  // brasier : trois langues de feu sur une base ronde
+  brasier: (x, y) => {
+    if ((x - 7.5) ** 2 + ((y - 11) * 1.25) ** 2 <= 22) return true;
+    for (const [cx, top, w] of [[3.6, 4.5, 2.4], [7.5, 0.5, 3.2], [11.6, 3, 2.4]]) {
+      if (y < top || y > 11.5) continue;
+      const t = (y - top) / (11.5 - top);
+      if (Math.abs(x - cx - Math.sin(y * 0.8) * 0.6 * (1 - t)) <= w * Math.sqrt(t) + 0.2) return true;
+    }
+    return false;
+  },
+  // pierre taillée : couronne plate, pointe en bas
+  mineral: (x, y) => {
+    if (y < 2 || y > 15) return false;
+    if (y <= 5) return Math.abs(x - 7.5) <= 4.5 + (y - 2) * 0.95;
+    return Math.abs(x - 7.5) <= 7.4 * (1 - (y - 5) / 10.5);
+  },
+  // fantôme : tête ronde, bas ondulé
+  brume: (x, y) => {
+    if (y <= 7.5) return (x - 7.5) ** 2 + (y - 7.5) ** 2 <= 42;
+    if (Math.abs(x - 7.5) > 6.5) return false;
+    return y <= 13 + Math.round(Math.cos((x - 1) * 1.6) * 1.2);
+  },
+  // flocon : six branches et petites ramures
+  glacier: (x, y) => {
+    const dx = x - 7.5;
+    const dy = y - 7.5;
+    const r = Math.hypot(dx, dy);
+    if (r > 7.8) return false;
+    if (r < 2.2) return true;
+    for (let k = 0; k < 3; k++) {
+      const a = (k * Math.PI) / 3 + Math.PI / 2;
+      const along = dx * Math.cos(a) + dy * Math.sin(a);
+      const across = -dx * Math.sin(a) + dy * Math.cos(a);
+      if (Math.abs(across) <= 0.9) return true;
+      // ramures en V vers l'extérieur
+      const u = Math.abs(along);
+      if (u > 3.2 && u < 6.2 && Math.abs(Math.abs(across) - (u - 3.2) * 0.9) <= 0.7 && Math.abs(across) < 2.6) return true;
+    }
+    return false;
+  },
+
+  // ------------------------------------------------------------------ Hoenn
+  // trois feuilles en éventail sur une tige
+  feuillage: (x, y) => {
+    if (Math.abs(x - 7.5) <= 0.6 && y >= 11 && y <= 15) return true;
+    for (const a of [-0.95, 0, 0.95]) {
+      const ox = 7.5 + Math.sin(a) * 4.2;
+      const oy = 11.5 - Math.cos(a) * 4.2 - (a === 0 ? 1.2 : 0);
+      const u = (x - ox) * Math.sin(a) - (y - oy) * Math.cos(a);
+      const v = (x - ox) * Math.cos(a) + (y - oy) * Math.sin(a);
+      if ((u * u) / (a === 0 ? 30 : 20) + (v * v) / 6 <= 1) return true;
+    }
+    return false;
+  },
+  // nuage et gouttes de pluie
+  pluie: (x, y) => {
+    if (y <= 8.5 && ((x - 5) ** 2 + (y - 6) ** 2 <= 11 || (x - 9.5) ** 2 + (y - 4.8) ** 2 <= 15 || (x - 12.5) ** 2 + (y - 7) ** 2 <= 7 || (x - 2.6) ** 2 + (y - 7.2) ** 2 <= 4.5)) return y <= 8.5;
+    for (const [cx, cy] of [[3.5, 12.5], [7.5, 13.5], [11.5, 12.5]]) {
+      if (y >= cy - 0.5 && (x - cx) ** 2 + (y - cy) ** 2 <= 2.6) return true;
+      if (y < cy - 0.5 && y >= cy - 2.6 && Math.abs(x - cx) <= (y - (cy - 2.6)) * 0.6) return true;
+    }
+    return false;
+  },
+  // croissant de dune (barkhane vue de haut)
+  dune: (x, y) => (x - 7.5) ** 2 + (y - 7.5) ** 2 <= 52 && (x - 10.6) ** 2 + (y - 5) ** 2 > 30,
+  // engrenage
+  dynamo: (x, y) => {
+    const dx = x - 7.5;
+    const dy = y - 7.5;
+    const d = Math.hypot(dx, dy);
+    if (d <= 5.6) return true;
+    const a = Math.atan2(dy, dx);
+    return d <= 7.7 && Math.cos(a * 8) > 0.15;
+  },
+  // boule de chaleur : disque surmonté d'une flamme
+  chaleur: (x, y) => {
+    if ((x - 7.5) ** 2 + (y - 9.6) ** 2 <= 28) return true;
+    if (y < 1 || y > 9) return false;
+    const half = 3.4 * ((y - 1) / 8) ** 0.8;
+    return Math.abs(x - 7.5 - Math.sin(y * 0.9) * 1.1) <= half;
+  },
+  // étoile filante : étoile en haut à droite, traînée vers le bas à gauche
+  meteore: (x, y) => {
+    const sx = 10.4;
+    const sy = 5.2;
+    const a = Math.atan2(y - sy, x - sx);
+    const d = Math.hypot(x - sx, y - sy);
+    const rr = 2.2 + 2.9 * Math.max(0, Math.cos((a + Math.PI / 2) * 5)) ** 1.6;
+    if (d <= rr) return true;
+    // traînée : bande qui s'affine
+    const u = ((sx - x) + (y - sy)) / Math.SQRT2;
+    const v = ((x - sx) + (y - sy)) / Math.SQRT2;
+    return u > 0 && u < 12 && Math.abs(v) <= 2.6 * (1 - u / 13);
+  },
+  // esprit : flamme ronde à la queue recourbée
+  esprit: (x, y) => {
+    if ((x - 8.5) ** 2 + (y - 6) ** 2 <= 25) return true;
+    for (let t = 0; t <= 1; t += 0.02) {
+      const cx = 8.5 - 4.5 * t + Math.sin(t * Math.PI) * -1.5;
+      const cy = 9 + 5.5 * t;
+      const r = 3.6 * (1 - t) + 0.6;
+      if ((x - cx) ** 2 + (y - cy) ** 2 <= r * r) return true;
+    }
+    return false;
+  },
+  // plume en diagonale et son tuyau
+  plume: (x, y) => {
+    const u = (x - 7.5 - (y - 7.5)) / Math.SQRT2;
+    const v = (x - 7.5 + (y - 7.5)) / Math.SQRT2;
+    if (u > -9 && u < -5 && Math.abs(v) <= 0.6) return true;
+    const w = 3.3 * Math.sqrt(Math.max(0, 1 - ((u - 1.5) / 7.4) ** 2));
+    return u > -5.6 && Math.abs(v - Math.sin(u * 0.3) * 0.5) <= w;
+  },
 };
 
 function inside(pts: number[][], x: number, y: number): boolean {
@@ -111,7 +248,7 @@ function draw(scene: Phaser.Scene, key: string, mask: Mask, color: number, detai
 }
 
 export function generateBadges(scene: Phaser.Scene): void {
-  for (const w of WORLDS) {
+  for (const w of ALL_WORLDS) {
     const b = w.badge;
     draw(scene, `badge_${b.shape}`, SHAPES[b.shape], b.color, (put) => {
       // petits détails et éclat
@@ -121,7 +258,87 @@ export function generateBadges(scene: Phaser.Scene): void {
         put(0xffffff, 6, 6);
       }
       if (b.shape === 'soleil') for (let y = 6; y <= 9; y++) for (let x = 6; x <= 9; x++) put(0xfff3b0, x, y);
-      put(0xffffff, 4, 3);
+      const dark = shade(b.color, 0.45);
+      // coccinelle : tête sombre, ligne des élytres et points
+      if (b.shape === 'essaim') {
+        for (let y = 1; y <= 4; y++) for (let x = 5; x <= 10; x++) if ((x - 7.5) ** 2 + ((y - 2.6) * 1.3) ** 2 <= 7) put(0x2a2a1a, x, y);
+        for (let y = 5; y <= 14; y++) {
+          put(dark, 7, y);
+          put(dark, 8, y);
+        }
+        for (const [x, y] of [[4, 8], [11, 8], [5, 12], [10, 12]]) put(0x2a2a1a, x, y);
+      }
+      // tablette : glyphe et son œil
+      if (b.shape === 'runes') {
+        for (const [x, y] of [[7, 4], [8, 4], [6, 5], [9, 5], [5, 6], [10, 6], [5, 7], [10, 7], [5, 8], [10, 8], [6, 9], [9, 9], [7, 10], [8, 10], [7, 11], [8, 11]]) put(dark, x, y);
+        put(0x2a1a10, 7, 7);
+        put(0x2a1a10, 8, 7);
+        put(0xffffff, 7, 7);
+      }
+      // fer à cheval : trous des clous
+      if (b.shape === 'plaine') for (const [x, y] of [[3, 9], [12, 9], [3, 12], [12, 12], [4, 4], [11, 4]]) put(dark, x, y);
+      // flammes : cœur clair
+      if (b.shape === 'brasier') for (let y = 9; y <= 12; y++) for (let x = 6; x <= 9; x++) if ((x - 7.5) ** 2 + (y - 11) ** 2 <= 4) put(0xffe9a0, x, y);
+      // pierre taillée : arêtes des facettes
+      if (b.shape === 'mineral') {
+        for (let x = 4; x <= 11; x++) put(shade(b.color, 1.25), x, 5);
+        for (let k = 0; k < 8; k++) {
+          put(dark, Math.round(5 + k * 0.35), 6 + k);
+          put(dark, Math.round(10 - k * 0.35), 6 + k);
+        }
+      }
+      // fantôme : yeux et bouche
+      if (b.shape === 'brume') {
+        for (const x of [5, 6, 9, 10]) {
+          put(0x2a1a40, x, 6);
+          put(0x2a1a40, x, 7);
+        }
+        put(0xffffff, 5, 6);
+        put(0xffffff, 9, 6);
+        put(0x2a1a40, 7, 10);
+        put(0x2a1a40, 8, 10);
+      }
+      if (b.shape === 'glacier') {
+        put(0xffffff, 7, 7);
+        put(0xffffff, 8, 8);
+      }
+      // feuillage : nervures
+      if (b.shape === 'feuillage') for (let i = 0; i < 6; i++) {
+        put(dark, 7, 5 + i);
+        put(dark, 4 + Math.round(i * 0.5), 6 + Math.round(i * 0.6));
+        put(dark, 11 - Math.round(i * 0.5), 6 + Math.round(i * 0.6));
+      }
+      // engrenage : moyeu et éclair
+      if (b.shape === 'dynamo') {
+        for (let y = 4; y <= 11; y++) for (let x = 4; x <= 11; x++) if ((x - 7.5) ** 2 + (y - 7.5) ** 2 <= 12) put(dark, x, y);
+        for (const [x, y] of [[9, 4], [8, 5], [7, 6], [6, 7], [7, 7], [8, 7], [9, 7], [8, 8], [7, 9], [6, 10], [7, 8]]) put(0xffffff, x, y);
+      }
+      // boule de chaleur : cœur blanc-jaune et ondes
+      if (b.shape === 'chaleur') {
+        for (let y = 8; y <= 11; y++) for (let x = 6; x <= 9; x++) if ((x - 7.5) ** 2 + (y - 9.6) ** 2 <= 4) put(0xffe9a0, x, y);
+        for (let x = 4; x <= 11; x++) put(dark, x, 13 + ((x >> 1) % 2));
+      }
+      // étoile filante : cœur clair
+      if (b.shape === 'meteore') for (const [x, y] of [[10, 5], [11, 5], [10, 6], [11, 4]]) put(0xfff3ff, x, y);
+      // esprit : petits yeux
+      if (b.shape === 'esprit') {
+        put(0x2a1a40, 7, 5);
+        put(0x2a1a40, 10, 5);
+        put(0x2a1a40, 7, 6);
+        put(0x2a1a40, 10, 6);
+      }
+      // plume : tuyau
+      if (b.shape === 'plume') for (let i = 2; i <= 12; i++) put(i < 5 ? shade(b.color, 0.5) : 0xffffff, i, 15 - i);
+      // vague : écume sur la crête
+      if (b.shape === 'maree') for (const [x, y] of [[9, 1], [11, 2], [12, 3], [13, 5]]) put(0xffffff, x, y);
+      // nuage : gouttes plus claires
+      if (b.shape === 'pluie') for (const x of [3, 7, 11]) put(0xd8f0ff, x, x === 7 ? 13 : 12);
+      // dune : rides de sable
+      if (b.shape === 'dune') for (const [x, y] of [[2, 8], [3, 10], [4, 12], [6, 13], [3, 7]]) put(dark, x, y);
+      // éclat en haut à gauche (sur la forme)
+      const NEW = b.shape !== 'feuille' && !['goutte', 'soleil', 'eclair', 'roc', 'flamme', 'oeil', 'croc'].includes(b.shape);
+      const shine = NEW ? [[4, 3], [5, 4], [4, 5], [6, 3], [5, 6], [6, 5], [7, 4], [6, 7], [8, 6]].find(([x, y]) => SHAPES[b.shape](x, y) && SHAPES[b.shape](x - 1, y) && SHAPES[b.shape](x, y - 1)) : [4, 3];
+      if (shine) put(0xffffff, shine[0], shine[1]);
     });
   }
 }
