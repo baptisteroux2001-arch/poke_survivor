@@ -47,6 +47,8 @@ export interface SaveData {
   };
   /** false : nouveau compte qui n'a pas encore choisi son premier Pokémon (quiz). Absent = déjà fait. */
   starterChosen?: boolean;
+  /** Debug « Tout débloquer » déjà activé une fois pour tester les régions. */
+  debugRegions?: boolean;
   /** Partie chargée par la V1 (voir `resetForV1`). */
   v1?: boolean;
   /** Visite guidée de l'écran titre : `false` = à montrer (nouveau compte), vrai = vue ou passée. */
@@ -169,6 +171,11 @@ class SaveManager {
     if (oldMagnet > 0) {
       this.data.coins += [25, 35, 49, 69, 96].slice(0, oldMagnet).reduce((a, b) => a + b, 0);
       delete this.data.training.aimant;
+    }
+    // phase de test des régions : « Tout débloquer » est activé une fois (désactivable dans les Paramètres)
+    if (!this.data.debugRegions) {
+      this.data.debugRegions = true;
+      this.data.settings.debugUnlockAll = true;
     }
     if (!(this.data.settings.difficulty in DIFFICULTIES)) this.data.settings.difficulty = 'facile';
     this.data.v1 = true;

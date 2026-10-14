@@ -706,7 +706,8 @@ describe('V1', () => {
     save.load('poke-survivor-save:batox');
     expect(save.data.coins).toBe(0);
     expect(save.data.starterChosen).toBe(false);
-    expect(save.data.settings.debugUnlockAll).toBe(false);
+    // phase de test des régions : « Tout débloquer » activé une fois
+    expect(save.data.settings.debugUnlockAll).toBe(true);
     // la nouvelle partie est gardée ensuite
     save.data.coins = 123;
     save.write();
