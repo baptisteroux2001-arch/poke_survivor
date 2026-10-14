@@ -60,7 +60,7 @@ type Colors = number | number[];
 const pick = (c: Colors): number => (Array.isArray(c) ? Phaser.Utils.Array.GetRandom(c) : c);
 
 /**
- * Boîte à outils des effets du Centre de Capture : ondes de choc, rayons, flashs,
+ * Boîte à outils des effets du Booster Shop : ondes de choc, rayons, flashs,
  * explosions d'étincelles, pluie de confettis, aspiration d'énergie, bannières, parasites.
  * Tout ce qui dure (boucles, émetteurs) est suivi et détruit par `clear()`.
  */

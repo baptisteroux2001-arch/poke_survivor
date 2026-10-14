@@ -5,7 +5,7 @@ import { seededRng } from '../utils/random';
 import { P } from './uiKit';
 
 /**
- * Pixel art du Centre de Capture (gros pixels de P×P), dessiné au besoin :
+ * Pixel art du Booster Shop (gros pixels de P×P), dessiné au besoin :
  * - la Poké Ball en relief (`gball_bottom`, `gball_lid`), le cercle magique (`gacha_circle`),
  *   le socle et ses runes (`gacha_pedestal`, `gacha_runes`), la colonne de lumière (`gacha_beam`) ;
  * - les cartes : une face par rareté et par taille (`gcard_<rareté>_<largeur>`), de plus en plus travaillée

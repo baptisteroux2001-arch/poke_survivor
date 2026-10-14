@@ -58,7 +58,7 @@ const BOOSTERS: Record<GenerationId, { mascot: string; title: string }> = {
   2: { mascot: 'lugia', title: 'Vagues de Johto' },
 };
 
-/** Centre de Capture : boosters Génération 1 et 2, ouverture x1 / x10 avec les pièces, pitié visible par booster. */
+/** Booster Shop : boosters Génération 1 et 2, ouverture x1 / x10 avec les pièces, pitié visible par booster. */
 export class GachaScene extends Phaser.Scene {
   private coinsText!: Phaser.GameObjects.Text;
   private pityText!: Phaser.GameObjects.Text;
@@ -125,7 +125,7 @@ export class GachaScene extends Phaser.Scene {
 
     this.buildAltar();
 
-    this.coinsText = screenHeader(this, 'CENTRE DE CAPTURE', 0x7e57c2, undefined, () => {
+    this.coinsText = screenHeader(this, 'BOOSTER SHOP', 0x7e57c2, undefined, () => {
       if (this.overlay) this.closeResults();
       else if (!this.busy) this.scene.start('Menu');
     });
@@ -442,7 +442,7 @@ export class GachaScene extends Phaser.Scene {
     this.coinsText.setText(`${save.data.coins}`);
     const pity = this.pityOf(this.booster);
     const left = pullsBeforePity(pity);
-    this.pityText.setText(`Légendaire garanti dans ${left} capture${left > 1 ? 's' : ''} (booster ${GENERATIONS[this.booster].region})`);
+    this.pityText.setText(`Légendaire garanti dans ${left} carte${left > 1 ? 's' : ''} (booster ${GENERATIONS[this.booster].region})`);
     const ratio = pity / GACHA.pityLegendary;
     const g = this.pityBar.clear();
     const bx = width / 2 - 160;
@@ -677,7 +677,7 @@ export class GachaScene extends Phaser.Scene {
     this.overlay = o;
     const shade = this.add.rectangle(0, 0, width, height, 0x05040a, 0.84).setOrigin(0).setInteractive();
     o.add(shade);
-    o.add(label(this, width / 2, 36, shown.length > 1 ? 'CAPTURE x10 !' : 'CAPTURE !', 28, '#ffcb05', { stroke: '#2a4fa0', strokeThickness: 7 }).setOrigin(0.5));
+    o.add(label(this, width / 2, 36, shown.length > 1 ? 'BOOSTER x10 !' : 'BOOSTER x1 !', 28, '#ffcb05', { stroke: '#2a4fa0', strokeThickness: 7 }).setOrigin(0.5));
 
     const sorted = shown.map((r) => ({ r, tier: RARITY_ORDER.indexOf(r.rarity) })).sort((a, b) => a.tier - b.tier);
     const big = shown.length === 1;

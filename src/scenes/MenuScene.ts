@@ -28,7 +28,7 @@ const ENTRIES: Entry[] = [
   { text: 'AVENTURE', scene: 'Adventure' },
   { text: 'SURVIE', scene: 'Setup' },
   { text: 'POKÉDEX', scene: 'Collection' },
-  { text: 'CAPTURE', scene: 'Gacha' },
+  { text: 'BOOSTER SHOP', scene: 'Gacha' },
   { text: 'ENTRAÎNEMENT', scene: 'Training' },
   { text: 'SUCCÈS', scene: 'Achievements' },
   { text: 'PARAMÈTRES', scene: 'Settings' },

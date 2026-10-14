@@ -476,7 +476,7 @@ export class CollectionScene extends Phaser.Scene {
 
     // Niveau et fragments
     if (!o) {
-      D.add(label(this, 12, y, 'Non obtenu : à trouver au Centre de Capture', 12, '#f0c8cc'));
+      D.add(label(this, 12, y, 'Non obtenu : à trouver au Booster Shop', 12, '#f0c8cc'));
       return;
     }
     const cost = levelUpCost(o.level, p.rarity);

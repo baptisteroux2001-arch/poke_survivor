@@ -151,8 +151,8 @@ export const ACHIEVEMENTS: AchievementFamily[] = [
   {
     id: 'captures',
     category: 'collection',
-    title: 'Capture',
-    desc: 'Faire {n} tirages au Centre de Capture',
+    title: 'Collectionneur',
+    desc: 'Ouvrir {n} cartes au Booster Shop',
     icon: { creature: 'mew' },
     color: 0xb44dff,
     targets: [10, 50, 100, 500, 1000],

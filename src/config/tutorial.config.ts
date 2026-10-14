@@ -61,13 +61,13 @@ export function tutorialSteps(partner: string, keys: TutorialKeys): TutorialStep
     },
     {
       title: 'Les pièces',
-      text: "Ton trésor ! Tu en ramasses pendant les parties, et tu en gagnes en finissant des étapes de l'Aventure et en réussissant des succès. Elles servent à capturer des Pokémon et à t'entraîner.",
+      text: "Ton trésor ! Tu en ramasses pendant les parties, et tu en gagnes en finissant des étapes de l'Aventure et en réussissant des succès. Elles servent à ouvrir des boosters et à t'entraîner.",
       target: 'coins',
       box: 'left',
     },
     {
-      title: 'Capture',
-      text: `Le Centre de Capture : choisis un booster, Génération 1 (Kanto) ou Génération 2 (Johto), et ouvre-le avec tes pièces pour obtenir de nouveaux Pokémon ! ${ECONOMY.pullPrice.x1} pièces la carte, ou ${fmt(ECONOMY.pullPrice.x10)} pour 10 cartes (avec au moins un ${RARITIES[GACHA.tenPullMinRarity].label}). Dans chaque booster, un Légendaire est garanti au bout de ${GACHA.pityLegendary} cartes. Si tu retombes sur un Pokémon que tu as déjà, tu gagnes des fragments.`,
+      title: 'Booster Shop',
+      text: `Le Booster Shop : choisis un booster, Génération 1 (Kanto) ou Génération 2 (Johto), et ouvre-le avec tes pièces pour obtenir de nouveaux Pokémon ! ${ECONOMY.pullPrice.x1} pièces la carte, ou ${fmt(ECONOMY.pullPrice.x10)} pour 10 cartes (avec au moins un ${RARITIES[GACHA.tenPullMinRarity].label}). Dans chaque booster, un Légendaire est garanti au bout de ${GACHA.pityLegendary} cartes. Si tu retombes sur un Pokémon que tu as déjà, tu gagnes des fragments.`,
       target: 'entry:Gacha',
       box: 'left',
       chips: RARITY_ORDER.map((r) => ({ text: RARITIES[r].label, color: RARITIES[r].color })),
@@ -104,7 +104,7 @@ export function tutorialSteps(partner: string, keys: TutorialKeys): TutorialStep
     },
     {
       title: 'À toi de jouer !',
-      text: `Mon conseil : commence par l'Aventure, monde 1 — ${MAPS[WORLDS[0].map].name}. Gagne des pièces, capture de nouveaux Pokémon et entraîne-toi pour aller toujours plus loin. Bonne chance, dresseur !`,
+      text: `Mon conseil : commence par l'Aventure, monde 1 — ${MAPS[WORLDS[0].map].name}. Gagne des pièces, ouvre des boosters pour trouver de nouveaux Pokémon et entraîne-toi pour aller toujours plus loin. Bonne chance, dresseur !`,
       target: 'entry:Adventure',
       box: 'left',
     },

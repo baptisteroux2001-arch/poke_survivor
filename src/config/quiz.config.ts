@@ -6,7 +6,7 @@ import type { PokemonId } from './pokemon.config';
  */
 /**
  * Pokémon proposés comme premier partenaire (quiz et choix libre) : les 13 Pokémon communs de départ.
- * Les autres Pokémon communs s'obtiennent au Centre de Capture.
+ * Les autres Pokémon communs s'obtiennent au Booster Shop.
  */
 export const STARTERS: PokemonId[] = ['bulbizarre', 'salameche', 'carapuce', 'roucool', 'goupix', 'abra', 'machoc', 'tentacool', 'racaillou', 'fantominus', 'voltorbe', 'stari', 'magicarpe'];
 

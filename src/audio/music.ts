@@ -88,7 +88,7 @@ export const TRACKS = {
     echo: 0.22,
     vibrato: 0.1,
   },
-  // Centre de Capture : magique et plein d'attente, la mineur / fa lydien ; clochettes scintillantes,
+  // Booster Shop : magique et plein d'attente, la mineur / fa lydien ; clochettes scintillantes,
   // charleston continu (suspense) et mélodie en carillon, comme une machine à surprises.
   capture: {
     bpm: 120,
