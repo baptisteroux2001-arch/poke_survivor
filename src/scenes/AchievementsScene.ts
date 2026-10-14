@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import { REGIONS } from '../config/adventure.config';
+import { REGION_IDS, type RegionId } from '../config/maps.config';
 import { music } from '../audio/music';
 import { ACHIEVEMENTS, CATEGORIES, fmtNum, type AchievementCategory, type AchievementFamily } from '../config/achievements.config';
 import { menuBackdrop } from '../gfx/backdrops';
@@ -18,10 +20,14 @@ const LIST_X = 206;
 const LIST_Y = 64;
 const LIST_W = 730;
 const ROW_H = 44;
+/** Aventure : lignes un peu plus serrées, sous les sous-onglets des régions. */
+const ADV_ROW_H = 40;
 
 /** Succès : missions à paliers qui rapportent des pièces (onglets par catégorie). */
 export class AchievementsScene extends Phaser.Scene {
   private category: AchievementCategory = 'combat';
+  /** Aventure : région affichée (sous-onglets Kanto, Johto, Hoenn). */
+  private region: RegionId = 'kanto';
   private list!: Phaser.GameObjects.Container;
   private tabs!: Phaser.GameObjects.Container;
   private footer!: Phaser.GameObjects.Container;
@@ -47,6 +53,7 @@ export class AchievementsScene extends Phaser.Scene {
     this.footer = this.add.container(0, 0);
     // première catégorie avec quelque chose à récupérer
     this.category = CATEGORIES.find((c) => ACHIEVEMENTS.some((f) => f.category === c.id && pendingTiers(f) > 0))?.id ?? 'combat';
+    this.region = REGION_IDS.find((r) => ACHIEVEMENTS.some((f) => f.region === r && pendingTiers(f) > 0)) ?? 'kanto';
     this.refresh();
   }
 
@@ -82,10 +89,40 @@ export class AchievementsScene extends Phaser.Scene {
 
   private drawList(): void {
     this.list.removeAll(true);
-    ACHIEVEMENTS.filter((f) => f.category === this.category).forEach((f, i) => this.row(f, LIST_Y + 4 + i * ROW_H));
+    if (this.category !== 'aventure') {
+      ACHIEVEMENTS.filter((f) => f.category === this.category).forEach((f, i) => this.row(f, LIST_Y + 4 + i * ROW_H));
+      return;
+    }
+    // Aventure : sous-onglets des régions, puis les 8 mondes et la Ligue de la région choisie
+    REGION_IDS.forEach((r, i) => {
+      const x = LIST_X + 70 + i * 146;
+      const on = r === this.region;
+      const b = new Button(this, x, LIST_Y + 16, REGIONS[r].name, () => {
+        if (this.region === r) return;
+        sfx.pick();
+        this.region = r;
+        this.refresh();
+      }, 136, 30, on ? 'gold' : 'dark');
+      this.list.add(b);
+      const n = ACHIEVEMENTS.filter((f) => f.region === r).reduce((k, f) => k + pendingTiers(f), 0);
+      if (n > 0) {
+        const g = this.add.graphics();
+        g.fillStyle(UI.ink).fillCircle(x + 62, LIST_Y + 4, 10);
+        g.fillStyle(0xe53935).fillCircle(x + 62, LIST_Y + 4, 8);
+        this.list.add(g);
+        this.list.add(label(this, x + 62, LIST_Y + 3, `${n}`, 11, '#ffffff', { strokeThickness: 2 }).setOrigin(0.5));
+      }
+    });
+    const line = this.add.graphics();
+    line.fillStyle(0xc9c2a6).fillRect(LIST_X, LIST_Y + 36, LIST_W, 2);
+    this.list.add(line);
+    ACHIEVEMENTS.filter((f) => f.region === this.region).forEach((f, i) => this.row(f, LIST_Y + 42 + i * ADV_ROW_H, ADV_ROW_H));
   }
 
-  private row(f: AchievementFamily, y: number): void {
+  private row(f: AchievementFamily, y: number, h = ROW_H): void {
+    // lignes plus serrées (Aventure) : tout remonte un peu
+    const dy = Math.round((h - ROW_H) / 2);
+    y += dy;
     const c = this.list;
     const x = LIST_X;
     const claimed = tierClaimed(f);
@@ -97,8 +134,8 @@ export class AchievementsScene extends Phaser.Scene {
     const fmt = (n: number) => (f.format ? f.format(n) : fmtNum(n));
 
     const bg = this.add.graphics();
-    bg.fillStyle(pendingTiers(f) > 0 ? 0xfff3c4 : 0xffffff, 0.7).fillRoundedRect(x, y, LIST_W, ROW_H - 4, 6);
-    bg.lineStyle(1, 0xc9c2a6).strokeRoundedRect(x, y, LIST_W, ROW_H - 4, 6);
+    bg.fillStyle(pendingTiers(f) > 0 ? 0xfff3c4 : 0xffffff, 0.7).fillRoundedRect(x, y - dy, LIST_W, h - 4, 6);
+    bg.lineStyle(1, 0xc9c2a6).strokeRoundedRect(x, y - dy, LIST_W, h - 4, 6);
     c.add(bg);
     // pastille
     const ic = this.add.graphics();

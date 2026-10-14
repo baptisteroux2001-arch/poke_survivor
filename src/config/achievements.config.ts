@@ -1,6 +1,6 @@
 import type { SaveData } from '../meta/save';
 import { REGIONS } from './adventure.config';
-import { MAPS, REGION_IDS } from './maps.config';
+import { MAPS, REGION_IDS, type RegionId } from './maps.config';
 import { ROSTER } from './roster';
 
 /**
@@ -8,11 +8,13 @@ import { ROSTER } from './roster';
  * Chaque palier atteint rapporte des pièces, à récupérer dans l'écran Succès.
  * `progress` lit la sauvegarde (statistiques, Aventure, collection…).
  */
-export type AchievementCategory = 'combat' | 'survie' | 'kanto' | 'johto' | 'hoenn' | 'collection' | 'divers';
+export type AchievementCategory = 'combat' | 'survie' | 'aventure' | 'collection' | 'divers';
 
 export interface AchievementFamily {
   id: string;
   category: AchievementCategory;
+  /** Aventure : région (sous-onglet de l'écran Succès). */
+  region?: RegionId;
   /** Nom (le numéro du palier est ajouté : « Chasseur III »). */
   title: string;
   /** Description d'un palier, `{n}` = objectif. */
@@ -34,9 +36,7 @@ export interface AchievementFamily {
 export const CATEGORIES: { id: AchievementCategory; label: string; color: number }[] = [
   { id: 'combat', label: 'Combat', color: 0xe53935 },
   { id: 'survie', label: 'Survie', color: 0x2e9a4e },
-  { id: 'kanto', label: 'Kanto', color: 0xe53935 },
-  { id: 'johto', label: 'Johto', color: 0x5b8fd8 },
-  { id: 'hoenn', label: 'Hoenn', color: 0x3fae6a },
+  { id: 'aventure', label: 'Aventure', color: 0x3b6fd8 },
   { id: 'collection', label: 'Collection', color: 0xb44dff },
   { id: 'divers', label: 'Divers', color: 0xf0a020 },
 ];
@@ -110,7 +110,7 @@ export const ACHIEVEMENTS: AchievementFamily[] = [
   survie('facile', 'Facile', 0x48d058, 1),
   survie('moyen', 'Moyen', 0xf8c828, 1.5),
   survie('difficile', 'Difficile', 0xf04030, 2),
-  // ---------------------------------------------------------------- aventure : un onglet par région, chaque monde (moitié, puis en entier), puis la Ligue
+  // ---------------------------------------------------------------- aventure : un sous-onglet par région, chaque monde (moitié, puis en entier), puis la Ligue
   ...REGION_IDS.flatMap((r, k): AchievementFamily[] => {
     const R = REGIONS[r];
     const p = R.prefix;
@@ -122,7 +122,8 @@ export const ACHIEVEMENTS: AchievementFamily[] = [
       ...R.worlds.map(
         (w, i): AchievementFamily => ({
           id: id(`monde_${i + 1}`),
-          category: r,
+          category: 'aventure',
+          region: r,
           title: `Monde ${i + 1} · ${MAPS[w.map].name}`,
           desc: '',
           tierDesc: [`Finir la moitié du monde ${i + 1} (étape 5)`, `Finir le monde ${i + 1} (badge)`],
@@ -136,7 +137,8 @@ export const ACHIEVEMENTS: AchievementFamily[] = [
       ),
       {
         id: id('ligue'),
-        category: r,
+        category: 'aventure',
+        region: r,
         title: r === 'kanto' ? 'Ligue Pokémon' : `Ligue de ${R.name}`,
         desc: '',
         tierDesc: R.league.map((L, i) => (i === R.league.length - 1 ? `Devenir Maître de la Ligue${r === 'kanto' ? '' : ` de ${R.name}`}` : `Vaincre ${L.title.replace('Conseil 4 — ', 'le Conseil ')}`)),
