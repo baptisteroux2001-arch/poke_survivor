@@ -53,10 +53,14 @@ const PED_Y = 284;
 const OPEN_Y = PACK_Y - PH / 2 + PACK_TEAR * 2;
 
 /** Boosters : un par génération, avec sa mascotte. */
-const BOOSTERS: Record<GenerationId, { mascot: string; title: string }> = {
-  1: { mascot: 'dracaufeu', title: 'Flammes de Kanto' },
-  2: { mascot: 'lugia', title: 'Vagues de Johto' },
+const BOOSTERS: Record<GenerationId, { mascot: string; title: string; titleColor: number; altar: number }> = {
+  1: { mascot: 'dracaufeu', title: 'Flammes de Kanto', titleColor: 0xffe0a0, altar: 0xffa070 },
+  2: { mascot: 'lugia', title: 'Vagues de Johto', titleColor: 0xe6f0ff, altar: 0x9ac4ff },
+  3: { mascot: 'rayquaza', title: 'Ciel de Hoenn', titleColor: 0xfff0a8, altar: 0x8fe8a8 },
 };
+const GENS: GenerationId[] = [1, 2, 3];
+/** Panneau des boosters : hauteur d'une ligne. */
+const ROW_H = 70;
 
 /** Booster Shop : boosters Génération 1 et 2, ouverture x1 / x10 avec les pièces, pitié visible par booster. */
 export class GachaScene extends Phaser.Scene {
@@ -154,8 +158,10 @@ export class GachaScene extends Phaser.Scene {
     label(this, width / 2, height - 22, 'Un Pokémon déjà obtenu donne des fragments, pour le monter de niveau dans le Pokédex.', 12, '#a89cd0').setOrigin(0.5);
     this.skipButton = new Button(this, width - 84, height - 30, 'Passer ▶▶', () => this.skip(), 140, 38, 'dark').setDepth(300).setVisible(false);
     this.input.keyboard!.on('keydown-SPACE', () => this.busy && this.skip());
-    this.input.keyboard!.on('keydown-LEFT', () => this.selectBooster(1));
-    this.input.keyboard!.on('keydown-RIGHT', () => this.selectBooster(2));
+    this.input.keyboard!.on('keydown-LEFT', () => this.selectBooster(Math.max(1, this.booster - 1) as GenerationId));
+    this.input.keyboard!.on('keydown-RIGHT', () => this.selectBooster(Math.min(GENS.length, this.booster + 1) as GenerationId));
+    this.input.keyboard!.on('keydown-UP', () => this.selectBooster(Math.max(1, this.booster - 1) as GenerationId));
+    this.input.keyboard!.on('keydown-DOWN', () => this.selectBooster(Math.min(GENS.length, this.booster + 1) as GenerationId));
     this.refresh();
   }
 
@@ -353,13 +359,13 @@ export class GachaScene extends Phaser.Scene {
     const mascot = this.add.image(0, 8, creatureKey(BOOSTERS[g].mascot));
     fitToSize(mascot, 108);
     const logo = label(this, 0, -PH / 2 + 19 * 2 + 1, 'POKÉMON', 21, '#ffcb05', { stroke: '#2a4fa0', strokeThickness: 6 }).setOrigin(0.5);
-    const sub = label(this, 0, -PH / 2 + 31 * 2, BOOSTERS[g].title.toUpperCase(), 10, toCss(g === 1 ? 0xffe0a0 : 0xe6f0ff), { strokeThickness: 3 }).setOrigin(0.5);
+    const sub = label(this, 0, -PH / 2 + 31 * 2, BOOSTERS[g].title.toUpperCase(), 10, toCss(BOOSTERS[g].titleColor), { strokeThickness: 3 }).setOrigin(0.5);
     const ribbon = label(this, 0, PH / 2 - 17 * 2 + 1, `GÉNÉRATION ${g}`, 12, '#ffffff', { strokeThickness: 3 }).setOrigin(0.5);
     this.packShine = this.add.rectangle(0, 0, PW - 4, PH - 4, 0xffffff, 1).setAlpha(0).setBlendMode(Phaser.BlendModes.ADD);
     this.crack = this.add.graphics();
     this.pack = this.add.container(PACK_X, PACK_Y, [halo, body, mascot, logo, sub, ribbon, this.packTop, this.packShine, this.crack]).setDepth(25);
     this.glow.setFillStyle(accent);
-    for (const img of this.altarTint) img.setTint(g === 1 ? 0xffa070 : 0x9ac4ff);
+    for (const img of this.altarTint) img.setTint(BOOSTERS[g].altar);
     this.startIdle();
   }
 
@@ -374,27 +380,28 @@ export class GachaScene extends Phaser.Scene {
     const x = VIEW.width - 18 - 214;
     const y = 62;
     const w = 214;
-    const h = 196;
+    const h = 40 + GENS.length * ROW_H;
     panel(this, x, y, w, h, 'panel');
     const g = this.add.graphics();
     g.fillStyle(0x7e57c2).fillRect(x + 8, y + 8, w - 16, 20);
     g.fillStyle(0xffffff, 0.3).fillRect(x + 8, y + 8, w - 16, 3);
     g.fillStyle(0x000000, 0.25).fillRect(x + 8, y + 26, w - 16, 2);
     label(this, x + w / 2, y + 17, 'BOOSTERS', 13, '#ffffff').setOrigin(0.5);
-    this.boosterRows = ([1, 2] as GenerationId[]).map((gen, i) => {
-      const ry = y + 36 + i * 78;
+    this.boosterRows = GENS.map((gen, i) => {
+      const ry = y + 36 + i * ROW_H;
       const frame = this.add.graphics();
       const tex = boosterTextures(this, gen);
       const s = 0.27;
-      this.add.image(x + 34, ry + 38 - (PH * s) / 2, tex.top).setOrigin(0.5, 0).setScale(s);
-      this.add.image(x + 34, ry + 38 - (PH * s) / 2 + PACK_TEAR * 2 * s, tex.body).setOrigin(0.5, 0).setScale(s);
-      const mini = this.add.image(x + 34, ry + 40, creatureKey(BOOSTERS[gen].mascot));
+      const mid = ry + (ROW_H - 4) / 2;
+      this.add.image(x + 34, mid - (PH * s) / 2, tex.top).setOrigin(0.5, 0).setScale(s);
+      this.add.image(x + 34, mid - (PH * s) / 2 + PACK_TEAR * 2 * s, tex.body).setOrigin(0.5, 0).setScale(s);
+      const mini = this.add.image(x + 34, mid + 2, creatureKey(BOOSTERS[gen].mascot));
       fitToSize(mini, 30);
       const n = ROSTER.filter((p) => p.generation === gen).length;
-      label(this, x + 62, ry + 16, GENERATIONS[gen].label, 14).setOrigin(0, 0.5);
-      label(this, x + 62, ry + 34, `${GENERATIONS[gen].region} · ${n} Pokémon`, 11, '#c9d3ea').setOrigin(0, 0.5);
-      const pity = label(this, x + 62, ry + 52, '', 11, '#ffd54f').setOrigin(0, 0.5);
-      const zone = this.add.zone(x + 8, ry, w - 16, 74).setOrigin(0).setInteractive({ useHandCursor: true });
+      label(this, x + 62, mid - 17, GENERATIONS[gen].label, 14).setOrigin(0, 0.5);
+      label(this, x + 62, mid, `${GENERATIONS[gen].region} · ${n} Pokémon`, 11, '#c9d3ea').setOrigin(0, 0.5);
+      const pity = label(this, x + 62, mid + 17, '', 11, '#ffd54f').setOrigin(0, 0.5);
+      const zone = this.add.zone(x + 8, ry, w - 16, ROW_H - 4).setOrigin(0).setInteractive({ useHandCursor: true });
       zone.on('pointerup', () => this.selectBooster(gen));
       return { g: gen, frame, pity };
     });
@@ -404,13 +411,14 @@ export class GachaScene extends Phaser.Scene {
   private drawBoosterRows(): void {
     const x = VIEW.width - 18 - 214;
     for (const row of this.boosterRows) {
-      const ry = 62 + 36 + (row.g - 1) * 78;
+      const ry = 62 + 36 + (row.g - 1) * ROW_H;
+      const rh = ROW_H - 4;
       const on = row.g === this.booster;
       const f = row.frame.clear();
-      f.fillStyle(on ? 0x3a2a78 : 0x000000, on ? 0.9 : 0.22).fillRect(x + 8, ry, 198, 74);
+      f.fillStyle(on ? 0x3a2a78 : 0x000000, on ? 0.9 : 0.22).fillRect(x + 8, ry, 198, rh);
       if (on) {
-        f.lineStyle(2, 0xffd54f, 1).strokeRect(x + 9, ry + 1, 196, 72);
-        f.fillStyle(0xffd54f).fillTriangle(x + 200, ry + 37, x + 194, ry + 32, x + 194, ry + 42);
+        f.lineStyle(2, 0xffd54f, 1).strokeRect(x + 9, ry + 1, 196, rh - 2);
+        f.fillStyle(0xffd54f).fillTriangle(x + 200, ry + rh / 2, x + 194, ry + rh / 2 - 5, x + 194, ry + rh / 2 + 5);
       }
       const left = pullsBeforePity(this.pityOf(row.g));
       row.pity.setText(`Légendaire dans ${left}`);
@@ -434,7 +442,14 @@ export class GachaScene extends Phaser.Scene {
   }
 
   private pityOf(g: GenerationId): number {
-    return g === 1 ? save.data.gacha.pity : (save.data.gacha.pity2 ?? 0);
+    const gc = save.data.gacha;
+    return g === 1 ? gc.pity : g === 2 ? (gc.pity2 ?? 0) : (gc.pity3 ?? 0);
+  }
+
+  private setPity(g: GenerationId, pity: number): void {
+    if (g === 1) save.data.gacha.pity = pity;
+    else if (g === 2) save.data.gacha.pity2 = pity;
+    else save.data.gacha.pity3 = pity;
   }
 
   private refresh(): void {
@@ -472,8 +487,7 @@ export class GachaScene extends Phaser.Scene {
     this.busy = true;
     const pool = ROSTER.filter((p) => p.generation === this.booster).map((p) => ({ id: p.id, rarity: p.rarity }));
     const { results, pity } = drawPack(count, this.pityOf(this.booster), pool);
-    if (this.booster === 1) save.data.gacha.pity = pity;
-    else save.data.gacha.pity2 = pity;
+    this.setPity(this.booster, pity);
     save.data.gacha.totalPulls += count;
     const shown: Shown[] = results.map((r) => {
       const isNew = !save.reallyOwned(r.id);

@@ -58,8 +58,10 @@ export interface SaveData {
     pity: number;
     /** Pitié du booster Génération 2 (celle de `pity` est pour la Génération 1). */
     pity2: number;
+    /** Pitié du booster Génération 3. */
+    pity3: number;
     /** Dernier booster choisi. */
-    booster?: 1 | 2;
+    booster?: 1 | 2 | 3;
     totalPulls: number;
   };
   settings: {
@@ -91,7 +93,7 @@ function freshSave(): SaveData {
     adventure: { cleared: {} },
     stats: freshStats(),
     achievements: { claimed: {}, notified: {} },
-    gacha: { pity: 0, pity2: 0, totalPulls: 0 },
+    gacha: { pity: 0, pity2: 0, pity3: 0, totalPulls: 0 },
     settings: { debugUnlockAll: false, musicVolume: 0.5, sfxVolume: 0.7, musicMuted: false, sfxMuted: false, keys: {}, difficulty: 'facile' },
   };
 }

@@ -67,7 +67,7 @@ export function tutorialSteps(partner: string, keys: TutorialKeys): TutorialStep
     },
     {
       title: 'Booster Shop',
-      text: `Le Booster Shop : choisis un booster, Génération 1 (Kanto) ou Génération 2 (Johto), et ouvre-le avec tes pièces pour obtenir de nouveaux Pokémon ! ${ECONOMY.pullPrice.x1} pièces la carte, ou ${fmt(ECONOMY.pullPrice.x10)} pour 10 cartes (avec au moins un ${RARITIES[GACHA.tenPullMinRarity].label}). Dans chaque booster, un Légendaire est garanti au bout de ${GACHA.pityLegendary} cartes. Si tu retombes sur un Pokémon que tu as déjà, tu gagnes des fragments.`,
+      text: `Le Booster Shop : choisis un booster, Génération 1 (Kanto), 2 (Johto) ou 3 (Hoenn), et ouvre-le avec tes pièces pour obtenir de nouveaux Pokémon ! ${ECONOMY.pullPrice.x1} pièces la carte, ou ${fmt(ECONOMY.pullPrice.x10)} pour 10 cartes (avec au moins un ${RARITIES[GACHA.tenPullMinRarity].label}). Dans chaque booster, un Légendaire est garanti au bout de ${GACHA.pityLegendary} cartes. Si tu retombes sur un Pokémon que tu as déjà, tu gagnes des fragments.`,
       target: 'entry:Gacha',
       box: 'left',
       chips: RARITY_ORDER.map((r) => ({ text: RARITIES[r].label, color: RARITIES[r].color })),

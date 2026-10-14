@@ -186,15 +186,18 @@ describe('level-up', () => {
 });
 
 describe('roster', () => {
-  it('les Pokémon des générations 1 et 2 (sauf Scorplane), numéros uniques, sprites présents', async () => {
+  it('les Pokémon des générations 1 à 3 (sauf Scorplane), numéros uniques, sprites présents', async () => {
     const { existsSync } = await import('node:fs');
     const list = Object.values(POKEMON);
-    expect(list).toHaveLength(250);
+    expect(list).toHaveLength(385);
     expect(new Set(list.map((p) => p.dex)).size).toBe(list.length);
     // n° 207 (Scorplane) : pas d'image fournie
-    for (let d = 1; d <= 251; d++) if (d !== 207) expect(list.some((p) => p.dex === d), `n° ${d}`).toBe(true);
+    for (let d = 1; d <= 386; d++) if (d !== 207) expect(list.some((p) => p.dex === d), `n° ${d}`).toBe(true);
     expect(ROSTER.filter((p) => p.generation === 1)).toHaveLength(151);
     expect(ROSTER.filter((p) => p.generation === 2)).toHaveLength(99);
+    expect(ROSTER.filter((p) => p.generation === 3)).toHaveLength(135);
+    expect(POKEMON.deoxys.rarity).toBe('secret');
+    expect(POKEMON.jirachi.rarity).toBe('secret');
     for (const p of list) expect(existsSync(`public/${p.sprite}`), p.sprite).toBe(true);
   });
 
@@ -442,7 +445,7 @@ describe('entraînement', () => {
 });
 
 describe('capture : équité des tirages', () => {
-  it.each([1, 2])('booster génération %i : dans une même rareté, chaque Pokémon a la même chance (± 8 %)', (gen) => {
+  it.each([1, 2, 3])('booster génération %i : dans une même rareté, chaque Pokémon a la même chance (± 8 %)', (gen) => {
     const cands = ROSTER.filter((p) => p.generation === gen).map((p) => ({ id: p.id as string, rarity: p.rarity }));
     const rng = seededRng(2024 + gen);
     const counts: Record<string, number> = {};
