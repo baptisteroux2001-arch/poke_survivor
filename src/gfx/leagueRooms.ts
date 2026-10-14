@@ -335,8 +335,9 @@ class Room {
     }
     const tx = x + Math.round((lean * 225) / 60);
     const ty = y - 16;
-    for (const [dx, dy] of [[-7, 2], [-6, 1], [-5, 0], [-4, -1], [-3, -1], [-2, -2], [-1, -2], [1, -2], [2, -2], [3, -1], [4, -1], [5, 0], [6, 1], [7, 2], [-4, 1], [4, 1], [-2, 0], [2, 0], [0, -3], [-8, 3], [8, 3]])
-      this.put(dy < -1 ? 0x6ad05a : dy < 1 ? 0x3aa040 : 0x2a7a2e, tx + dx, ty + dy);
+    const fronds = [[-7, 2], [-6, 1], [-5, 0], [-4, -1], [-3, -1], [-2, -2], [-1, -2], [1, -2], [2, -2], [3, -1], [4, -1], [5, 0], [6, 1], [7, 2], [-4, 1], [4, 1], [-2, 0], [2, 0], [0, -3], [-8, 3], [8, 3]];
+    for (const [dx, dy] of fronds) this.put(0x1a4a1e, tx + dx, ty + dy + 1);
+    for (const [dx, dy] of fronds) this.put(dy < -1 ? 0x9af07a : dy < 1 ? 0x6ad05a : 0x3aa040, tx + dx, ty + dy);
     this.put(0x6a3a1a, tx - 1, ty + 1);
     this.put(0x6a3a1a, tx + 1, ty + 1);
   }
@@ -722,7 +723,7 @@ const THEMES: Theme[] = [
       // pierre mouillée : reflets clairs et flaques
       const v = Math.sin(x * 0.17 + Math.sin(y * 0.4) * 2) + Math.sin(y * 0.31 - x * 0.04);
       if (v > 1.25) return v > 1.55 ? 0x5a9ac0 : 0x2e6a90;
-      if (hash(x, y, 13) < 0.02) return 0x6ad8e8;
+      if (hash(x, y, 13) < 0.006) return 0x6ad8e8;
       return null;
     },
     floorDetail: (r) => {
@@ -773,10 +774,11 @@ const THEMES: Theme[] = [
     },
     floorTile: (x, y) => {
       const ly = y - ROOM_WALL;
-      const lx = (x + (Math.floor(ly / 7) % 2) * 5) % 10;
-      if (lx === 0 || ly % 7 === 0) return 0x6a5a42;
+      const lx = x % 12;
+      if (lx === 0 || ly % 8 === 0) return 0x6a5a42;
+      if ((Math.floor(x / 12) + Math.floor(ly / 8)) % 2 && hash(x, y, 21) < 0.5) return 0x9a8a6c;
       if (hash(x, y, 16) < 0.03) return 0x8a7a5c;
-      if (lx === 1 || ly % 7 === 1) return 0xc0b090;
+      if (lx === 1 || ly % 8 === 1) return 0xc0b090;
       return null;
     },
     decor: (r) => {
@@ -815,8 +817,8 @@ const THEMES: Theme[] = [
     },
     floorTile: (x, y) => {
       // sable doré bordé d'herbe, petites fleurs
-      const grass = Math.sin(x * 0.1) * 3 + (y - ROOM_WALL) * 0.8;
-      if (Math.abs(x - 71) > 44 - grass * 0.3 || hash(x, y, 18) < 0.01) {
+      const grass = Math.sin(y * 0.4) * 2 + (y - ROOM_WALL) * 0.25;
+      if (Math.abs(x - 71) > 56 - grass || hash(x, y, 18) < 0.01) {
         const h = hash(x, y, 19);
         if (h < 0.03) return [0xff6a8a, 0xffe066, 0xffffff][Math.floor(h * 100) % 3];
         return h < 0.5 ? 0x5ac04a : 0x4aa83e;

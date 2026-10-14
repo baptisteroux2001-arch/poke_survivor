@@ -461,6 +461,67 @@ function arenaGrounds(scene: Phaser.Scene): void {
       }
     }
   });
+  // Abysses (Lugia) : pierre sombre et mouillée, flaques aux reflets turquoise, coquillages
+  canvas(scene, 'ground_arene_abysses', S, S, (put) => {
+    const rng = seededRng(3909);
+    const w = wrapped(put, S);
+    mottle(put, rng, S, 0x2e4658, [0x36506a, 0x344e66], [0x263c4e, 0x283e50], 0.07, 0x324a5e);
+    speckle(put, rng, S, 140, [0x3e5a70, 0x1e3242, 0x44607a]);
+    for (let i = 0; i < 4; i++) crack(put, rng, S, 10 + Math.floor(rng() * 10), 0x1a2a38);
+    for (const [cx, cy, rx] of [[20, 24, 9]]) {
+      const parts = [[0, 0, 1], [-rx * 0.6, 2, 0.6], [rx * 0.6, -1, 0.5]];
+      for (const [ox, oy, f] of parts) blob(w, Math.round(cx + ox), cy + oy, rx * f + 1, rx * f * 0.5 + 1, () => 0x1e3242);
+      for (const [ox, oy, f] of parts) blob(w, Math.round(cx + ox), cy + oy, rx * f, rx * f * 0.5, (d, _dx, dy) => (dy < 0 && d > 0.45 ? 0x3a7a9a : 0x24587a));
+      w(0x8ae8f8, cx - 2, cy - 1, 3, 1);
+      w(0x6ad8e8, cx + 2, cy + 1);
+    }
+    for (const [x, y] of [[40, 16], [10, 52], [56, 30]]) {
+      w(0xf0c8d0, x, y, 2, 1);
+      w(0xa87888, x, y + 1, 2, 1);
+      w(0x8ae8f8, x + 2, y);
+    }
+  });
+  // Golems : grandes dalles anciennes gravées de points
+  canvas(scene, 'ground_arene_golems', S, S, (put) => {
+    const rng = seededRng(4010);
+    tiles(put, 16, 0x6a5a42, 0xc0b090, (_x, _y, tx, ty) => ((tx + ty) % 2 ? (rng() < 0.08 ? 0x9a8a6c : 0xa89878) : rng() < 0.08 ? 0x8e7e62 : 0x9a8a6c));
+    speckle(put, rng, S, 60, [0x8a7a5c, 0xb8a888]);
+    // inscriptions en points sur certaines dalles
+    for (const [tx, ty] of [[0, 0], [2, 1], [1, 3], [3, 2]])
+      for (let k = 0; k < 7; k++) {
+        const x = tx * 16 + 4 + (k % 4) * 3;
+        const y = ty * 16 + 5 + Math.floor(k / 4) * 4 + (k % 2);
+        put(0x5e4a30, x, y);
+        put(0xd8c8a8, x, y + 1);
+      }
+    for (let i = 0; i < 3; i++) crack(put, rng, S, 10 + Math.floor(rng() * 8), 0x5e4e36);
+  });
+  // Éon (Île du Sud) : sable doré au soleil, touffes d'herbe et fleurs
+  canvas(scene, 'ground_arene_eon', S, S, (put) => {
+    const rng = seededRng(4111);
+    const w = wrapped(put, S);
+    mottle(put, rng, S, 0xead496, [0xf2dea4, 0xf0dca0], [0xdcc486, 0xe0c88a], 0.08, 0xe4cc8e);
+    speckle(put, rng, S, 160, [0xf8e8b8, 0xd8c088, 0xc8b078]);
+    // touffes d'herbe regroupées (plus denses au centre de chaque groupe)
+    for (const [cx, cy, r] of [[14, 46, 9], [50, 16, 7]])
+      for (let k = 0; k < 26; k++) {
+        const a = rng() * Math.PI * 2;
+        const d = Math.sqrt(rng()) * r;
+        const x = Math.round(cx + Math.cos(a) * d);
+        const y = Math.round(cy + Math.sin(a) * d * 0.6);
+        w(0x3a8a34, x, y + 1, 3, 1);
+        w(hash2(x, y) < 0.5 ? 0x5ac04a : 0x4aa83e, x, y, 3, 1);
+        w(0x7ad86a, x + 1, y - 1);
+      }
+    for (let i = 0; i < 14; i++) {
+      const x = Math.floor(rng() * S);
+      const y = Math.floor(rng() * S);
+      w(0x4aa83e, x, y);
+      w(0x6ad05a, x + 1, y - 1);
+    }
+    const flowers = [0xff6a8a, 0xffe066, 0xffffff, 0xe8304a];
+    for (let i = 0; i < 10; i++) w(flowers[i % 4], Math.floor(rng() * S), Math.floor(rng() * S));
+  });
 }
 
 /** `put` qui reboucle sur les bords de la tuile (taille `size`) : les motifs se raccordent. */
@@ -1096,6 +1157,12 @@ function hoennGrounds(scene: Phaser.Scene): void {
       }
     for (let y = 0; y < B; y++) for (let x = 0; x < B; x++) put(col[y][x], x, y);
   });
+}
+
+/** Bruit déterministe entre 0 et 1 pour un pixel. */
+function hash2(x: number, y: number): number {
+  const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+  return v - Math.floor(v);
 }
 
 /** Mélange deux couleurs (t = 0 : `a`, t = 1 : `b`). */
@@ -2335,6 +2402,110 @@ const PROPS: Record<LookId, ((put: Put, ctx: CanvasRenderingContext2D, x: number
           if (d <= rr + 1) put(d <= rr ? (d < 2.5 && xx <= 0 ? 0xfff3b0 : 0xffcb05) : 0x8a6a10, x + xx, y - 6 + yy);
         }
       put(0x3a8ae0, x - 1, y + 1, 3, 2);
+    },
+  ],
+  arene_abysses: [
+    // rocher mouillé et coquillage à perle
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 10, 3);
+      blob(put, x, y - 6, 10, 6, (d, dx, dy) => (d > 0.8 ? 0x0c1c2a : dy < -2 && dx < 2 ? 0x5a86a0 : 0x2e4a60));
+      put(0x8ae8f8, x - 4, y - 9, 2, 1);
+      blob(put, x + 9, y - 2, 4, 2.4, (d) => (d > 0.6 ? 0x8a6a7a : 0xf0c8d0));
+      blob(put, x + 9, y - 4, 1.6, 1.6, () => 0x6ad8e8);
+      put(0xffffff, x + 8, y - 5);
+    },
+    // plume argentée de Lugia
+    (put, _ctx, x, y) => {
+      for (let i = 0; i < 14; i++) {
+        const px = x - 7 + i;
+        const py = y - Math.floor(i / 2);
+        put(0x8a9aaa, px, py);
+        if (i > 0 && i < 13) {
+          put(i > 9 ? 0x3a5aa8 : 0xffffff, px, py - 1);
+          put(i > 9 ? 0x2a4a8a : 0xd8e4f0, px, py + 1);
+        }
+      }
+    },
+    // stalagmite bleu nuit
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 7, 2);
+      for (let yy = 0; yy < 18; yy++) {
+        const half = Math.max(0, Math.round(6 * (1 - yy / 18)));
+        for (let xx = -half; xx <= half; xx++) put(xx < -1 ? 0x4a6a88 : xx > 1 ? 0x14283a : 0x2a4660, x + xx, y - yy);
+      }
+      put(0x6ad8e8, x - 2, y - 4);
+    },
+  ],
+  arene_golems: [
+    // stèle gravée de sept points
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 8, 2);
+      put(0x4a3a24, x - 7, y - 16, 14, 16);
+      put(0xa89070, x - 6, y - 15, 12, 15);
+      put(0xc8b090, x - 6, y - 15, 12, 1);
+      put(0x6a5a42, x + 4, y - 14, 2, 14);
+      for (const [dx, dy] of [[-3, -12], [1, -12], [-3, -8], [-1, -8], [1, -8], [-3, -4], [1, -4]]) {
+        put(0x4a3a24, x + dx, y + dy, 2, 2);
+        put(0xffe9a0, x + dx, y + dy);
+      }
+    },
+    // pilier fissuré
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 7, 2);
+      put(0x6a5a42, x - 6, y - 3, 12, 3);
+      put(0xc8b090, x - 6, y - 3, 12, 1);
+      for (let j = 0; j < 20; j++) {
+        const top = j < 2 ? 2 - j : 0;
+        for (let i = -4 + top; i <= 4; i++) put(i < -2 ? 0xd8c8a8 : i > 2 ? 0x6a5a42 : 0xa89070, x + i, y - 23 + j);
+      }
+      for (let j = 0; j < 10; j++) put(0x4a3a24, x - 1 + (j % 2), y - 18 + j);
+    },
+    // éboulis et éclat de glace / d'acier
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 10, 2);
+      for (const [dx, dy, w, h] of [[-9, -4, 6, 4], [-2, -6, 7, 6], [6, -3, 5, 3]]) {
+        put(0x6a5a42, x + dx, y + dy, w, h);
+        put(0xb0a080, x + dx, y + dy, w - 1, h - 1);
+        put(0xd8c8a8, x + dx, y + dy, w - 1, 1);
+      }
+      put(0x8ad8ff, x - 7, y - 7, 2, 3);
+      put(0xb8c0cc, x + 7, y - 6, 2, 3);
+    },
+  ],
+  arene_eon: [
+    // palmier
+    (put, ctx, x, y) => {
+      shadow(ctx, x + 3, y, 10, 3);
+      for (let j = 0; j < 24; j++) {
+        const px = x + Math.round((j * j) / 70);
+        put(j % 3 ? 0x8a5a2a : 0x6a4220, px, y - j, 2, 1);
+        put(0xa8743a, px, y - j);
+      }
+      const tx = x + 8;
+      const ty = y - 24;
+      for (const [a, len] of [[-2.8, 10], [-2.2, 11], [-1.4, 9], [-0.8, 11], [-0.2, 10]])
+        for (let i = 0; i < len; i++) {
+          const px = tx + Math.round(Math.cos(a) * i);
+          const py = ty + Math.round(Math.sin(a) * i + (i * i) / 14);
+          put(0x2a7a2e, px, py + 1);
+          put(i % 2 ? 0x6ad05a : 0x3aa040, px, py);
+        }
+      put(0x6a3a1a, tx - 1, ty + 1, 3, 2);
+    },
+    // hibiscus et feuilles
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 8, 2);
+      for (let i = 0; i < 6; i++) put(0x2e8034, x - 6 + i * 2, y - 2 - (i % 2), 2, 2);
+      for (const [dx, dy, c] of [[-4, -6, 0xe8304a], [3, -8, 0x4a8ae8], [0, -4, 0xff8aa8]] as const) {
+        for (const [px, py] of [[0, -2], [-2, 0], [2, 0], [-1, 1], [1, 1], [0, -1], [-1, -1], [1, -1], [-1, 0], [1, 0]]) put(c, x + dx + px, y + dy + py);
+        put(0xffe066, x + dx, y + dy);
+      }
+    },
+    // coquillage et étoile de mer sur le sable
+    (put, _ctx, x, y) => {
+      blob(put, x - 5, y, 3, 2, (d, dx) => (d > 0.7 ? 0xa88a7a : dx % 2 === 0 ? 0xd8b8a0 : 0xf0dcc8));
+      for (const [dx, dy] of [[0, -2], [0, -1], [-2, 0], [-1, 0], [1, 0], [2, 0], [-1, 1], [1, 1], [-2, 2], [2, 2], [0, 0]]) put(0xf08a3a, x + 5 + dx, y + dy);
+      put(0xffc04a, x + 5, y);
     },
   ],
 };
