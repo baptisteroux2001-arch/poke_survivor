@@ -99,13 +99,6 @@ export function generateTitleTextures(scene: Phaser.Scene): void {
         put(ramp([0xfff6d0, 0xffe08a, 0xffbd62, 0xff8f50], t, x + SUN.x, y + SUN.y), SUN.x + x, SUN.y + y);
       }
     }
-    // longs nuages effilés devant le soleil
-    for (const [cx, cy, len] of [[200, 142, 90], [276, 162, 70], [130, 176, 120]]) {
-      for (let x = -len / 2; x <= len / 2; x++) {
-        const th = Math.round(2 * (1 - Math.abs(x) / (len / 2)) + 0.4);
-        for (let k = 0; k < th; k++) put(k === 0 ? 0xffb07a : 0xc8607a, cx + x, cy + k);
-      }
-    }
   });
 
   // ---------------------------------------------------------------- nuages (éclairés par-dessous)

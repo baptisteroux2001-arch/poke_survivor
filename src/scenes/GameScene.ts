@@ -1087,7 +1087,7 @@ export class GameScene extends Phaser.Scene {
     e.kbx += Math.cos(a) * force;
     e.kby += Math.sin(a) * force;
 
-    let heal = hit.amount * s.drain;
+    let heal = hit.amount * s.drain + (attack.params.healPerHit ?? 0);
     if (statusRoll && def.status === 'drain') heal += hit.amount * (STATUS.drain.heal ?? 0);
     else if (statusRoll && def.status) e.applyStatus(def.status, hit.amount, this.clock, p.stats.durationMult);
     if (p.stats.lifesteal > 0) {

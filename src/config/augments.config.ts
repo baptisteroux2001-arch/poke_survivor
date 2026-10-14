@@ -120,6 +120,8 @@ export const DEFAULT_STATS: AttackStats = {
 
 /** Réglages propres à un comportement (non modifiés par les niveaux). */
 export interface AttackParams {
+  /** PV rendus à chaque coup porté (valeur fixe, en plus du drain en %). */
+  healPerHit?: number;
   /** projectile : cible visée (`spread` : chaque projectile vise un ennemi proche différent). */
   target?: 'nearest' | 'facing' | 'random' | 'spread';
   /** projectile : écart entre les projectiles d'une salve (degrés). */
@@ -604,14 +606,15 @@ export const ATTACKS = {
     description: "Graines qui s'accrochent aux ennemis et drainent leurs PV.",
     type: 'plante',
     behavior: 'projectile',
-    base: { damage: 6, cooldown: 1500, count: 1, speed: 300, duration: 3500, drain: 0.15, knockback: 0 },
-    params: { target: 'nearest', attach: true, tickMs: 500, spread: 18, sprite: 'seed' },
+    // chaque graine rend 0,15 PV à chaque fois qu'elle draine (2 fois par seconde) : petit soin, pas une forteresse
+    base: { damage: 6, cooldown: 1500, count: 1, speed: 300, duration: 3500, knockback: 0 },
+    params: { target: 'nearest', attach: true, tickMs: 500, spread: 18, sprite: 'seed', healPerHit: 0.15 },
     levels: [
       { desc: '+1 graine', add: { count: 1 } },
-      { desc: 'Drain +5 %', add: { drain: 0.05 } },
+      { desc: 'Cadence +10 %', add: { cooldown: -150 } },
       { desc: '+3 dégâts', add: { damage: 3 } },
       { desc: '+1 graine', add: { count: 1 } },
-      { desc: 'Durée +30 %, drain +5 %', add: { duration: 1000, drain: 0.05 } },
+      { desc: 'Durée +30 %', add: { duration: 1000 } },
       { desc: '+4 dégâts', add: { damage: 4 } },
       { desc: '+2 graines', add: { count: 2 } },
     ],
@@ -770,11 +773,11 @@ export const ATTACKS = {
   },
   mega_sangsue: {
     name: 'Méga-Sangsue',
-    description: 'Zone qui draine massivement les ennemis autour du joueur.',
+    description: 'Zone qui draine les ennemis autour du joueur et les attire.',
     type: 'plante',
     behavior: 'aura',
-    base: { damage: 12, area: 1.4, drain: 0.35, knockback: 0 },
-    params: { radius: 100, tickMs: 400, pull: 40 },
+    base: { damage: 12, area: 1.4, knockback: 0 },
+    params: { radius: 100, tickMs: 400, pull: 40, healPerHit: 0.1 },
     levels: [],
     learnable: false,
   },
@@ -1031,8 +1034,8 @@ export const ITEMS = {
     evolution: { name: 'Gilet Assaut', desc: '+5 armure', bonus: { armor: 5 }, icon: 'gilet_assaut' },
   },
   grelot_coque: {
-    name: 'Grelot Coque', desc: '+2 % vol de vie', perStar: { lifesteal: 0.02 }, icon: 'grelot_coque', color: 0xf48fb1,
-    evolution: { name: 'Coque Cristal', desc: '+8 % vol de vie', bonus: { lifesteal: 0.08 }, icon: 'coque_cristal' },
+    name: 'Grelot Coque', desc: '+1 % vol de vie', perStar: { lifesteal: 0.01 }, icon: 'grelot_coque', color: 0xf48fb1,
+    evolution: { name: 'Coque Cristal', desc: '+4 % vol de vie', bonus: { lifesteal: 0.04 }, icon: 'coque_cristal' },
   },
   aimant: {
     name: 'Aimant', desc: '+25 % rayon de ramassage', perStar: { magnetPct: 0.25 }, icon: 'aimant', color: 0x90a4ae,
