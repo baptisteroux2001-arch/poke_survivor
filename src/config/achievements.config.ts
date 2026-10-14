@@ -1,6 +1,6 @@
 import type { SaveData } from '../meta/save';
-import { ADVENTURE, LEAGUE, REGIONS, WORLDS } from './adventure.config';
-import { MAPS } from './maps.config';
+import { REGIONS } from './adventure.config';
+import { MAPS, REGION_IDS } from './maps.config';
 import { ROSTER } from './roster';
 
 /**
@@ -8,7 +8,7 @@ import { ROSTER } from './roster';
  * Chaque palier atteint rapporte des pièces, à récupérer dans l'écran Succès.
  * `progress` lit la sauvegarde (statistiques, Aventure, collection…).
  */
-export type AchievementCategory = 'combat' | 'survie' | 'aventure' | 'collection' | 'divers';
+export type AchievementCategory = 'combat' | 'survie' | 'kanto' | 'johto' | 'hoenn' | 'collection' | 'divers';
 
 export interface AchievementFamily {
   id: string;
@@ -34,7 +34,9 @@ export interface AchievementFamily {
 export const CATEGORIES: { id: AchievementCategory; label: string; color: number }[] = [
   { id: 'combat', label: 'Combat', color: 0xe53935 },
   { id: 'survie', label: 'Survie', color: 0x2e9a4e },
-  { id: 'aventure', label: 'Aventure', color: 0x3b6fd8 },
+  { id: 'kanto', label: 'Kanto', color: 0xe53935 },
+  { id: 'johto', label: 'Johto', color: 0x5b8fd8 },
+  { id: 'hoenn', label: 'Hoenn', color: 0x3fae6a },
   { id: 'collection', label: 'Collection', color: 0xb44dff },
   { id: 'divers', label: 'Divers', color: 0xf0a020 },
 ];
@@ -108,61 +110,40 @@ export const ACHIEVEMENTS: AchievementFamily[] = [
   survie('facile', 'Facile', 0x48d058, 1),
   survie('moyen', 'Moyen', 0xf8c828, 1.5),
   survie('difficile', 'Difficile', 0xf04030, 2),
-  // ---------------------------------------------------------------- aventure : chaque monde (moitié, puis en entier), puis la Ligue
-  ...WORLDS.map(
-    (w, i): AchievementFamily => ({
-      id: `monde_${i + 1}`,
-      category: 'aventure',
-      title: `Monde ${i + 1} · ${MAPS[w.map].name}`,
-      desc: '',
-      tierDesc: [`Finir la moitié du monde ${i + 1} (étape 5)`, `Finir le monde ${i + 1} (badge)`],
-      icon: { tex: `badge_${w.badge.shape}` },
-      color: MAPS[w.map].color,
-      // étapes gagnées (elles se débloquent dans l'ordre) : la moitié = 5, tout le monde = 10
-      targets: [5, 10],
-      rewards: [50 + 50 * (i + 1), 150 + 150 * (i + 1)],
-      progress: (d) => Array.from({ length: 10 }, (_, s) => cleared(d, `${i + 1}-${s + 1}`)).filter(Boolean).length,
-    }),
-  ),
-  {
-    id: 'ligue',
-    category: 'aventure',
-    title: 'Ligue Pokémon',
-    desc: '',
-    tierDesc: LEAGUE.levels.map((L, k) => (k === LEAGUE.levels.length - 1 ? 'Devenir Maître de la Ligue' : `Vaincre ${L.title.replace('Conseil 4 — ', 'le Conseil ')}`)),
-    icon: { tex: 'trophy_5' },
-    color: 0x7e57c2,
-    targets: LEAGUE.levels.map((_, k) => k + 1),
-    rewards: [500, 750, 1000, 1500, 3000],
-    progress: (d) => LEAGUE.levels.filter((_, k) => cleared(d, `L-${k + 1}`)).length,
-  },
-  // ---------------------------------------------------------------- aventure : Johto et Hoenn (badges, puis Ligue)
-  ...(['johto', 'hoenn'] as const).flatMap((r, k): AchievementFamily[] => {
+  // ---------------------------------------------------------------- aventure : un onglet par région, chaque monde (moitié, puis en entier), puis la Ligue
+  ...REGION_IDS.flatMap((r, k): AchievementFamily[] => {
     const R = REGIONS[r];
-    const m = k === 0 ? 1 : 1.4;
     const p = R.prefix;
+    // Kanto garde ses identifiants (« monde_3 », « ligue ») : les paliers déjà récupérés restent comptés
+    const id = (base: string) => (r === 'kanto' ? base : `${base}_${r}`);
+    const m = [1, 1.5, 2][k];
+    const round = (x: number) => (x < 500 ? Math.round(x / 10) * 10 : Math.round(x / 50) * 50);
     return [
+      ...R.worlds.map(
+        (w, i): AchievementFamily => ({
+          id: id(`monde_${i + 1}`),
+          category: r,
+          title: `Monde ${i + 1} · ${MAPS[w.map].name}`,
+          desc: '',
+          tierDesc: [`Finir la moitié du monde ${i + 1} (étape 5)`, `Finir le monde ${i + 1} (badge)`],
+          icon: { tex: `badge_${w.badge.shape}` },
+          color: MAPS[w.map].color,
+          // étapes gagnées (elles se débloquent dans l'ordre) : la moitié = 5, tout le monde = 10
+          targets: [5, 10],
+          rewards: [50 + 50 * (i + 1), 150 + 150 * (i + 1)].map((x) => round(x * m)),
+          progress: (d) => Array.from({ length: 10 }, (_, s) => cleared(d, `${p}${i + 1}-${s + 1}`)).filter(Boolean).length,
+        }),
+      ),
       {
-        id: `badges_${r}`,
-        category: 'aventure',
-        title: `Badges de ${R.name}`,
-        desc: `Gagner {n} badges à ${R.name}`,
-        icon: { tex: `badge_${R.worlds[0].badge.shape}` },
-        color: R.color,
-        targets: [1, 2, 4, 6, 8],
-        rewards: [300, 500, 800, 1200, 2000].map((x) => Math.round((x * m) / 50) * 50),
-        progress: (d) => R.worlds.filter((_, w) => cleared(d, `${p}${w + 1}-${ADVENTURE.finalStage}`)).length,
-      },
-      {
-        id: `ligue_${r}`,
-        category: 'aventure',
-        title: `Ligue de ${R.name}`,
+        id: id('ligue'),
+        category: r,
+        title: r === 'kanto' ? 'Ligue Pokémon' : `Ligue de ${R.name}`,
         desc: '',
-        tierDesc: R.league.map((L, i) => (i === R.league.length - 1 ? `Devenir Maître de la Ligue de ${R.name}` : `Vaincre ${L.title.replace('Conseil 4 — ', 'le Conseil ')}`)),
+        tierDesc: R.league.map((L, i) => (i === R.league.length - 1 ? `Devenir Maître de la Ligue${r === 'kanto' ? '' : ` de ${R.name}`}` : `Vaincre ${L.title.replace('Conseil 4 — ', 'le Conseil ')}`)),
         icon: { tex: 'trophy_5' },
-        color: R.color,
+        color: r === 'kanto' ? 0x7e57c2 : R.color,
         targets: R.league.map((_, i) => i + 1),
-        rewards: [750, 1100, 1500, 2250, 4500].map((x) => Math.round((x * m) / 50) * 50),
+        rewards: [500, 750, 1000, 1500, 3000].map((x) => round(x * m)),
         progress: (d) => R.league.filter((_, i) => cleared(d, `${p}L-${i + 1}`)).length,
       },
     ];
@@ -179,6 +160,21 @@ export const ACHIEVEMENTS: AchievementFamily[] = [
     rewards: [50, 80, 100, 150, 250, 350, 500, 650, 800, 950, 1200],
     progress: (d) => Object.keys(d.owned).length,
   },
+  ...([1, 2, 3] as const).map((g): AchievementFamily => {
+    const ids = ROSTER.filter((p) => p.generation === g).map((p) => p.id);
+    const n = ids.length;
+    return {
+      id: `pokedex_gen${g}`,
+      category: 'collection',
+      title: `Pokédex de ${['Kanto', 'Johto', 'Hoenn'][g - 1]}`,
+      desc: `Posséder {n} Pokémon de la génération ${g}`,
+      icon: { creature: ['pikachu', 'germignon', 'arcko'][g - 1] },
+      color: [0xe53935, 0x5b8fd8, 0x3fae6a][g - 1],
+      targets: [Math.round(n / 4), Math.round(n / 2), Math.round((n * 3) / 4), n],
+      rewards: [50, 100, 200, 400],
+      progress: (d) => ids.filter((id) => d.owned[id]).length,
+    };
+  }),
   {
     id: 'captures',
     category: 'collection',
