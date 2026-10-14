@@ -761,6 +761,11 @@ describe('régions de l’Aventure', () => {
         expect(ENEMIES, `${r} : ${id}`).toHaveProperty(id);
         expect(gen(id), `${r} : ${id}`).toBe(R.generation);
       }
+      // chaque Pokémon de la génération apparaît quelque part dans sa région
+      for (const p of ROSTER.filter((x) => x.generation === R.generation)) expect(ids, `${r} : ${p.id} absent`).toContain(p.id);
+      // un Pokémon sauvage n'a jamais les stats de remplacement des boss (1 PV)
+      for (const w of R.worlds) for (const e of getMap(w.map).pool) expect(ENEMIES[e.enemy as keyof typeof ENEMIES].hp, e.enemy).toBeGreaterThan(1);
+      for (const L of R.league) for (const e of getMap(L.map).pool) expect(ENEMIES[e.enemy as keyof typeof ENEMIES].hp, e.enemy).toBeGreaterThan(1);
     }
   });
   it('Johto s’ouvre avec le Maître de Kanto, Hoenn avec celui de Johto ; chaque région a ses clés', async () => {

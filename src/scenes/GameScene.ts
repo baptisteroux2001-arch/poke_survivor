@@ -219,7 +219,8 @@ export class GameScene extends Phaser.Scene {
     }
     this.map = getMap(this.mapId);
     // musique : thème de la carte (monde de l'Aventure ou carte de la Survie), ou du membre de la Ligue
-    const room = this.adventure?.league ? (REGIONS[this.adventure.region].league[this.adventure.league - 1].room ?? this.adventure.league) : 0;
+    const lv = this.adventure?.league ? REGIONS[this.adventure.region].league[this.adventure.league - 1] : null;
+    const room = lv ? (lv.cup ?? lv.room ?? this.adventure!.league) : 0;
     music.play(room ? (`league${room}` as TrackId) : ((this.map.music ?? this.mapId) as TrackId));
     this.difficulty = getDifficulty(this.difficultyId);
     // sprites des Pokémon sauvages de la carte, contournés pour bien ressortir sur ce sol

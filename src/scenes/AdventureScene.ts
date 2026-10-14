@@ -111,9 +111,15 @@ export class AdventureScene extends Phaser.Scene {
     return REGIONS[this.region].league;
   }
 
-  /** Décor de salle et trophée d'un niveau de la Ligue (les Ligues de Johto et Hoenn reprennent ceux de Kanto). */
+  /** Décor de la salle d'un niveau de la Ligue (voir LeagueLevel.room). */
   private room(level: number): number {
     return this.levels[level - 1]?.room ?? level;
+  }
+
+  /** Forme du trophée d'un niveau de la Ligue. */
+  private cup(level: number): number {
+    const L = this.levels[level - 1];
+    return L?.cup ?? L?.room ?? level;
   }
 
   create(data?: { world?: number; region?: RegionId }): void {
@@ -263,7 +269,7 @@ export class AdventureScene extends Phaser.Scene {
     // la Ligue sur son île volante
     {
       const [px, py] = LEAGUE_POS;
-      const fly = this.add.image(X + px, Y + py, 'isl_ligue').setOrigin(LEAGUE_ISL_CX / LEAGUE_ISL_W, LEAGUE_ISL_CY / LEAGUE_ISL_H);
+      const fly = this.add.image(X + px, Y + py, this.region === 'kanto' ? 'isl_ligue' : `isl_ligue_${this.region}`).setOrigin(LEAGUE_ISL_CX / LEAGUE_ISL_W, LEAGUE_ISL_CY / LEAGUE_ISL_H);
       c.add(fly);
       this.tweens.add({ targets: fly, y: Y + py - 5, duration: 1800, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
       const champion = isCleared(leagueKey(this.levels.length, this.region));
@@ -695,21 +701,33 @@ export class AdventureScene extends Phaser.Scene {
       body.fillStyle(0x6a6088).fillRect(wx0, r.y + r.h + 4, wx1 - wx0, slab - 8);
       body.fillStyle(0x9a90b8).fillRect(wx0, r.y + r.h + 4, wx1 - wx0, 2);
     }
-    // toit pointu, flèche et drapeau au sommet
+    // toit pointu, flèche et drapeau au sommet (couleurs de la région : violet à Kanto, vermillon à Johto, jade à Hoenn)
+    const [roofL, roofD, flag] = { kanto: [0x7e57c2, 0x5a3a96, 0xe53935], johto: [0xd8503a, 0xa0302a, 0xffcb05], hoenn: [0x2aa878, 0x1a7454, 0x4ab8f0] }[this.region];
     const roof = this.add.graphics();
     tower.add(roof);
     const cx = left + rw / 2;
     roof.fillStyle(0x10121a).fillTriangle(wx0 - 14, top + roofH - 6, wx1 + 14, top + roofH - 6, cx, top + 6);
-    roof.fillStyle(0x7e57c2).fillTriangle(wx0 - 8, top + roofH - 10, wx1 + 8, top + roofH - 10, cx, top + 14);
-    roof.fillStyle(0x5a3a96).fillTriangle(cx, top + roofH - 10, wx1 + 8, top + roofH - 10, cx, top + 14);
-    roof.fillStyle(0xffcb05).fillRect(wx0 - 10, top + roofH - 12, wx1 - wx0 + 20, 4);
+    roof.fillStyle(roofL).fillTriangle(wx0 - 8, top + roofH - 10, wx1 + 8, top + roofH - 10, cx, top + 14);
+    roof.fillStyle(roofD).fillTriangle(cx, top + roofH - 10, wx1 + 8, top + roofH - 10, cx, top + 14);
+    roof.fillStyle(this.region === 'hoenn' ? 0x9ae8c8 : 0xffcb05).fillRect(wx0 - 10, top + roofH - 12, wx1 - wx0 + 20, 4);
     roof.fillStyle(0x10121a).fillCircle(cx, top + roofH - 40, 15);
     roof.fillStyle(0xf5f5f5).fillCircle(cx, top + roofH - 40, 13);
     roof.fillStyle(0xe53935).slice(cx, top + roofH - 40, 13, Math.PI, 0, false).fillPath();
     roof.fillStyle(0x10121a).fillRect(cx - 13, top + roofH - 42, 26, 4).fillCircle(cx, top + roofH - 40, 5);
     roof.fillStyle(0xffffff).fillCircle(cx, top + roofH - 40, 3);
     roof.fillStyle(0x3a2a10).fillRect(cx - 1, top - 20, 3, 30);
-    roof.fillStyle(0xe53935).fillTriangle(cx + 2, top - 20, cx + 26, top - 13, cx + 2, top - 6);
+    roof.fillStyle(flag).fillTriangle(cx + 2, top - 20, cx + 26, top - 13, cx + 2, top - 6);
+    if (this.region === 'johto') {
+      // Johto : toit de pagode, débords relevés et second auvent doré
+      roof.fillStyle(0x10121a).fillTriangle(wx0 - 22, top + roofH - 6, wx0 - 4, top + roofH - 18, wx0 - 4, top + roofH - 6).fillTriangle(wx1 + 22, top + roofH - 6, wx1 + 4, top + roofH - 18, wx1 + 4, top + roofH - 6);
+      roof.fillStyle(roofL).fillTriangle(wx0 - 18, top + roofH - 8, wx0 - 4, top + roofH - 16, wx0 - 4, top + roofH - 8).fillTriangle(wx1 + 18, top + roofH - 8, wx1 + 4, top + roofH - 16, wx1 + 4, top + roofH - 8);
+      roof.fillStyle(0xffcb05).fillRect(cx - (wx1 - wx0) / 4, top + roofH * 0.55, (wx1 - wx0) / 2, 3);
+    } else if (this.region === 'hoenn') {
+      // Hoenn : flèche de jade et liseré de nuages au pied du toit
+      roof.fillStyle(0x10121a).fillRect(cx - 5, top - 2, 10, 20);
+      roof.fillStyle(0x4ad8a0).fillRect(cx - 3, top, 6, 18);
+      for (let k = 0; k < 6; k++) roof.fillStyle(0xffffff, 0.85).fillCircle(wx0 + ((wx1 - wx0) * (k + 0.5)) / 6, top + roofH - 10, 7);
+    }
     // entrée au pied de la tour
     const base = this.add.graphics();
     tower.add(base);
@@ -719,7 +737,7 @@ export class AdventureScene extends Phaser.Scene {
     base.fillStyle(0x10121a).fillRoundedRect(cx - 26, baseY - 2, 52, 36, { tl: 26, tr: 26, bl: 0, br: 0 });
     base.fillStyle(0xffe9a0).fillRoundedRect(cx - 20, baseY + 4, 40, 30, { tl: 20, tr: 20, bl: 0, br: 0 });
     base.fillStyle(0xd84a3a).fillRect(cx - 12, baseY + 34, 24, 30);
-    tower.add(label(this, cx, baseY + 74, 'LIGUE POKÉMON', 14, '#ffcb05', { stroke: '#10121a', strokeThickness: 4 }).setOrigin(0.5));
+    tower.add(label(this, cx, baseY + 74, this.region === 'kanto' ? 'LIGUE POKÉMON' : `LIGUE DE ${REGIONS[this.region].name.toUpperCase()}`, 14, '#ffcb05', { stroke: '#10121a', strokeThickness: 4 }).setOrigin(0.5));
 
     this.levels.forEach((L, i) => {
       const n = i + 1;
@@ -749,7 +767,7 @@ export class AdventureScene extends Phaser.Scene {
       tower.add(plate);
       tower.add(t.setPosition(r.x + 13, r.y + 8));
       if (done) {
-        tower.add(this.add.image(r.x + r.w - 34, r.y + 46, `trophy_${this.room(n)}`).setScale(0.7).setOrigin(0.5, 1));
+        tower.add(this.add.image(r.x + r.w - 34, r.y + 46, `trophy_${this.cup(n)}`).setScale(0.7).setOrigin(0.5, 1));
         tower.add(label(this, r.x + r.w - 34, r.y + 48, '★ Vaincu', 11, '#ffcb05', { strokeThickness: 3 }).setOrigin(0.5, 0));
       }
       const hit = this.add.zone(r.x, r.y, r.w, r.h).setOrigin(0).setInteractive({ useHandCursor: true });
@@ -911,6 +929,49 @@ export class AdventureScene extends Phaser.Scene {
         c.add(sp);
         this.tweens.add({ targets: sp, alpha: 0.1, duration: 500 + q * 60, yoyo: true, repeat: -1 });
       }
+    } else if (n === 6) {
+      // Sanctuaire de Celebi : lucioles vertes qui flottent, feuilles qui tombent, halo irisé autour de l'estrade
+      for (let q = 0; q < 18; q++) {
+        const f = this.add.rectangle(r.x + rnd(8, r.w - 8), r.y + rnd(8, r.h - 8), 3, 3, q % 3 ? 0xd8ff6a : 0xa8ff8a).setAlpha(0);
+        c.add(f);
+        this.tweens.add({ targets: f, alpha: 1, x: f.x + rnd(-10, 10), y: f.y + rnd(-8, 8), duration: rnd(700, 1300), yoyo: true, repeat: -1, delay: rnd(0, 2400) });
+      }
+      for (let q = 0; q < 10; q++) {
+        const l = this.add.rectangle(r.x + rnd(6, r.w - 6), r.y + 4, 3, 2, [0x6ad87a, 0x9ae860, 0x3ab858][q % 3]);
+        c.add(l);
+        this.tweens.add({ targets: l, y: r.y + r.h - 6, x: l.x + rnd(-24, 24), angle: 360, duration: rnd(3200, 5200), repeat: -1, delay: rnd(0, 3000), onRepeat: () => l.setY(r.y + 4) });
+      }
+      const halo = glow(...at(ROOM_W / 2, ROOM_WALL + ROOM_DAIS_DY - 12), 0x8affb0, 2.4, 0.3);
+      this.tweens.addCounter({ from: 0, to: 1, duration: 4000, repeat: -1, onUpdate: (tw) => halo.setTint(Phaser.Display.Color.HSVToRGB(0.25 + 0.5 * tw.getValue()!, 0.45, 1).color) });
+    } else if (n === 7) {
+      // Sommet du Pilier Céleste : nuages qui passent, rafales de vent, lueur verte de Rayquaza
+      for (let q = 0; q < 5; q++) {
+        const cl = this.add.image(r.x + rnd(0, r.w), r.y + rnd(r.h * 0.45, r.h - 8), 'rg_cloud').setScale(rnd(1.2, 1.8)).setAlpha(0.45);
+        c.add(cl);
+        this.tweens.add({ targets: cl, x: r.x + r.w + 40, duration: rnd(7000, 11000), repeat: -1, delay: rnd(0, 4000), onRepeat: () => cl.setX(r.x - 40) });
+      }
+      for (let q = 0; q < 8; q++) {
+        const w = this.add.rectangle(r.x - 20, r.y + rnd(10, r.h - 10), 18, 1, 0xffffff).setAlpha(0.5);
+        c.add(w);
+        this.tweens.add({ targets: w, x: r.x + r.w + 20, alpha: 0, duration: rnd(700, 1100), repeat: -1, delay: rnd(0, 3000), repeatDelay: rnd(400, 1600) });
+      }
+      const g = glow(...at(ROOM_W / 2, ROOM_WALL + ROOM_DAIS_DY - 12), 0x5ae890, 2.2, 0.3);
+      this.tweens.add({ targets: g, alpha: 0.55, scale: 2.6, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    } else if (n === 8) {
+      // Salle cosmique : étoiles qui scintillent, étoiles filantes, lueur violette et orange de Deoxys
+      for (let q = 0; q < 24; q++) {
+        const st = this.add.rectangle(r.x + rnd(6, r.w - 6), r.y + rnd(6, r.h - 6), 2, 2, q % 4 ? 0xe8e0ff : 0xffd0a0).setAlpha(0);
+        c.add(st);
+        this.tweens.add({ targets: st, alpha: 1, duration: rnd(300, 700), yoyo: true, repeat: -1, delay: rnd(0, 3000), repeatDelay: rnd(300, 2000) });
+      }
+      for (let q = 0; q < 3; q++) {
+        const sh = this.add.rectangle(r.x + rnd(0, r.w * 0.5), r.y + rnd(4, r.h * 0.4), 14, 2, 0xffffff).setAngle(28).setAlpha(0);
+        c.add(sh);
+        this.tweens.add({ targets: sh, x: sh.x + 120, y: sh.y + 64, alpha: { from: 1, to: 0 }, duration: 800, repeat: -1, delay: rnd(0, 3000), repeatDelay: rnd(1800, 3600), onRepeat: () => sh.setPosition(r.x + rnd(0, r.w * 0.5), r.y + rnd(4, r.h * 0.4)) });
+      }
+      const g1 = glow(...at(ROOM_W / 2, ROOM_WALL + ROOM_DAIS_DY - 12), 0xb070f0, 2.4, 0.35);
+      const g2 = glow(...at(ROOM_W / 2, ROOM_WALL + ROOM_DAIS_DY - 12), 0xff8a3a, 1.4, 0.2);
+      this.tweens.add({ targets: [g1, g2], alpha: 0.12, duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     } else {
       const rays = this.add.graphics().setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.12);
       for (const dx of [-0.3, -0.1, 0.1, 0.3]) rays.fillStyle(0xffe9a0).fillTriangle(r.x + r.w * (0.5 + dx) - 10, r.y, r.x + r.w * (0.5 + dx) + 10, r.y, r.x + r.w * (0.5 + dx * 1.4), r.y + r.h);
@@ -1050,7 +1111,7 @@ export class AdventureScene extends Phaser.Scene {
       const x = cx + sl.dx;
       const base = sl.level === 5 ? shelfY - 14 : shelfY;
       const has = owned.includes(sl.level);
-      const img = this.add.image(x, base + 4, `trophy_${this.room(sl.level)}`).setOrigin(0.5, 1).setScale(sl.s);
+      const img = this.add.image(x, base + 4, `trophy_${this.cup(sl.level)}`).setOrigin(0.5, 1).setScale(sl.s);
       if (!has) img.setTintFill(0x0a0814).setAlpha(0.9);
       box.add(img);
       if (has) {

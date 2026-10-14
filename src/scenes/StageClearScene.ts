@@ -91,7 +91,7 @@ export class StageClearScene extends Phaser.Scene {
       const T = L.trophy;
       const cy = 440;
       fx.rays(width / 2, cy - 50, [T.color, 0xffffff], { count: 14, radius: 150, alpha: 0.35, spin: 9000, depth: 0 });
-      const trophy = this.add.image(width / 2, cy + 40, `trophy_${L.room ?? adv.league}`).setOrigin(0.5, 1).setScale(1.4).setAlpha(0).setDepth(2);
+      const trophy = this.add.image(width / 2, cy + 40, `trophy_${L.cup ?? L.room ?? adv.league}`).setOrigin(0.5, 1).setScale(1.4).setAlpha(0).setDepth(2);
       this.tweens.add({ targets: trophy, y: cy, alpha: 1, duration: 800, delay: 400, ease: 'Back.easeOut' });
       const tt = label(this, width / 2, cy + 6, `${T.name.toUpperCase()} OBTENUE !`, 20, toCss(T.color), { stroke: '#10121a', strokeThickness: 6 }).setOrigin(0.5, 0).setAlpha(0).setDepth(2);
       this.tweens.add({ targets: tt, alpha: 1, delay: 1100, duration: 300 });

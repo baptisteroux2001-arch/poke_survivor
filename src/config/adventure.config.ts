@@ -270,10 +270,16 @@ export interface LeagueLevel {
   guard: EnemyId;
   champion: EnemyId;
   reward: number;
-  /** Trophée gagné en battant le champion (texture `trophy_<room>`). */
+  /** Trophée gagné en battant le champion (texture `trophy_<cup>`). */
   trophy: { name: string; color: number };
-  /** Décor de la salle et forme du trophée (1 Glace, 2 Foudre, 3 Feu, 4 Psy, 5 Maître ; par défaut : le niveau). */
+  /**
+   * Décor de la salle (`room_<n>`) : 1 Glace, 2 Foudre, 3 Feu, 4 Psy, 5 Maître de Kanto,
+   * 6 Sanctuaire de Celebi (Maître de Johto), 7 Sommet du Pilier Céleste (Rayquaza), 8 Salle cosmique (Maître de Hoenn).
+   * Par défaut : le niveau.
+   */
   room?: number;
+  /** Forme du trophée et musique du combat (1 à 5 ; par défaut : la salle). */
+  cup?: number;
 }
 
 /**
@@ -295,18 +301,18 @@ export const LEAGUE = {
 
 /** Ligues de Johto et de Hoenn : les légendaires et les Pokémon secrets de leur génération. */
 export const JOHTO_LEAGUE: LeagueLevel[] = [
-    { title: 'Conseil 4 — Foudre', map: 'johto_1', guard: 'pharamp', champion: 'raikou', reward: 600, trophy: { name: 'Coupe Orage', color: 0xffd84a }, room: 2 },
-    { title: 'Conseil 4 — Feu', map: 'johto_2', guard: 'typhlosion', champion: 'entei', reward: 800, trophy: { name: 'Coupe Volcan', color: 0xf08a3c }, room: 3 },
-    { title: 'Conseil 4 — Eau', map: 'johto_3', guard: 'aligatueur', champion: 'suicune', reward: 1000, trophy: { name: 'Coupe Aurore', color: 0x7ad8f0 }, room: 1 },
-    { title: 'Conseil 4 — Ténèbres', map: 'johto_4', guard: 'tyranocif', champion: 'lugia', reward: 1200, trophy: { name: 'Coupe Abysses', color: 0x9ab0ff }, room: 4 },
-    { title: 'Maître de la Ligue', map: 'johto_5', guard: 'ho_oh', champion: 'celebi', reward: 1800, trophy: { name: 'Coupe Arc-en-ciel', color: 0xffcb05 }, room: 5 },
+    { title: 'Conseil 4 — Foudre', map: 'johto_1', guard: 'pharamp', champion: 'raikou', reward: 600, trophy: { name: 'Coupe Orage', color: 0xffd84a }, room: 2, cup: 2 },
+    { title: 'Conseil 4 — Feu', map: 'johto_2', guard: 'typhlosion', champion: 'entei', reward: 800, trophy: { name: 'Coupe Volcan', color: 0xf08a3c }, room: 3, cup: 3 },
+    { title: 'Conseil 4 — Eau', map: 'johto_3', guard: 'aligatueur', champion: 'suicune', reward: 1000, trophy: { name: 'Coupe Aurore', color: 0x7ad8f0 }, room: 1, cup: 1 },
+    { title: 'Conseil 4 — Ténèbres', map: 'johto_4', guard: 'tyranocif', champion: 'lugia', reward: 1200, trophy: { name: 'Coupe Abysses', color: 0x9ab0ff }, room: 4, cup: 4 },
+    { title: 'Maître de la Ligue', map: 'johto_5', guard: 'ho_oh', champion: 'celebi', reward: 1800, trophy: { name: 'Coupe Arc-en-ciel', color: 0xffcb05 }, room: 6, cup: 5 },
 ];
 export const HOENN_LEAGUE: LeagueLevel[] = [
-    { title: 'Conseil 4 — Golems', map: 'hoenn_1', guard: 'regirock', champion: 'regice', reward: 600, trophy: { name: 'Coupe Glacier', color: 0x9fd8f0 }, room: 1 },
-    { title: 'Conseil 4 — Éon', map: 'hoenn_2', guard: 'registeel', champion: 'latias', reward: 800, trophy: { name: 'Coupe Éon', color: 0xf08ad0 }, room: 4 },
-    { title: 'Conseil 4 — Terre', map: 'hoenn_3', guard: 'latios', champion: 'groudon', reward: 1000, trophy: { name: 'Coupe Magma', color: 0xe8603c }, room: 3 },
-    { title: 'Conseil 4 — Ciel', map: 'hoenn_4', guard: 'kyogre', champion: 'rayquaza', reward: 1200, trophy: { name: 'Coupe Céleste', color: 0x5ae890 }, room: 2 },
-    { title: 'Maître de la Ligue', map: 'hoenn_5', guard: 'jirachi', champion: 'deoxys', reward: 1800, trophy: { name: 'Coupe Étoile', color: 0xffcb05 }, room: 5 },
+    { title: 'Conseil 4 — Golems', map: 'hoenn_1', guard: 'regirock', champion: 'regice', reward: 600, trophy: { name: 'Coupe Glacier', color: 0x9fd8f0 }, room: 1, cup: 1 },
+    { title: 'Conseil 4 — Éon', map: 'hoenn_2', guard: 'registeel', champion: 'latias', reward: 800, trophy: { name: 'Coupe Éon', color: 0xf08ad0 }, room: 4, cup: 4 },
+    { title: 'Conseil 4 — Terre', map: 'hoenn_3', guard: 'latios', champion: 'groudon', reward: 1000, trophy: { name: 'Coupe Magma', color: 0xe8603c }, room: 3, cup: 3 },
+    { title: 'Conseil 4 — Ciel', map: 'hoenn_4', guard: 'kyogre', champion: 'rayquaza', reward: 1200, trophy: { name: 'Coupe Céleste', color: 0x5ae890 }, room: 7, cup: 2 },
+    { title: 'Maître de la Ligue', map: 'hoenn_5', guard: 'jirachi', champion: 'deoxys', reward: 1800, trophy: { name: 'Coupe Étoile', color: 0xffcb05 }, room: 8, cup: 5 },
 ];
 
 export interface RegionDef {
