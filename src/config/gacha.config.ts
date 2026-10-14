@@ -7,9 +7,9 @@ export const GACHA = {
     commune: 50,
     peu_commune: 30,
     rare: 14,
-    epique: 4.4,
+    epique: 4,
     legendaire: 1.5,
-    secret: 0.1,
+    secret: 0.5,
   } satisfies Record<RarityId, number>,
   /** Tirage x10 : au moins un Pokémon de cette rareté ou mieux. */
   tenPullMinRarity: 'rare' as RarityId,
