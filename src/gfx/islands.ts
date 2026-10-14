@@ -909,7 +909,7 @@ const BIOMES: Record<MapId, Biome> = {
     },
     decor: (d) => {
       // pagode calcinée et fumante
-      d.pagoda(48, 45, 3, [0x5a4030, 0x7a6252, 0x3a2e26, 0xff7a1a], true, 11);
+      d.pagoda(48, 45, 3, [0x2a1c16, 0x9a948e, 0x5e5852, 0xff7a1a], true, 11);
       d.disc(0x6a625e, 46, 19, 2.6);
       d.disc(0x8a8480, 49, 13, 3.2);
       d.disc(0xa8a29c, 47, 7, 2.8);
@@ -975,8 +975,8 @@ const BIOMES: Record<MapId, Biome> = {
     },
   },
   grotte_glace: {
-    ground: [0xf0f8ff, 0xd0e4f2, 0xb0cce4],
-    rim: 0xffffff,
+    ground: [0xd8ecf8, 0xb8d8f0, 0x98c0e0],
+    rim: 0xf4fbff,
     cliff: [0x8ab8d8, 0x6a98c0, 0x4a78a0],
     seed: 151,
     floor: (put, on, rng) => {
@@ -1094,7 +1094,7 @@ const BIOMES: Record<MapId, Biome> = {
       // butte de grès rouge à sommet plat, prise dans un tourbillon de sable
       for (let j = 0; j < 14; j++) {
         const half = 7 + Math.round(j * 0.55);
-        for (let i = -half; i <= half; i++) d.rect(j === 0 ? 0xf0a060 : j % 4 === 3 ? 0x8a3e22 : i < -half / 3 ? 0xd8804a : i > half / 2 ? 0x8a3e22 : 0xb05a34, 46 + i, 31 + j, 1, 1);
+        for (let i = -half; i <= half; i++) d.rect(j === 0 ? 0xd8804a : j % 4 === 3 ? 0x6a2a14 : i < -half / 3 ? 0xb05a34 : i > half / 2 ? 0x6a2a14 : 0x8a3e22, 46 + i, 31 + j, 1, 1);
       }
       d.mountain(60, 46, 6, 9, false, red);
       d.sandstorm(48, 40, 26);
@@ -1701,7 +1701,7 @@ const WORLD_STYLES: Record<MapId, WorldStyle> = {
     ],
     landmarks: [
       [16, (d, x, y) => {
-        d.pagoda(x, y, 3, [0x5a4030, 0x7a6252, 0x3a2e26, 0xff7a1a], true, 10);
+        d.pagoda(x, y, 3, [0x2a1c16, 0x9a948e, 0x5e5852, 0xff7a1a], true, 10);
         d.disc(0x6a625e, x - 2, y - 26, 2.4);
         d.disc(0x8a8480, x + 1, y - 31, 3);
       }],
@@ -2083,7 +2083,8 @@ export function generateWorldMap(scene: Phaser.Scene, map: MapId, stages: [numbe
   }
   const total = st.decor.reduce((n, [w]) => n + w, 0);
   const placed: [number, number, number][] = [];
-  for (let k = 0; k < 400 + (st.density ?? 46) * 4 && placed.length < (st.density ?? 46); k++) {
+  const density = st.density ?? 46;
+  for (let k = 0; k < (st.density ? 400 + density * 4 : 400) && placed.length < density; k++) {
     const x = Math.round(W_CX + (rng() * 2 - 1) * W_RX);
     const y = Math.round(W_CY + (rng() * 2 - 1) * W_RY);
     if (!free(x, y, 5)) continue;

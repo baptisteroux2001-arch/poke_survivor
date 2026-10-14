@@ -66,18 +66,25 @@ const SHAPES: Record<BadgeShape, Mask> = {
   // ------------------------------------------------------------------ Johto
   // coccinelle : corps rond et petite tête
   essaim: (x, y) => (x - 7.5) ** 2 + (y - 9) ** 2 <= 38 || (x - 7.5) ** 2 + ((y - 2.6) * 1.3) ** 2 <= 9,
-  // vague qui s'enroule
-  maree: (x, y) => {
-    const d = Math.hypot(x - 7.5, y - 7.5);
-    if (d > 7.6) return false;
-    if (y >= 10.5) return true;
-    const c = Math.hypot(x - 7, y - 7.4);
-    const a = Math.atan2(y - 7.4, x - 7);
-    // creux de la vague : ouvert vers le bas à gauche
-    if (c < 2.2) return false;
-    if (c < 4.6 && a > Math.PI * 0.35 && a < Math.PI * 1.05) return false;
-    return x > 1.5 || y > 6;
-  },
+  // vague qui s'enroule vers la droite
+  maree: rows([
+    '................',
+    '........#####...',
+    '......########..',
+    '.....####...###.',
+    '....####.....##.',
+    '....###.......#.',
+    '...####.........',
+    '..#####.........',
+    '..######........',
+    '.#######........',
+    '.#########......',
+    '############....',
+    '################',
+    '################',
+    '.##############.',
+    '................',
+  ]),
   // tablette en losange
   runes: (x, y) => Math.abs(x - 7.5) + Math.abs(y - 7.5) * 0.92 <= 7.6,
   // fer à cheval, ouvert vers le bas
@@ -141,14 +148,24 @@ const SHAPES: Record<BadgeShape, Mask> = {
     return false;
   },
   // nuage et gouttes de pluie
-  pluie: (x, y) => {
-    if (y <= 8.5 && ((x - 5) ** 2 + (y - 6) ** 2 <= 11 || (x - 9.5) ** 2 + (y - 4.8) ** 2 <= 15 || (x - 12.5) ** 2 + (y - 7) ** 2 <= 7 || (x - 2.6) ** 2 + (y - 7.2) ** 2 <= 4.5)) return y <= 8.5;
-    for (const [cx, cy] of [[3.5, 12.5], [7.5, 13.5], [11.5, 12.5]]) {
-      if (y >= cy - 0.5 && (x - cx) ** 2 + (y - cy) ** 2 <= 2.6) return true;
-      if (y < cy - 0.5 && y >= cy - 2.6 && Math.abs(x - cx) <= (y - (cy - 2.6)) * 0.6) return true;
-    }
-    return false;
-  },
+  pluie: rows([
+    '................',
+    '......####......',
+    '....########....',
+    '...##########...',
+    '.##############.',
+    '################',
+    '################',
+    '.##############.',
+    '..############..',
+    '................',
+    '...#....#....#..',
+    '..###..###..###.',
+    '..###..###..###.',
+    '...#....#....#..',
+    '................',
+    '................',
+  ]),
   // croissant de dune (barkhane vue de haut)
   dune: (x, y) => (x - 7.5) ** 2 + (y - 7.5) ** 2 <= 52 && (x - 10.6) ** 2 + (y - 5) ** 2 > 30,
   // engrenage
@@ -156,16 +173,20 @@ const SHAPES: Record<BadgeShape, Mask> = {
     const dx = x - 7.5;
     const dy = y - 7.5;
     const d = Math.hypot(dx, dy);
-    if (d <= 5.6) return true;
-    const a = Math.atan2(dy, dx);
-    return d <= 7.7 && Math.cos(a * 8) > 0.15;
+    if (d <= 5.4) return true;
+    // dents carrées
+    for (let k = 0; k < 8; k++) {
+      const a = (k * Math.PI) / 4 + Math.PI / 8;
+      const along = dx * Math.cos(a) + dy * Math.sin(a);
+      const across = -dx * Math.sin(a) + dy * Math.cos(a);
+      if (along > 0 && along <= 7.6 && Math.abs(across) <= 1.3) return true;
+    }
+    return false;
   },
-  // boule de chaleur : disque surmonté d'une flamme
+  // soleil brûlant au-dessus d'une onde de chaleur
   chaleur: (x, y) => {
-    if ((x - 7.5) ** 2 + (y - 9.6) ** 2 <= 28) return true;
-    if (y < 1 || y > 9) return false;
-    const half = 3.4 * ((y - 1) / 8) ** 0.8;
-    return Math.abs(x - 7.5 - Math.sin(y * 0.9) * 1.1) <= half;
+    if ((x - 7.5) ** 2 + (y - 6) ** 2 <= 30) return true;
+    return x >= 1 && x <= 14 && Math.abs(y - 13.2 - Math.sin(x * 1.1) * 0.9) <= 0.75;
   },
   // étoile filante : étoile en haut à droite, traînée vers le bas à gauche
   meteore: (x, y) => {
@@ -200,6 +221,11 @@ const SHAPES: Record<BadgeShape, Mask> = {
     return u > -5.6 && Math.abs(v - Math.sin(u * 0.3) * 0.5) <= w;
   },
 };
+
+/** Masque dessiné à la main : 16 lignes de 16 caractères (`#` = plein). */
+function rows(lines: string[]): Mask {
+  return (x, y) => lines[y]?.[x] === '#';
+}
 
 function inside(pts: number[][], x: number, y: number): boolean {
   let c = false;
@@ -246,6 +272,8 @@ function draw(scene: Phaser.Scene, key: string, mask: Mask, color: number, detai
   detail?.(put);
   tex.refresh();
 }
+
+const KANTO_SHAPES: BadgeShape[] = ['feuille', 'goutte', 'soleil', 'eclair', 'roc', 'flamme', 'oeil', 'croc'];
 
 export function generateBadges(scene: Phaser.Scene): void {
   for (const w of ALL_WORLDS) {
@@ -313,31 +341,34 @@ export function generateBadges(scene: Phaser.Scene): void {
         for (let y = 4; y <= 11; y++) for (let x = 4; x <= 11; x++) if ((x - 7.5) ** 2 + (y - 7.5) ** 2 <= 12) put(dark, x, y);
         for (const [x, y] of [[9, 4], [8, 5], [7, 6], [6, 7], [7, 7], [8, 7], [9, 7], [8, 8], [7, 9], [6, 10], [7, 8]]) put(0xffffff, x, y);
       }
-      // boule de chaleur : cœur blanc-jaune et ondes
+      // soleil brûlant : cœur blanc-jaune
       if (b.shape === 'chaleur') {
-        for (let y = 8; y <= 11; y++) for (let x = 6; x <= 9; x++) if ((x - 7.5) ** 2 + (y - 9.6) ** 2 <= 4) put(0xffe9a0, x, y);
-        for (let x = 4; x <= 11; x++) put(dark, x, 13 + ((x >> 1) % 2));
+        for (let y = 3; y <= 9; y++) for (let x = 4; x <= 11; x++) if ((x - 7.5) ** 2 + (y - 6) ** 2 <= 8) put(0xffe9a0, x, y);
+        put(0xffffff, 6, 5);
       }
       // étoile filante : cœur clair
       if (b.shape === 'meteore') for (const [x, y] of [[10, 5], [11, 5], [10, 6], [11, 4]]) put(0xfff3ff, x, y);
-      // esprit : petits yeux
+      // esprit : un seul grand œil rouge
       if (b.shape === 'esprit') {
-        put(0x2a1a40, 7, 5);
-        put(0x2a1a40, 10, 5);
-        put(0x2a1a40, 7, 6);
-        put(0x2a1a40, 10, 6);
+        for (let y = 4; y <= 7; y++) for (let x = 6; x <= 11; x++) if (((x - 8.5) / 2.6) ** 2 + ((y - 5.6) / 1.6) ** 2 <= 1) put(0x2a1a40, x, y);
+        put(0xff4a4a, 8, 5);
+        put(0xff4a4a, 9, 5);
+        put(0xffb0b0, 8, 6);
       }
       // plume : tuyau
       if (b.shape === 'plume') for (let i = 2; i <= 12; i++) put(i < 5 ? shade(b.color, 0.5) : 0xffffff, i, 15 - i);
-      // vague : écume sur la crête
-      if (b.shape === 'maree') for (const [x, y] of [[9, 1], [11, 2], [12, 3], [13, 5]]) put(0xffffff, x, y);
+      // vague : écume sur la crête et creux de la vague
+      if (b.shape === 'maree') {
+        for (const [x, y] of [[9, 1], [10, 1], [11, 1], [13, 2], [14, 3], [14, 4]]) put(0xffffff, x, y);
+        for (const [x, y] of [[6, 4], [5, 6], [4, 8], [4, 10], [6, 11], [8, 11]]) put(dark, x, y);
+      }
       // nuage : gouttes plus claires
-      if (b.shape === 'pluie') for (const x of [3, 7, 11]) put(0xd8f0ff, x, x === 7 ? 13 : 12);
+      if (b.shape === 'pluie') for (const x of [3, 8, 13]) put(0xd8f0ff, x, 11);
       // dune : rides de sable
       if (b.shape === 'dune') for (const [x, y] of [[2, 8], [3, 10], [4, 12], [6, 13], [3, 7]]) put(dark, x, y);
-      // éclat en haut à gauche (sur la forme)
-      const NEW = b.shape !== 'feuille' && !['goutte', 'soleil', 'eclair', 'roc', 'flamme', 'oeil', 'croc'].includes(b.shape);
-      const shine = NEW ? [[4, 3], [5, 4], [4, 5], [6, 3], [5, 6], [6, 5], [7, 4], [6, 7], [8, 6]].find(([x, y]) => SHAPES[b.shape](x, y) && SHAPES[b.shape](x - 1, y) && SHAPES[b.shape](x, y - 1)) : [4, 3];
+      // éclat en haut à gauche (pour les nouvelles formes : le premier point bien à l'intérieur)
+      const inShape = (x: number, y: number) => SHAPES[b.shape](x, y) && SHAPES[b.shape](x - 1, y) && SHAPES[b.shape](x, y - 1);
+      const shine = KANTO_SHAPES.includes(b.shape) ? [4, 3] : [[4, 3], [5, 4], [4, 5], [6, 3], [5, 6], [6, 5], [7, 4], [6, 7], [8, 6]].find(([x, y]) => inShape(x, y));
       if (shine) put(0xffffff, shine[0], shine[1]);
     });
   }
