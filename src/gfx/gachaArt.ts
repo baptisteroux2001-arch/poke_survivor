@@ -571,3 +571,93 @@ export function cardArtRect(rarity: RarityId, w: number, h: number): Phaser.Geom
   const r = W - b - 4;
   return new Phaser.Geom.Rectangle(l * P - w / 2, top * P - h / 2, (r - l + 1) * P, (bot - top + 1) * P);
 }
+
+// ================================================================ boosters
+
+/** Taille d'un booster en gros pixels (136 × 208 px à l'écran) ; la bande du haut (jusqu'à PACK_TEAR) se déchire. */
+export const PACK_W = 68;
+export const PACK_H = 104;
+export const PACK_TEAR = 11;
+const CRIMP = 6;
+
+interface PackStyle {
+  /** Aluminium, du sombre au clair (tourbillon). */
+  foil: number[];
+  /** Soudures dentelées en haut et en bas. */
+  crimp: number[];
+  /** Bandeau du logo et ruban du titre. */
+  band: number;
+  trim: number;
+}
+
+const PACK_STYLES: Record<1 | 2, PackStyle> = {
+  // Kanto : tourbillon de flammes rouge et orange (Dracaufeu)
+  1: { foil: [0x3a0508, 0x6e0c10, 0xa8161a, 0xd8341e, 0xf2662a, 0xffa040, 0xffd870], crimp: [0x2a0406, 0x5c0c0e, 0x9a2018, 0xd85a38, 0xf8a070], band: 0x1c0a10, trim: 0xffc94a },
+  // Johto : tourbillon argent et bleu nuit (Lugia)
+  2: { foil: [0x08102a, 0x14265a, 0x24448e, 0x3c6cc0, 0x6c9ae0, 0xa8c8f4, 0xe6f0ff], crimp: [0x1c2232, 0x4a5670, 0x8492b0, 0xc0cbe0, 0xf2f5fb], band: 0x0a1028, trim: 0xd8e4f8 },
+};
+
+/** Couleur du pixel (x, y) du booster, ou null en dehors (dents des soudures). */
+function packPixel(gen: 1 | 2, x: number, y: number): number | null {
+  const st = PACK_STYLES[gen];
+  const W = PACK_W;
+  const H = PACK_H;
+  // dents des soudures : bord haut et bas en dents de scie
+  if ((y === 0 || y === H - 1) && x % 4 >= 2) return null;
+  const edgeX = x === 0 || x === W - 1;
+  if (y < CRIMP || y >= H - CRIMP) {
+    // soudure : stries verticales métalliques, plus claires au centre
+    if (edgeX || y === 0 || y === H - 1) return OUT;
+    const yy = y < CRIMP ? y : H - 1 - y;
+    const t = 0.25 + 0.5 * Math.sin((yy / CRIMP) * Math.PI) + (x % 3 === 0 ? -0.2 : x % 3 === 1 ? 0.15 : 0);
+    return ramp(st.crimp, t, x, y);
+  }
+  if (edgeX) return OUT;
+  // pointillés de la déchirure
+  if (y === PACK_TEAR - 1 && x % 3 !== 0 && x > 2 && x < W - 3) return mix(st.foil[1], st.trim, 0.25);
+  // tourbillon de l'aluminium autour du Pokémon
+  const cx = W / 2;
+  const cy = H * 0.5;
+  const dx = (x - cx) / W;
+  const dy = (y - cy) / H;
+  const r = Math.hypot(dx * 1.4, dy);
+  const a = Math.atan2(dy, dx);
+  const swirl = 0.5 + 0.5 * Math.sin(a * 2 + r * 13);
+  let t = 0.12 + swirl * 0.42 + Math.max(0, 0.6 - r * 1.25) * 0.7;
+  // reflets du métal sur les côtés (relief)
+  if (x === 1) t += 0.35;
+  if (x === W - 2) t -= 0.3;
+  // bandeau sombre du logo, ruban du titre (avec liserés)
+  const logo = y >= 13 && y <= 25;
+  const ribbon = y >= H - 22 && y <= H - 12;
+  if (logo || ribbon) {
+    const top = logo ? 13 : H - 22;
+    const bottom = logo ? 25 : H - 12;
+    if (y === top || y === bottom) return st.trim;
+    if (y === top + 1 || y === bottom - 1) return mix(st.band, st.trim, 0.35);
+    return mix(st.band, smoothRamp(st.foil, t, x, y), 0.18);
+  }
+  return smoothRamp(st.foil, t, x, y);
+}
+
+function drawPack(put: Put, gen: 1 | 2, from: number, to: number): void {
+  for (let y = from; y < to; y++) {
+    for (let x = 0; x < PACK_W; x++) {
+      const c = packPixel(gen, x, y);
+      if (c !== null) put(c, x, y - from);
+    }
+  }
+}
+
+/** Textures d'un booster : `booster<gen>_top` (bande à déchirer) et `booster<gen>_body`. */
+export function boosterTextures(scene: Phaser.Scene, gen: 1 | 2): { top: string; body: string } {
+  return {
+    top: canvas(scene, `booster${gen}_top`, PACK_W, PACK_TEAR, (put) => drawPack(put, gen, 0, PACK_TEAR)),
+    body: canvas(scene, `booster${gen}_body`, PACK_W, PACK_H - PACK_TEAR, (put) => drawPack(put, gen, PACK_TEAR, PACK_H)),
+  };
+}
+
+/** Couleur d'accent d'un booster (rayons, cercles). */
+export function boosterAccent(gen: 1 | 2): number {
+  return gen === 1 ? 0xff8a3a : 0x8ec0ff;
+}

@@ -3,7 +3,7 @@ import { music } from '../audio/music';
 import { ECONOMY } from '../config/economy.config';
 import { GACHA, RARITY_ORDER } from '../config/gacha.config';
 import { RARITIES, type RarityId } from '../config/rarities.config';
-import { ROSTER } from '../config/roster';
+import { GENERATIONS, ROSTER, type GenerationId } from '../config/roster';
 import { toCss } from '../gfx/color';
 import { sfx } from '../gfx/sfx';
 import { creatureKey, fitToSize } from '../gfx/textures';
@@ -17,7 +17,7 @@ import { label } from '../ui/text';
 import { addGlint } from '../ui/glint';
 import { CaptureFx, hue, RAINBOW } from '../gfx/captureFx';
 import { RES, setupView, VIEW } from '../ui/view';
-import { BALL_PX, cardArtRect, cardBackTexture, cardFrontTexture, generateGachaArt } from '../gfx/gachaArt';
+import { boosterAccent, boosterTextures, cardArtRect, cardBackTexture, cardFrontTexture, generateGachaArt, PACK_H, PACK_TEAR, PACK_W } from '../gfx/gachaArt';
 
 interface Shown extends PullResult {
   isNew: boolean;
@@ -43,30 +43,47 @@ interface CardSlot {
   frontPanel: Phaser.GameObjects.Image;
 }
 
-const BALL_X = 480;
-const BALL_Y = 222;
-const BALL_R = 70;
+const PACK_X = 480;
+const PACK_Y = 190;
+const PACK_R = 80;
+/** Taille du booster à l'écran, haut du socle, ouverture (sous la bande déchirée). */
+const PW = PACK_W * 2;
+const PH = PACK_H * 2;
+const PED_Y = 284;
+const OPEN_Y = PACK_Y - PH / 2 + PACK_TEAR * 2;
 
-/** Centre de Capture : tirages x1 / x10 avec les pièces, pitié visible, Poké Ball qui s'ouvre. */
+/** Boosters : un par génération, avec sa mascotte. */
+const BOOSTERS: Record<GenerationId, { mascot: string; title: string }> = {
+  1: { mascot: 'dracaufeu', title: 'Flammes de Kanto' },
+  2: { mascot: 'lugia', title: 'Vagues de Johto' },
+};
+
+/** Centre de Capture : boosters Génération 1 et 2, ouverture x1 / x10 avec les pièces, pitié visible par booster. */
 export class GachaScene extends Phaser.Scene {
   private coinsText!: Phaser.GameObjects.Text;
   private pityText!: Phaser.GameObjects.Text;
   private pityBar!: Phaser.GameObjects.Graphics;
-  private ball!: Phaser.GameObjects.Container;
-  private lid!: Phaser.GameObjects.Container;
-  private button!: Phaser.GameObjects.Arc;
+  private pack!: Phaser.GameObjects.Container;
+  /** Bande du haut du booster (se déchire à l'ouverture). */
+  private packTop!: Phaser.GameObjects.Container;
+  /** Voile coloré sur le booster (il s'illumine de la couleur de la rareté). */
+  private packShine!: Phaser.GameObjects.Rectangle;
+  /** Booster choisi. */
+  private booster: GenerationId = 1;
+  private boosterRows: { g: GenerationId; frame: Phaser.GameObjects.Graphics; pity: Phaser.GameObjects.Text }[] = [];
+  private altarTint: Phaser.GameObjects.Image[] = [];
   private glow!: Phaser.GameObjects.Arc;
   private idle: Phaser.Tweens.Tween | null = null;
   private busy = false;
   private overlay: Phaser.GameObjects.Container | null = null;
   private buttons: Button[] = [];
-  private ballFx!: CaptureFx;
+  private packFx!: CaptureFx;
   private cardFx!: CaptureFx;
   /** Pénombre de la scène pendant les grosses ouvertures. */
   private dim!: Phaser.GameObjects.Rectangle;
   /** Voile qui isole la carte révélée (Légendaire, Secret). */
   private focusShade!: Phaser.GameObjects.Rectangle;
-  /** Fissures sur la Poké Ball (Secret). */
+  /** Fissures sur le booster (Secret). */
   private crack!: Phaser.GameObjects.Graphics;
   /** Effets de la charge qui s'effacent à l'ouverture. */
   private fading: Phaser.GameObjects.GameObject[] = [];
@@ -75,8 +92,8 @@ export class GachaScene extends Phaser.Scene {
   /** Tirage en cours d'animation (pour l'afficher directement si on passe). */
   private pending: Shown[] | null = null;
   private skipButton!: Button;
-  /** Tremblement de la Poké Ball pendant les parasites (Secret). */
-  private ballJitter: Phaser.Time.TimerEvent | null = null;
+  /** Tremblement du booster pendant les parasites (Secret). */
+  private packJitter: Phaser.Time.TimerEvent | null = null;
 
   constructor() {
     super('Gacha');
@@ -88,13 +105,13 @@ export class GachaScene extends Phaser.Scene {
     this.busy = false;
     this.overlay = null;
     this.fading = [];
-    this.ballFx = new CaptureFx(this);
+    this.packFx = new CaptureFx(this);
     this.cardFx = new CaptureFx(this);
     const { width, height } = VIEW;
     generateGachaArt(this);
     menuBackdrop(this, 0x2c1c56, 0x0c0818);
-    // rayons lumineux qui tournent derrière la Poké Ball
-    const rays = this.add.graphics({ x: BALL_X, y: BALL_Y });
+    // rayons lumineux qui tournent derrière le booster
+    const rays = this.add.graphics({ x: PACK_X, y: PACK_Y });
     for (let k = 0; k < 12; k++) {
       const a = (k / 12) * Math.PI * 2;
       rays.fillStyle(0x3a2d6b, 0.35).slice(0, 0, 460, a, a + 0.18, false).fillPath();
@@ -115,7 +132,13 @@ export class GachaScene extends Phaser.Scene {
 
     this.buildRatesPanel();
     this.dim = this.add.rectangle(0, 0, width, height, 0x000000, 1).setOrigin(0).setDepth(20).setAlpha(0);
-    this.buildBall();
+    this.booster = save.data.gacha.booster ?? 1;
+    this.boosterRows = [];
+    this.idle = null;
+    this.glow = this.add.circle(PACK_X, PACK_Y, PACK_R + 30, 0xffffff, 0.08).setDepth(24);
+    this.tweens.add({ targets: this.glow, scale: { from: 0.95, to: 1.08 }, alpha: { from: 0.06, to: 0.16 }, duration: 1100, yoyo: true, repeat: -1 });
+    this.buildPack();
+    this.buildBoosterPanel();
 
 
     // Pitié
@@ -124,13 +147,15 @@ export class GachaScene extends Phaser.Scene {
 
     const { x1, x10 } = ECONOMY.pullPrice;
     this.buttons = [
-      new Button(this, width / 2 - 140, 428, `Capture x1 · ${x1}`, () => this.pull(1, x1), 250, 52, 'red').withIcon('coin', 2.5),
-      new Button(this, width / 2 + 140, 428, `Capture x10 · ${x10}`, () => this.pull(10, x10), 250, 52, 'gold').withIcon('coin', 2.5),
+      new Button(this, width / 2 - 140, 428, `Ouvrir x1 · ${x1}`, () => this.pull(1, x1), 250, 52, 'red').withIcon('coin', 2.5),
+      new Button(this, width / 2 + 140, 428, `Ouvrir x10 · ${x10}`, () => this.pull(10, x10), 250, 52, 'gold').withIcon('coin', 2.5),
     ];
     label(this, width / 2 + 140, 468, `1 ${RARITIES[GACHA.tenPullMinRarity].label} garanti`, 12, toCss(RARITIES[GACHA.tenPullMinRarity].color)).setOrigin(0.5);
     label(this, width / 2, height - 22, 'Un Pokémon déjà obtenu donne des fragments, pour le monter de niveau dans le Pokédex.', 12, '#a89cd0').setOrigin(0.5);
     this.skipButton = new Button(this, width - 84, height - 30, 'Passer ▶▶', () => this.skip(), 140, 38, 'dark').setDepth(300).setVisible(false);
     this.input.keyboard!.on('keydown-SPACE', () => this.busy && this.skip());
+    this.input.keyboard!.on('keydown-LEFT', () => this.selectBooster(1));
+    this.input.keyboard!.on('keydown-RIGHT', () => this.selectBooster(2));
     this.refresh();
   }
 
@@ -144,18 +169,18 @@ export class GachaScene extends Phaser.Scene {
 
   private startIdle(): void {
     this.idle?.remove();
-    this.ball.setPosition(BALL_X, BALL_Y);
-    this.idle = this.tweens.add({ targets: this.ball, y: BALL_Y - 8, duration: 1200, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    this.pack.setPosition(PACK_X, PACK_Y).setAngle(-2);
+    this.idle = this.tweens.add({ targets: this.pack, y: PACK_Y - 8, angle: 2, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
   }
 
   /** Passe l'animation : coupe tout et affiche directement les cartes retournées. */
   private skip(): void {
     if (!this.busy || !this.pending) return;
     this.gen++;
-    this.tweens.killTweensOf([this.ball, this.lid, this.dim, this.glow, this.cameras.main, ...this.fading]);
-    this.ballJitter?.remove();
-    this.ballJitter = null;
-    this.ballFx.clear();
+    this.tweens.killTweensOf([this.pack, this.packTop, this.packShine, this.dim, this.glow, this.cameras.main, ...this.fading]);
+    this.packJitter?.remove();
+    this.packJitter = null;
+    this.packFx.clear();
     this.cardFx.clear();
     for (const f of this.fading) f.destroy();
     this.fading = [];
@@ -163,8 +188,9 @@ export class GachaScene extends Phaser.Scene {
     this.overlay = null;
     this.dim.setAlpha(0);
     this.crack.clear();
-    this.lid.setAngle(-75);
-    this.ball.setPosition(BALL_X, BALL_Y).setAngle(0);
+    this.packTop.setVisible(false);
+    this.packShine.setAlpha(0);
+    this.pack.setPosition(PACK_X, PACK_Y).setAngle(0);
     this.cameras.main.setZoom(RES);
     this.showResults(this.pending, true);
   }
@@ -206,22 +232,23 @@ export class GachaScene extends Phaser.Scene {
    * des raretés) qui montent, et trois étincelles en orbite.
    */
   private buildAltar(): void {
-    const beam = this.add.image(BALL_X, BALL_Y + 80, 'gacha_beam').setOrigin(0.5, 1).setScale(3.4, 1.6).setTint(0x9a7aff).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.18).setDepth(21);
+    const beam = this.add.image(PACK_X, PED_Y + 18, 'gacha_beam').setOrigin(0.5, 1).setScale(3.4, 1.6).setTint(0x9a7aff).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.18).setDepth(21);
     this.tweens.add({ targets: beam, alpha: 0.32, scaleX: 3.8, duration: 1800, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-    const outer = this.add.image(BALL_X, BALL_Y, 'gacha_circle').setTint(0xc4a6ff).setAlpha(0.38).setDepth(21).setBlendMode(Phaser.BlendModes.ADD);
-    const inner = this.add.image(BALL_X, BALL_Y, 'gacha_circle').setScale(0.66).setTint(0xffd98a).setAlpha(0.3).setDepth(21).setBlendMode(Phaser.BlendModes.ADD);
+    const outer = this.add.image(PACK_X, PACK_Y, 'gacha_circle').setTint(0xc4a6ff).setAlpha(0.38).setDepth(21).setBlendMode(Phaser.BlendModes.ADD);
+    const inner = this.add.image(PACK_X, PACK_Y, 'gacha_circle').setScale(0.66).setTint(0xffd98a).setAlpha(0.3).setDepth(21).setBlendMode(Phaser.BlendModes.ADD);
     this.tweens.add({ targets: outer, angle: 360, duration: 36000, repeat: -1 });
     this.tweens.add({ targets: inner, angle: -360, duration: 24000, repeat: -1 });
     this.tweens.add({ targets: [outer, inner], alpha: '+=0.12', duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
 
-    this.add.image(BALL_X, BALL_Y + 62, 'gacha_pedestal').setOrigin(0.5, 0);
-    const runes = this.add.image(BALL_X, BALL_Y + 62, 'gacha_runes').setOrigin(0.5, 0).setTint(0x8fd8ff).setBlendMode(Phaser.BlendModes.ADD);
+    this.altarTint = [beam, outer];
+    this.add.image(PACK_X, PED_Y, 'gacha_pedestal').setOrigin(0.5, 0);
+    const runes = this.add.image(PACK_X, PED_Y, 'gacha_runes').setOrigin(0.5, 0).setTint(0x8fd8ff).setBlendMode(Phaser.BlendModes.ADD);
     this.tweens.add({ targets: runes, alpha: { from: 1, to: 0.35 }, duration: 1300, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
 
     // poussières lumineuses qui montent du socle
     const colors = RARITY_ORDER.map((r) => RARITIES[r].color);
     this.add
-      .particles(BALL_X, BALL_Y + 78, 'gacha_mote', {
+      .particles(PACK_X, PED_Y + 16, 'gacha_mote', {
         emitZone: { type: 'random', source: new Phaser.Geom.Ellipse(0, 0, 200, 18) as Phaser.Types.GameObjects.Particles.RandomZoneSource },
         lifespan: { min: 1800, max: 3200 },
         frequency: 90,
@@ -234,13 +261,13 @@ export class GachaScene extends Phaser.Scene {
       })
       .setDepth(21);
 
-    // étincelles en orbite : derrière la Poké Ball en haut de l'ellipse, devant en bas
+    // étincelles en orbite : derrière le booster en haut de l'ellipse, devant en bas
     const orbit = [0, 1, 2].map((k) => ({ s: this.add.image(0, 0, 'cfx_star').setTint([0xfff3b0, 0x9ad8ff, 0xff9ad5][k]).setBlendMode(Phaser.BlendModes.ADD), a: (k / 3) * Math.PI * 2 }));
     this.events.on(Phaser.Scenes.Events.UPDATE, (time: number, dt: number) => {
       for (const o of orbit) {
         o.a += dt * 0.0011;
         const sn = Math.sin(o.a);
-        o.s.setPosition(BALL_X + Math.cos(o.a) * 112, BALL_Y + 6 + sn * 30 + (this.ball?.y ?? BALL_Y) - BALL_Y);
+        o.s.setPosition(PACK_X + Math.cos(o.a) * 118, PACK_Y + 30 + sn * 30 + (this.pack?.y ?? PACK_Y) - PACK_Y);
         o.s.setDepth(sn > 0 ? 26 : 23).setScale(1.2 + sn * 0.5 + Math.sin(time * 0.01 + o.a * 3) * 0.25).setAlpha(this.overlay ? 0 : 0.9);
       }
     });
@@ -302,34 +329,121 @@ export class GachaScene extends Phaser.Scene {
     }
   }
 
-  /** Poké Ball en deux moitiés (le couvercle rouge s'ouvre au tirage). */
-  private buildBall(): void {
-    const r = BALL_R;
-    this.glow = this.add.circle(BALL_X, BALL_Y, r + 26, 0xffffff, 0.08).setDepth(24);
-    this.tweens.add({ targets: this.glow, scale: { from: 0.95, to: 1.08 }, alpha: { from: 0.06, to: 0.16 }, duration: 1100, yoyo: true, repeat: -1 });
+  /**
+   * Booster de la génération choisie : aluminium en tourbillon, soudures dentelées, logo, mascotte au centre,
+   * reflet qui balaie l'emballage, et bande du haut prédécoupée qui se déchire à l'ouverture.
+   */
+  private buildPack(): void {
+    this.idle?.remove();
+    this.idle = null;
+    if (this.pack?.active) this.pack.destroy();
 
-    // Poké Ball en relief (pixel art) : moitié basse, et couvercle qui pivote autour de sa charnière (bord gauche)
-    const half = (BALL_PX + 2) * 2;
-    const bottom = this.add.image(0, 0, 'gball_bottom');
-    const lidImg = this.add.image(0, 0, 'gball_lid').setOrigin(0, 1);
-    this.lid = this.add.container(-half, 0, [lidImg]);
+    const g = this.booster;
+    const tex = boosterTextures(this, g);
+    const accent = boosterAccent(g);
+    const body = this.add.image(0, -PH / 2 + PACK_TEAR * 2, tex.body).setOrigin(0.5, 0);
+    body.preFX?.addShine(0.45, 0.25, 5);
+    const topImg = this.add.image(0, 0, tex.top).setOrigin(0, 0);
+    topImg.preFX?.addShine(0.45, 0.25, 5);
+    this.packTop = this.add.container(-PW / 2, -PH / 2, [topImg]);
 
-    const ring = this.add.circle(0, 0, 23, 0x1a1420);
-    const ringIn = this.add.circle(0, 0, 18, 0xbfc0d4);
-    this.button = this.add.circle(0, 0, 14, 0xf5f5f5);
-    const shine = this.add.circle(-4, -5, 4, 0xffffff, 0.95);
-    const shine2 = this.add.circle(4, 5, 2, 0xffffff, 0.5);
+    // mascotte devant un halo, au cœur du tourbillon
+    const halo = this.add.circle(0, 4, 50, accent, 0.28).setBlendMode(Phaser.BlendModes.ADD);
+    this.tweens.add({ targets: halo, scale: 1.15, alpha: 0.42, duration: 1300, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    const mascot = this.add.image(0, 8, creatureKey(BOOSTERS[g].mascot));
+    fitToSize(mascot, 108);
+    const logo = label(this, 0, -PH / 2 + 19 * 2 + 1, 'POKÉMON', 21, '#ffcb05', { stroke: '#2a4fa0', strokeThickness: 6 }).setOrigin(0.5);
+    const sub = label(this, 0, -PH / 2 + 31 * 2, BOOSTERS[g].title.toUpperCase(), 10, toCss(g === 1 ? 0xffe0a0 : 0xe6f0ff), { strokeThickness: 3 }).setOrigin(0.5);
+    const ribbon = label(this, 0, PH / 2 - 17 * 2 + 1, `GÉNÉRATION ${g}`, 12, '#ffffff', { strokeThickness: 3 }).setOrigin(0.5);
+    this.packShine = this.add.rectangle(0, 0, PW - 4, PH - 4, 0xffffff, 1).setAlpha(0).setBlendMode(Phaser.BlendModes.ADD);
     this.crack = this.add.graphics();
-    this.ball = this.add.container(BALL_X, BALL_Y, [bottom, this.lid, ring, ringIn, this.button, shine, shine2, this.crack]).setDepth(25);
+    this.pack = this.add.container(PACK_X, PACK_Y, [halo, body, mascot, logo, sub, ribbon, this.packTop, this.packShine, this.crack]).setDepth(25);
+    this.glow.setFillStyle(accent);
+    for (const img of this.altarTint) img.setTint(g === 1 ? 0xffa070 : 0x9ac4ff);
     this.startIdle();
+  }
+
+  /** Allume le booster d'une couleur (null : éteint). */
+  private light(color: number | null, alpha = 0.32): void {
+    if (color === null) this.packShine.setAlpha(0);
+    else this.packShine.setFillStyle(color).setAlpha(alpha);
+  }
+
+  /** Panneau de choix du booster (à droite) : aperçu, région, nombre de Pokémon et pitié de chacun. */
+  private buildBoosterPanel(): void {
+    const x = VIEW.width - 18 - 214;
+    const y = 62;
+    const w = 214;
+    const h = 196;
+    panel(this, x, y, w, h, 'panel');
+    const g = this.add.graphics();
+    g.fillStyle(0x7e57c2).fillRect(x + 8, y + 8, w - 16, 20);
+    g.fillStyle(0xffffff, 0.3).fillRect(x + 8, y + 8, w - 16, 3);
+    g.fillStyle(0x000000, 0.25).fillRect(x + 8, y + 26, w - 16, 2);
+    label(this, x + w / 2, y + 17, 'BOOSTERS', 13, '#ffffff').setOrigin(0.5);
+    this.boosterRows = ([1, 2] as GenerationId[]).map((gen, i) => {
+      const ry = y + 36 + i * 78;
+      const frame = this.add.graphics();
+      const tex = boosterTextures(this, gen);
+      const s = 0.27;
+      this.add.image(x + 34, ry + 38 - (PH * s) / 2, tex.top).setOrigin(0.5, 0).setScale(s);
+      this.add.image(x + 34, ry + 38 - (PH * s) / 2 + PACK_TEAR * 2 * s, tex.body).setOrigin(0.5, 0).setScale(s);
+      const mini = this.add.image(x + 34, ry + 40, creatureKey(BOOSTERS[gen].mascot));
+      fitToSize(mini, 30);
+      const n = ROSTER.filter((p) => p.generation === gen).length;
+      label(this, x + 62, ry + 16, GENERATIONS[gen].label, 14).setOrigin(0, 0.5);
+      label(this, x + 62, ry + 34, `${GENERATIONS[gen].region} · ${n} Pokémon`, 11, '#c9d3ea').setOrigin(0, 0.5);
+      const pity = label(this, x + 62, ry + 52, '', 11, '#ffd54f').setOrigin(0, 0.5);
+      const zone = this.add.zone(x + 8, ry, w - 16, 74).setOrigin(0).setInteractive({ useHandCursor: true });
+      zone.on('pointerup', () => this.selectBooster(gen));
+      return { g: gen, frame, pity };
+    });
+    this.drawBoosterRows();
+  }
+
+  private drawBoosterRows(): void {
+    const x = VIEW.width - 18 - 214;
+    for (const row of this.boosterRows) {
+      const ry = 62 + 36 + (row.g - 1) * 78;
+      const on = row.g === this.booster;
+      const f = row.frame.clear();
+      f.fillStyle(on ? 0x3a2a78 : 0x000000, on ? 0.9 : 0.22).fillRect(x + 8, ry, 198, 74);
+      if (on) {
+        f.lineStyle(2, 0xffd54f, 1).strokeRect(x + 9, ry + 1, 196, 72);
+        f.fillStyle(0xffd54f).fillTriangle(x + 200, ry + 37, x + 194, ry + 32, x + 194, ry + 42);
+      }
+      const left = pullsBeforePity(this.pityOf(row.g));
+      row.pity.setText(`Légendaire dans ${left}`);
+    }
+  }
+
+  private selectBooster(g: GenerationId): void {
+    if (g === this.booster || this.busy || this.overlay) return;
+    this.booster = g;
+    save.data.gacha.booster = g;
+    save.write();
+    sfx.pick();
+    this.buildPack();
+    // le nouveau booster tombe sur le socle
+    this.pack.setY(PACK_Y - 40).setAlpha(0);
+    this.idle?.pause();
+    this.tweens.add({ targets: this.pack, y: PACK_Y, alpha: 1, duration: 320, ease: 'Bounce.easeOut', onComplete: () => this.startIdle() });
+    this.packFx.burst(PACK_X, PACK_Y + 60, 14, [boosterAccent(g), 0xffffff], 140, 26);
+    this.drawBoosterRows();
+    this.refresh();
+  }
+
+  private pityOf(g: GenerationId): number {
+    return g === 1 ? save.data.gacha.pity : (save.data.gacha.pity2 ?? 0);
   }
 
   private refresh(): void {
     const { width } = VIEW;
     this.coinsText.setText(`${save.data.coins}`);
-    const left = pullsBeforePity(save.data.gacha.pity);
-    this.pityText.setText(`Légendaire garanti dans ${left} capture${left > 1 ? 's' : ''}`);
-    const ratio = save.data.gacha.pity / GACHA.pityLegendary;
+    const pity = this.pityOf(this.booster);
+    const left = pullsBeforePity(pity);
+    this.pityText.setText(`Légendaire garanti dans ${left} capture${left > 1 ? 's' : ''} (booster ${GENERATIONS[this.booster].region})`);
+    const ratio = pity / GACHA.pityLegendary;
     const g = this.pityBar.clear();
     const bx = width / 2 - 160;
     g.fillStyle(UI.ink).fillRect(bx - 4, 368, 328, 18);
@@ -341,6 +455,7 @@ export class GachaScene extends Phaser.Scene {
     const { x1, x10 } = ECONOMY.pullPrice;
     this.buttons[0]?.setAlpha(save.data.coins >= x1 ? 1 : 0.45);
     this.buttons[1]?.setAlpha(save.data.coins >= x10 ? 1 : 0.45);
+    if (this.boosterRows.length) this.drawBoosterRows();
   }
 
   private pull(count: number, price: number): void {
@@ -355,8 +470,10 @@ export class GachaScene extends Phaser.Scene {
       return;
     }
     this.busy = true;
-    const { results, pity } = drawPack(count, save.data.gacha.pity, ROSTER.map((p) => ({ id: p.id, rarity: p.rarity })));
-    save.data.gacha.pity = pity;
+    const pool = ROSTER.filter((p) => p.generation === this.booster).map((p) => ({ id: p.id, rarity: p.rarity }));
+    const { results, pity } = drawPack(count, this.pityOf(this.booster), pool);
+    if (this.booster === 1) save.data.gacha.pity = pity;
+    else save.data.gacha.pity2 = pity;
     save.data.gacha.totalPulls += count;
     const shown: Shown[] = results.map((r) => {
       const isNew = !save.reallyOwned(r.id);
@@ -371,7 +488,7 @@ export class GachaScene extends Phaser.Scene {
   }
 
   /**
-   * Ouverture de la Poké Ball, de plus en plus spectaculaire selon la meilleure rareté du tirage :
+   * Ouverture du booster, de plus en plus spectaculaire selon la meilleure rareté du tirage :
    * saut et 3 tremblements (toujours), étincelles (Rare+), pénombre et charge d'énergie (Épique+),
    * vrille et rayons dorés (Légendaire+). Le Secret se fait passer pour un Légendaire… puis tout
    * s'éteint, parasites, fissures arc-en-ciel et explosion.
@@ -382,10 +499,10 @@ export class GachaScene extends Phaser.Scene {
     const secret = best === 'secret';
     const color = RARITIES[best].color;
     const tease = secret ? RARITIES.legendaire.color : color;
-    const fx = this.ballFx;
+    const fx = this.packFx;
     const T = (ms: number, fn: () => void) => this.time.delayedCall(ms, this.live(fn));
     this.idle?.pause();
-    this.ball.setPosition(BALL_X, BALL_Y).setAngle(0);
+    this.pack.setPosition(PACK_X, PACK_Y).setAngle(0);
     let t = 0;
 
     // pénombre pour les grosses raretés
@@ -394,10 +511,10 @@ export class GachaScene extends Phaser.Scene {
     // saut (avec vrille pour Légendaire et Secret)
     const high = tier >= 4;
     this.tweens.chain({
-      targets: this.ball,
+      targets: this.pack,
       tweens: [
-        { y: BALL_Y - (high ? 60 : 30), angle: high ? 360 : 0, duration: high ? 460 : 180, ease: 'Quad.easeOut', onComplete: () => this.ball.setAngle(0) },
-        { y: BALL_Y, duration: 220, ease: 'Bounce.easeOut' },
+        { y: PACK_Y - (high ? 60 : 30), angle: high ? 360 : 0, duration: high ? 460 : 180, ease: 'Quad.easeOut', onComplete: () => this.pack.setAngle(0) },
+        { y: PACK_Y, duration: 220, ease: 'Bounce.easeOut' },
       ],
     });
     t += high ? 700 : 420;
@@ -406,13 +523,13 @@ export class GachaScene extends Phaser.Scene {
     const pause = tier >= 4 ? 320 : tier >= 2 ? 230 : 160;
     for (let k = 0; k < 3; k++) {
       T(t, () => {
-        sfx.wiggle();
-        this.tweens.add({ targets: this.ball, angle: k % 2 ? 16 : -16, duration: 110, yoyo: true, ease: 'Sine.easeInOut' });
+        sfx.crinkle();
+        this.tweens.add({ targets: this.pack, angle: k % 2 ? 9 : -9, scaleX: 0.94, duration: 110, yoyo: true, ease: 'Sine.easeInOut' });
         const last = k === 2;
-        if (tier >= 1 || last) this.button.setFillStyle(tier >= 1 ? tease : 0xffffff);
-        if (!last && tier >= 1) T(160, () => this.button.setFillStyle(0xf5f5f5));
+        if (tier >= 1 || last) this.light(tier >= 1 ? tease : 0xffffff, tier >= 1 ? 0.2 + k * 0.08 : 0.15);
+        if (!last) T(160, () => this.light(null));
         if (tier >= 1) this.glow.setFillStyle(tease);
-        if (tier >= 2) fx.burst(BALL_X, BALL_Y, 4 + tier * 3, [tease, 0xffffff], 160, 40);
+        if (tier >= 2) fx.burst(PACK_X, PACK_Y, 4 + tier * 3, [tease, 0xffffff], 160, 40);
       });
       t += 220 + pause;
     }
@@ -422,15 +539,15 @@ export class GachaScene extends Phaser.Scene {
       const dur = high ? 1100 : 700;
       T(t, () => {
         sfx.charge(dur / 1000, high ? 1600 : 900);
-        fx.converge(BALL_X, BALL_Y, 230, [tease, 0xffffff], dur, 26);
-        // couronne d'étoiles qui se resserre et éclairs qui frappent la Poké Ball
-        const rays = fx.starRing(BALL_X, BALL_Y, high ? [tease, 0xfff3b0, 0xffffff] : [tease, 0xffffff], { count: high ? 12 : 10, radius: 150, spin: 3600, size: 1.8, alpha: 0, depth: 22 }).setScale(1.5);
+        fx.converge(PACK_X, PACK_Y, 230, [tease, 0xffffff], dur, 26);
+        // couronne d'étoiles qui se resserre et éclairs qui frappent le booster
+        const rays = fx.starRing(PACK_X, PACK_Y, high ? [tease, 0xfff3b0, 0xffffff] : [tease, 0xffffff], { count: high ? 12 : 10, radius: 150, spin: 3600, size: 1.8, alpha: 0, depth: 22 }).setScale(1.5);
         this.tweens.add({ targets: rays, alpha: 1, scale: 1, duration: dur, ease: 'Sine.easeIn' });
-        fx.storm(BALL_X, BALL_Y, 110, [tease, 0xffffff], { every: high ? 70 : 110, duration: dur, depth: 26, inward: 0.75, onBolt: () => Math.random() < 0.4 && sfx.zap() });
-        const aura = fx.track(this.add.circle(BALL_X, BALL_Y, BALL_R + 20, tease, 1).setAlpha(0).setDepth(24).setBlendMode(Phaser.BlendModes.ADD));
+        fx.storm(PACK_X, PACK_Y, 110, [tease, 0xffffff], { every: high ? 70 : 110, duration: dur, depth: 26, inward: 0.75, onBolt: () => Math.random() < 0.4 && sfx.zap() });
+        const aura = fx.track(this.add.circle(PACK_X, PACK_Y, PACK_R + 20, tease, 1).setAlpha(0).setDepth(24).setBlendMode(Phaser.BlendModes.ADD));
         this.tweens.add({ targets: aura, alpha: 0.3, scale: 1.6, duration: dur, ease: 'Sine.easeIn' });
         this.fading.push(rays, aura);
-        this.tweens.add({ targets: this.ball, x: BALL_X + 3, duration: 40, yoyo: true, repeat: Math.floor(dur / 80) - 1 });
+        this.tweens.add({ targets: this.pack, x: PACK_X + 3, duration: 40, yoyo: true, repeat: Math.floor(dur / 80) - 1 });
       });
       t += dur;
     }
@@ -439,7 +556,9 @@ export class GachaScene extends Phaser.Scene {
     if (secret) {
       T(t, () => {
         for (const f of this.fading) this.tweens.add({ targets: f, alpha: 0, duration: 80 });
-        this.button.setFillStyle(0x10121a);
+        // tout s'éteint : le booster devient noir
+        this.light(null);
+        this.packShine.setBlendMode(Phaser.BlendModes.NORMAL).setFillStyle(0x10121a).setAlpha(0.7);
         this.glow.setFillStyle(0x000000);
         this.tweens.add({ targets: this.dim, alpha: 0.95, duration: 120 });
         sfx.heartbeat();
@@ -456,22 +575,23 @@ export class GachaScene extends Phaser.Scene {
         sfx.glitch();
         T(550, () => sfx.glitch());
         this.cameras.main.shake(1100, 0.008);
-        fx.track(this.tweens.addCounter({ from: 0, to: 5, duration: 1100, onUpdate: (tw) => this.button.setFillStyle(hue(tw.getValue()!)) }));
-        this.ballJitter = fx.track(this.time.addEvent({ delay: 40, repeat: 26, callback: () => this.ball.setPosition(BALL_X + Phaser.Math.Between(-6, 6), BALL_Y + Phaser.Math.Between(-4, 4)) }));
+        this.packShine.setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.4);
+        fx.track(this.tweens.addCounter({ from: 0, to: 5, duration: 1100, onUpdate: (tw) => this.packShine.setFillStyle(hue(tw.getValue()!)) }));
+        this.packJitter = fx.track(this.time.addEvent({ delay: 40, repeat: 26, callback: () => this.pack.setPosition(PACK_X + Phaser.Math.Between(-6, 6), PACK_Y + Phaser.Math.Between(-4, 4)) }));
         [0, 300, 650].forEach((d, i) => T(d, () => this.drawCracks(i + 1)));
-        // coup de tonnerre sur la Poké Ball
+        // coup de tonnerre sur le booster
         T(120, () => {
-          fx.bolt(BALL_X + 40, -20, BALL_X, BALL_Y - 60, 0xffffff, { width: 5, branches: 2, depth: 27, duration: 360 });
+          fx.bolt(PACK_X + 40, -20, PACK_X, PACK_Y - 60, 0xffffff, { width: 5, branches: 2, depth: 27, duration: 360 });
           fx.flash(0xffffff, 0.5, 300, 45);
           sfx.thunder();
         });
         T(350, () => {
           sfx.charge(0.75, 2400);
-          const rays = fx.starRing(BALL_X, BALL_Y, RAINBOW, { count: 14, radius: 175, spin: 1400, size: 2, alpha: 0, depth: 22 }).setScale(1.6);
+          const rays = fx.starRing(PACK_X, PACK_Y, RAINBOW, { count: 14, radius: 175, spin: 1400, size: 2, alpha: 0, depth: 22 }).setScale(1.6);
           this.tweens.add({ targets: rays, alpha: 1, scale: 0.9, duration: 700, ease: 'Sine.easeIn' });
           this.fading.push(rays);
-          fx.storm(BALL_X, BALL_Y, 110, [...RAINBOW, 0xffffff], { every: 50, duration: 750, width: 3, depth: 26, inward: 0.7, onBolt: () => Math.random() < 0.4 && sfx.zap() });
-          fx.converge(BALL_X, BALL_Y, 260, RAINBOW, 700, 26);
+          fx.storm(PACK_X, PACK_Y, 110, [...RAINBOW, 0xffffff], { every: 50, duration: 750, width: 3, depth: 26, inward: 0.7, onBolt: () => Math.random() < 0.4 && sfx.zap() });
+          fx.converge(PACK_X, PACK_Y, 260, RAINBOW, 700, 26);
         });
       });
       t += 1150;
@@ -480,7 +600,7 @@ export class GachaScene extends Phaser.Scene {
     T(t, () => this.burst(shown, tier, color));
   }
 
-  /** Fissures arc-en-ciel sur la Poké Ball (Secret), de plus en plus nombreuses. */
+  /** Fissures arc-en-ciel sur le booster (Secret), de plus en plus nombreuses. */
   private drawCracks(level: number): void {
     const paths = [
       [0, 0, 14, -10, 22, -6, 36, -22, 50, -26],
@@ -500,29 +620,40 @@ export class GachaScene extends Phaser.Scene {
   }
 
   private burst(shown: Shown[], tier: number, color: number): void {
-    const fx = this.ballFx;
+    const fx = this.packFx;
     const secret = tier === 5;
-    this.ballJitter?.remove();
-    this.ballJitter = null;
-    this.ball.setPosition(BALL_X, BALL_Y);
-    this.tweens.add({ targets: this.lid, angle: -75, duration: 260, ease: 'Back.easeOut' });
+    this.packJitter?.remove();
+    this.packJitter = null;
+    this.pack.setPosition(PACK_X, PACK_Y).setAngle(0).setScale(1);
+    this.light(color, 0.25);
+    this.tweens.add({ targets: this.packShine, alpha: 0, duration: 500 });
+    // la bande prédécoupée se déchire de droite à gauche, puis s'envole
+    sfx.tear();
+    this.tweens.chain({
+      targets: this.packTop,
+      tweens: [
+        { angle: -22, y: -PH / 2 - 6, duration: 170, ease: 'Quad.easeOut' },
+        { x: -PW / 2 + 150, y: -PH / 2 - 120, angle: -75, alpha: 0, duration: 460, ease: 'Quad.easeIn' },
+      ],
+    });
+    fx.burst(PACK_X, OPEN_Y, 10, [0xffffff, color], 120, 30);
     sfx.boom(tier >= 3);
     // colonne(s) de lumière
     const cols = secret ? RAINBOW : [color];
     cols.forEach((c, i) => {
       const w = (60 + tier * 14) * (secret ? 0.45 : 1);
       const off = secret ? (i - (cols.length - 1) / 2) * w * 0.8 : 0;
-      const beam = this.add.rectangle(BALL_X + off, BALL_Y - 4, w, 560, c, 0.75).setOrigin(0.5, 1).setDepth(30).setBlendMode(Phaser.BlendModes.ADD).setScale(1, 0);
-      this.tweens.add({ targets: beam, scaleY: 1, duration: 320, delay: i * 30, ease: 'Cubic.easeOut' });
+      const beam = this.add.rectangle(PACK_X + off, OPEN_Y + 2, w * 0.9, 560, c, 0.75).setOrigin(0.5, 1).setDepth(30).setBlendMode(Phaser.BlendModes.ADD).setScale(1, 0);
+      this.tweens.add({ targets: beam, scaleY: 1, duration: 320, delay: 120 + i * 30, ease: 'Cubic.easeOut' });
       this.tweens.add({ targets: beam, alpha: 0, delay: 380 + tier * 80, duration: 400, onComplete: () => beam.destroy() });
     });
     // ondes de choc, étincelles, secousse
     const rings = [1, 1, 2, 2, 3, 5][tier];
     for (let k = 0; k < rings; k++) {
       const c = secret ? RAINBOW[k % RAINBOW.length] : k % 2 ? 0xffffff : color;
-      fx.shockwave(BALL_X, BALL_Y, c, 3 + k * 1.2 + tier * 0.4, 520 + k * 80, k * 110, 35);
+      fx.shockwave(PACK_X, OPEN_Y, c, 3 + k * 1.2 + tier * 0.4, 520 + k * 80, 120 + k * 110, 35);
     }
-    fx.burst(BALL_X, BALL_Y - 10, 24 + tier * 22, secret ? RAINBOW : [color, 0xffffff], 300 + tier * 40, 40);
+    fx.burst(PACK_X, OPEN_Y, 24 + tier * 22, secret ? RAINBOW : [color, 0xffffff], 300 + tier * 40, 40);
     if (tier >= 2) this.cameras.main.shake(200 + tier * 80, 0.003 * tier);
     if (tier >= 4) fx.confetti(secret ? RAINBOW : [color, 0xfff3b0, 0xffffff], 1300, 1.5, 41);
     if (secret) {
@@ -539,7 +670,7 @@ export class GachaScene extends Phaser.Scene {
     }));
   }
 
-  /** Résultats : les cartes sortent de la Poké Ball face cachée, puis se retournent de la moins rare à la plus rare. */
+  /** Résultats : les cartes sortent du booster face cachée, puis se retournent de la moins rare à la plus rare. */
   private showResults(shown: Shown[], instant = false): void {
     const { width, height } = VIEW;
     const o = this.add.container(0, 0).setDepth(50);
@@ -593,9 +724,9 @@ export class GachaScene extends Phaser.Scene {
       return;
     }
 
-    // distribution : les cartes jaillissent de la Poké Ball
+    // distribution : les cartes jaillissent de l'ouverture du booster
     cards.forEach((c, i) => {
-      c.slot.setPosition(BALL_X, BALL_Y).setScale(0.15).setAlpha(0).setAngle(Phaser.Math.Between(-40, 40));
+      c.slot.setPosition(PACK_X, OPEN_Y + 30).setScale(0.3, 0.15).setAlpha(0).setAngle(Phaser.Math.Between(-25, 25));
       this.tweens.add({ targets: c.slot, x: c.x, y: c.y, scale: 1, alpha: 1, angle: 0, delay: i * 70, duration: 340, ease: 'Back.easeOut', onStart: () => sfx.pick() });
     });
     this.time.delayedCall(cards.length * 70 + 500, this.live(() => this.revealFrom(cards, 0, finish)));
@@ -928,17 +1059,16 @@ export class GachaScene extends Phaser.Scene {
   private closeResults(): void {
     if (!this.overlay || this.busy) return;
     this.cardFx.clear();
-    this.ballFx.clear();
+    this.packFx.clear();
     this.overlay.destroy();
     this.overlay = null;
     this.fading = [];
-    this.crack.clear();
-    this.lid.setAngle(0);
-    this.button.setFillStyle(0xf5f5f5);
-    this.glow.setFillStyle(0xffffff);
-    this.ball.setPosition(BALL_X, BALL_Y).setAngle(0);
     this.cameras.main.setZoom(RES);
-    this.startIdle();
+    // un booster neuf tombe sur le socle
+    this.buildPack();
+    this.pack.setY(PACK_Y - 40).setAlpha(0);
+    this.idle?.pause();
+    this.tweens.add({ targets: this.pack, y: PACK_Y, alpha: 1, duration: 360, ease: 'Bounce.easeOut', onComplete: () => this.startIdle() });
     this.refresh();
   }
 }

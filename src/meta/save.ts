@@ -56,6 +56,10 @@ export interface SaveData {
   gacha: {
     /** Tirages depuis le dernier Légendaire (ou Secret). */
     pity: number;
+    /** Pitié du booster Génération 2 (celle de `pity` est pour la Génération 1). */
+    pity2: number;
+    /** Dernier booster choisi. */
+    booster?: 1 | 2;
     totalPulls: number;
   };
   settings: {
@@ -87,7 +91,7 @@ function freshSave(): SaveData {
     adventure: { cleared: {} },
     stats: freshStats(),
     achievements: { claimed: {}, notified: {} },
-    gacha: { pity: 0, totalPulls: 0 },
+    gacha: { pity: 0, pity2: 0, totalPulls: 0 },
     settings: { debugUnlockAll: false, musicVolume: 0.5, sfxVolume: 0.7, musicMuted: false, sfxMuted: false, keys: {}, difficulty: 'facile' },
   };
 }

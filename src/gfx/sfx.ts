@@ -122,6 +122,16 @@ export const sfx = {
     tone(330, 0, 0.05, 'square', 0.04);
     tone(220, 0.04, 0.05, 'square', 0.03);
   },
+  /** Booster : froissement de l'aluminium quand il tremble. */
+  crinkle(): void {
+    noise(0, 0.07, jitter(3200), 0.05, 'bandpass');
+    noise(0.03, 0.05, jitter(5200), 0.03, 'highpass');
+  },
+  /** Booster : la bande du haut se déchire (crépitement qui monte, puis arrachement). */
+  tear(): void {
+    for (let i = 0; i < 9; i++) noise(i * 0.022, 0.03, jitter(2200 + i * 380), 0.05 + i * 0.006, 'bandpass');
+    noise(0.2, 0.14, 4800, 0.09, 'highpass');
+  },
   /** Montée d'énergie (plus longue et plus aiguë selon la rareté). */
   charge(dur = 0.8, top = 1200): void {
     sweep(110, top, 0, dur, 'sawtooth', 0.03);

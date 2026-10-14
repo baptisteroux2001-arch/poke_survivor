@@ -717,7 +717,7 @@ export const ATTACKS = {
     description: "Lames d'ombre qui traquent les ennemis. Peuvent effrayer.",
     type: 'tenebres',
     behavior: 'homing',
-    base: { damage: 9, cooldown: 1300, count: 2, speed: 260, duration: 2200, statusChance: 0.2, knockback: 90 },
+    base: { damage: 9, cooldown: 1300, count: 2, speed: 260, duration: 2200, area: 1.4, statusChance: 0.2, knockback: 90 },
     params: { turnRate: 300, spread: 40, sprite: 'crescent', fxColor: 0x9a62e0 },
     status: 'peur',
     levels: [
