@@ -140,6 +140,9 @@ export class GameScene extends Phaser.Scene {
   /** Flèches au bord de l'écran vers les boss et les coffres hors de vue. */
   private indicators!: Phaser.GameObjects.Graphics;
   private lastGem: Pickup | null = null;
+  /** Valeur des butins recyclés (voir spawnPickup), ajoutée au prochain butin du même type. */
+  private xpBank = 0;
+  private coinBank = 0;
   private grid = new SpatialGrid<Enemy>(48);
   private spawner!: SpawnSystem;
   private keys!: MoveKeys;
@@ -230,6 +233,8 @@ export class GameScene extends Phaser.Scene {
     this.levelUpOpen = false;
     this.dead = false;
     this.lastGem = null;
+    this.xpBank = 0;
+    this.coinBank = 0;
     this.lifestealBudget = 0;
     this.lifestealTimer = 0;
     this.healShown = 0;
@@ -957,21 +962,19 @@ export class GameScene extends Phaser.Scene {
       const n = Phaser.Math.Between(C.coins.min, C.coins.max) + Math.round(this.player.stats.luck * 0.5);
       for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2;
-        const coin = this.pickups.get() as Pickup | null;
+        const coin = this.spawnPickup('coin', x + Math.cos(a) * 10, y + Math.sin(a) * 10, ECONOMY.coinValue);
         if (!coin) {
           this.coins += ECONOMY.coinValue * this.player.stats.coinMult * this.difficulty.coinMult;
           continue;
         }
-        coin.drop('coin', x + Math.cos(a) * 10, y + Math.sin(a) * 10, ECONOMY.coinValue);
         coin.attracted = true;
         coin.speed = -260 - Math.random() * 120; // jaillissent puis reviennent vers le joueur
       }
       this.effects.number(x, y - 34, `+${n} pièces`, 'crit');
     } else if (reward === 'xp') {
       const value = Math.ceil(this.xpNeeded * C.xpFraction);
-      const gem = this.pickups.get() as Pickup | null;
+      const gem = this.spawnPickup('xp', x, y - 6, value);
       if (gem) {
-        gem.drop('xp', x, y - 6, value);
         gem.attracted = true;
         gem.speed = -200;
       } else this.gainXp(value);
@@ -1026,7 +1029,7 @@ export class GameScene extends Phaser.Scene {
 
   // ---------------------------------------------------------------- outils pour les attaques
 
-  /** Multiplicateur de difficulté actuel (monte toutes les 3 minutes). */
+  /** Multiplicateur de difficulté actuel (monte chaque minute). */
   get difficultyMult(): number {
     return difficultyMultiplier(this.difficulty, this.elapsedMs / 60000);
   }
@@ -1140,9 +1143,8 @@ export class GameScene extends Phaser.Scene {
       this.dropChest(e.x + 20, e.y + 10);
       for (let i = 0; i < r.coins; i++) {
         const a = Math.random() * Math.PI * 2;
-        const coin = this.pickups.get() as Pickup | null;
+        const coin = this.spawnPickup('coin', e.x + Math.cos(a) * 8, e.y + Math.sin(a) * 8, ECONOMY.coinValue);
         if (!coin) break;
-        coin.drop('coin', e.x + Math.cos(a) * 8, e.y + Math.sin(a) * 8, ECONOMY.coinValue);
         coin.attracted = true;
         coin.speed = -300 - Math.random() * 200;
       }
@@ -1155,7 +1157,7 @@ export class GameScene extends Phaser.Scene {
     this.effects.burst(e.x, e.y, TYPES[e.types[0]].color, 10);
     this.dropGem(e.x, e.y, e.xp);
     const coinChance = ECONOMY.coinDropChance + p.stats.luck * ECONOMY.coinDropChancePerLuck;
-    if (Math.random() < coinChance) (this.pickups.get() as Pickup | null)?.drop('coin', e.x + 6, e.y, ECONOMY.coinValue);
+    if (Math.random() < coinChance) this.spawnPickup('coin', e.x + 6, e.y, ECONOMY.coinValue);
     const C = ECONOMY.chest;
     if (Math.random() < C.dropChance + p.stats.luck * C.dropChancePerLuck && this.chestsOnMap() < C.maxOnMap) this.dropChest(e.x, e.y);
     e.kill();
@@ -1167,10 +1169,42 @@ export class GameScene extends Phaser.Scene {
     return n;
   }
 
+  /**
+   * Butin au sol (gemme d'XP ou pièce). Les objets sont limités (GAME.gems.max) : quand tout est utilisé —
+   * typiquement des gemmes laissées loin derrière en Survie —, le butin le plus éloigné du joueur est recyclé,
+   * et sa valeur s'ajoute au prochain butin du même type. Ainsi l'XP et les pièces continuent de tomber.
+   */
+  private spawnPickup(kind: 'xp' | 'coin', x: number, y: number, value: number): Pickup | null {
+    let g = this.pickups.get() as Pickup | null;
+    if (!g) {
+      const p = this.player;
+      let far: Pickup | null = null;
+      let fd = -1;
+      for (const o of this.pickups.getChildren() as Pickup[]) {
+        if (!o.active || (o.kind !== 'xp' && o.kind !== 'coin')) continue;
+        const d = (o.x - p.x) ** 2 + (o.y - p.y) ** 2;
+        if (d > fd) {
+          fd = d;
+          far = o;
+        }
+      }
+      if (!far) return null;
+      if (far.kind === 'xp') this.xpBank += far.value;
+      else this.coinBank += far.value;
+      if (this.lastGem === far) this.lastGem = null;
+      far.kill();
+      g = this.pickups.get() as Pickup | null;
+      if (!g) return null;
+    }
+    const bank = kind === 'xp' ? this.xpBank : this.coinBank;
+    if (kind === 'xp') this.xpBank = 0;
+    else this.coinBank = 0;
+    return g.drop(kind, x, y, value + bank);
+  }
+
   private dropGem(x: number, y: number, value: number): void {
-    const g = this.pickups.get() as Pickup | null;
+    const g = this.spawnPickup('xp', x, y, value);
     if (g) {
-      g.drop('xp', x, y, value);
       this.lastGem = g;
     } else if (this.lastGem?.active) {
       this.lastGem.addValue(value); // trop de gemmes : on fusionne

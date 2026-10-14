@@ -1,6 +1,6 @@
 /**
  * Apparition des ennemis : ils arrivent de plus en plus vite et en groupes de plus en plus gros.
- * Leur force (PV, dégâts) monte par paliers de 3 minutes : voir difficulty.config.ts.
+ * Leur force (PV, dégâts) monte chaque minute : voir difficulty.config.ts.
  * Les Pokémon de chaque carte sont dans maps.config.ts.
  */
 export const SPAWN = {
@@ -27,7 +27,7 @@ export interface BossRank {
   everyMinutes: number;
   /**
    * PV et dégâts de la 1re apparition (× la difficulté). Ensuite × `bossGrowth` de la difficulté
-   * à chaque nouvelle apparition. Pas concernés par le multiplicateur qui monte toutes les 3 min.
+   * à chaque nouvelle apparition. Pas concernés par le multiplicateur qui monte chaque minute.
    */
   hp: number;
   damage: number;

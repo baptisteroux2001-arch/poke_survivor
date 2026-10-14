@@ -3,7 +3,7 @@
  * (Pokémon sauvages d'un côté, mini-boss et boss de l'autre). Facile = stats normales,
  * Moyen et Difficile les augmentent. Plus c'est dur, plus les pièces rapportent.
  *
- * En plus, toutes les `STEP_MINUTES` minutes, un multiplicateur de difficulté monte de `stepBonus`,
+ * En plus, chaque minute (`STEP_MINUTES`), un multiplicateur de difficulté monte de `stepBonus`,
  * sans limite (Facile : ×1,1 puis ×1,2… ; Moyen : ×1,2 puis ×1,4… ; Difficile : ×1,3 puis ×1,6…).
  * Il s'applique aux PV et aux dégâts des Pokémon sauvages.
  *
@@ -11,7 +11,7 @@
  * multipliés par `bossGrowth` (×1,5 en Facile, ×2 en Moyen, ×2,5 en Difficile), séparément pour
  * les mini-boss et pour les boss.
  */
-export const STEP_MINUTES = 3;
+export const STEP_MINUTES = 1;
 
 export interface DifficultyDef {
   label: string;

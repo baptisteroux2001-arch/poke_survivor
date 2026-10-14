@@ -229,19 +229,19 @@ describe('mode Survie', () => {
   });
   it('le multiplicateur de difficulté monte toutes les 3 minutes, sans limite', () => {
     const { facile, moyen, difficile } = DIFFICULTIES;
-    expect(STEP_MINUTES).toBe(3);
+    expect(STEP_MINUTES).toBe(1);
     expect(difficultyMultiplier(facile, 0)).toBe(1);
-    expect(difficultyMultiplier(facile, 2.9)).toBe(1);
-    expect(difficultyMultiplier(facile, 3)).toBe(1.1);
-    expect(difficultyMultiplier(facile, 6)).toBe(1.2);
-    expect(difficultyMultiplier(moyen, 3)).toBe(1.2);
-    expect(difficultyMultiplier(moyen, 6)).toBe(1.4);
-    expect(difficultyMultiplier(difficile, 3)).toBe(1.3);
-    expect(difficultyMultiplier(difficile, 6)).toBe(1.6);
-    expect(difficultyMultiplier(facile, 60)).toBe(3);
+    expect(difficultyMultiplier(facile, 0.9)).toBe(1);
+    expect(difficultyMultiplier(facile, 1)).toBe(1.1);
+    expect(difficultyMultiplier(facile, 2)).toBe(1.2);
+    expect(difficultyMultiplier(moyen, 1)).toBe(1.2);
+    expect(difficultyMultiplier(moyen, 2)).toBe(1.4);
+    expect(difficultyMultiplier(difficile, 1)).toBe(1.3);
+    expect(difficultyMultiplier(difficile, 2)).toBe(1.6);
+    expect(difficultyMultiplier(facile, 20)).toBe(3);
     // toujours plus dur : avec le temps, et de Facile à Difficile
-    for (let m = 0; m < 60; m += 3) {
-      for (const d of [facile, moyen, difficile]) expect(difficultyMultiplier(d, m + 3)).toBeGreaterThan(difficultyMultiplier(d, m));
+    for (let m = 0; m < 60; m += 1) {
+      for (const d of [facile, moyen, difficile]) expect(difficultyMultiplier(d, m + 1)).toBeGreaterThan(difficultyMultiplier(d, m));
       expect(difficultyMultiplier(facile, m) * facile.hpMult).toBeLessThan(difficultyMultiplier(moyen, m) * moyen.hpMult);
       expect(difficultyMultiplier(moyen, m) * moyen.hpMult).toBeLessThan(difficultyMultiplier(difficile, m) * difficile.hpMult);
     }

@@ -91,7 +91,7 @@ export class HudScene extends Phaser.Scene {
     // Timer au centre, compteurs à droite
     panel(this, width / 2 - 64, 6, 128, 44, 'panel');
     this.timer = label(this, width / 2, 27, '00:00', 26).setOrigin(0.5);
-    // multiplicateur de difficulté (monte toutes les 3 minutes)
+    // multiplicateur de difficulté (monte chaque minute)
     panel(this, width / 2 + 70, 10, 70, 36, 'panel');
     this.multText = label(this, width / 2 + 105, 28, '×1', 15, toCss(this.gameScene.difficulty.color)).setOrigin(0.5);
     this.shownMult = this.gameScene.difficultyMult;

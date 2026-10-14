@@ -54,7 +54,7 @@ export class SetupScene extends Phaser.Scene {
         ['Dégâts des boss', pct(d.bossDamageMult)],
         ['Pièces gagnées', pct(d.coinMult)],
         // multiplicateur atteint au premier palier (×1,1 puis ×1,2… en Facile)
-        [`Difficulté / ${STEP_MINUTES} min`, `×${String(Math.round((1 + d.stepBonus) * 100) / 100).replace('.', ',')}`],
+        [STEP_MINUTES === 1 ? 'Difficulté / min' : `Difficulté / ${STEP_MINUTES} min`, `×${String(Math.round((1 + d.stepBonus) * 100) / 100).replace('.', ',')}`],
         ['Boss à chaque retour', `×${String(d.bossGrowth).replace('.', ',')}`],
       ];
       rows.forEach(([k, v], r) => {
