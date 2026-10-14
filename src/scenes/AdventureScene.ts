@@ -276,9 +276,9 @@ export class AdventureScene extends Phaser.Scene {
       const sub = `${leagueProgress(this.region)}/${this.levels.length}`;
       if (isRevealed(leagueReveal(this.region))) {
         this.townMarker(c, leagueNode.x, leagueNode.y, 11, champion ? 'cleared' : 'open');
-        this.plaque(c, X + px + 168, Y + py - 4, 'LIGUE POKÉMON', sub, true, champion);
+        this.plaque(c, X + px + 168, Y + py - 4, this.region === 'kanto' ? 'LIGUE POKÉMON' : `LIGUE DE ${REGIONS[this.region].name.toUpperCase()}`, sub, true, champion);
       } else {
-        const reveal = this.hiddenIsland(c, fly, X + px, Y + py - 10, leagueNode, 11, X + px + 168, Y + py - 4, 'LIGUE POKÉMON', sub, champion ? 'cleared' : 'open', `${this.worlds.length} badges requis`);
+        const reveal = this.hiddenIsland(c, fly, X + px, Y + py - 10, leagueNode, 11, X + px + 168, Y + py - 4, this.region === 'kanto' ? 'LIGUE POKÉMON' : `LIGUE DE ${REGIONS[this.region].name.toUpperCase()}`, sub, champion ? 'cleared' : 'open', `${this.worlds.length} badges requis`);
         if (pendingReveal(leagueReveal(this.region))) this.reveals.push(() => reveal(leagueReveal(this.region)));
       }
       const hit = this.add.zone(X + px, Y + py, 180, 140).setInteractive({ useHandCursor: leagueOpen });

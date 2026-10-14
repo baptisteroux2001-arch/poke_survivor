@@ -368,6 +368,99 @@ function arenaGrounds(scene: Phaser.Scene): void {
     tiles(put, 16, 0xc9a227, 0xfff3c0, (_x, _y, tx, ty) => ((tx + ty) % 2 ? (rng() < 0.06 ? 0xe2d6bc : 0xeadfc6) : rng() < 0.06 ? 0xcab890 : 0xd6c6a4));
     speckle(put, rng, S, 30, [0xfff8e0]);
   });
+  // Sanctuaire (Maître de Johto) : dalles de pierre moussues, herbe entre les joints, petites plumes arc-en-ciel
+  canvas(scene, 'ground_arene_sanctuaire', S, S, (put) => {
+    const rng = seededRng(3606);
+    const w = wrapped(put, S);
+    tiles(put, 16, 0x4e5e40, 0xa8b098, (_x, _y, tx, ty) => ((tx + ty) % 2 ? (rng() < 0.08 ? 0x80886e : 0x8a947a) : rng() < 0.08 ? 0x747e64 : 0x7e886e));
+    // herbe qui pousse dans les joints
+    for (let k = 0; k < 40; k++) {
+      const onX = rng() < 0.5;
+      const a = Math.floor(rng() * 4) * 16;
+      const b = Math.floor(rng() * S);
+      const [x, y] = onX ? [a, b] : [b, a];
+      w(k % 3 ? 0x4a8a3a : 0x7ab85a, x, y);
+      w(0x3a6a32, x + (onX ? 0 : 1), y + (onX ? 1 : 0));
+    }
+    // plaques de mousse
+    for (let k = 0; k < 5; k++) {
+      const cx = Math.floor(rng() * S);
+      const cy = Math.floor(rng() * S);
+      const rx = 3 + rng() * 4;
+      blob(w, cx, cy, rx, rx * 0.6, (d, dx, dy) => (d > 0.6 && dither(cx + dx, cy + dy) < d ? null : d < 0.4 ? 0x6a9a52 : 0x5a8a4a));
+    }
+    speckle(put, rng, S, 40, [0x9aa088, 0x6a745a]);
+    for (const [x, y] of [[12, 40], [44, 12]]) {
+      const cols = [0xc8302a, 0xf07a1a, 0xffcb05, 0x4ab048];
+      for (let i = 0; i < 5; i++) {
+        w(0x6a4a2a, x + i, y - Math.floor(i / 2));
+        if (i > 0) w(cols[i - 1], x + i, y - Math.floor(i / 2) - 1);
+      }
+    }
+  });
+  // Ciel (sommet du Pilier Céleste) : dalles antiques fissurées, incrustations de jade, voiles de nuages
+  canvas(scene, 'ground_arene_ciel', S, S, (put) => {
+    const rng = seededRng(3707);
+    const col: number[][] = Array.from({ length: S }, () => Array<number>(S).fill(0x5e6c6a));
+    for (let y = 0; y < S; y++)
+      for (let x = 0; x < S; x++) {
+        const lx = x % 16;
+        const ly = y % 16;
+        if (lx === 0 || ly === 0) continue;
+        const tile = (Math.floor(x / 16) + Math.floor(y / 16)) % 2;
+        col[y][x] = lx === 1 || ly === 1 ? 0xb8c8c4 : lx === 15 || ly === 15 ? 0x7a8a86 : rng() < 0.08 ? 0x8a9a96 : tile ? 0x9aaaa6 : 0x92a29e;
+      }
+    const w: Put = (c, x, y) => {
+      col[((Math.round(y) % S) + S) % S][((Math.round(x) % S) + S) % S] = c;
+    };
+    for (let i = 0; i < 6; i++) crack(w, rng, S, 10 + Math.floor(rng() * 12), 0x5e6c6a);
+    // incrustations de jade aux coins des dalles
+    for (let ty = 0; ty < S; ty += 32)
+      for (let tx = 0; tx < S; tx += 32) {
+        for (const [dx, dy] of [[0, -1], [-1, 0], [1, 0], [0, 1]]) w(0x2e8a5a, tx + dx, ty + dy);
+        w(0xf0d040, tx, ty);
+      }
+    speckle(w, rng, S, 14, [0x5a7a5a]);
+    // voiles de nuages qui éclaircissent la pierre
+    for (let y = 0; y < S; y++)
+      for (let x = 0; x < S; x++) {
+        const dx = Math.min(Math.abs(x - 30), S - Math.abs(x - 30)) / 22;
+        const dy = Math.min(Math.abs(y - 44), S - Math.abs(y - 44)) / 4;
+        const v = 1 - (dx * dx + dy * dy);
+        if (v > 0 && v > dither(x, y) * 0.9) col[y][x] = mix(col[y][x], 0xeef6fa, v > 0.5 ? 0.6 : 0.35);
+      }
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) put(col[y][x], x, y);
+  });
+  // Cosmos (Maître de Hoenn) : sol de météorite sombre, fissures lumineuses violettes et orange, poussière d'étoiles
+  canvas(scene, 'ground_arene_cosmos', S, S, (put) => {
+    const rng = seededRng(3808);
+    const w = wrapped(put, S);
+    mottle(put, rng, S, 0x2e2840, [0x342e48, 0x322c46], [0x262038, 0x28223a], 0.08, 0x3a3450);
+    speckle(put, rng, S, 120, [0x3e3856, 0x221c32, 0x463e5e]);
+    // fissures lumineuses (réseau de cellules) : violettes, quelques-unes orange
+    const edge = cellEdges(rng, S, 4, 24);
+    const T = (Math.PI * 2) / S;
+    for (let y = 0; y < S; y++)
+      for (let x = 0; x < S; x++) {
+        // le réseau n'est visible que par endroits (fissures interrompues)
+        if (Math.sin(x * T * 2 + 0.7) + Math.sin(y * T * 3 + Math.sin(x * T) * 1.5) < -0.2) continue;
+        const e = edge(x, y);
+        const orange = Math.sin(x * T * 3 + y * T) > 0.55;
+        if (e < 0.4) put(orange ? 0xe87a34 : 0x9a62d8, x, y);
+        else if (e < 1) put(orange ? 0x4e2a22 : 0x3e2a5a, x, y);
+      }
+    for (let k = 0; k < 10; k++) {
+      const x = Math.floor(rng() * S);
+      const y = Math.floor(rng() * S);
+      w(k % 3 ? 0xffffff : 0xfff3a0, x, y);
+      if (k % 4 === 0) {
+        w(0x9a8ad8, x - 1, y);
+        w(0x9a8ad8, x + 1, y);
+        w(0x9a8ad8, x, y - 1);
+        w(0x9a8ad8, x, y + 1);
+      }
+    }
+  });
 }
 
 /** `put` qui reboucle sur les bords de la tuile (taille `size`) : les motifs se raccordent. */
@@ -2135,6 +2228,113 @@ const PROPS: Record<LookId, ((put: Put, ctx: CanvasRenderingContext2D, x: number
         put(0xaab8b4, x + dx, y + dy, w - 1, 1);
       }
       put(0x6a8a6a, x - 2, y - 1, 2, 1);
+    },
+  ],
+
+  // ------------------------------------------------------------------ Ligues de Johto et Hoenn
+  arene_sanctuaire: [
+    // lanterne de pierre moussue
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 7, 2);
+      put(0x6a645c, x - 5, y - 3, 10, 3);
+      put(0x8a847a, x - 2, y - 11, 4, 8);
+      put(0x9a948a, x - 5, y - 13, 10, 2);
+      put(0x5a544c, x - 4, y - 18, 8, 5);
+      put(0xffd24a, x - 2, y - 17, 4, 3);
+      put(0xfff3a0, x - 1, y - 16, 2, 1);
+      for (let j = 0; j < 4; j++) put(j % 2 ? 0x8a847a : 0x9a948a, x - 6 + j, y - 19 - j, 12 - j * 2, 1);
+      put(0x4a8a3a, x - 6, y - 19, 3, 1);
+      put(0x5aaa4a, x + 3, y - 13, 2, 1);
+    },
+    // racines et champignons
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 11, 2);
+      for (const [len, a] of [[12, -0.2], [10, 0.25], [8, 0.6]]) {
+        for (let k = 0; k < len; k++) {
+          const px = x - 6 + k;
+          const py = y - 2 + Math.round(k * a * 0.5 + Math.sin(k * 0.8));
+          put(0x2a1a0e, px, py + 1);
+          put(k % 3 ? 0x5a3e26 : 0x7a5a3a, px, py);
+        }
+      }
+      put(0xe8dcc0, x + 6, y - 5, 1, 3);
+      put(0xd84a3a, x + 5, y - 6, 3, 1);
+      put(0xffffff, x + 6, y - 6);
+    },
+    // plume arc-en-ciel de Ho-Oh
+    (put, _ctx, x, y) => {
+      const cols = [0xc8302a, 0xf07a1a, 0xffcb05, 0x4ab048, 0x3a8ae0];
+      for (let i = 0; i < 14; i++) {
+        const px = x - 7 + i;
+        const py = y - Math.floor(i / 2);
+        put(0x6a4a2a, px, py);
+        if (i > 1) {
+          const c = cols[Math.min(4, Math.floor((i - 2) / 2.4))];
+          put(c, px, py - 1);
+          put(shade(c, 0.75), px, py + 1);
+        }
+      }
+    },
+  ],
+  arene_ciel: [
+    // pilier antique brisé
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 8, 2);
+      put(0x4a5856, x - 7, y - 3, 14, 3);
+      put(0xa4b2ae, x - 7, y - 3, 14, 1);
+      for (let j = 0; j < 18; j++) {
+        const top = j < 3 ? [3, 1, 0][j] : 0;
+        for (let i = -5 + top; i <= 5 - (j === 0 ? 1 : 0); i++) put(i < -2 ? 0xc8d4d0 : i > 2 ? 0x5e6c6a : 0x8a9a96, x + i, y - 21 + j);
+      }
+      put(0x2e8a5a, x - 1, y - 12, 3, 3);
+      put(0xf0d040, x, y - 11);
+    },
+    // nuage qui flotte
+    (put, _ctx, x, y) => {
+      for (const [dx, dy, r] of [[-7, -2, 4], [0, -4, 5.5], [7, -2, 4]]) blob(put, x + dx, y + dy + 1, r, r * 0.65, () => 0xb8cce0);
+      for (const [dx, dy, r] of [[-7, -2, 4], [0, -4, 5.5], [7, -2, 4]]) blob(put, x + dx, y + dy, r - 0.5, (r - 0.5) * 0.6, (_d, _dx, yy) => (yy < -1 ? 0xffffff : 0xe8f0f8));
+    },
+    // dalles soulevées et éclat de jade
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 10, 2);
+      for (const [dx, dy, w, h] of [[-10, -5, 8, 5], [-1, -7, 9, 7], [8, -3, 5, 3]]) {
+        put(0x4a5856, x + dx, y + dy, w, h);
+        put(0x8a9a96, x + dx, y + dy, w - 1, h - 1);
+        put(0xb8c8c4, x + dx, y + dy, w - 1, 1);
+      }
+      put(0x3ac08a, x + 2, y - 4, 2, 2);
+      put(0xb8f8d8, x + 2, y - 4);
+    },
+  ],
+  arene_cosmos: [
+    // météorite aux fissures lumineuses
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 11, 3);
+      blob(put, x, y - 7, 11, 7, (d, dx, dy) => (d > 0.85 ? 0x0a0812 : Math.abs(dx - dy * 1.4) < 1 && d < 0.8 ? 0xff8a3a : Math.abs(dx + dy * 2 - 4) < 1 && d < 0.7 ? 0xb070f0 : dy < -3 && dx < 2 ? 0x8a84a0 : dy < 0 ? 0x5e5874 : 0x3e3854));
+      put(0xffe0b0, x - 1, y - 7);
+      put(0xe8dcff, x + 2, y - 9);
+    },
+    // cristaux orange et turquoise
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 8, 2);
+      for (const [dx, h, c, l] of [[-5, 9, 0xc8501e, 0xffb070], [-1, 14, 0x1a8a8a, 0x8af0e8], [3, 10, 0xc8501e, 0xffe0b0], [6, 6, 0x1a8a8a, 0xd8fff8]] as const)
+        for (let i = 0; i < h; i++) {
+          const w = i > h - 3 ? 1 : 2;
+          put(c, x + dx, y - i, w + 1, 1);
+          put(l, x + dx, y - i, 1, 1);
+        }
+    },
+    // étoile de Jirachi tombée au sol
+    (put, _ctx, x, y) => {
+      for (let yy = -6; yy <= 6; yy++)
+        for (let xx = -6; xx <= 6; xx++) {
+          const a = Math.atan2(yy, xx) + Math.PI / 2;
+          const k = ((a / ((Math.PI * 2) / 5)) % 1 + 1) % 1;
+          const rr = 6 * (0.45 + 0.55 * Math.abs(k - 0.5) * 2);
+          const d = Math.hypot(xx, yy);
+          if (d <= rr + 1) put(d <= rr ? (d < 2.5 && xx <= 0 ? 0xfff3b0 : 0xffcb05) : 0x8a6a10, x + xx, y - 6 + yy);
+        }
+      put(0x3a8ae0, x - 1, y + 1, 3, 2);
     },
   ],
 };

@@ -3,9 +3,10 @@ import { toCss } from './color';
 import { P } from './uiKit';
 
 /**
- * Salles de la Ligue en pixel art (gros pixels de P×P), une par combat : `room_1` … `room_5`.
+ * Salles de la Ligue en pixel art (gros pixels de P×P), une par combat : `room_1` … `room_8`
+ * (1-5 : Kanto ; 6 : Maître de Johto ; 7 : sommet du Pilier Céleste ; 8 : Maître de Hoenn).
  * Mur du fond décoré, sol à dalles, tapis qui mène de la porte (en bas) à l'estrade du boss (au fond),
- * décors à la thématique du conseil. La salle du Maître (au sommet de la tour) est plus haute.
+ * décors à la thématique du conseil. Les salles des Maîtres (au sommet de la tour) sont plus hautes.
  */
 export const ROOM_W = 143;
 export const ROOM_H = 66;
@@ -32,7 +33,23 @@ interface Theme {
   decor: (r: Room) => void;
   /** Détails du sol (canaux de lave, cercle magique…). */
   floorDetail?: (r: Room) => void;
+  /** Couleur d'une case du sol à la place des dalles classiques (null : dalle classique). */
+  floorTile?: (x: number, y: number) => number | null;
+  /** Salle d'un Maître de la Ligue : plus haute (MASTER_W×MASTER_H). */
+  master?: boolean;
 }
+
+/** Nuages du ciel du Pilier Céleste : [x, y, rayon x, rayon y, orage]. */
+const SKY_CLOUDS: [number, number, number, number, boolean][] = [
+  [12, 2, 16, 5, true], [40, 1, 14, 4, true], [62, 11, 10, 3.5, false], [74, 9, 12, 4, false], [108, 13, 14, 4, false],
+  [126, 10, 10, 3.5, false], [4, 16, 9, 3, false], [96, 3, 8, 2.5, false],
+];
+
+/** Bruit déterministe entre 0 et 1 pour un pixel. */
+const hash = (x: number, y: number, k = 0) => {
+  const v = Math.sin(x * 127.1 + y * 311.7 + k * 74.7) * 43758.5453;
+  return v - Math.floor(v);
+};
 
 const BAYER = [
   [0, 8, 2, 10],
@@ -131,6 +148,139 @@ class Room {
     for (let j = 0; j < h; j++) {
       const ww = Math.max(1, Math.round(w * (1 - (j / h) * 0.5)));
       for (let i = 0; i < ww; i++) this.put(i % 3 === 0 ? shade(c, 0.7) : c, x + (w > 0 ? i : -i), y0 + j);
+    }
+  }
+
+  // ------------------------------------------------------------------ Johto et Hoenn
+
+  /** Vieil arbre géant sur le côté : tronc du sol jusqu'en haut, racines étalées, feuillage dans le coin. */
+  oldTree(x: number, base: number, dir: 1 | -1): void {
+    for (let y = 0; y < base; y++) {
+      const half = 4 + Math.round(Math.max(0, y - base + 10) * 0.5);
+      for (let i = -half; i <= half; i++) {
+        const u = (i + half) / (2 * half);
+        let c = u < 0.25 ? 0x7a5a3a : u < 0.7 ? 0x5a3e26 : 0x3a2616;
+        if ((y * 3 + i * 7) % 11 === 0) c = 0x2e1e10; // écorce
+        if (hash(x + i, y, 3) < 0.05) c = 0x4a7a3a; // mousse
+        this.put(c, x + i, y);
+      }
+    }
+    // racines qui rampent sur le sol
+    for (const [len, a] of [[12, 0.15], [9, 0.55], [7, -0.1]]) {
+      for (let k = 0; k < len; k++) {
+        const rx = x + dir * (4 + k);
+        const ry = base - 3 + Math.round(k * a + Math.sin(k * 0.8) * 0.8);
+        this.put(0x3a2616, rx, ry + 1);
+        this.put(k % 3 ? 0x5a3e26 : 0x7a5a3a, rx, ry);
+      }
+    }
+    // feuillage dans le coin du haut
+    for (const [dx, dy, r] of [[0, 2, 9], [dir * 8, 0, 7], [dir * -4, 7, 6], [dir * 12, 6, 5]]) {
+      this.disc(0x1e4a24, x + dx, dy, r, 0.8);
+      this.disc(0x2e6a32, x + dx - 1, dy - 1, r - 2, 0.75);
+      this.disc(0x4a8a3a, x + dx - 2, dy - 2, Math.max(1, r - 5), 0.7);
+    }
+  }
+
+  /** Petit sanctuaire de bois (hokora) : socle de pierre, coffre, toit à deux pentes. */
+  hokora(x: number, y: number): void {
+    this.rect(0x6a6a58, x - 8, y - 3, 17, 3);
+    this.rect(0x9a9a84, x - 8, y - 3, 17, 1);
+    this.rect(0x6a4422, x - 6, y - 12, 13, 9);
+    this.rect(0x4a2e18, x + 4, y - 12, 3, 9);
+    this.rect(0x1a1008, x - 2, y - 10, 5, 7);
+    this.rect(0xe8b830, x - 2, y - 10, 5, 1);
+    this.put(0x8ad85a, x, y - 7);
+    for (let j = 0; j < 6; j++) this.rect(j % 2 ? 0x3a2414 : 0x5a3a20, x - 9 + j, y - 13 - j, 19 - j * 2, 1);
+    this.rect(0x8a5a32, x - 10, y - 13, 21, 1);
+    this.put(0x3a2414, x - 11, y - 14);
+    this.put(0x3a2414, x + 11, y - 14);
+    this.rect(0xe8b830, x, y - 20, 1, 2);
+  }
+
+  /** Corde sacrée tendue entre deux points, avec ses papiers en zigzag. */
+  rope(x0: number, x1: number, y: number): void {
+    for (let x = x0; x <= x1; x++) {
+      const t = (x - x0) / (x1 - x0);
+      const yy = y + Math.round(Math.sin(t * Math.PI) * 3);
+      this.put(0xd8c890, x, yy);
+      this.put(0xa89860, x, yy + 1);
+      if ((x - x0) % 12 === 6) for (let j = 0; j < 4; j++) this.put(0xffffff, x + (j % 2), yy + 2 + j);
+    }
+  }
+
+  /** Liane qui pend du haut du mur. */
+  vine(x: number, len: number): void {
+    for (let j = 0; j < len; j++) {
+      const vx = x + Math.round(Math.sin(j * 0.5) * 0.8);
+      this.put(0x2e6a32, vx, j);
+      if (j % 3 === 1) this.put(0x5aaa4a, vx + (j % 2 ? 1 : -1), j);
+    }
+  }
+
+  /** Plume arc-en-ciel (Ho-Oh) posée en diagonale. */
+  feather(x: number, y: number): void {
+    const cols = [0xc8302a, 0xf07a1a, 0xffcb05, 0x4ab048, 0x3a8ae0];
+    for (let i = 0; i < 7; i++) {
+      this.put(0x6a4a2a, x + i, y - Math.floor(i / 2));
+      if (i > 0) this.put(cols[Math.min(4, i - 1)], x + i, y - Math.floor(i / 2) - 1);
+    }
+  }
+
+  /** Lanterne de pierre (tōrō). */
+  toro(x: number, y: number): void {
+    this.rect(0x6a645c, x - 3, y - 2, 7, 2);
+    this.rect(0x8a847a, x - 1, y - 8, 3, 6);
+    this.rect(0x9a948a, x - 3, y - 10, 7, 2);
+    this.rect(0x5a544c, x - 2, y - 14, 5, 4);
+    this.rect(0xffd24a, x - 1, y - 13, 3, 2);
+    this.rect(0x9a948a, x - 4, y - 15, 9, 1);
+    this.rect(0x8a847a, x - 2, y - 16, 5, 1);
+    this.put(0x9a948a, x, y - 17);
+  }
+
+  /** Pilier antique brisé (Pilier Céleste), base posée sur `base`. */
+  brokenPillar(x: number, base: number, h: number): void {
+    this.rect(0x4a5856, x - 4, base - 2, 9, 2);
+    this.rect(0xa4b2ae, x - 4, base - 2, 9, 1);
+    for (let j = 0; j < h; j++) {
+      const jag = j < 3 ? [2, 1, 0][j] : 0;
+      for (let i = -3 + jag; i <= 3 - (j === 0 ? 1 : 0); i++) {
+        let c = i < -1 ? 0xc8d4d0 : i > 1 ? 0x5e6c6a : 0x8a9a96;
+        if ((base - h + j) % 7 === 0) c = shade(c, 0.85);
+        if (hash(x + i, j, 5) < 0.06) c = 0x5a7a5a;
+        this.put(c, x + i, base - 2 - h + j);
+      }
+    }
+  }
+
+  /** Petit nuage. */
+  cloud(x: number, y: number, r: number): void {
+    this.disc(0xc4d4e8, x, y, r * 1.5, 0.5);
+    this.disc(0xe8f0fa, x - r * 0.3, y - r * 0.25, r * 1.15, 0.5);
+    this.disc(0xffffff, x - r * 0.5, y - r * 0.45, r * 0.7, 0.5);
+  }
+
+  /** Étoile à cinq branches pleine. */
+  star(cx: number, cy: number, r: number, c: number, light: number): void {
+    for (let y = Math.floor(cy - r); y <= cy + r; y++)
+      for (let x = Math.floor(cx - r); x <= cx + r; x++) {
+        const a = Math.atan2(y - cy, x - cx) + Math.PI / 2;
+        const k = ((a / ((Math.PI * 2) / 5)) % 1 + 1) % 1;
+        const rr = r * (0.45 + 0.55 * Math.abs(k - 0.5) * 2);
+        const d = Math.hypot(x - cx, y - cy);
+        if (d <= rr) this.put(d < rr * 0.45 && x <= cx ? light : c, x, y);
+      }
+  }
+
+  /** Météorite sombre aux fissures lumineuses. */
+  meteor(x: number, y: number, r: number): void {
+    this.disc(0x14101e, x, y, r + 1, 0.75);
+    this.disc(0x2e2840, x, y, r, 0.72);
+    this.disc(0x4a4260, x - r * 0.3, y - r * 0.3, r * 0.55, 0.65);
+    for (let i = -r + 1; i < r - 1; i++) {
+      this.put(i % 2 ? 0xb070f0 : 0xe0c0ff, x + i, y + Math.round(Math.sin(i * 0.9) * 1.2));
+      if (i % 3 === 0) this.put(0xff8a3a, x + Math.round(i * 0.5), y - Math.round(r * 0.4) + (i % 2));
     }
   }
 
@@ -277,6 +427,7 @@ const THEMES: Theme[] = [
     carpet: 0xc62828,
     carpetTrim: 0xffcb05,
     dais: [0xfff3b0, 0xffcb05, 0xb07800],
+    master: true,
     wallPattern: (_p, x, y) => y % 8 === 7 || x % 24 === 0,
     decor: (r) => {
       for (const x of [8, 30, r.w - 31, r.w - 9]) r.pillar(x, 2, ROOM_WALL + 2);
@@ -290,6 +441,198 @@ const THEMES: Theme[] = [
       r.rect(0xb07800, r.cx - 6, 9, 13, 1);
       r.banner(r.cx - 22, 4, 0xc62828, 0xffcb05);
       r.banner(r.cx + 22, 4, 0xc62828, 0xffcb05);
+    },
+  },
+  // 6 — Maître de Johto (Celebi, gardé par Ho-Oh) : Sanctuaire de Celebi, sanctuaire de la forêt
+  {
+    wall: [0x6a5236, 0x584430, 0x463424],
+    wallLine: 0x2e2216,
+    trim: 0xe8b830,
+    floor: [0x8a947a, 0x7e886e],
+    grout: 0x5a6a4a,
+    carpet: 0x2e6e3a,
+    carpetTrim: 0xe8b830,
+    dais: [0xc8c8b0, 0x9a9a84, 0x6a6a58],
+    master: true,
+    wallPattern: (put, x, y) => {
+      // mousse qui monte du bas du mur
+      if (y > 15 && hash(x, y, 1) < (y - 15) / 10) {
+        put(hash(x, y, 2) < 0.5 ? 0x4a7a3a : 0x3a6a32, x, y);
+        return false;
+      }
+      return y === 6 || y === 7 || (y > 7 && x % 7 === 0) || (y < 6 && x % 14 === 0);
+    },
+    floorTile: (x, y) => {
+      // plaques de mousse et touffes d'herbe sur les dalles
+      const v = Math.sin(x * 0.21 + Math.sin(y * 0.33) * 1.7) + Math.sin(y * 0.27 + x * 0.05);
+      if (v > 1.15) return dither(x, y) < (v - 1.15) * 3 ? 0x5a8a4a : 0x6a9a52;
+      if (hash(x, y) < 0.025) return 0x7ab85a;
+      return null;
+    },
+    decor: (r) => {
+      r.oldTree(6, ROOM_WALL + 18, 1);
+      r.oldTree(r.w - 7, ROOM_WALL + 18, -1);
+      for (const x of [26, 38, r.w - 39, r.w - 27]) r.vine(x, 9 + (x % 5));
+      r.rope(22, r.w - 23, 2);
+      r.hokora(r.cx, ROOM_WALL - 1);
+      // bannières aux couleurs de Ho-Oh
+      r.banner(r.cx - 30, 4, 0xc8302a, 0xffcb05);
+      r.banner(r.cx + 30, 4, 0x2e8a3a, 0xffcb05);
+      r.toro(26, ROOM_WALL + 16);
+      r.toro(r.w - 27, ROOM_WALL + 16);
+      r.toro(24, r.h - 5);
+      r.toro(r.w - 25, r.h - 5);
+      r.feather(36, ROOM_WALL + 30);
+      r.feather(r.w - 44, ROOM_WALL + 36);
+      r.feather(44, r.h - 10);
+      // champignons au pied des arbres
+      for (const [x, y] of [[16, ROOM_WALL + 22], [r.w - 18, ROOM_WALL + 24], [14, r.h - 12]]) {
+        r.rect(0xe8dcc0, x, y - 2, 1, 2);
+        r.rect(0xd84a3a, x - 1, y - 3, 3, 1);
+        r.put(0xffffff, x, y - 3);
+      }
+    },
+  },
+  // 7 — Conseil 4 de Hoenn (Rayquaza, gardé par Kyogre) : sommet du Pilier Céleste, ouvert sur le ciel
+  {
+    wall: [0x3a78d0, 0x6aaae8, 0xa8d8f8],
+    wallLine: 0x3a78d0,
+    trim: 0x2a5aa8,
+    floor: [0x9aaaa6, 0x8e9e9a],
+    grout: 0x5e6c6a,
+    carpet: 0x2e8a5a,
+    carpetTrim: 0xf0d040,
+    dais: [0xc8d8d4, 0x8a9a96, 0x5e6c6a],
+    wallPattern: (put, x, y) => {
+      // ciel en bandes, gros nuages ronds (gris d'orage en haut à gauche)
+      put(y < 7 ? 0x4a88d8 : y < 14 ? 0x6aaae8 : 0x9ad0f6, x, y);
+      for (const [cx, cy, rx, ry, storm] of SKY_CLOUDS) {
+        const k = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2;
+        if (k > 1) continue;
+        const low = y > cy + ry * 0.3;
+        put(storm ? (low ? 0x4a5670 : 0x6a7690) : low ? 0xc8dcf0 : 0xffffff, x, y);
+      }
+      return false;
+    },
+    floorTile: (x, y) => {
+      // grandes dalles carrées antiques, fissurées, un peu de mousse
+      const ly = y - ROOM_WALL;
+      const lx = x % 12;
+      if (lx === 0 || ly % 9 === 0) return 0x6a7a76;
+      const tx = Math.floor(x / 12);
+      const ty = Math.floor(ly / 9);
+      if (hash(tx, ty, 4) < 0.3 && Math.abs(lx - (ly % 9) * 1.2 - 1) < 0.6) return 0x6a7a76;
+      if (hash(x, y, 6) < 0.015) return 0x5a7a5a;
+      if (lx === 1 || ly % 9 === 1) return 0xb8c8c4;
+      return (tx + ty) % 2 ? 0xa4b4b0 : 0x9aaaa6;
+    },
+    floorDetail: (r) => {
+      // anneau de jade autour de l'estrade
+      r.ring(0x3ac08a, r.cx, ROOM_WALL + ROOM_DAIS_DY + 2, 27, 0.42);
+      r.ring(0xf0d040, r.cx, ROOM_WALL + ROOM_DAIS_DY + 2, 25, 0.42);
+    },
+    decor: (r) => {
+      // éclair lointain dans l'orage
+      for (const [dx, dy] of [[0, 0], [1, 1], [0, 2], [-1, 3], [0, 4], [1, 5], [2, 6], [1, 7]]) r.put(0xfff3a0, 30 + dx, 1 + dy);
+      // parapet de pierre éboulé au bord de la terrasse
+      for (let x = 0; x < r.w; x++) {
+        const gap = Math.abs(x - r.cx) < 16 || (x > 44 && x < 52) || (x > r.w - 52 && x < r.w - 44);
+        const hh = gap ? 1 : 3 + Math.round(hash(Math.floor(x / 5), 0, 8) * 2);
+        for (let j = 0; j < hh; j++) r.put(j === hh - 1 ? 0xb8c8c4 : x % 5 === 0 ? 0x5e6c6a : 0x8a9a96, x, ROOM_WALL - 1 - j);
+      }
+      r.brokenPillar(10, ROOM_WALL + 12, 26);
+      r.brokenPillar(28, ROOM_WALL + 6, 14);
+      r.brokenPillar(r.w - 11, ROOM_WALL + 12, 22);
+      r.brokenPillar(r.w - 29, ROOM_WALL + 6, 17);
+      // éboulis
+      for (const [x, y] of [[20, r.h - 8], [r.w - 22, r.h - 10], [40, ROOM_WALL + 18]]) {
+        r.rect(0x4a5856, x - 3, y - 2, 7, 3);
+        r.rect(0x9aaaa6, x - 3, y - 2, 6, 2);
+        r.rect(0xc8d4d0, x - 3, y - 2, 6, 1);
+      }
+      // emblèmes de jade
+      for (const x of [r.cx - 30, r.cx + 30]) {
+        r.disc(0x1e6a4a, x, ROOM_WALL + 4, 3.4, 0.6);
+        r.disc(0x3ac08a, x, ROOM_WALL + 4, 2.4, 0.55);
+        r.put(0xf0d040, x, ROOM_WALL + 4);
+      }
+      // voiles de nuages qui débordent sur la terrasse
+      r.cloud(6, r.h - 4, 5);
+      r.cloud(r.w - 7, r.h - 3, 5);
+      r.cloud(r.w - 5, ROOM_WALL + 26, 3);
+    },
+  },
+  // 8 — Maître de Hoenn (Deoxys, gardé par Jirachi) : salle cosmique, météorites et étoiles
+  {
+    wall: [0x2a1848, 0x1e1238, 0x160c2a],
+    wallLine: 0x160c2a,
+    trim: 0xff8a3a,
+    floor: [0x3a3448, 0x342e42],
+    grout: 0x1e1a2a,
+    carpet: 0xc8501e,
+    carpetTrim: 0x3ad8c8,
+    dais: [0x8a7aaa, 0x5a4e7a, 0x3a3054],
+    master: true,
+    wallPattern: (put, x, y) => {
+      // nébuleuse rose et turquoise, étoiles
+      const v = Math.sin(x * 0.07 + Math.sin(y * 0.3) * 2) + Math.sin(y * 0.2 + x * 0.03);
+      const h = hash(x, y, 9);
+      if (h < 0.012) put(h < 0.004 ? 0xfff3a0 : h < 0.008 ? 0xffffff : 0x9ae8ff, x, y);
+      else if (v > 1.25) put(dither(x, y) < (v - 1.25) * 2.5 ? 0x8a3a8a : 0x5a2470, x, y);
+      else if (v < -1.35) put(dither(x, y) < (-1.35 - v) * 2.5 ? 0x1a5a7a : 0x1a3458, x, y);
+      return false;
+    },
+    floorTile: (x, y) => {
+      // dalles de météorite : grain sombre, quelques éclats
+      const lx = x % 10;
+      const ly = (y - ROOM_WALL) % 7;
+      if (lx === 0 || ly === 0) return 0x1e1a2a;
+      const h = hash(x, y, 10);
+      if (h < 0.03) return 0x5a5070;
+      if (lx === 1 || ly === 1) return 0x463e58;
+      return (Math.floor(x / 10) + Math.floor((y - ROOM_WALL) / 7)) % 2 ? 0x3a3448 : 0x342e42;
+    },
+    floorDetail: (r) => {
+      // fissures lumineuses violettes et orange
+      let seed = 7;
+      const rnd = () => {
+        seed = (seed * 16807) % 2147483647;
+        return seed / 2147483647;
+      };
+      for (let k = 0; k < 9; k++) {
+        let x = Math.floor(rnd() * r.w);
+        let y = ROOM_WALL + 4 + Math.floor(rnd() * (r.h - ROOM_WALL - 6));
+        let dir = rnd() * Math.PI * 2;
+        const c = k % 3 ? 0xb070f0 : 0xff8a3a;
+        for (let i = 0; i < 14 + Math.floor(rnd() * 10); i++) {
+          dir += (rnd() - 0.5) * 0.9;
+          x += Math.round(Math.cos(dir));
+          y += Math.round(Math.sin(dir));
+          if (y <= ROOM_WALL || Math.abs(x - r.cx) < 9) continue;
+          r.put(shade(c, 0.45), x, y + 1);
+          r.put(i % 4 === 0 ? 0xffffff : c, x, y);
+        }
+      }
+      r.ring(0x3ad8c8, r.cx, ROOM_WALL + ROOM_DAIS_DY + 2, 26, 0.42);
+    },
+    decor: (r) => {
+      // étoile de Jirachi et ses vœux, derrière l'estrade
+      r.star(r.cx, 11, 9, 0xffcb05, 0xfff3b0);
+      for (const dx of [-4, 0, 4]) {
+        r.rect(0x3a8ae0, r.cx + dx - 1, 19, 3, 4);
+        r.put(0xb8e0ff, r.cx + dx, 20);
+      }
+      // astéroïdes au loin
+      for (const [x, y, rr] of [[18, 6, 3], [40, 14, 2], [r.w - 20, 9, 4], [r.w - 44, 4, 2]]) r.meteor(x, y, rr);
+      // météorites et cristaux aux couleurs de Deoxys
+      r.meteor(14, ROOM_WALL + 14, 7);
+      r.meteor(r.w - 15, ROOM_WALL + 16, 6);
+      r.meteor(18, r.h - 8, 5);
+      r.meteor(r.w - 19, r.h - 7, 6);
+      for (const [x, y, h, teal] of [[28, ROOM_WALL + 14, 9, 0], [32, ROOM_WALL + 16, 6, 1], [r.w - 29, ROOM_WALL + 15, 10, 1], [r.w - 33, ROOM_WALL + 17, 6, 0], [30, r.h - 4, 7, 1], [r.w - 31, r.h - 4, 8, 0]] as const)
+        r.crystal(x, y, h, teal ? [0x1a8a8a, 0x3ad8c8, 0xd8fff8] : [0xc8501e, 0xff8a3a, 0xffe0b0]);
+      r.banner(r.cx - 30, 4, 0xc8501e, 0x3ad8c8);
+      r.banner(r.cx + 30, 4, 0x1a8a8a, 0xff8a3a);
     },
   },
 ];
@@ -312,7 +655,7 @@ function paintRoom(r: Room, t: Theme): void {
   for (let y = ROOM_WALL; y < h; y++)
     for (let x = 0; x < w; x++) {
       const tile = (Math.floor(x / 8) + Math.floor((y - ROOM_WALL) / 6)) % 2;
-      r.put((x % 8 === 0 || (y - ROOM_WALL) % 6 === 0) ? t.grout : t.floor[tile], x, y);
+      r.put(t.floorTile?.(x, y) ?? ((x % 8 === 0 || (y - ROOM_WALL) % 6 === 0) ? t.grout : t.floor[tile]), x, y);
     }
   // ombre du mur sur le sol
   for (let x = 0; x < w; x++) if ((x + ROOM_WALL) % 2) r.put(t.grout, x, ROOM_WALL);
@@ -346,7 +689,7 @@ export function generateLeagueRooms(scene: Phaser.Scene): void {
   THEMES.forEach((t, i) => {
     const key = `room_${i + 1}`;
     if (scene.textures.exists(key)) return;
-    const master = i === THEMES.length - 1;
+    const master = !!t.master;
     const w = master ? MASTER_W : ROOM_W;
     const h = master ? MASTER_H : ROOM_H;
     const tex = scene.textures.createCanvas(key, w * P, h * P);
