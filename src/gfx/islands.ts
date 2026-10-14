@@ -1355,8 +1355,63 @@ export const LEAGUE_ISL_H = 74;
 export const LEAGUE_ISL_CX = 46;
 export const LEAGUE_ISL_CY = 42;
 
+/** Couleurs du palais de la Ligue (Kanto : violet et or ; variantes de Johto et Hoenn). */
+interface LeagueStyle {
+  /** Fronton en gradins : deux teintes et liseré clair. */
+  front: [number, number, number];
+  /** Toits des tours latérales : clair, sombre. */
+  tower: [number, number];
+  /** Dôme : sombre, clair, reflet. */
+  dome: [number, number, number];
+  /** Fanions et bannières. */
+  flag: number;
+  /** Toits recourbés façon pagode (pointes relevées). */
+  pagoda?: boolean;
+  /** Détails propres à la région, dessinés avant le contour. */
+  extra?: (d: Decor, put: Put, cx: number) => void;
+}
+
+const LEAGUE_STYLES: Record<'kanto' | 'johto' | 'hoenn', LeagueStyle> = {
+  kanto: { front: [0x6a46b0, 0x7e57c2, 0xb09ae8], tower: [0x7e57c2, 0x5a3a96], dome: [0xb07800, 0xffcb05, 0xfff3b0], flag: 0xe53935 },
+  // Johto : toits vermillon recourbés et or, érables rouges sur le plateau
+  johto: {
+    front: [0xa82a1a, 0xd8402a, 0xff8a6a],
+    tower: [0xd8402a, 0xa82a1a],
+    dome: [0xb07800, 0xffcb05, 0xfff3b0],
+    flag: 0x2a6ad8,
+    pagoda: true,
+    extra: (d, _put, cx) => {
+      for (const [x, y] of [[cx - 31, 41], [cx + 31, 41]]) d.tree(x, y, [0x7a2010, 0xc0301c, 0xf07a1a, 0xffc04a]);
+      d.lantern(cx - 12, 37);
+      d.lantern(cx + 12, 37);
+    },
+  },
+  // Hoenn : toits émeraude, flèche du Pilier Céleste au centre, palmiers
+  hoenn: {
+    front: [0x1e7a6a, 0x2a9a8a, 0x8ae0c8],
+    tower: [0x2a9a8a, 0x1e7a6a],
+    dome: [0x1e7a5a, 0x3ac08a, 0xb8f8d8],
+    flag: 0xf0b030,
+    extra: (d, _put, cx) => {
+      d.palm(cx - 31, 41, -1);
+      d.palm(cx + 30, 41, 1);
+      // flèche de jade au-dessus du dôme
+      d.rect(0x5e6c6a, cx - 1, 0, 3, 5);
+      d.rect(0xb8c8c4, cx - 1, 0, 1, 5);
+      d.rect(0x3ac08a, cx - 1, 1, 3, 1);
+      d.rect(0xffe066, cx, 0, 1, 1);
+    },
+  },
+};
+
+/** Îles volantes de la Ligue : `isl_ligue` (Kanto), `isl_ligue_johto`, `isl_ligue_hoenn` (même taille, même ancrage). */
 export function generateLeagueIsland(scene: Phaser.Scene): void {
-  const key = 'isl_ligue';
+  drawLeagueIsland(scene, 'isl_ligue', LEAGUE_STYLES.kanto);
+  drawLeagueIsland(scene, 'isl_ligue_johto', LEAGUE_STYLES.johto);
+  drawLeagueIsland(scene, 'isl_ligue_hoenn', LEAGUE_STYLES.hoenn);
+}
+
+function drawLeagueIsland(scene: Phaser.Scene, key: string, st: LeagueStyle): void {
   if (scene.textures.exists(key)) return;
   const W = LEAGUE_ISL_W;
   const H = LEAGUE_ISL_H;
@@ -1416,12 +1471,21 @@ export function generateLeagueIsland(scene: Phaser.Scene): void {
   d.rect(0x3a2a58, cx - 2, 24, 5, 1);
   d.rect(0xffe9a0, cx - 1, 27, 3, 6);
   // fronton violet en gradins
-  for (let j = 0; j < 7; j++) d.rect(j % 2 ? 0x6a46b0 : 0x7e57c2, cx - 22 + j * 3, 17 - j, 45 - j * 6, 1);
-  for (let j = 0; j < 7; j++) put(0xb09ae8, cx - 22 + j * 3, 17 - j);
-  // dôme doré et Poké Ball
-  d.disc(0xb07800, cx, 9, 6, 0.75);
-  d.disc(0xffcb05, cx - 0.5, 8.5, 5.2, 0.7);
-  d.disc(0xfff3b0, cx - 2, 7, 1.6);
+  for (let j = 0; j < 7; j++) d.rect(j % 2 ? st.front[0] : st.front[1], cx - 22 + j * 3, 17 - j, 45 - j * 6, 1);
+  for (let j = 0; j < 7; j++) put(st.front[2], cx - 22 + j * 3, 17 - j);
+  if (st.pagoda) {
+    // pointes relevées et liseré doré du fronton
+    for (const sx of [-1, 1]) {
+      put(st.front[0], cx + sx * 23, 16);
+      put(st.front[0], cx + sx * 24, 15);
+      put(0xffcb05, cx + sx * 24, 14);
+    }
+    d.rect(0xffcb05, cx - 22, 18, 45, 1);
+  }
+  // dôme et Poké Ball
+  d.disc(st.dome[0], cx, 9, 6, 0.75);
+  d.disc(st.dome[1], cx - 0.5, 8.5, 5.2, 0.7);
+  d.disc(st.dome[2], cx - 2, 7, 1.6);
   d.disc(0xf5f5f5, cx, 11.5, 2.4);
   d.rect(0xe53935, cx - 2, 10, 5, 1);
   d.rect(0xe53935, cx - 1, 9, 3, 1);
@@ -1434,16 +1498,27 @@ export function generateLeagueIsland(scene: Phaser.Scene): void {
     d.rect(0xf4f6fb, tx - 3, 14, 7, 21);
     d.rect(0xd8dcea, tx + 2, 14, 2, 21);
     d.rect(0xffcb05, tx - 3, 14, 7, 1);
-    for (let j = 0; j < 8; j++) for (let i = -4 + Math.floor(j / 2); i <= 4 - Math.floor(j / 2); i++) put(i < 0 ? 0x7e57c2 : 0x5a3a96, tx + i, 13 - j);
+    for (let j = 0; j < 8; j++) for (let i = -4 + Math.floor(j / 2); i <= 4 - Math.floor(j / 2); i++) put(i < 0 ? st.tower[0] : st.tower[1], tx + i, 13 - j);
+    if (st.pagoda) {
+      // toit de tour à deux étages, pointes relevées
+      for (const k of [-1, 1]) {
+        put(st.tower[1], tx + k * 5, 13);
+        put(0xffcb05, tx + k * 6, 12);
+        put(st.tower[1], tx + k * 3, 9);
+        put(0xffcb05, tx + k * 4, 8);
+      }
+      d.rect(0xffcb05, tx - 4, 14, 9, 1);
+    }
     d.rect(0x3a2a10, tx, 2, 1, 4);
-    d.rect(0xe53935, tx + 1, 2, 4, 2);
+    d.rect(st.flag, tx + 1, 2, 4, 2);
     put(0xffcb05, tx + 4, 3);
     d.rect(0xffe066, tx - 1, 18, 2, 3);
     d.rect(0xffe066, tx - 1, 25, 2, 3);
     // bannière suspendue
-    d.rect(0xe53935, tx - 1, 29, 3, 4);
+    d.rect(st.flag, tx - 1, 29, 3, 4);
     put(0xffcb05, tx, 30);
   }
+  st.extra?.(d, put, cx);
 
   // contour
   const filled = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H && px[y][x] !== null;
