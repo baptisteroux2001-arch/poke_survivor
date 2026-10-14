@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { music } from '../audio/music';
 import type { PokemonId } from '../config/pokemon.config';
-import { QUIZ, QUIZ_RESULTS, quizResult } from '../config/quiz.config';
+import { QUIZ, QUIZ_RESULTS, STARTERS, quizResult } from '../config/quiz.config';
 import { ROSTER } from '../config/roster';
 import { TYPES } from '../config/types.config';
 import { menuBackdrop } from '../gfx/backdrops';
@@ -30,7 +30,7 @@ export class QuizScene extends Phaser.Scene {
   }
 
   private get commons(): PokemonId[] {
-    return ROSTER.filter((p) => p.rarity === 'commune').map((p) => p.id);
+    return STARTERS.filter((id) => ROSTER.some((p) => p.id === id));
   }
 
   create(): void {

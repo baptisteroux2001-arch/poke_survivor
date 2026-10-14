@@ -4,6 +4,12 @@ import type { PokemonId } from './pokemon.config';
  * Quiz de personnalité du premier Pokémon (nouveau profil). Chaque réponse donne des points à un ou
  * plusieurs Pokémon communs ; le plus haut score devient le partenaire proposé (égalité : au hasard).
  */
+/**
+ * Pokémon proposés comme premier partenaire (quiz et choix libre) : les 13 Pokémon communs de départ.
+ * Les autres Pokémon communs s'obtiennent au Centre de Capture.
+ */
+export const STARTERS: PokemonId[] = ['bulbizarre', 'salameche', 'carapuce', 'roucool', 'goupix', 'abra', 'machoc', 'tentacool', 'racaillou', 'fantominus', 'voltorbe', 'stari', 'magicarpe'];
+
 export interface QuizAnswer {
   text: string;
   points: Partial<Record<PokemonId, number>>;

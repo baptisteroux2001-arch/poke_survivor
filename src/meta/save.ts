@@ -1,3 +1,4 @@
+import { STARTERS } from '../config/quiz.config';
 import { DIFFICULTIES, type DifficultyId } from '../config/difficulty.config';
 import { ROSTER } from '../config/roster';
 
@@ -75,7 +76,7 @@ export interface SaveData {
 
 function freshSave(): SaveData {
   // Premier lancement : un Pokémon commun offert, au hasard.
-  const communs = ROSTER.filter((p) => p.rarity === 'commune');
+  const communs = ROSTER.filter((p) => STARTERS.includes(p.id));
   const gift = communs[Math.floor(Math.random() * communs.length)] ?? ROSTER[0];
   return {
     version: VERSION,

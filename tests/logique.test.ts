@@ -185,11 +185,12 @@ describe('level-up', () => {
 });
 
 describe('roster', () => {
-  it('58 Pokémon, numéros uniques, sprites présents', async () => {
+  it('les 151 Pokémon de la 1re génération, numéros uniques, sprites présents', async () => {
     const { existsSync } = await import('node:fs');
     const list = Object.values(POKEMON);
-    expect(list).toHaveLength(58);
+    expect(list).toHaveLength(151);
     expect(new Set(list.map((p) => p.dex)).size).toBe(list.length);
+    for (let d = 1; d <= 151; d++) expect(list.some((p) => p.dex === d), `n° ${d}`).toBe(true);
     for (const p of list) expect(existsSync(`public/${p.sprite}`), p.sprite).toBe(true);
   });
 
@@ -442,7 +443,7 @@ describe('capture : équité des tirages', () => {
     const counts: Record<string, number> = {};
     const perRarity: Record<string, number> = {};
     let pity = 0;
-    for (let i = 0; i < 40000; i++) {
+    for (let i = 0; i < 150000; i++) {
       const r = drawPack(10, pity, cands, rng);
       pity = r.pity;
       for (const x of r.results) {
@@ -456,7 +457,7 @@ describe('capture : équité des tirages', () => {
       const expected = perRarity[rarity] / ids.length;
       for (const id of ids) expect(Math.abs(counts[id] / expected - 1), `${id} (${rarity})`).toBeLessThan(0.08);
     }
-  });
+  }, 60000);
 });
 
 describe('dévoilement des îles et des étages', () => {
@@ -488,11 +489,10 @@ describe('dévoilement des îles et des étages', () => {
 });
 
 describe('quiz du premier Pokémon', () => {
-  it('chaque Pokémon commun peut être le résultat du quiz', async () => {
-    const { QUIZ, quizResult } = await import('../src/config/quiz.config');
-    const commons = Object.entries(POKEMON)
-      .filter(([, p]) => p.rarity === 'commune')
-      .map(([id]) => id as keyof typeof POKEMON);
+  it('chaque Pokémon de départ peut être le résultat du quiz', async () => {
+    const { QUIZ, STARTERS, quizResult } = await import('../src/config/quiz.config');
+    const commons = STARTERS;
+    for (const id of commons) expect(POKEMON[id].rarity, id).toBe('commune');
     const reached = new Set<string>();
     const n = QUIZ.length;
     for (let code = 0; code < 4 ** n; code++) {
