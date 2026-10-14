@@ -3,8 +3,9 @@ import { toCss } from './color';
 import { P } from './uiKit';
 
 /**
- * Salles de la Ligue en pixel art (gros pixels de P×P), une par combat : `room_1` … `room_8`
- * (1-5 : Kanto ; 6 : Maître de Johto ; 7 : sommet du Pilier Céleste ; 8 : Maître de Hoenn).
+ * Salles de la Ligue en pixel art (gros pixels de P×P), une par combat : `room_1` … `room_11`
+ * (1-5 : Kanto ; 6 : Maître de Johto ; 7 : sommet du Pilier Céleste ; 8 : Maître de Hoenn ;
+ * 9 : abysses de Lugia ; 10 : chambre des Golems ; 11 : Île du Sud).
  * Mur du fond décoré, sol à dalles, tapis qui mène de la porte (en bas) à l'estrade du boss (au fond),
  * décors à la thématique du conseil. Les salles des Maîtres (au sommet de la tour) sont plus hautes.
  */
@@ -282,6 +283,71 @@ class Room {
       this.put(i % 2 ? 0xb070f0 : 0xe0c0ff, x + i, y + Math.round(Math.sin(i * 0.9) * 1.2));
       if (i % 3 === 0) this.put(0xff8a3a, x + Math.round(i * 0.5), y - Math.round(r * 0.4) + (i % 2));
     }
+  }
+
+
+  /** Plume argentée de Lugia, bout bleu. */
+  silverFeather(x: number, y: number): void {
+    for (let i = 0; i < 10; i++) {
+      this.put(0x8a9aaa, x + i, y - Math.floor(i / 2));
+      if (i > 0 && i < 9) {
+        this.put(i > 6 ? 0x3a5aa8 : 0xffffff, x + i, y - Math.floor(i / 2) - 1);
+        this.put(i > 6 ? 0x2a4a8a : 0xd8e4f0, x + i, y - Math.floor(i / 2) + 1);
+      }
+    }
+  }
+
+  /** Coquillage ouvert et sa perle qui luit. */
+  shell(x: number, y: number): void {
+    this.disc(0x8a6a7a, x, y - 1, 4, 0.6);
+    this.disc(0xf0c8d0, x, y - 1.5, 3.4, 0.55);
+    for (const i of [-2, 0, 2]) this.put(0xc898a8, x + i, y - 1);
+    this.disc(0x4ab8d0, x, y - 4, 1.8);
+    this.disc(0xd8fbff, x - 0.4, y - 4.4, 1.1);
+    this.put(0xffffff, x - 1, y - 5);
+  }
+
+  /** Sceau d'un Golem : dalle ronde gravée de sept points (motif propre à chacun). */
+  regi(x: number, y: number, dark: number, light: number, kind: 0 | 1 | 2): void {
+    this.disc(0x4a3a24, x, y, 8);
+    this.disc(dark, x, y, 7);
+    this.disc(shade(dark, 1.25), x - 1, y - 1, 5);
+    const dots = [
+      // roche : deux colonnes et un point central
+      [[-3, -3], [3, -3], [-3, 0], [0, 0], [3, 0], [-3, 3], [3, 3]],
+      // glace : un hexagone et son centre
+      [[0, -3], [3, -1], [3, 2], [0, 4], [-3, 2], [-3, -1], [0, 0]],
+      // acier : deux rangées décalées
+      [[-3, -2], [-1, -2], [1, -2], [3, -2], [-2, 2], [0, 2], [2, 2]],
+    ][kind];
+    for (const [dx, dy] of dots) {
+      this.rect(shade(dark, 0.55), x + dx, y + dy, 2, 2);
+      this.put(light, x + dx, y + dy);
+    }
+  }
+
+  /** Palmier vu de côté (tronc courbé, palmes). */
+  palm(x: number, y: number, lean: 1 | -1): void {
+    for (let j = 0; j < 16; j++) {
+      const px = x + Math.round((lean * j * j) / 60);
+      this.put(j % 3 ? 0x8a5a2a : 0x6a4220, px, y - j);
+      this.put(0xa8743a, px + 1, y - j);
+    }
+    const tx = x + Math.round((lean * 225) / 60);
+    const ty = y - 16;
+    for (const [dx, dy] of [[-7, 2], [-6, 1], [-5, 0], [-4, -1], [-3, -1], [-2, -2], [-1, -2], [1, -2], [2, -2], [3, -1], [4, -1], [5, 0], [6, 1], [7, 2], [-4, 1], [4, 1], [-2, 0], [2, 0], [0, -3], [-8, 3], [8, 3]])
+      this.put(dy < -1 ? 0x6ad05a : dy < 1 ? 0x3aa040 : 0x2a7a2e, tx + dx, ty + dy);
+    this.put(0x6a3a1a, tx - 1, ty + 1);
+    this.put(0x6a3a1a, tx + 1, ty + 1);
+  }
+
+  /** Fleur d'hibiscus et ses feuilles. */
+  hibiscus(x: number, y: number): void {
+    this.rect(0x2e8034, x - 3, y - 1, 7, 1);
+    this.put(0x3aa040, x - 2, y - 2);
+    this.put(0x3aa040, x + 2, y - 2);
+    for (const [dx, dy] of [[0, -4], [-1, -3], [1, -3], [-2, -3], [2, -3], [-1, -2], [1, -2], [0, -2]]) this.put(0xe8304a, x + dx, y + dy);
+    this.put(0xffe066, x, y - 3);
   }
 
   banner(x: number, y: number, c: number, emblem: number): void {
@@ -633,6 +699,147 @@ const THEMES: Theme[] = [
         r.crystal(x, y, h, teal ? [0x1a8a8a, 0x3ad8c8, 0xd8fff8] : [0xc8501e, 0xff8a3a, 0xffe0b0]);
       r.banner(r.cx - 30, 4, 0xc8501e, 0x3ad8c8);
       r.banner(r.cx + 30, 4, 0x1a8a8a, 0xff8a3a);
+    },
+  },  // 9 — Conseil 4 de Johto (Lugia, gardé par Hyporoi) : abysses sous les Îles Tourbillon
+  {
+    wall: [0x14304a, 0x1a3c58, 0x224a68],
+    wallLine: 0x0c2034,
+    trim: 0x6ad8e8,
+    floor: [0x3a5468, 0x344c60],
+    grout: 0x1e3044,
+    carpet: 0x2a4a8a,
+    carpetTrim: 0xd8e4f0,
+    dais: [0x8ab0c8, 0x5a7e98, 0x34546e],
+    wallPattern: (put, x, y) => {
+      // roche sombre en strates, reflets d'eau ondulants
+      const v = Math.sin(x * 0.18 + Math.sin(y * 0.6) * 1.4) + Math.sin(x * 0.07 - y * 0.35);
+      if (Math.abs(Math.sin(x * 0.11 + y * 0.9 + Math.sin(x * 0.3) * 0.8)) < 0.06 && hash(x, y, 11) < 0.7) put(0x4aa8c8, x, y);
+      else if (v > 1.3) put(0x2a5a78, x, y);
+      else if (v < -1.4) put(0x0c2034, x, y);
+      return y % 7 === 6 && hash(Math.floor(x / 9), y, 12) < 0.5;
+    },
+    floorTile: (x, y) => {
+      // pierre mouillée : reflets clairs et flaques
+      const v = Math.sin(x * 0.17 + Math.sin(y * 0.4) * 2) + Math.sin(y * 0.31 - x * 0.04);
+      if (v > 1.25) return v > 1.55 ? 0x5a9ac0 : 0x2e6a90;
+      if (hash(x, y, 13) < 0.02) return 0x6ad8e8;
+      return null;
+    },
+    floorDetail: (r) => {
+      // tourbillon gravé autour de l'estrade
+      const cy = ROOM_WALL + ROOM_DAIS_DY + 2;
+      for (let a = 0; a < Math.PI * 6; a += 0.03) {
+        const rr = 30 - a * 1.2;
+        if (rr < 18) break;
+        r.put(Math.floor(a * 4) % 3 ? 0x6ad8e8 : 0xd8f8ff, Math.round(r.cx + Math.cos(a) * rr), Math.round(cy + Math.sin(a) * rr * 0.42));
+      }
+    },
+    decor: (r) => {
+      // rideau d'eau derrière l'estrade
+      for (let y = 1; y < ROOM_WALL; y++)
+        for (let x = r.cx - 14; x <= r.cx + 14; x++) {
+          const edge = Math.abs(x - r.cx) > 12;
+          r.put(edge ? 0x2a6a90 : (x * 3 + y * 2) % 7 === 0 ? 0xffffff : (x + Math.floor(y / 2)) % 3 ? 0x5ab8e0 : 0x8ad8f8, x, y);
+        }
+      for (let x = r.cx - 15; x <= r.cx + 15; x++) r.put(x % 2 ? 0xffffff : 0xd8f8ff, x, ROOM_WALL - 1);
+      // stalactites
+      for (let x = 3; x < r.w - 3; x += 5) {
+        if (Math.abs(x - r.cx) < 16) continue;
+        const len = 2 + Math.floor(hash(x, 0, 14) * 4);
+        for (let j = 0; j < len; j++) r.put(j === len - 1 ? 0x4a7a98 : 0x0c2034, x, 1 + j);
+      }
+      // plumes argentées de Lugia
+      for (const [x, y] of [[20, ROOM_WALL + 20], [r.w - 30, ROOM_WALL + 30], [40, r.h - 8]]) r.silverFeather(x, y);
+      // coquillages et perles qui luisent
+      for (const [x, y] of [[12, ROOM_WALL + 12], [r.w - 13, ROOM_WALL + 14], [26, r.h - 6], [r.w - 27, r.h - 6]]) r.shell(x, y);
+      r.banner(r.cx - 26, 4, 0xd8e4f0, 0x2a4a8a);
+      r.banner(r.cx + 26, 4, 0xd8e4f0, 0x2a4a8a);
+    },
+  },
+  // 10 — Conseil 4 de Hoenn (Registeel, gardé par Regice) : chambre scellée des Golems
+  {
+    wall: [0xa88a62, 0x947852, 0x7e6444],
+    wallLine: 0x5e4a30,
+    trim: 0xd8c08a,
+    floor: [0xa89878, 0x9a8a6c],
+    grout: 0x6a5a42,
+    carpet: 0x6a5a8a,
+    carpetTrim: 0xd8c08a,
+    dais: [0xc8b898, 0x9a8a6c, 0x6a5a42],
+    wallPattern: (put, x, y) => {
+      // gros blocs et inscriptions en points (écriture des Golems)
+      if (y % 8 >= 2 && y % 8 <= 5 && x % 4 === 1 && hash(Math.floor(x / 4), Math.floor(y / 8), 15) < 0.45 && (y % 8 === 2 || y % 8 === 4)) put(0x5e4a30, x, y);
+      return y % 8 === 7 || (x + (Math.floor(y / 8) % 2) * 12) % 24 === 0;
+    },
+    floorTile: (x, y) => {
+      const ly = y - ROOM_WALL;
+      const lx = (x + (Math.floor(ly / 7) % 2) * 5) % 10;
+      if (lx === 0 || ly % 7 === 0) return 0x6a5a42;
+      if (hash(x, y, 16) < 0.03) return 0x8a7a5c;
+      if (lx === 1 || ly % 7 === 1) return 0xc0b090;
+      return null;
+    },
+    decor: (r) => {
+      // les trois sceaux des Golems : roche, glace, acier
+      r.regi(r.cx - 30, 11, 0x9a6a3a, 0xc89a5a, 0);
+      r.regi(r.cx, 10, 0x5a9ac8, 0xb8e8ff, 1);
+      r.regi(r.cx + 30, 11, 0x6a7080, 0xb8c0cc, 2);
+      for (const x of [8, r.w - 9]) r.pillar(x, 2, ROOM_WALL + 2, [0xc8b090, 0xa89070, 0x6a5a42]);
+      for (const x of [14, 34, r.w - 35, r.w - 15]) r.pillar(x, ROOM_WALL + 14, r.h - 4, [0xc8b090, 0xa89070, 0x6a5a42]);
+      // fissures des piliers et éboulis
+      for (const x of [14, r.w - 35]) for (let j = 0; j < 8; j++) r.put(0x4a3a24, x + (j % 2), ROOM_WALL + 20 + j);
+      for (const [x, y] of [[24, r.h - 6], [r.w - 25, ROOM_WALL + 18]]) {
+        r.rect(0x6a5a42, x - 3, y - 2, 7, 3);
+        r.rect(0xb0a080, x - 3, y - 2, 6, 2);
+      }
+    },
+  },
+  // 11 — Conseil 4 de Hoenn (Latias, gardée par Latios) : l'Île du Sud au coucher du soleil
+  {
+    wall: [0xd8709a, 0xf09a6a, 0xffc87a],
+    wallLine: 0xd8709a,
+    trim: 0xb04a7a,
+    floor: [0xf0dca0, 0xe8d090],
+    grout: 0xd0b878,
+    carpet: 0xd84a5a,
+    carpetTrim: 0x4a8ae8,
+    dais: [0xfff0d0, 0xe8d0a0, 0xb89a68],
+    wallPattern: (put, x, y) => {
+      // ciel du couchant en bandes, soleil sur l'horizon, mer qui le reflète
+      const sun = Math.hypot(x - 71, (y - 17) * 1.2);
+      if (y >= 17) put(sun < 10 && x % 2 === y % 2 ? 0xffe0a0 : (x + y * 3) % 9 === 0 ? 0x8ab8e8 : y > 19 ? 0x3a6ab0 : 0x4a7ac0, x, y);
+      else if (sun < 8) put(sun < 6 ? 0xfff0c0 : 0xffd890, x, y);
+      else put(y < 5 ? 0xb85a9a : y < 10 ? 0xe8789a : y < 14 ? 0xf89a7a : 0xffc080, x, y);
+      if (y < 15 && Math.abs(y - 6 - Math.sin(x * 0.08) * 2) < 0.6 && hash(Math.floor(x / 6), 0, 17) < 0.6) put(0xffd0b0, x, y);
+      return false;
+    },
+    floorTile: (x, y) => {
+      // sable doré bordé d'herbe, petites fleurs
+      const grass = Math.sin(x * 0.1) * 3 + (y - ROOM_WALL) * 0.8;
+      if (Math.abs(x - 71) > 44 - grass * 0.3 || hash(x, y, 18) < 0.01) {
+        const h = hash(x, y, 19);
+        if (h < 0.03) return [0xff6a8a, 0xffe066, 0xffffff][Math.floor(h * 100) % 3];
+        return h < 0.5 ? 0x5ac04a : 0x4aa83e;
+      }
+      const h = hash(x, y, 20);
+      return h < 0.08 ? 0xf8e8b8 : h < 0.14 ? 0xd8c088 : (x + y) % 2 ? 0xf0dca0 : 0xead496;
+    },
+    decor: (r) => {
+      // la Rosée Âme sur son petit socle, derrière l'estrade
+      r.rect(0xb89a68, r.cx - 4, 16, 9, 2);
+      r.rect(0xe8d0a0, r.cx - 3, 12, 7, 4);
+      r.rect(0xfff0d0, r.cx - 3, 12, 7, 1);
+      r.disc(0x2a3a8a, r.cx, 8, 3.6);
+      r.disc(0x4a8ae8, r.cx - 0.4, 7.6, 3);
+      r.disc(0xe84a6a, r.cx + 1, 9, 1.6);
+      r.put(0xffffff, r.cx - 1, 6);
+      r.palm(9, ROOM_WALL + 16, 1);
+      r.palm(r.w - 10, ROOM_WALL + 16, -1);
+      r.palm(20, r.h - 4, 1);
+      r.palm(r.w - 21, r.h - 4, -1);
+      r.banner(r.cx - 26, 4, 0xd84a5a, 0xffffff);
+      r.banner(r.cx + 26, 4, 0x3a6ad8, 0xffffff);
+      for (const [x, y] of [[32, ROOM_WALL + 16], [r.w - 33, ROOM_WALL + 14], [34, r.h - 10], [r.w - 36, r.h - 8]]) r.hibiscus(x, y);
     },
   },
 ];
