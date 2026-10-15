@@ -179,8 +179,8 @@ export class CollectionScene extends Phaser.Scene {
 
     section('Génération', py + 230);
     place(
-      ([1, 2, 3] as GenerationId[]).map((g) => {
-        const chip: Chip = new Chip(this, 0, 0, `${GENERATIONS[g].label} · ${GENERATIONS[g].region}`, [0, 0xe5533d, 0x5b8fd8, 0x3fae6a][g], () => {
+      ([1, 2, 3, 4] as GenerationId[]).map((g) => {
+        const chip: Chip = new Chip(this, 0, 0, `${GENERATIONS[g].label} · ${GENERATIONS[g].region}`, [0, 0xe5533d, 0x5b8fd8, 0x3fae6a, 0x8a6ad8][g], () => {
           this.toggle(this.genFilter, g);
           chip.setOn(this.genFilter.has(g));
           this.refresh();

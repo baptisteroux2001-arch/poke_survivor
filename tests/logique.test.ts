@@ -186,16 +186,19 @@ describe('level-up', () => {
 });
 
 describe('roster', () => {
-  it('les Pokémon des générations 1 à 3 (sauf Scorplane), numéros uniques, sprites présents', async () => {
+  it('les Pokémon des générations 1 à 4 (sauf Scorplane), numéros uniques, sprites présents', async () => {
     const { existsSync } = await import('node:fs');
     const list = Object.values(POKEMON);
-    expect(list).toHaveLength(385);
+    expect(list).toHaveLength(492);
     expect(new Set(list.map((p) => p.dex)).size).toBe(list.length);
     // n° 207 (Scorplane) : pas d'image fournie
-    for (let d = 1; d <= 386; d++) if (d !== 207) expect(list.some((p) => p.dex === d), `n° ${d}`).toBe(true);
+    for (let d = 1; d <= 493; d++) if (d !== 207) expect(list.some((p) => p.dex === d), `n° ${d}`).toBe(true);
     expect(ROSTER.filter((p) => p.generation === 1)).toHaveLength(151);
     expect(ROSTER.filter((p) => p.generation === 2)).toHaveLength(99);
     expect(ROSTER.filter((p) => p.generation === 3)).toHaveLength(135);
+    expect(ROSTER.filter((p) => p.generation === 4)).toHaveLength(107);
+    for (const id of ['arceus', 'darkrai', 'cresselia', 'crehelf', 'crefollet', 'crefadet'] as const) expect(POKEMON[id].rarity, id).toBe('secret');
+    for (const id of ['dialga', 'palkia', 'giratina', 'heatran', 'regigigas', 'phione', 'manaphy', 'shaymin'] as const) expect(POKEMON[id].rarity, id).toBe('legendaire');
     expect(POKEMON.deoxys.rarity).toBe('secret');
     expect(POKEMON.jirachi.rarity).toBe('secret');
     for (const p of list) expect(existsSync(`public/${p.sprite}`), p.sprite).toBe(true);
@@ -224,12 +227,12 @@ describe('roster', () => {
 });
 
 describe('mode Survie', () => {
-  it('les 24 cartes (8 par région) ont la même chance', async () => {
+  it('les 32 cartes (8 par région) ont la même chance', async () => {
     const { REGION_MAPS } = await import('../src/config/maps.config');
     const w = Object.values(MAPS).map((m) => m.weight);
-    expect(w).toHaveLength(24);
-    for (const x of w) expect(x / w.reduce((a, b) => a + b, 0)).toBeCloseTo(1 / 24);
-    expect(new Set(Object.values(REGION_MAPS).flat()).size).toBe(24);
+    expect(w).toHaveLength(32);
+    for (const x of w) expect(x / w.reduce((a, b) => a + b, 0)).toBeCloseTo(1 / 32);
+    expect(new Set(Object.values(REGION_MAPS).flat()).size).toBe(32);
     for (const ids of Object.values(REGION_MAPS)) expect(ids).toHaveLength(8);
   });
   it('la difficulté monte de Facile à Difficile', () => {
@@ -448,7 +451,7 @@ describe('entraînement', () => {
 });
 
 describe('capture : équité des tirages', () => {
-  it.each([1, 2, 3])('booster génération %i : dans une même rareté, chaque Pokémon a la même chance (± 8 %)', (gen) => {
+  it.each([1, 2, 3, 4])('booster génération %i : dans une même rareté, chaque Pokémon a la même chance (± 8 %)', (gen) => {
     const cands = ROSTER.filter((p) => p.generation === gen).map((p) => ({ id: p.id as string, rarity: p.rarity }));
     const rng = seededRng(2024 + gen);
     const counts: Record<string, number> = {};
@@ -521,7 +524,7 @@ describe('musiques', () => {
     for (let l = 1; l <= LEAGUE.levels.length; l++) expect(TRACKS).toHaveProperty(`league${l}`);
     const { REGIONS } = await import('../src/config/adventure.config');
     // Johto et Hoenn : une musique propre à chaque combat de Ligue
-    for (const r of ['johto', 'hoenn'] as const) {
+    for (const r of ['johto', 'hoenn', 'sinnoh'] as const) {
       const ids = REGIONS[r].league.map((L) => L.music);
       expect(new Set(ids).size, r).toBe(5);
       for (const id of ids) expect(TRACKS, `${r} : ${id}`).toHaveProperty(id!);
@@ -713,7 +716,8 @@ describe('V1', () => {
     save.load('poke-survivor-save:batox');
     expect(save.data.coins).toBe(0);
     expect(save.data.starterChosen).toBe(false);
-    expect(save.data.settings.debugUnlockAll).toBe(false);
+    // phase de test de Sinnoh : « Tout débloquer » activé une fois
+    expect(save.data.settings.debugUnlockAll).toBe(true);
     // la nouvelle partie est gardée ensuite
     save.data.coins = 123;
     save.write();
@@ -723,10 +727,9 @@ describe('V1', () => {
     store.set('poke-survivor-save:batox', full);
     save.load('poke-survivor-save:batox');
     expect(save.data.coins).toBe(0);
-    // un autre compte garde sa partie, mais sans le debug
+    // un autre compte garde sa partie
     save.load('poke-survivor-save:ami');
     expect(save.data.coins).toBe(50000);
-    expect(save.data.settings.debugUnlockAll).toBe(false);
     save.unload();
   });
 });

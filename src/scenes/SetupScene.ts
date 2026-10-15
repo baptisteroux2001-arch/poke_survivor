@@ -85,11 +85,11 @@ export class SetupScene extends Phaser.Scene {
 
     // Région, puis les cartes possibles (tirées au hasard)
     const my = 340;
-    label(this, 196, my, 'CARTES', 15, '#ffcb05').setOrigin(0.5);
+    label(this, 140, my, 'CARTES', 15, '#ffcb05').setOrigin(0.5);
     const choices: SurvivalRegion[] = [...REGION_IDS, 'melange'];
     this.regionButtons = choices.map((r, i) => ({
       r,
-      b: new Button(this, width / 2 - 165 + i * 110, my, r === 'melange' ? 'MÉLANGE' : REGIONS[r].name.toUpperCase(), () => this.pickRegion(r), 104, 28, 'blue'),
+      b: new Button(this, width / 2 - 220 + i * 110, my, r === 'melange' ? 'MÉLANGE' : REGIONS[r].name.toUpperCase(), () => this.pickRegion(r), 104, 28, 'blue'),
     }));
     this.pickRegion(this.region, false);
 
@@ -110,7 +110,27 @@ export class SetupScene extends Phaser.Scene {
     const box = this.add.container(0, 0);
     this.mapsBox = box;
     const { width } = VIEW;
-    const ids = r === 'melange' ? MAP_IDS : REGION_MAPS[r];
+    if (r === 'melange') {
+      // mélange : trop de cartes pour toutes les montrer, juste un résumé par région
+      const y = 340 + 18;
+      box.add(panel(this, width / 2 - 380, y, 760, 104, 'panel'));
+      box.add(label(this, width / 2, y + 20, `Toutes les cartes : ${MAP_IDS.length} cartes des ${REGION_IDS.length} régions, tirées au hasard`, 14, '#ffffff').setOrigin(0.5));
+      REGION_IDS.forEach((id, i) => {
+        const x = width / 2 - 285 + i * 190;
+        const R = REGIONS[id];
+        const chip = this.add.graphics();
+        chip.fillStyle(UI.ink).fillRoundedRect(x - 84, y + 40, 168, 50, 8);
+        chip.fillStyle(R.color, 0.85).fillRoundedRect(x - 82, y + 42, 164, 46, 7);
+        box.add(chip);
+        // aperçu : le sol du 1er monde de la région
+        box.add(this.add.tileSprite(x - 78, y + 46, 38, 38, `ground_${REGION_MAPS[id][0]}`).setOrigin(0).setTileScale(0.5));
+        box.add(label(this, x + 14, y + 56, R.name.toUpperCase(), 14, '#ffffff', { strokeThickness: 3 }).setOrigin(0.5));
+        box.add(label(this, x + 14, y + 75, `${REGION_MAPS[id].length} cartes`, 11, '#ffffff', { strokeThickness: 3 }).setOrigin(0.5));
+      });
+      if (sound) sfx.pick();
+      return;
+    }
+    const ids = REGION_MAPS[r];
     const small = ids.length > 8;
     const cols = small ? 8 : 4;
     const pw = small ? 104 : 196;

@@ -57,8 +57,9 @@ const BOOSTERS: Record<GenerationId, { mascot: string; title: string; titleColor
   1: { mascot: 'dracaufeu', title: 'Flammes de Kanto', titleColor: 0xffe0a0, altar: 0xffa070 },
   2: { mascot: 'lugia', title: 'Vagues de Johto', titleColor: 0xe6f0ff, altar: 0x9ac4ff },
   3: { mascot: 'rayquaza', title: 'Ciel de Hoenn', titleColor: 0xfff0a8, altar: 0x8fe8a8 },
+  4: { mascot: 'dialga', title: 'Diamant de Sinnoh', titleColor: 0xe0e8ff, altar: 0xa8b0ff },
 };
-const GENS: GenerationId[] = [1, 2, 3];
+const GENS: GenerationId[] = [1, 2, 3, 4];
 /** Panneau des boosters : hauteur d'une ligne. */
 const ROW_H = 70;
 
@@ -443,13 +444,14 @@ export class GachaScene extends Phaser.Scene {
 
   private pityOf(g: GenerationId): number {
     const gc = save.data.gacha;
-    return g === 1 ? gc.pity : g === 2 ? (gc.pity2 ?? 0) : (gc.pity3 ?? 0);
+    return g === 1 ? gc.pity : g === 2 ? (gc.pity2 ?? 0) : g === 3 ? (gc.pity3 ?? 0) : (gc.pity4 ?? 0);
   }
 
   private setPity(g: GenerationId, pity: number): void {
     if (g === 1) save.data.gacha.pity = pity;
     else if (g === 2) save.data.gacha.pity2 = pity;
-    else save.data.gacha.pity3 = pity;
+    else if (g === 3) save.data.gacha.pity3 = pity;
+    else save.data.gacha.pity4 = pity;
   }
 
   private refresh(): void {

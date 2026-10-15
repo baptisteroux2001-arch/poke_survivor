@@ -152,7 +152,7 @@ export class AdventureScene extends Phaser.Scene {
     const sub = this.view === 0 ? undefined : this.view === LEAGUE_VIEW ? `${rname} · 5 combats contre les plus forts` : `${rname} · ${MAPS[this.worlds[this.view - 1].map].name}`;
     screenHeader(this, title, this.view === 0 ? REGIONS[this.region].color : this.view === LEAGUE_VIEW ? 0x7e57c2 : MAPS[this.worlds[this.view - 1].map].color, sub, back, this.view ? '◀ Carte' : '◀ Menu').setText(`${save.data.coins}`);
     if (this.view === 0) this.regionTabs();
-    new Button(this, 616, 27, `★ Badges ${badges(this.region).length}/${this.worlds.length}`, () => this.openBadges(), 142, 36, 'gold');
+    new Button(this, 636, 27, `★ Badges ${badges(this.region).length}/${this.worlds.length}`, () => this.openBadges(), 126, 36, 'gold');
 
     if (this.view === 0) this.buildRegion();
     else this.buildWorld();
@@ -167,12 +167,12 @@ export class AdventureScene extends Phaser.Scene {
       const R = REGIONS[r];
       const open = isRegionUnlocked(r);
       const on = r === this.region;
-      const x = 292 + i * 92;
-      const b = new Button(this, x, 27, open ? R.name.toUpperCase() : `🔒 ${R.name.toUpperCase()}`, () => this.openRegion(r), 88, 34, on ? 'gold' : open ? 'blue' : 'dark');
+      const x = 282 + i * 84;
+      const b = new Button(this, x, 27, open ? R.name.toUpperCase() : `🔒 ${R.name.toUpperCase()}`, () => this.openRegion(r), 80, 34, on ? 'gold' : open ? 'blue' : 'dark');
       if (!open) b.setAlpha(0.7);
       // nouvelle région pas encore visitée : pastille qui clignote
       if (open && !on && pendingReveal(worldReveal(1, r))) {
-        const dot = this.add.circle(x + 38, 13, 6, 0xe53935).setStrokeStyle(2, 0xffffff);
+        const dot = this.add.circle(x + 34, 13, 6, 0xe53935).setStrokeStyle(2, 0xffffff);
         this.tweens.add({ targets: dot, scale: 1.3, duration: 400, yoyo: true, repeat: -1 });
       }
     });
@@ -702,7 +702,7 @@ export class AdventureScene extends Phaser.Scene {
       body.fillStyle(0x9a90b8).fillRect(wx0, r.y + r.h + 4, wx1 - wx0, 2);
     }
     // toit pointu, flèche et drapeau au sommet (couleurs de la région : violet à Kanto, vermillon à Johto, jade à Hoenn)
-    const [roofL, roofD, flag] = { kanto: [0x7e57c2, 0x5a3a96, 0xe53935], johto: [0xd8503a, 0xa0302a, 0xffcb05], hoenn: [0x2aa878, 0x1a7454, 0x4ab8f0] }[this.region];
+    const [roofL, roofD, flag] = { kanto: [0x7e57c2, 0x5a3a96, 0xe53935], johto: [0xd8503a, 0xa0302a, 0xffcb05], hoenn: [0x2aa878, 0x1a7454, 0x4ab8f0], sinnoh: [0x4a5ad8, 0x2e3a98, 0xd8e0ff] }[this.region];
     const roof = this.add.graphics();
     tower.add(roof);
     const cx = left + rw / 2;
@@ -722,6 +722,12 @@ export class AdventureScene extends Phaser.Scene {
       roof.fillStyle(0x10121a).fillTriangle(wx0 - 22, top + roofH - 6, wx0 - 4, top + roofH - 18, wx0 - 4, top + roofH - 6).fillTriangle(wx1 + 22, top + roofH - 6, wx1 + 4, top + roofH - 18, wx1 + 4, top + roofH - 6);
       roof.fillStyle(roofL).fillTriangle(wx0 - 18, top + roofH - 8, wx0 - 4, top + roofH - 16, wx0 - 4, top + roofH - 8).fillTriangle(wx1 + 18, top + roofH - 8, wx1 + 4, top + roofH - 16, wx1 + 4, top + roofH - 8);
       roof.fillStyle(0xffcb05).fillRect(cx - (wx1 - wx0) / 4, top + roofH * 0.55, (wx1 - wx0) / 2, 3);
+    } else if (this.region === 'sinnoh') {
+      // Sinnoh : flèche de diamant et neige sur le toit
+      roof.fillStyle(0x10121a).fillTriangle(cx - 8, top + 2, cx + 8, top + 2, cx, top - 18);
+      roof.fillStyle(0xd8e0ff).fillTriangle(cx - 6, top + 1, cx + 6, top + 1, cx, top - 14);
+      roof.fillStyle(0x8ab0ff).fillTriangle(cx, top + 1, cx + 6, top + 1, cx, top - 14);
+      for (let k = 0; k < 9; k++) roof.fillStyle(0xffffff, 0.9).fillCircle(wx0 + ((wx1 - wx0) * (k + 0.5)) / 9, top + roofH - 13, 4);
     } else if (this.region === 'hoenn') {
       // Hoenn : flèche de jade et liseré de nuages au pied du toit
       roof.fillStyle(0x10121a).fillRect(cx - 5, top - 2, 10, 20);
@@ -1015,6 +1021,59 @@ export class AdventureScene extends Phaser.Scene {
       this.tweens.add({ targets: blue, alpha: 0.4, duration: 900, yoyo: true, repeat: -1 });
       const sun = glow(r.x + r.w / 2, r.y + 10, 0xffa040, 3, 0.2);
       this.tweens.add({ targets: sun, alpha: 0.32, duration: 2400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    } else if (n === 12) {
+      // Lacs Sacrés : les trois gemmes (jaune, rose, bleue) qui brillent tour à tour, brume sur l'eau
+      [0xffe066, 0xff8ad8, 0x6ab8ff].forEach((col, q) => {
+        const g = glow(...at(ROOM_W / 2 + (q - 1) * 22, ROOM_WALL * 0.55), col, 1, 0.1);
+        this.tweens.add({ targets: g, alpha: 0.55, scale: 1.3, duration: 700, yoyo: true, repeat: -1, delay: q * 700, repeatDelay: 700 });
+      });
+      for (let q = 0; q < 5; q++) {
+        const m = this.add.image(r.x + rnd(0, r.w), r.y + rnd(r.h * 0.5, r.h - 6), 'rg_cloud').setScale(rnd(1.4, 2)).setAlpha(0.18);
+        c.add(m);
+        this.tweens.add({ targets: m, x: m.x + rnd(20, 40), alpha: 0.32, duration: rnd(3000, 5000), yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      }
+    } else if (n === 13) {
+      // Île Nouvelle Lune : fumée noire du cauchemar qui monte, lueur de lune qui pulse
+      for (let q = 0; q < 12; q++) {
+        const sm = this.add.circle(r.x + rnd(6, r.w - 6), r.y + r.h - 4, rnd(3, 6), 0x140a20, 0.6);
+        c.add(sm);
+        this.tweens.add({ targets: sm, y: r.y + rnd(10, 40), scale: 2, alpha: 0, duration: rnd(2600, 4200), repeat: -1, delay: rnd(0, 3000), onRepeat: () => sm.setY(r.y + r.h - 4).setScale(1).setAlpha(0.6) });
+      }
+      const moon = glow(r.x + r.w * 0.78, r.y + 14, 0xf0d8ff, 1.6, 0.35);
+      this.tweens.add({ targets: moon, alpha: 0.15, duration: 1600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    } else if (n === 14) {
+      // Mont Abrupt : bulles de lave qui éclatent, braises qui montent
+      for (let q = 0; q < 16; q++) {
+        const e = this.add.rectangle(r.x + rnd(8, r.w - 8), r.y + r.h - 6, 3, 3, q % 2 ? 0xffb02a : 0xff5a1a);
+        c.add(e);
+        this.tweens.add({ targets: e, y: r.y + rnd(20, 70), alpha: { from: 1, to: 0 }, duration: rnd(1400, 2600), repeat: -1, delay: rnd(0, 2400) });
+      }
+      const g = glow(...at(ROOM_W / 2, ROOM_WALL + ROOM_DAIS_DY - 12), 0xff6a1a, 2.4, 0.3);
+      this.tweens.add({ targets: g, alpha: 0.5, scale: 2.7, duration: 500, yoyo: true, repeat: -1 });
+    } else if (n === 15) {
+      // Colonnes Lances : les deux failles (temps bleu, espace rose) qui palpitent, poussière d'étoiles
+      const blue = glow(r.x + r.w * 0.3, r.y + 16, 0x6a8aff, 1.8, 0.35);
+      const pink = glow(r.x + r.w * 0.7, r.y + 16, 0xff7ad8, 1.8, 0.15);
+      this.tweens.add({ targets: blue, alpha: 0.1, duration: 1300, yoyo: true, repeat: -1 });
+      this.tweens.add({ targets: pink, alpha: 0.45, duration: 1300, yoyo: true, repeat: -1 });
+      for (let q = 0; q < 18; q++) {
+        const st = this.add.rectangle(r.x + rnd(6, r.w - 6), r.y + rnd(4, r.h - 6), 2, 2, q % 2 ? 0xc8d4ff : 0xffd0f0).setAlpha(0);
+        c.add(st);
+        this.tweens.add({ targets: st, alpha: 1, duration: 400, yoyo: true, repeat: -1, delay: rnd(0, 3000), repeatDelay: rnd(400, 2000) });
+      }
+    } else if (n === 16) {
+      // Salle de l'Origine : la roue dorée d'Arceus qui rayonne, ombres de la Distorsion sur les bords
+      const halo = glow(...at(ROOM_W / 2, ROOM_WALL + ROOM_DAIS_DY - 14), 0xffe9a0, 2.8, 0.35);
+      this.tweens.add({ targets: halo, alpha: 0.6, scale: 3.2, duration: 1600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      for (let q = 0; q < 20; q++) {
+        const sp = this.add.rectangle(r.x + rnd(10, r.w - 10), r.y + rnd(10, r.h - 10), 3, 3, 0xfff3b0).setAlpha(0);
+        c.add(sp);
+        this.tweens.add({ targets: sp, alpha: 1, y: sp.y - 10, duration: 600, yoyo: true, repeat: -1, delay: rnd(0, 3000), repeatDelay: rnd(400, 2000) });
+      }
+      for (const side of [0, 1]) {
+        const sh = glow(r.x + (side ? r.w - 6 : 6), r.y + r.h * 0.6, 0x8a2ad8, 1.6, 0.25);
+        this.tweens.add({ targets: sh, alpha: 0.05, duration: 1100 + side * 300, yoyo: true, repeat: -1 });
+      }
     } else {
       const rays = this.add.graphics().setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.12);
       for (const dx of [-0.3, -0.1, 0.1, 0.3]) rays.fillStyle(0xffe9a0).fillTriangle(r.x + r.w * (0.5 + dx) - 10, r.y, r.x + r.w * (0.5 + dx) + 10, r.y, r.x + r.w * (0.5 + dx * 1.4), r.y + r.h);

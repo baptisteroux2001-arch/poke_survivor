@@ -49,6 +49,8 @@ export interface SaveData {
   starterChosen?: boolean;
   /** Debug « Tout débloquer » déjà activé une fois pour tester les régions. */
   debugRegions?: boolean;
+  /** Debug « Tout débloquer » déjà activé une fois pour tester Sinnoh. */
+  debugSinnoh?: boolean;
   /** Partie chargée par la V1 (voir `resetForV1`). */
   v1?: boolean;
   /** Visite guidée de l'écran titre : `false` = à montrer (nouveau compte), vrai = vue ou passée. */
@@ -63,8 +65,10 @@ export interface SaveData {
     pity2: number;
     /** Pitié du booster Génération 3. */
     pity3: number;
+    /** Pitié du booster Génération 4. */
+    pity4?: number;
     /** Dernier booster choisi. */
-    booster?: 1 | 2 | 3;
+    booster?: 1 | 2 | 3 | 4;
     totalPulls: number;
   };
   settings: {
@@ -172,8 +176,11 @@ class SaveManager {
       this.data.coins += [25, 35, 49, 69, 96].slice(0, oldMagnet).reduce((a, b) => a + b, 0);
       delete this.data.training.aimant;
     }
-    // fin des tests : plus de mode debug dans les Paramètres
-    this.data.settings.debugUnlockAll = false;
+    // phase de test de Sinnoh : « Tout débloquer » est activé une fois (désactivable dans les Paramètres)
+    if (!this.data.debugSinnoh) {
+      this.data.debugSinnoh = true;
+      this.data.settings.debugUnlockAll = true;
+    }
     if (!(this.data.settings.difficulty in DIFFICULTIES)) this.data.settings.difficulty = 'facile';
     this.data.v1 = true;
     // Pokémon retirés de la config : on les ignore

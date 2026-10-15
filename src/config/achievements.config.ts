@@ -116,7 +116,7 @@ export const ACHIEVEMENTS: AchievementFamily[] = [
     const p = R.prefix;
     // Kanto garde ses identifiants (« monde_3 », « ligue ») : les paliers déjà récupérés restent comptés
     const id = (base: string) => (r === 'kanto' ? base : `${base}_${r}`);
-    const m = [1, 1.5, 2][k];
+    const m = [1, 1.5, 2, 2.5][k];
     const round = (x: number) => (x < 500 ? Math.round(x / 10) * 10 : Math.round(x / 50) * 50);
     return [
       ...R.worlds.map(
@@ -158,20 +158,20 @@ export const ACHIEVEMENTS: AchievementFamily[] = [
     desc: 'Posséder {n} Pokémon différents',
     icon: { creature: 'bulbizarre' },
     color: 0xe53935,
-    targets: [5, 10, 20, 40, 75, 110, 151, 200, 250, 300, ROSTER.length],
-    rewards: [50, 80, 100, 150, 250, 350, 500, 650, 800, 950, 1200],
+    targets: [5, 10, 20, 40, 75, 110, 151, 200, 250, 300, 350, 400, ROSTER.length],
+    rewards: [50, 80, 100, 150, 250, 350, 500, 650, 800, 950, 1100, 1250, 1500],
     progress: (d) => Object.keys(d.owned).length,
   },
-  ...([1, 2, 3] as const).map((g): AchievementFamily => {
+  ...([1, 2, 3, 4] as const).map((g): AchievementFamily => {
     const ids = ROSTER.filter((p) => p.generation === g).map((p) => p.id);
     const n = ids.length;
     return {
       id: `pokedex_gen${g}`,
       category: 'collection',
-      title: `Pokédex de ${['Kanto', 'Johto', 'Hoenn'][g - 1]}`,
+      title: `Pokédex de ${['Kanto', 'Johto', 'Hoenn', 'Sinnoh'][g - 1]}`,
       desc: `Posséder {n} Pokémon de la génération ${g}`,
-      icon: { creature: ['pikachu', 'germignon', 'arcko'][g - 1] },
-      color: [0xe53935, 0x5b8fd8, 0x3fae6a][g - 1],
+      icon: { creature: ['pikachu', 'germignon', 'arcko', 'tortipouss'][g - 1] },
+      color: [0xe53935, 0x5b8fd8, 0x3fae6a, 0x8a6ad8][g - 1],
       targets: [Math.round(n / 4), Math.round(n / 2), Math.round((n * 3) / 4), n],
       rewards: [50, 100, 200, 400],
       progress: (d) => ids.filter((id) => d.owned[id]).length,

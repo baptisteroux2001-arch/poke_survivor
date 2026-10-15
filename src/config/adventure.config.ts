@@ -70,7 +70,9 @@ export type BadgeShape =
   // Johto
   | 'essaim' | 'maree' | 'runes' | 'plaine' | 'brasier' | 'mineral' | 'brume' | 'glacier'
   // Hoenn
-  | 'feuillage' | 'pluie' | 'dune' | 'dynamo' | 'chaleur' | 'meteore' | 'esprit' | 'plume';
+  | 'feuillage' | 'pluie' | 'dune' | 'dynamo' | 'chaleur' | 'meteore' | 'esprit' | 'plume'
+  // Sinnoh
+  | 'foret' | 'palustre' | 'charbon' | 'phare' | 'relique' | 'fange' | 'glacon' | 'pave';
 
 /** Les 8 mondes de Kanto, dans l'ordre de l'aventure. Les Pokémon sauvages sont ceux de la carte (maps.config.ts). */
 export const WORLDS: WorldDef[] = [
@@ -275,7 +277,9 @@ export interface LeagueLevel {
   /**
    * Décor de la salle (`room_<n>`) : 1 Glace, 2 Foudre, 3 Feu, 4 Psy, 5 Maître de Kanto,
    * 6 Sanctuaire de Celebi (Maître de Johto), 7 Sommet du Pilier Céleste (Rayquaza), 8 Salle cosmique (Maître de Hoenn),
-   * 9 Abysses de Lugia, 10 Chambre des Golems (Regice, Registeel), 11 Île du Sud (Latios, Latias).
+   * 9 Abysses de Lugia, 10 Chambre des Golems (Regice, Registeel), 11 Île du Sud (Latios, Latias),
+   * 12 Lacs Sacrés (Créhelf, Créfollet), 13 Île Nouvelle Lune (Cresselia, Darkrai), 14 Mont Abrupt (Regigigas, Heatran),
+   * 15 Colonnes Lances (Palkia, Dialga), 16 Salle de l'Origine (Maître de Sinnoh : Giratina, Arceus).
    * Par défaut : le niveau.
    */
   room?: number;
@@ -318,17 +322,86 @@ export const HOENN_LEAGUE: LeagueLevel[] = [
     { title: 'Maître de la Ligue', map: 'hoenn_5', guard: 'jirachi', champion: 'deoxys', reward: 1800, trophy: { name: 'Coupe Étoile', color: 0xffcb05 }, room: 8, cup: 5, music: 'hoenn5' },
 ];
 
+/** Les 8 mondes de Sinnoh (Pokémon de la 4e génération seulement). */
+export const SINNOH_WORLDS: WorldDef[] = [
+  {
+    map: 'pres_floraville',
+    badge: { name: 'Badge Forêt', color: 0x6ad870, shape: 'foret' },
+    bosses: [['keunotor', 'crikzik'], ['ceribou', 'apitrini'], ['etourvol', 'melokrik'], ['cheniselle', 'papilord'], ['boskara', null], ['castorno', 'keunotor'], ['crikzik', 'apitrini'], ['etourvol', 'ceribou'], ['melokrik', 'cheniselle'], ['boskara', null]],
+    mini: 'apireine',
+    final: 'torterra',
+  },
+  {
+    map: 'lac_verite',
+    badge: { name: 'Badge Palustre', color: 0x5ab0f0, shape: 'palustre' },
+    bosses: [['mustebouee', 'sancoki'], ['ecayon', 'babimanta'], ['prinplouf', 'lumineon'], ['tritosor', 'musteflott'], ['manaphy', null], ['mustebouee', 'sancoki'], ['prinplouf', 'lumineon'], ['babimanta', 'ecayon'], ['tritosor', 'musteflott'], ['manaphy', null]],
+    mini: 'phione',
+    final: 'pingoleon',
+  },
+  {
+    map: 'mine_charbourg',
+    badge: { name: 'Badge Charbon', color: 0x8a6a4a, shape: 'charbon' },
+    bosses: [['manzai', 'hippopotas'], ['kranidos', 'dinoclier'], ['chimpenfeu', 'tarinorme'], ['hippodocus', 'charkos'], ['maganon', null], ['manzai', 'kranidos'], ['dinoclier', 'hippopotas'], ['chimpenfeu', 'hippodocus'], ['tarinorme', 'maganon'], ['charkos', null]],
+    mini: 'bastiodon',
+    final: 'simiabraz',
+  },
+  {
+    map: 'eoliennes',
+    badge: { name: 'Badge Phare', color: 0xf8d838, shape: 'phare' },
+    bosses: [['lixy', 'pachirisu'], ['baudrive', 'pijako'], ['luxio', 'motisma'], ['porygon_z', 'magnezone'], ['elekable', null], ['pachirisu', 'lixy'], ['baudrive', 'luxio'], ['pijako', 'porygon_z'], ['motisma', 'elekable'], ['magnezone', null]],
+    mini: 'grodrive',
+    final: 'luxray',
+  },
+  {
+    map: 'vieux_chateau',
+    badge: { name: 'Badge Relique', color: 0xb08ae0, shape: 'relique' },
+    bosses: [['moufouette', 'korillon'], ['mime_jr', 'chaglam'], ['magireve', 'moufflair'], ['chaffreux', 'corboss'], ['baudrive', null], ['grodrive', 'moufouette'], ['magireve', 'mime_jr'], ['chaglam', 'korillon'], ['corboss', 'moufflair'], ['baudrive', null]],
+    mini: 'spiritomb',
+    final: 'noctunoir',
+  },
+  {
+    map: 'grand_marais',
+    badge: { name: 'Badge Fange', color: 0x8aa050, shape: 'fange' },
+    bosses: [['cradopaud', 'rapion'], ['goinfrex', 'vortente'], ['coudlangue', 'yanmega'], ['scorvol', 'bouldeneu'], ['hippodocus', null], ['tritosor', 'rapion'], ['cradopaud', 'coudlangue'], ['vortente', 'yanmega'], ['goinfrex', 'hippodocus'], ['scorvol', null]],
+    mini: 'coatox',
+    final: 'drascore',
+  },
+  {
+    map: 'frimapic',
+    badge: { name: 'Badge Glaçon', color: 0x9ad8f8, shape: 'glacon' },
+    bosses: [['blizzi', 'laporeille'], ['capidextre', 'momartik'], ['lockpin', 'givrali'], ['phyllali', 'dimoret'], ['goinfrex', null], ['coudlangue', 'blizzi'], ['laporeille', 'capidextre'], ['momartik', 'lockpin'], ['givrali', 'phyllali'], ['goinfrex', null]],
+    mini: 'blizzaroi',
+    final: 'mammochon',
+  },
+  {
+    map: 'mont_couronne',
+    badge: { name: 'Badge Pavé', color: 0xc8a070, shape: 'pave' },
+    bosses: [['griknot', 'riolu'], ['archeodong', 'carmache'], ['gallame', 'togekiss'], ['etouraptor', 'roserade'], ['luxray', null], ['bastiodon', 'griknot'], ['archeodong', 'riolu'], ['carmache', 'etouraptor'], ['gallame', 'togekiss'], ['bastiodon', null]],
+    mini: 'lucario',
+    final: 'carchacrok',
+  },
+];
+
+/** Ligue de Sinnoh : une salle par duo de légendaires. */
+export const SINNOH_LEAGUE: LeagueLevel[] = [
+    { title: 'Conseil 4 — Lacs', map: 'sinnoh_1', guard: 'crehelf', champion: 'crefollet', reward: 600, trophy: { name: 'Coupe des Lacs', color: 0x9ad8f8 }, room: 12, cup: 1, music: 'sinnoh1' },
+    { title: 'Conseil 4 — Cauchemar', map: 'sinnoh_2', guard: 'cresselia', champion: 'darkrai', reward: 800, trophy: { name: 'Coupe Nouvelle Lune', color: 0x8a6ae8 }, room: 13, cup: 4, music: 'sinnoh2' },
+    { title: 'Conseil 4 — Magma', map: 'sinnoh_3', guard: 'regigigas', champion: 'heatran', reward: 1000, trophy: { name: 'Coupe Magma', color: 0xe8603c }, room: 14, cup: 3, music: 'sinnoh3' },
+    { title: 'Conseil 4 — Temps et Espace', map: 'sinnoh_4', guard: 'palkia', champion: 'dialga', reward: 1200, trophy: { name: 'Coupe Diamant-Perle', color: 0xa8b0ff }, room: 15, cup: 2, music: 'sinnoh4' },
+    { title: 'Maître de la Ligue', map: 'sinnoh_5', guard: 'giratina', champion: 'arceus', reward: 1800, trophy: { name: 'Coupe de l\'Origine', color: 0xffcb05 }, room: 16, cup: 5, music: 'sinnoh5' },
+];
+
 export interface RegionDef {
   name: string;
   /** Génération des Pokémon de la région. */
-  generation: 1 | 2 | 3;
+  generation: 1 | 2 | 3 | 4;
   color: number;
   /** Couleurs de la mer sur la carte de la région : fond, vaguelettes claires, vaguelettes sombres. */
   sea: [number, number, number];
   worlds: WorldDef[];
   league: LeagueLevel[];
   /** Préfixe des clés de sauvegarde (« 1-3 » à Kanto, « J1-3 » à Johto, « H1-3 » à Hoenn). */
-  prefix: '' | 'J' | 'H';
+  prefix: '' | 'J' | 'H' | 'S';
   /** Décalage de l'index de difficulté : chaque région commence plus fort que la précédente. */
   offset: number;
   /** Multiplicateur des pièces gagnées. */
@@ -343,10 +416,11 @@ export const REGIONS: Record<RegionId, RegionDef> = {
   kanto: { name: 'Kanto', generation: 1, color: 0xe53935, sea: [0x3f8fd8, 0x4c9ce2, 0x3584cc], worlds: WORLDS, league: LEAGUE.levels, prefix: '', offset: 0, rewardMult: 1 },
   johto: { name: 'Johto', generation: 2, color: 0x5b8fd8, sea: [0x2f7fb8, 0x3c8cc4, 0x2674aa], worlds: JOHTO_WORLDS, league: JOHTO_LEAGUE, prefix: 'J', offset: 40, rewardMult: 1.5 },
   hoenn: { name: 'Hoenn', generation: 3, color: 0x3fae6a, sea: [0x28a8c8, 0x38b8d4, 0x1e98b8], worlds: HOENN_WORLDS, league: HOENN_LEAGUE, prefix: 'H', offset: 80, rewardMult: 2 },
+  sinnoh: { name: 'Sinnoh', generation: 4, color: 0x8a6ad8, sea: [0x3a64b0, 0x4a74c0, 0x2e58a4], worlds: SINNOH_WORLDS, league: SINNOH_LEAGUE, prefix: 'S', offset: 120, rewardMult: 2.5 },
 };
 
 /** Tous les mondes des 3 régions (badges, cartes). */
-export const ALL_WORLDS: WorldDef[] = [...WORLDS, ...JOHTO_WORLDS, ...HOENN_WORLDS];
+export const ALL_WORLDS: WorldDef[] = [...WORLDS, ...JOHTO_WORLDS, ...HOENN_WORLDS, ...SINNOH_WORLDS];
 
 /** Index global de difficulté d'un niveau de Ligue. */
 export function leagueIndex(level: number, region: RegionId = 'kanto'): number {

@@ -590,17 +590,19 @@ interface PackStyle {
   trim: number;
 }
 
-const PACK_STYLES: Record<1 | 2 | 3, PackStyle> = {
+const PACK_STYLES: Record<1 | 2 | 3 | 4, PackStyle> = {
   // Kanto : tourbillon de flammes rouge et orange (Dracaufeu)
   1: { foil: [0x3a0508, 0x6e0c10, 0xa8161a, 0xd8341e, 0xf2662a, 0xffa040, 0xffd870], crimp: [0x2a0406, 0x5c0c0e, 0x9a2018, 0xd85a38, 0xf8a070], band: 0x1c0a10, trim: 0xffc94a },
   // Johto : tourbillon argent et bleu nuit (Lugia)
   2: { foil: [0x08102a, 0x14265a, 0x24448e, 0x3c6cc0, 0x6c9ae0, 0xa8c8f4, 0xe6f0ff], crimp: [0x1c2232, 0x4a5670, 0x8492b0, 0xc0cbe0, 0xf2f5fb], band: 0x0a1028, trim: 0xd8e4f8 },
   // Hoenn : tourbillon émeraude et jade, liserés dorés (Rayquaza)
   3: { foil: [0x03201a, 0x07402e, 0x0e6a44, 0x1c9a5a, 0x3cc878, 0x8ae8a4, 0xe0ffd8], crimp: [0x10241c, 0x2a5a40, 0x4e8c62, 0x8cc49a, 0xe0f6e4], band: 0x061a14, trim: 0xf2d060 },
+  // Sinnoh : tourbillon diamant, bleu acier et violet, liserés argentés (Dialga)
+  4: { foil: [0x0a0a24, 0x1a1a52, 0x2e3488, 0x4a5ab8, 0x7a8ad8, 0xb8c4f0, 0xf0f4ff], crimp: [0x181830, 0x3e4468, 0x7a80a8, 0xb8bcd8, 0xf4f4fc], band: 0x0a0a20, trim: 0xd8e0ff },
 };
 
 /** Couleur du pixel (x, y) du booster, ou null en dehors (dents des soudures). */
-function packPixel(gen: 1 | 2 | 3, x: number, y: number): number | null {
+function packPixel(gen: 1 | 2 | 3 | 4, x: number, y: number): number | null {
   const st = PACK_STYLES[gen];
   const W = PACK_W;
   const H = PACK_H;
@@ -642,7 +644,7 @@ function packPixel(gen: 1 | 2 | 3, x: number, y: number): number | null {
   return smoothRamp(st.foil, t, x, y);
 }
 
-function drawPack(put: Put, gen: 1 | 2 | 3, from: number, to: number): void {
+function drawPack(put: Put, gen: 1 | 2 | 3 | 4, from: number, to: number): void {
   for (let y = from; y < to; y++) {
     for (let x = 0; x < PACK_W; x++) {
       const c = packPixel(gen, x, y);
@@ -652,7 +654,7 @@ function drawPack(put: Put, gen: 1 | 2 | 3, from: number, to: number): void {
 }
 
 /** Textures d'un booster : `booster<gen>_top` (bande à déchirer) et `booster<gen>_body`. */
-export function boosterTextures(scene: Phaser.Scene, gen: 1 | 2 | 3): { top: string; body: string } {
+export function boosterTextures(scene: Phaser.Scene, gen: 1 | 2 | 3 | 4): { top: string; body: string } {
   return {
     top: canvas(scene, `booster${gen}_top`, PACK_W, PACK_TEAR, (put) => drawPack(put, gen, 0, PACK_TEAR)),
     body: canvas(scene, `booster${gen}_body`, PACK_W, PACK_H - PACK_TEAR, (put) => drawPack(put, gen, PACK_TEAR, PACK_H)),
@@ -660,6 +662,6 @@ export function boosterTextures(scene: Phaser.Scene, gen: 1 | 2 | 3): { top: str
 }
 
 /** Couleur d'accent d'un booster (rayons, cercles). */
-export function boosterAccent(gen: 1 | 2 | 3): number {
-  return [0, 0xff8a3a, 0x8ec0ff, 0x6ee89a][gen];
+export function boosterAccent(gen: 1 | 2 | 3 | 4): number {
+  return [0, 0xff8a3a, 0x8ec0ff, 0x6ee89a, 0xa8b0ff][gen];
 }

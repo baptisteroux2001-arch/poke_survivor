@@ -414,6 +414,65 @@ export const TRACKS = {
     echo: 0.25,
     vibrato: 0.2,
   },
+  // ================================================================ Ligue de Sinnoh : un thème par duo de légendaires
+
+  // Lacs Sacrés (Créhelf, Créfollet) : eau calme d'une caverne, do dièse mineur, cristallin.
+  sinnoh1: {
+    bpm: 116,
+    lead: ['C#5 - E5 - G#5 - C#6 -', 'B5 - A5 - G#5 - E5 .', 'F#5 - A5 - C#6 - E6 -', 'D#6 - - - B5 - - .', 'E6 . D#6 . C#6 . G#5 .', 'A5 . G#5 . F#5 . E5 .', 'F#5 . G#5 . A5 . B#5 .', 'C#6 - - - - . . .'],
+    bass: ['C#2 . G#2 . C#3 . G#2 .', 'A1 . E2 . A2 . E2 .', 'F#1 . C#2 . F#2 . C#2 .', 'G#1 . D#2 . G#2 . B#2 .'],
+    arp: ['C#5 E5 G#5 C#6 G#5 E5 C#5 G#4', 'A4 C#5 E5 A5 E5 C#5 A4 E4', 'F#4 A4 C#5 F#5 C#5 A4 F#4 C#4', 'G#4 B#4 D#5 G#5 D#5 B#4 G#4 D#4'],
+    drums: ['k . h . s . h .', 'k . h h s . . h'],
+    mix: { lead: 0.2, bass: 0.3, arp: 0.06, drums: 0.3 },
+    waves: { lead: 'triangle', arp: 'sine' },
+    echo: 0.35,
+    vibrato: 0.12,
+  },
+  // Cauchemar (Cresselia, Darkrai) : inquiétant, mi mineur, chromatismes et basse qui rampe.
+  sinnoh2: {
+    bpm: 128,
+    lead: ['E5 - - . G5 - F#5 .', 'B5 - - - A#5 - - .', 'C6 - B5 - A5 - G5 .', 'F#5 - - - D#5 - - .', 'E6 . D#6 . E6 . B5 .', 'C6 . B5 . A#5 . G5 .', 'A5 . G5 . F#5 . D#5 .', 'E5 - - - B4 - - .'],
+    bass: ['E2 . . E2 F2 . . .', 'C2 . . C2 C#2 . . .', 'A1 . . A1 A#1 . . .', 'B1 . . B1 D#2 . F#2 .'],
+    arp: ['E4 G4 B4 E5 B4 G4 E4 B3', 'C4 E4 G4 C5 G4 E4 C4 G3', 'A3 C4 E4 A4 E4 C4 A3 E3', 'B3 D#4 F#4 B4 F#4 D#4 B3 F#3'],
+    drums: ['k . . h s . . h', 'k . h . s . h h'],
+    mix: { lead: 0.17, bass: 0.34, arp: 0.05, drums: 0.32 },
+    waves: { lead: 'triangle' },
+    echo: 0.4,
+    vibrato: 0.22,
+  },
+  // Magma (Regigigas, Heatran) : lourd et brûlant, do mineur, martelé.
+  sinnoh3: {
+    bpm: 152,
+    lead: ['C5 . C5 Eb5 . G5 . F5', 'Eb5 . D5 . C5 . G4 .', 'Ab4 . C5 . Eb5 . D5 .', 'B4 - - . D5 . G5 .', 'C6 . Bb5 . Ab5 . G5 .', 'F5 . Eb5 . D5 . C5 .', 'Ab5 . G5 . F5 . D5 .', 'C5 - - - G4 - B4 .'],
+    bass: ['C2 C2 C3 C2 C2 C2 C3 C2', 'Ab1 Ab1 Ab2 Ab1 Ab1 Ab1 Ab2 Ab1', 'F1 F1 F2 F1 F1 F1 F2 F1', 'G1 G1 G2 G1 G1 G1 B1 D2'],
+    arp: ['C4 Eb4 G4 Eb4 C4 Eb4 G4 Eb4', 'Ab3 C4 Eb4 C4 Ab3 C4 Eb4 C4', 'F3 Ab3 C4 Ab3 F3 Ab3 C4 Ab3', 'G3 B3 D4 B3 G3 B3 D4 B3'],
+    drums: ['k k s h k k s h', 'k h s k k k s s'],
+    mix: { lead: 0.14, bass: 0.34, arp: 0.045, drums: 0.44 },
+  },
+  // Temps et Espace (Palkia, Dialga) : épique et vaste, ré mineur.
+  sinnoh4: {
+    bpm: 160,
+    lead: ['D5 - A5 - D6 - F6 E6', 'D6 - Bb5 - F5 - Bb5 D6', 'C6 - G5 - E5 - G5 C6', 'C#6 - - - A5 C#6 E6 G6', 'F6 - E6 D6 A5 - D6 F6', 'Bb6 - A6 G6 F6 - D6 Bb5', 'G6 - F6 E6 D6 - C#6 E6', 'D6 - - - A5 - - -'],
+    bass: ['D2 D2 D3 D2 D2 D2 D3 D2', 'Bb1 Bb1 Bb2 Bb1 Bb1 Bb1 Bb2 Bb1', 'C2 C2 C3 C2 C2 C2 C3 C2', 'A1 A1 A2 A1 A1 A1 C#2 E2'],
+    arp: ['D4 F4 A4 D5 F5 D5 A4 F4', 'Bb3 D4 F4 Bb4 D5 Bb4 F4 D4', 'C4 E4 G4 C5 E5 C5 G4 E4', 'A3 C#4 E4 A4 C#5 A4 E4 C#4'],
+    drums: ['k h s k k h s h', 'k k s k k k s s'],
+    mix: { lead: 0.1, bass: 0.32, arp: 0.045, drums: 0.44 },
+    waves: { lead: 'sawtooth' },
+    echo: 0.15,
+    vibrato: 0.1,
+  },
+  // Maître de Sinnoh (Giratina, Arceus) : grand final céleste, mi bémol majeur puis do mineur.
+  sinnoh5: {
+    bpm: 170,
+    lead: ['Eb5 - Bb5 - Eb6 - G6 F6', 'Eb6 - C6 - Ab5 - C6 Eb6', 'F6 - D6 - Bb5 - D6 F6', 'G6 - - - F6 Eb6 D6 Bb5', 'C6 - Eb6 - G6 - Eb6 C6', 'Ab5 - C6 - Eb6 - Ab6 G6', 'F6 - Eb6 D6 Bb5 - D6 F6', 'Eb6 - - - Bb5 - G5 -'],
+    bass: ['Eb2 Eb2 Eb3 Eb2 Eb2 Eb2 Eb3 Eb2', 'Ab1 Ab1 Ab2 Ab1 Ab1 Ab1 Ab2 Ab1', 'Bb1 Bb1 Bb2 Bb1 Bb1 Bb1 Bb2 Bb1', 'C2 C2 C3 C2 Bb1 Bb1 Bb2 Bb1'],
+    arp: ['Eb4 G4 Bb4 Eb5 G5 Eb5 Bb4 G4', 'Ab3 C4 Eb4 Ab4 C5 Ab4 Eb4 C4', 'Bb3 D4 F4 Bb4 D5 Bb4 F4 D4', 'C4 Eb4 G4 C5 Bb4 F4 D4 Bb3'],
+    drums: ['k h s k k h s h', 'k s k s k k s s'],
+    mix: { lead: 0.1, bass: 0.32, arp: 0.045, drums: 0.44 },
+    waves: { lead: 'sawtooth' },
+    echo: 0.15,
+    vibrato: 0.12,
+  },
 } satisfies Record<string, Track>;
 
 export type TrackId = keyof typeof TRACKS;
