@@ -736,10 +736,17 @@ describe('connexion persistante', () => {
     g.sessionStorage = mk();
     const P = await import('../src/meta/profiles');
     await P.createProfile('Sacha', 'pika', false);
-    P.setCurrentPlayer('Sacha');
-    // navigateur fermé puis rouvert : l'onglet est neuf, mais la connexion est gardée
+    // « Rester connecté » coché : navigateur fermé puis rouvert, la connexion est gardée
+    P.setCurrentPlayer('Sacha', true);
+    expect(P.sessionRemembered()).toBe(true);
     g.sessionStorage = mk();
     expect(P.sessionProfile()).toBe('Sacha');
+    // décoché : la connexion ne dure que le temps de l'onglet
+    P.setCurrentPlayer('Sacha', false);
+    expect(P.sessionRemembered()).toBe(false);
+    expect(P.sessionProfile()).toBe('Sacha');
+    g.sessionStorage = mk();
+    expect(P.sessionProfile()).toBeNull();
     // ancienne connexion gardée seulement dans l'onglet : toujours reconnue
     g.localStorage.removeItem('poke-survivor-session');
     g.sessionStorage.setItem('poke-survivor-session', 'Sacha');
@@ -747,6 +754,39 @@ describe('connexion persistante', () => {
     // se déconnecter
     P.setCurrentPlayer(null);
     expect(P.sessionProfile()).toBeNull();
+  });
+
+  it('code de sauvegarde : le compte et sa partie se retrouvent ailleurs, avec le mot de passe', async () => {
+    const mk = () => {
+      const store = new Map<string, string>();
+      return { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k), key: (i: number) => [...store.keys()][i] ?? null, get length() { return store.size; }, clear: () => store.clear() };
+    };
+    const g = globalThis as unknown as { localStorage: ReturnType<typeof mk>; sessionStorage: ReturnType<typeof mk> };
+    g.localStorage = mk();
+    g.sessionStorage = mk();
+    const P = await import('../src/meta/profiles');
+    await P.createProfile('Ondine', 'staross', false);
+    g.localStorage.setItem(P.saveKeyFor('Ondine'), JSON.stringify({ coins: 4321 }));
+    const code = P.exportAccount('Ondine')!;
+    expect(code.startsWith('PSV1-')).toBe(true);
+    // autre navigateur : rien n'existe
+    g.localStorage = mk();
+    expect((await P.importAccount('nimporte quoi', 'staross')).ok).toBe(false);
+    expect((await P.importAccount(code, 'faux')).ok).toBe(false);
+    const r = await P.importAccount(code, 'staross');
+    expect(r).toEqual({ ok: true, name: 'Ondine' });
+    expect(JSON.parse(g.localStorage.getItem(P.saveKeyFor('Ondine'))!).coins).toBe(4321);
+    expect(await P.login('Ondine', 'staross')).toBe(P.saveKeyFor('Ondine'));
+    // déjà là : il faut confirmer le remplacement
+    const again = await P.importAccount(code, 'staross');
+    expect(again.ok).toBe(false);
+    expect(!again.ok && again.exists).toBe(true);
+    expect((await P.importAccount(code, 'staross', true)).ok).toBe(true);
+    // changer de mot de passe
+    expect(await P.changePassword('Ondine', 'faux', 'cascade')).not.toBeNull();
+    expect(await P.changePassword('Ondine', 'staross', 'cascade')).toBeNull();
+    expect(await P.login('Ondine', 'staross')).toBeNull();
+    expect(await P.login('Ondine', 'cascade')).toBe(P.saveKeyFor('Ondine'));
   });
 });
 

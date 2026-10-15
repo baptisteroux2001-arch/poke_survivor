@@ -129,8 +129,8 @@ export function deleteProfile(name: string): void {
 }
 
 /**
- * Joueur connecté sur cet appareil : on reste connecté (même après avoir fermé le navigateur)
- * jusqu'à « Se déconnecter ». Les anciennes versions gardaient la connexion seulement dans l'onglet.
+ * Joueur connecté sur cet appareil. « Rester connecté » coché : la session est gardée dans le navigateur
+ * (même fermé) jusqu'à « Se déconnecter » ; décoché : elle s'arrête quand on ferme l'onglet.
  */
 export function sessionProfile(): string | null {
   try {
@@ -141,11 +141,32 @@ export function sessionProfile(): string | null {
   }
 }
 
-export function setSession(name: string | null): void {
+/** La session est-elle gardée après la fermeture du navigateur ? */
+export function sessionRemembered(): boolean {
   try {
-    if (name) localStorage.setItem(SESSION_KEY, name);
-    else localStorage.removeItem(SESSION_KEY);
+    return localStorage.getItem(SESSION_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
+export function setSession(name: string | null, remember = true): void {
+  try {
+    localStorage.removeItem(SESSION_KEY);
     sessionStorage.removeItem(SESSION_KEY);
+    if (name) (remember ? localStorage : sessionStorage).setItem(SESSION_KEY, name);
+  } catch {
+    // ignoré
+  }
+}
+
+/**
+ * Demande au navigateur de ne pas effacer les données du jeu quand il manque de place
+ * (sans effet si le navigateur refuse ; aucune fenêtre ne s'affiche).
+ */
+export function askPersistentStorage(): void {
+  try {
+    void navigator.storage?.persist?.().catch(() => undefined);
   } catch {
     // ignoré
   }
@@ -154,7 +175,86 @@ export function setSession(name: string | null): void {
 /** Pseudo du profil connecté (affichage). */
 let current: string | null = null;
 export const currentPlayer = (): string | null => current;
-export function setCurrentPlayer(name: string | null): void {
+export function setCurrentPlayer(name: string | null, remember = sessionRemembered()): void {
   current = name;
-  setSession(name);
+  setSession(name, remember);
+}
+
+export function getProfile(name: string): Profile | undefined {
+  return findProfile(name);
+}
+
+/** Change le mot de passe (il faut l'ancien). Renvoie un message d'erreur, ou null si c'est fait. */
+export async function changePassword(name: string, oldPassword: string, newPassword: string): Promise<string | null> {
+  if (newPassword.length < PASSWORD_MIN) return `Nouveau mot de passe : au moins ${PASSWORD_MIN} caractères`;
+  if (!(await login(name, oldPassword))) return 'Mot de passe actuel incorrect';
+  const list = listProfiles();
+  const p = list.find((q) => norm(q.name) === norm(name));
+  if (!p) return 'Compte introuvable';
+  p.salt = Math.random().toString(36).slice(2, 12);
+  p.hash = await digest(`${p.salt}:${newPassword}`);
+  writeProfiles(list);
+  return null;
+}
+
+// ---------------------------------------------------------------- code de sauvegarde
+
+/**
+ * Code de sauvegarde : tout le compte (pseudo, empreinte du mot de passe, partie) dans un texte à copier.
+ * Il permet de retrouver son compte dans un autre navigateur, sur un autre appareil ou dans une nouvelle
+ * version du fichier du jeu. Le mot de passe reste nécessaire pour l'importer.
+ */
+const CODE_PREFIX = 'PSV1-';
+
+function toBase64(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin);
+}
+
+function fromBase64(b64: string): string {
+  const bin = atob(b64);
+  return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
+}
+
+export function exportAccount(name: string): string | null {
+  const p = findProfile(name);
+  if (!p) return null;
+  let saveText: string | null = null;
+  try {
+    saveText = localStorage.getItem(saveKeyFor(name));
+  } catch {
+    // ignoré
+  }
+  return CODE_PREFIX + toBase64(JSON.stringify({ profile: p, save: saveText ? JSON.parse(saveText) : null }));
+}
+
+export type ImportResult = { ok: true; name: string } | { ok: false; error: string; exists?: boolean };
+
+/**
+ * Importe un compte depuis son code. `overwrite` : remplace le compte du même pseudo déjà présent ici.
+ * Le mot de passe du compte est demandé (le code seul ne suffit pas).
+ */
+export async function importAccount(code: string, password: string, overwrite = false): Promise<ImportResult> {
+  let data: { profile?: Profile; save?: unknown };
+  try {
+    const clean = code.replace(/\s+/g, '');
+    if (!clean.startsWith(CODE_PREFIX)) throw new Error('préfixe');
+    data = JSON.parse(fromBase64(clean.slice(CODE_PREFIX.length)));
+  } catch {
+    return { ok: false, error: 'Ce code de sauvegarde est invalide (vérifie qu\'il est copié en entier)' };
+  }
+  const p = data.profile;
+  if (!p || typeof p.name !== 'string' || typeof p.salt !== 'string' || typeof p.hash !== 'string') return { ok: false, error: 'Ce code de sauvegarde est invalide' };
+  if ((await digest(`${p.salt}:${password}`)) !== p.hash) return { ok: false, error: 'Mot de passe incorrect pour ce compte' };
+  if (findProfile(p.name) && !overwrite) return { ok: false, error: `Le compte « ${p.name} » existe déjà ici`, exists: true };
+  const now = Date.now();
+  writeProfiles([...listProfiles().filter((q) => norm(q.name) !== norm(p.name)), { name: p.name, salt: p.salt, hash: p.hash, created: p.created ?? now, lastPlayed: now }]);
+  try {
+    if (data.save) localStorage.setItem(saveKeyFor(p.name), JSON.stringify(data.save));
+  } catch {
+    return { ok: false, error: 'Le navigateur refuse d\'enregistrer la partie (stockage plein ou bloqué)' };
+  }
+  return { ok: true, name: p.name };
 }

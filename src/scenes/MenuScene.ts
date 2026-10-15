@@ -8,8 +8,8 @@ import { creatureKey, fitToSize } from '../gfx/textures';
 import { panel, SLICE, UI } from '../gfx/uiKit';
 import { save } from '../meta/save';
 import { coinsBadge, pokeballIcon } from '../ui/screen';
-import { Button } from '../ui/Button';
 import { currentPlayer, setCurrentPlayer } from '../meta/profiles';
+import { openAccountPanel } from '../ui/accountPanel';
 import { label } from '../ui/text';
 import { setupView, VIEW } from '../ui/view';
 import { onAction } from '../meta/keybinds';
@@ -41,6 +41,8 @@ export class MenuScene extends Phaser.Scene {
   private arrow!: Phaser.GameObjects.Text;
   /** Visite guidée en cours : le menu ne réagit plus au clavier. */
   private touring = false;
+  /** Panneau « Mon profil » ouvert : le menu ne réagit plus au clavier. */
+  private panelOpen = false;
   private wantTour = false;
   private targets: Partial<Record<TutorialTarget, Phaser.Geom.Rectangle>> = {};
 
@@ -56,6 +58,7 @@ export class MenuScene extends Phaser.Scene {
 
   create(): void {
     this.touring = false;
+    this.panelOpen = false;
     this.targets = {};
     setupView(this);
     music.play('menu');
@@ -134,10 +137,10 @@ export class MenuScene extends Phaser.Scene {
     this.accountTab();
 
     const kb = this.input.keyboard!;
-    onAction(this, 'up', () => !this.touring && this.select(this.cursor - 1));
-    onAction(this, 'down', () => !this.touring && this.select(this.cursor + 1));
-    kb.on('keydown-ENTER', () => !this.touring && this.activate(this.cursor));
-    kb.on('keydown-SPACE', () => !this.touring && this.activate(this.cursor));
+    onAction(this, 'up', () => !this.touring && !this.panelOpen && this.select(this.cursor - 1));
+    onAction(this, 'down', () => !this.touring && !this.panelOpen && this.select(this.cursor + 1));
+    kb.on('keydown-ENTER', () => !this.touring && !this.panelOpen && this.activate(this.cursor));
+    kb.on('keydown-SPACE', () => !this.touring && !this.panelOpen && this.activate(this.cursor));
 
     // nouveau compte (après le quiz) ou demandé : visite guidée
     if (this.wantTour || save.data.tutorialDone === false) this.time.delayedCall(450, () => this.tour());
@@ -211,7 +214,7 @@ export class MenuScene extends Phaser.Scene {
     });
   }
 
-  /** Onglet du compte (en haut à gauche) : pseudo ; au clic, changer de compte ou se déconnecter. */
+  /** Onglet du compte (en haut à gauche) : pseudo ; au clic, le panneau « Mon profil ». */
   private accountTab(): void {
     const name = currentPlayer();
     if (!name) return;
@@ -221,33 +224,28 @@ export class MenuScene extends Phaser.Scene {
     this.targets.account = new Phaser.Geom.Rectangle(8, 8, w + 8, 42);
     this.children.bringToTop(t);
     pokeballIcon(this, 30, 29, 8);
-    const arrow = label(this, 12 + w - 16, 28, '▾', 14, '#5b6fa6', { strokeThickness: 0 }).setOrigin(0.5);
-    let menu: Phaser.GameObjects.Container | null = null;
-    const close = () => {
-      menu?.destroy();
-      menu = null;
-      arrow.setText('▾');
-    };
+    label(this, 12 + w - 16, 28, '▾', 14, '#5b6fa6', { strokeThickness: 0 }).setOrigin(0.5);
     const go = (logout: boolean) => {
-      close();
       if (logout) {
         save.unload();
         setCurrentPlayer(null);
       }
       this.scene.start('Login', logout ? { logout: true } : { switchFrom: name });
     };
+    let open = false;
     bg.on('pointerup', () => {
-      if (menu) return close();
+      if (open || this.touring) return;
+      open = true;
       sfx.pick();
-      arrow.setText('▴');
-      menu = this.add.container(0, 0).setDepth(200);
-      const shield = this.add.zone(0, 0, VIEW.width, VIEW.height).setOrigin(0).setInteractive();
-      shield.on('pointerup', close);
-      menu.add(shield);
-      menu.add(panel(this, 12, 50, 220, 104, 'light').setInteractive());
-      menu.add(label(this, 24, 60, `Compte : ${name}`, 12, '#5b6fa6', { strokeThickness: 0 }));
-      menu.add(new Button(this, 122, 96, 'Changer de compte', () => go(false), 196, 34, 'blue'));
-      menu.add(new Button(this, 122, 134, 'Se déconnecter', () => go(true), 196, 34, 'dark'));
+      this.panelOpen = true;
+      openAccountPanel(this, name, {
+        switchAccount: () => go(false),
+        logout: () => go(true),
+        onClose: () => {
+          open = false;
+          this.panelOpen = false;
+        },
+      });
     });
   }
 
