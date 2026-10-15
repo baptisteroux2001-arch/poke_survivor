@@ -402,7 +402,10 @@ export interface RegionDef {
   league: LeagueLevel[];
   /** Préfixe des clés de sauvegarde (« 1-3 » à Kanto, « J1-3 » à Johto, « H1-3 » à Hoenn). */
   prefix: '' | 'J' | 'H' | 'S';
-  /** Décalage de l'index de difficulté : chaque région commence plus fort que la précédente. */
+  /**
+   * Décalage de l'index de difficulté : chaque région commence un peu en dessous de la Ligue précédente
+   * (petit répit), puis monte plus haut : Johto +60, Hoenn +110, Sinnoh +160 (une région fait 80 étapes, sa Ligue va jusqu'à +100).
+   */
   offset: number;
   /** Multiplicateur des pièces gagnées. */
   rewardMult: number;
@@ -414,9 +417,9 @@ export interface RegionDef {
  */
 export const REGIONS: Record<RegionId, RegionDef> = {
   kanto: { name: 'Kanto', generation: 1, color: 0xe53935, sea: [0x3f8fd8, 0x4c9ce2, 0x3584cc], worlds: WORLDS, league: LEAGUE.levels, prefix: '', offset: 0, rewardMult: 1 },
-  johto: { name: 'Johto', generation: 2, color: 0x5b8fd8, sea: [0x2f7fb8, 0x3c8cc4, 0x2674aa], worlds: JOHTO_WORLDS, league: JOHTO_LEAGUE, prefix: 'J', offset: 40, rewardMult: 1.5 },
-  hoenn: { name: 'Hoenn', generation: 3, color: 0x3fae6a, sea: [0x28a8c8, 0x38b8d4, 0x1e98b8], worlds: HOENN_WORLDS, league: HOENN_LEAGUE, prefix: 'H', offset: 80, rewardMult: 2 },
-  sinnoh: { name: 'Sinnoh', generation: 4, color: 0x8a6ad8, sea: [0x3a64b0, 0x4a74c0, 0x2e58a4], worlds: SINNOH_WORLDS, league: SINNOH_LEAGUE, prefix: 'S', offset: 120, rewardMult: 2.5 },
+  johto: { name: 'Johto', generation: 2, color: 0x5b8fd8, sea: [0x2f7fb8, 0x3c8cc4, 0x2674aa], worlds: JOHTO_WORLDS, league: JOHTO_LEAGUE, prefix: 'J', offset: 60, rewardMult: 1.5 },
+  hoenn: { name: 'Hoenn', generation: 3, color: 0x3fae6a, sea: [0x28a8c8, 0x38b8d4, 0x1e98b8], worlds: HOENN_WORLDS, league: HOENN_LEAGUE, prefix: 'H', offset: 110, rewardMult: 2 },
+  sinnoh: { name: 'Sinnoh', generation: 4, color: 0x8a6ad8, sea: [0x3a64b0, 0x4a74c0, 0x2e58a4], worlds: SINNOH_WORLDS, league: SINNOH_LEAGUE, prefix: 'S', offset: 160, rewardMult: 2.5 },
 };
 
 /** Tous les mondes des 3 régions (badges, cartes). */

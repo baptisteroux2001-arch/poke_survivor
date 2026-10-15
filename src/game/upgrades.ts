@@ -36,6 +36,8 @@ export type UpgradeOption =
 export interface DrawContext {
   /** Points de chance (Trèfle). */
   luck: number;
+  /** Bonus déjà pris pendant la partie (un bonus de stat ne se prend que DRAW.bonusStatCap fois). */
+  taken?: Partial<Record<BonusId, number>>;
 }
 
 /** Attaques d'évolution max (pour ne pas les compter deux fois). */
@@ -110,7 +112,8 @@ function optionWeight(o: UpgradeOption, ctx: DrawContext, ownedItems: number): n
 export function pickChoices(lo: Loadout, count: number, ctx: DrawContext, rng: Rng = Math.random): UpgradeOption[] {
   const picked: UpgradeOption[] = [];
   const regular = availableOptions(lo);
-  const bonusIds = Object.keys(BONUSES) as BonusId[];
+  // un bonus de stat déjà pris DRAW.bonusStatCap fois ne revient plus (pièces et potions : sans limite)
+  const bonusIds = (Object.keys(BONUSES) as BonusId[]).filter((id) => !BONUSES[id].mods || (ctx.taken?.[id] ?? 0) < DRAW.bonusStatCap);
   if (regular.length === 0) {
     // tout est au max : des pièces, une potion (les meilleures sont plus rares, sauf avec de la Chance), un bonus de stat
     const potions = bonusIds.filter((id) => BONUSES[id].heal);
@@ -121,6 +124,8 @@ export function pickChoices(lo: Loadout, count: number, ctx: DrawContext, rng: R
       { kind: 'bonus', id: potion },
     ];
     while (out.length < count && stats.length) out.push({ kind: 'bonus', id: stats.splice(Math.floor(rng() * stats.length), 1)[0] });
+    // tous les bonus de stat au plafond : une autre potion
+    for (const id of potions) if (out.length < count && !out.some((o) => o.kind === 'bonus' && o.id === id)) out.push({ kind: 'bonus', id });
     return out.slice(0, count);
   }
   const pool: UpgradeOption[] = [...regular, ...bonusIds.map((id) => ({ kind: 'bonus', id }) as UpgradeOption)];
@@ -167,13 +172,13 @@ const MOD_LABELS: Record<keyof Modifiers, (v: number) => string> = {
   areaPct: (v) => `+${pct(v)} zone d'effet`,
   projSpeedPct: (v) => `+${pct(v)} vitesse des projectiles`,
   durationPct: (v) => `+${pct(v)} durée des effets`,
-  projectileBonus: (v) => `+${v} projectile${v > 1 ? 's' : ''}`,
+  projectileBonus: (v) => `+${Math.floor(v)} projectile${v >= 2 ? 's' : ''}`,
   bounceBonus: (v) => `+${v} rebond${v > 1 ? 's' : ''}`,
   pierceBonus: (v) => `+${v} perforation${v > 1 ? 's' : ''}`,
   moveSpeedPct: (v) => `+${pct(v)} vitesse de déplacement`,
   maxHpPct: (v) => `+${pct(v)} PV max`,
   regen: (v) => `+${v.toFixed(1).replace('.', ',')} PV / s`,
-  armor: (v) => `+${v} armure`,
+  armor: (v) => `+${String(v).replace('.', ',')} armure`,
   lifesteal: (v) => `+${pct(v)} vol de vie`,
   magnetPct: (v) => `+${pct(v)} rayon de ramassage`,
   xpGainPct: (v) => `+${pct(v)} XP`,

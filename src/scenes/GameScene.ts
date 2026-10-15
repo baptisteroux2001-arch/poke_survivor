@@ -1322,7 +1322,7 @@ export class GameScene extends Phaser.Scene {
   /** Tire les choix du prochain level-up. */
   drawChoices(): UpgradeOption[] {
     const p = this.player;
-    return pickChoices(this.loadout, DRAW.choices, { luck: p.stats.luck });
+    return pickChoices(this.loadout, DRAW.choices, { luck: p.stats.luck, taken: this.runBonuses });
   }
 
   private openLevelUp(): void {

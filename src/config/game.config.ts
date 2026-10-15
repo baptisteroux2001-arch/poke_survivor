@@ -28,8 +28,8 @@ export const GAME = {
 
   /** Attaques différentes par partie (signature comprise). */
   maxAttacks: 4,
-  /** Objets différents par partie (Infinity = pas de limite). */
-  maxItems: Infinity,
+  /** Objets différents par partie : il faut choisir, on ne peut plus tout cumuler. */
+  maxItems: 6,
 
   /** XP pour passer du niveau N au niveau N+1 = round(base × N^exponent). */
   xp: { base: 5, exponent: 1.35 },

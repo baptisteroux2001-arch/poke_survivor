@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ATTACKS, BONUSES, EVOLUTIONS, ITEMS, ITEM_STARS, attackMaxLevel, evolutionOf, itemStepBonus, type AttackId, type ItemId } from '../src/config/augments.config';
+import { ATTACKS, BONUSES, EVOLUTIONS, ITEMS, ITEM_STARS, attackMaxLevel, evolutionOf, itemStepBonus, type AttackId, type BonusId, type ItemId } from '../src/config/augments.config';
 import { POKEMON } from '../src/config/pokemon.config';
 import { ROSTER } from '../src/config/roster';
 import { ENEMIES } from '../src/config/enemies.config';
@@ -58,14 +58,14 @@ describe('stats', () => {
     expect(computePlayerStats(base, mods).maxHp).toBe(Math.round(base.hp * 1.3));
   });
 
-  it('Dé Pipé donne +1 projectile à chaque étoile', () => {
+  it('Dé Pipé : +1 projectile aux étoiles 1 et 3, +1 à l’évolution', () => {
     const mods = emptyModifiers();
     const counts: number[] = [];
     for (let l = 1; l <= 5; l++) {
       addModifiers(mods, itemStepBonus('de_pipe', l));
       counts.push(computePlayerStats(POKEMON.salameche.stats, mods).projectileBonus);
     }
-    expect(counts).toEqual([1, 2, 3, 4, 5]);
+    expect(counts).toEqual([1, 1, 2, 2, 2]);
   });
 
   it('la défense puis l\'armure réduisent les dégâts, jamais sous 1', () => {
@@ -124,6 +124,29 @@ describe('level-up', () => {
     expect(availableOptions(lo).some((o) => o.kind === 'attack-new')).toBe(false);
   });
 
+  it('6 objets différents au maximum par partie', () => {
+    expect(GAME.maxItems).toBe(6);
+    const six = Object.fromEntries((Object.keys(ITEMS) as ItemId[]).slice(0, 6).map((id) => [id, 1]));
+    expect(availableOptions({ attacks: {}, items: six }).some((o) => o.kind === 'item-new')).toBe(false);
+    const five = Object.fromEntries((Object.keys(ITEMS) as ItemId[]).slice(0, 5).map((id) => [id, 1]));
+    expect(availableOptions({ attacks: {}, items: five }).some((o) => o.kind === 'item-new')).toBe(true);
+  });
+
+  it('un bonus de stat se prend 5 fois au plus, la cadence est au plus doublée', () => {
+    const attacks = Object.fromEntries(EVOLUTIONS.slice(0, GAME.maxAttacks).map((e) => [e.to, 1]));
+    const items = Object.fromEntries((Object.keys(ITEMS) as ItemId[]).slice(0, GAME.maxItems).map((id) => [id, ITEM_STARS + 1]));
+    const taken = Object.fromEntries((Object.keys(BONUSES) as BonusId[]).filter((id) => BONUSES[id].mods).map((id) => [id, 5]));
+    const rng = seededRng(7);
+    for (let i = 0; i < 200; i++) {
+      const choices = pickChoices({ attacks, items }, 3, { ...CTX, taken }, rng);
+      expect(choices).toHaveLength(3);
+      for (const c of choices) expect(c.kind === 'bonus' && BONUSES[c.id].mods).toBeFalsy();
+    }
+    const mods = emptyModifiers();
+    mods.cooldownPct = 2;
+    expect(computePlayerStats(POKEMON.salameche.stats, mods).cooldownMult).toBe(0.5);
+  });
+
   it("une attaque au niveau max propose son évolution max, sans objet requis, puis l'originale disparaît", () => {
     const lo: Loadout = { attacks: { flammeche: attackMaxLevel('flammeche') }, items: {} };
     expect(availableOptions(lo)).toContainEqual({ kind: 'attack-evolve', id: 'flammeche', to: 'lance_flammes' });
@@ -141,8 +164,8 @@ describe('level-up', () => {
   it("l'évolution max d'un objet s'ajoute aux 5 étoiles", () => {
     expect(itemTotal('bandeau_choix', 5).damagePct).toBeCloseTo(0.5);
     expect(itemTotal('bandeau_choix', 6).damagePct).toBeCloseTo(0.9);
-    expect(itemTotal('de_pipe', 5).projectileBonus).toBe(5);
-    expect(itemTotal('de_pipe', 6).projectileBonus).toBe(7);
+    expect(itemTotal('de_pipe', 5).projectileBonus).toBe(2);
+    expect(itemTotal('de_pipe', 6).projectileBonus).toBe(3);
     expect(describeModifiers(itemTotal('bandeau_choix', 6))).toEqual(['+90 % dégâts']);
   });
 

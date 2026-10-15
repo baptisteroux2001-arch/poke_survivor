@@ -34,7 +34,7 @@ export const TRAINING = {
   vitesse_attaque: { name: "Vitesse d'attaque", desc: '+3 % vitesse d\'attaque', perRank: { cooldownPct: 0.03 }, costs: PRIX_10_CHER, icon: 'vive_griffe', color: 0xffca28 },
   vitesse: { name: 'Vitesse', desc: '+3 % vitesse de déplacement', perRank: { moveSpeedPct: 0.03 }, costs: PRIX_10, icon: 'mouchoir_choix', color: 0x4dd0e1 },
   critique: { name: 'Chance de critique', desc: '+2 % chance de critique', perRank: { critChance: 0.02 }, costs: PRIX_10_CHER, icon: 'lentilscope', color: 0xff7043 },
-  degats_critiques: { name: 'Dégâts critiques', desc: '+10 % dégâts critiques', perRank: { critDamagePct: 0.1 }, costs: PRIX_10_CHER, icon: 'ceinture_pro', color: 0x8d6e63 },
+  degats_critiques: { name: 'Dégâts critiques', desc: '+6 % dégâts critiques', perRank: { critDamagePct: 0.06 }, costs: PRIX_10_CHER, icon: 'ceinture_pro', color: 0x8d6e63 },
   regeneration: { name: 'Régénération', desc: '+0,1 PV / seconde', perRank: { regen: 0.1 }, costs: PRIX_5, icon: 'restes', color: 0x66bb6a },
   chance: { name: 'Chance', desc: '+1 chance : meilleurs choix et plus de butin', perRank: { luck: 1 }, costs: PRIX_5, icon: 'trefle', color: 0x43a047 },
   experience: { name: 'Expérience', desc: '+5 % XP', perRank: { xpGainPct: 0.05 }, costs: PRIX_5, icon: 'oeuf_chance', color: 0xfff9c4 },

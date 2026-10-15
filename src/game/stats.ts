@@ -128,7 +128,8 @@ export function computePlayerStats(base: PokemonStats, mods: Modifiers): PlayerS
     lifesteal: mods.lifesteal,
     dodge: Math.min(f.maxDodge, mods.dodge),
     magnetRadius: GAME.player.baseMagnet * (1 + mods.magnetPct),
-    cooldownMult: Math.max(0.25, 1 - mods.cooldownPct),
+    // cadence au plus doublée (recharge ×0,5), quels que soient les objets et l’entraînement
+    cooldownMult: Math.max(0.5, 1 - mods.cooldownPct),
     areaMult: 1 + mods.areaPct,
     projSpeedMult: 1 + mods.projSpeedPct,
     durationMult: 1 + mods.durationPct,
