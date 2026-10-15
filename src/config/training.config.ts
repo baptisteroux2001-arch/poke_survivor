@@ -21,11 +21,14 @@ export interface TrainingDef {
   color: number;
 }
 
-/** Barèmes de prix (pièces). */
-const PRIX_10 = [40, 80, 160, 300, 500, 750, 1000, 1500, 2000, 3000] as const;
-const PRIX_10_CHER = [60, 120, 250, 400, 600, 900, 1300, 1800, 2500, 3500] as const;
-const PRIX_5 = [80, 200, 400, 800, 1500] as const;
-const PRIX_3 = [300, 800, 2000] as const;
+/**
+ * Barèmes de prix (pièces). Les premiers rangs restent bon marché ; les derniers coûtent jusqu'à 50 % de plus
+ * qu'avant, pour que l'entraînement complet (~120 000 pièces) dure jusqu'à Hoenn et Sinnoh.
+ */
+const PRIX_10 = [40, 80, 180, 350, 600, 950, 1300, 2100, 2900, 4500] as const;
+const PRIX_10_CHER = [60, 130, 300, 450, 750, 1200, 1700, 2500, 3600, 5200] as const;
+const PRIX_5 = [80, 200, 500, 1100, 2200] as const;
+const PRIX_3 = [300, 1000, 3000] as const;
 
 export const TRAINING = {
   attaque: { name: 'Attaque', desc: '+4 % dégâts', perRank: { damagePct: 0.04 }, costs: PRIX_10, icon: 'bandeau_choix', color: 0xe53935 },
