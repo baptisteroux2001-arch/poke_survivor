@@ -1,0 +1,369 @@
+<title>Équilibrage Poké Survivor</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Mise en page : sommaire collant en haut, sections empilées ; tableaux larges défilants ; puces d'avis comme des types Pokémon. */
+:root {
+  --bg: #eef1f6; --surface: #ffffff; --fg: #182033; --muted: #5a6582; --line: #d6dbe7; --grid: #e6e9f0;
+  --accent: #d1362b; --accent-soft: #fde6e3;
+  --ok: #1f8a4c; --ok-bg: #dff3e7; --fort: #a86200; --fort-bg: #fff0d1; --trop: #c0261b; --trop-bg: #fde0dc; --faible: #2b5fb8; --faible-bg: #e0eafc;
+  --info: #5a6582; --info-bg: #e9ecf3;
+  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100;
+  --font-display: "Chakra Petch", "Trebuchet MS", sans-serif;
+  --font-body: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+  --font-data: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11151f; --surface: #1a2030; --fg: #e8ecf5; --muted: #9aa6c2; --line: #2c3550; --grid: #252d42;
+    --accent: #ff6a5c; --accent-soft: #3a1d1c;
+    --ok: #5fd68f; --ok-bg: #173527; --fort: #f2b64a; --fort-bg: #3a2c12; --trop: #ff7b70; --trop-bg: #42201d; --faible: #8fb3ff; --faible-bg: #1c2a48;
+    --info: #b7c0d6; --info-bg: #252d42;
+    --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11151f; --surface: #1a2030; --fg: #e8ecf5; --muted: #9aa6c2; --line: #2c3550; --grid: #252d42;
+  --accent: #ff6a5c; --accent-soft: #3a1d1c;
+  --ok: #5fd68f; --ok-bg: #173527; --fort: #f2b64a; --fort-bg: #3a2c12; --trop: #ff7b70; --trop-bg: #42201d; --faible: #8fb3ff; --faible-bg: #1c2a48;
+  --info: #b7c0d6; --info-bg: #252d42;
+  --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.5; margin: 0;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 0 64px; }
+main { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 40px; }
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.15; margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(28px, 4.5vw, 40px); }
+h2 { font-size: 24px; scroll-margin-top: 70px; }
+h3 { font-size: 17px; margin-top: 6px; }
+p { margin: 0; max-width: 75ch; }
+section { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+header.top { padding-top: 28px; display: flex; flex-direction: column; gap: 10px; }
+.eyebrow { font-family: var(--font-data); font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
+nav.toc { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); padding-block: 8px; }
+nav.toc ul { list-style: none; margin: 0 auto; padding: 0; max-width: 1180px; display: flex; gap: 6px; overflow-x: auto; }
+nav.toc a { display: block; white-space: nowrap; padding: 5px 11px; border-radius: 999px; color: var(--fg); text-decoration: none; font-size: 13px; font-weight: 700; border: 1px solid var(--line); background: var(--surface); }
+nav.toc a:hover, nav.toc a:focus-visible { border-color: var(--accent); color: var(--accent); outline: none; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+.tile { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; min-width: 0; }
+.tile b { display: block; font-family: var(--font-data); font-size: 22px; font-variant-numeric: tabular-nums; }
+.tile span { font-size: 12px; color: var(--muted); }
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-data); font-size: 10.5px; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); background: var(--bg); white-space: nowrap; position: sticky; top: 0; }
+tr:last-child td { border-bottom: 0; }
+td.n { font-family: var(--font-data); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+td.b { font-weight: 700; white-space: nowrap; }
+td .sub { display: block; font-size: 11.5px; color: var(--muted); }
+.chip { display: inline-block; font-family: var(--font-data); font-size: 10.5px; font-weight: 600; letter-spacing: .04em; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+.c-ok { color: var(--ok); background: var(--ok-bg); } .c-fort { color: var(--fort); background: var(--fort-bg); } .c-trop { color: var(--trop); background: var(--trop-bg); }
+.c-faible { color: var(--faible); background: var(--faible-bg); } .c-info { color: var(--info); background: var(--info-bg); }
+.alerts { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.alerts li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; }
+.alerts li > span:last-child { flex: 1 1 260px; min-width: 0; }
+.alerts li .area { font-weight: 700; white-space: nowrap; min-width: 80px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; }
+.key { display: inline-flex; align-items: center; gap: 6px; }
+.key i { width: 16px; height: 2px; border-radius: 2px; display: inline-block; }
+.chart { position: relative; }
+.chart svg { display: block; width: 100%; height: auto; }
+.chart text { font-family: var(--font-data); font-size: 11px; fill: var(--muted); }
+.tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; font-size: 12.5px; box-shadow: 0 4px 14px rgb(0 0 0 / .14); min-width: 150px; z-index: 2; }
+.tip .t { color: var(--muted); font-size: 11.5px; margin-bottom: 3px; }
+.tip .row { display: flex; gap: 7px; align-items: center; } .tip .row i { width: 10px; height: 2px; border-radius: 2px; } .tip b { font-family: var(--font-data); }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 14px; }
+.grid2 > * { min-width: 0; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 13.5px; }
+.kv dt { color: var(--muted); } .kv dd { margin: 0; font-family: var(--font-data); font-variant-numeric: tabular-nums; }
+details summary { cursor: pointer; color: var(--muted); font-size: 13.5px; }
+details summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.filters { display: flex; flex-wrap: wrap; gap: 6px; }
+.filters button { font: 600 12.5px var(--font-body); border: 1px solid var(--line); background: var(--surface); color: var(--fg); padding: 5px 11px; border-radius: 999px; cursor: pointer; }
+.filters button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.filters button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<header class="top">
+  <div class="eyebrow">Poké Survivor · rapport généré depuis le code</div>
+  <h1>Équilibrage Poké Survivor</h1>
+  <p class="muted" id="stamp">—</p>
+</header>
+<nav class="toc" aria-label="Sommaire">
+  <ul>
+    <li><a href="#alertes">Alertes</a></li>
+    <li><a href="#pokemon">Pokémon</a></li>
+    <li><a href="#attaques">Attaques</a></li>
+    <li><a href="#objets">Objets & bonus</a></li>
+    <li><a href="#survie">Survie</a></li>
+    <li><a href="#aventure">Aventure</a></li>
+    <li><a href="#ligues">Ligues</a></li>
+    <li><a href="#cartes">Cartes & sauvages</a></li>
+    <li><a href="#economie">Économie</a></li>
+    <li><a href="#regles">Règles</a></li>
+  </ul>
+</nav>
+<main>
+  <section>
+    <div class="tiles" id="tiles"></div>
+  </section>
+
+  <section id="alertes">
+    <h2>Alertes</h2>
+    <p class="muted">Calculées automatiquement à chaque génération : ce qui sort des fourchettes visées. Une alerte « info » est un repère, pas un problème.</p>
+    <ul class="alerts" id="alerts"></ul>
+  </section>
+
+  <section id="pokemon">
+    <h2>Pokémon jouables</h2>
+    <p>Stats moyennes par rareté (niveau 1). « Multiplicateur » = Attaque moyenne de la rareté ÷ celle des communes. Chaque niveau du Pokédex ajoute <span id="perlevel">—</span>, jusqu'au niveau <span id="maxlevel">—</span>.</p>
+    <div class="table-wrap"><table id="t-rarity"></table></div>
+    <div class="grid2">
+      <div class="card"><h3>Par génération</h3><div class="table-wrap"><table id="t-gen"></table></div></div>
+      <div class="card"><h3>Booster Shop</h3><dl class="kv" id="kv-gacha"></dl></div>
+    </div>
+    <h3>Pokémon secrets (niveau 1 et niveau max)</h3>
+    <div class="table-wrap"><table id="t-secrets"></table></div>
+    <details><summary>Pokémon qui s'écartent le plus de la moyenne de leur rareté (Attaque ±25 % ou plus)</summary><div class="table-wrap" style="margin-top:8px"><table id="t-outliers"></table></div></details>
+    <details><summary>Fragments par niveau, selon la rareté</summary><div class="table-wrap" style="margin-top:8px"><table id="t-levelcosts"></table></div></details>
+  </section>
+
+  <section id="attaques">
+    <h2>Attaques et évolutions</h2>
+    <p>Dégâts par seconde sur <b>un</b> ennemi, au niveau max puis après évolution, avant l'Attaque du Pokémon, les objets et les critiques. Les zones et rayons touchent en plus beaucoup d'ennemis. Médianes : <b id="med-base">—</b> (niveau max) et <b id="med-evo">—</b> (évolution). Visé : évolution ×1,3 à ×2,5.</p>
+    <div class="filters" role="group" aria-label="Filtrer les attaques" data-table="t-attacks">
+      <button type="button" aria-pressed="true" data-v="all">Toutes</button>
+      <button type="button" aria-pressed="false" data-v="trop">Trop fortes</button>
+      <button type="button" aria-pressed="false" data-v="fort">Fortes</button>
+      <button type="button" aria-pressed="false" data-v="faible">Faibles</button>
+      <button type="button" aria-pressed="false" data-v="ok">Correctes</button>
+    </div>
+    <div class="table-wrap"><table id="t-attacks"></table></div>
+    <details><summary>Statuts (brûlure, gel…)</summary><div class="table-wrap" style="margin-top:8px"><table id="t-status"></table></div></details>
+  </section>
+
+  <section id="objets">
+    <h2>Objets, bonus de fin et entraînement</h2>
+    <p id="items-intro">—</p>
+    <div class="table-wrap"><table id="t-items"></table></div>
+    <div class="grid2">
+      <div class="card"><h3>Bonus de fin (quand tout est au max)</h3><div class="table-wrap"><table id="t-bonus"></table></div></div>
+      <div class="card"><h3>Tirage au level-up</h3><dl class="kv" id="kv-draw"></dl></div>
+    </div>
+    <h3>Entraînement (boutique)</h3>
+    <div class="table-wrap"><table id="t-training"></table></div>
+  </section>
+
+  <section id="survie">
+    <h2>Mode Survie</h2>
+    <div class="table-wrap"><table id="t-diff"></table></div>
+    <div class="card">
+      <h3>Force des Pokémon sauvages selon le temps (PV × difficulté)</h3>
+      <div class="legend" id="leg-survival"></div>
+      <div class="chart" id="c-survival"></div>
+      <details><summary>Voir en tableau (PV, dégâts, vitesse, apparitions)</summary><div class="table-wrap" style="margin-top:8px"><table id="t-survival"></table></div></details>
+    </div>
+    <h3>Boss de la Survie</h3>
+    <div class="table-wrap"><table id="t-bossranks"></table></div>
+    <div class="table-wrap"><table id="t-bossevents"></table></div>
+  </section>
+
+  <section id="aventure">
+    <h2>Mode Aventure</h2>
+    <dl class="kv" id="kv-adv"></dl>
+    <div class="table-wrap"><table id="t-regions"></table></div>
+    <div class="card">
+      <h3>PV des Pokémon sauvages, étape par étape (× la base)</h3>
+      <div class="legend" id="leg-adv"></div>
+      <div class="chart" id="c-adv"></div>
+    </div>
+    <h3>Mondes</h3>
+    <div class="table-wrap"><table id="t-worlds"></table></div>
+  </section>
+
+  <section id="ligues">
+    <h2>Ligues</h2>
+    <div class="table-wrap"><table id="t-leagues"></table></div>
+  </section>
+
+  <section id="cartes">
+    <h2>Cartes et Pokémon sauvages</h2>
+    <p>Les Pokémon sauvages ont chacun leurs propres stats (selon leurs vraies stats d'origine), mais <b>aucun bonus de génération</b> : en Survie, seule la difficulté et le temps les renforcent. En Aventure, c'est la position dans l'aventure (index d'étape) qui les renforce.</p>
+    <div class="table-wrap"><table id="t-regionwild"></table></div>
+    <div class="table-wrap"><table id="t-maps"></table></div>
+  </section>
+
+  <section id="economie">
+    <h2>Économie</h2>
+    <div class="tiles" id="tiles-eco"></div>
+    <div class="table-wrap"><table id="t-ach"></table></div>
+  </section>
+
+  <section id="regles">
+    <h2>Règles générales</h2>
+    <div class="grid2">
+      <div class="card"><h3>Formules du joueur</h3><dl class="kv" id="kv-formulas"></dl></div>
+      <div class="card"><h3>Courbe d'XP</h3><div class="table-wrap"><table id="t-xp"></table></div></div>
+    </div>
+  </section>
+</main>
+
+<script>
+const D = /*__DATA__*/null;
+const fr = (v, d = 0) => (typeof v === 'number' ? v.toLocaleString('fr-FR', { maximumFractionDigits: d }) : v);
+const pct = (v) => `${fr(Math.round(v * 1000) / 10, 1)} %`;
+const x = (v) => `×${fr(v, 2)}`;
+const $ = (id) => document.getElementById(id);
+function el(tag, props = {}, parent) { const e = document.createElement(tag); for (const k in props) { if (k === 'text') e.textContent = props[k]; else if (k === 'cls') e.className = props[k]; else e.setAttribute(k, props[k]); } if (parent) parent.appendChild(e); return e; }
+/** Tableau : cols = [titre, fonction(ligne) → texte | {text, cls, sub, chip}, numérique ?] */
+function table(id, cols, rows, rowAttr) {
+  const t = $(id); t.replaceChildren();
+  const tr = el('tr', {}, el('thead', {}, t));
+  for (const [h, , num] of cols) el('th', { text: h, style: num ? 'text-align:right' : '' }, tr);
+  const tb = el('tbody', {}, t);
+  for (const r of rows) {
+    const row = el('tr', {}, tb);
+    if (rowAttr) for (const [k, v] of Object.entries(rowAttr(r))) row.setAttribute(k, v);
+    for (const [, f, num] of cols) {
+      const v = f(r);
+      const td = el('td', { cls: num ? 'n' : '' }, row);
+      if (v && typeof v === 'object') {
+        if (v.chip) el('span', { cls: `chip c-${v.chip}`, text: v.text }, td); else td.append(v.text ?? '');
+        if (v.cls) td.className += ' ' + v.cls;
+        if (v.sub) el('span', { cls: 'sub', text: v.sub }, td);
+      } else td.textContent = v ?? '';
+    }
+  }
+}
+function kv(id, pairs) { const d = $(id); d.replaceChildren(); for (const [k, v] of pairs) { el('dt', { text: k }, d); el('dd', { text: v }, d); } }
+function tiles(id, items) { const d = $(id); d.replaceChildren(); for (const [v, l] of items) { const t = el('div', { cls: 'tile' }, d); el('b', { text: v }, t); el('span', { text: l }, t); } }
+const VERDICT = { trop: 'TROP FORT', fort: 'FORT', faible: 'FAIBLE', ok: 'CORRECT', info: 'INFO' };
+
+// ---- en-tête
+$('stamp').textContent = `Généré le ${new Date(D.meta.generatedAt).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' })}${D.meta.commit ? ` · version du code ${D.meta.commit}` : ''}. Toutes les valeurs viennent des fichiers de configuration du jeu.`;
+const C = D.counts;
+tiles('tiles', [[C.pokemon, 'Pokémon'], [C.attacks - C.evolutions, 'attaques (+ ' + C.evolutions + ' évolutions)'], [C.items, 'objets'], [C.bonuses, 'bonus de fin'], [C.regions, 'régions'], [C.worlds, 'mondes'], [C.leagues, 'combats de Ligue'], [C.maps, 'cartes de Survie']]);
+
+// ---- alertes
+{ const ul = $('alerts'); const order = { trop: 0, fort: 1, faible: 2, info: 3 };
+  for (const a of [...D.alerts].sort((p, q) => order[p.level] - order[q.level])) { const li = el('li', {}, ul); el('span', { cls: `chip c-${a.level}`, text: VERDICT[a.level] }, li); el('span', { cls: 'area', text: a.area }, li); el('span', { text: a.text }, li); } }
+
+// ---- Pokémon
+const PL = D.levels.perLevel;
+$('perlevel').textContent = `+${pct(PL.hp)} PV, +${pct(PL.attack)} Attaque, +${pct(PL.defense)} Défense, +${pct(PL.speed)} Vitesse`;
+$('maxlevel').textContent = D.levels.max;
+table('t-rarity', [['Rareté', (r) => ({ text: r.label, cls: 'b' })], ['Nombre', (r) => r.n, 1], ['Taux booster', (r) => `${fr(r.rate, 1)} %`, 1], ['Multiplicateur', (r) => x(r.mult), 1], ['PV', (r) => fr(r.hp), 1], ['Attaque', (r) => fr(r.attack, 1), 1], ['Défense', (r) => fr(r.defense, 1), 1], ['Vitesse', (r) => fr(r.speed), 1], ['Chance', (r) => fr(r.luck), 1]], D.rarity);
+table('t-gen', [['Génération', (g) => ({ text: g.label, cls: 'b' })], ['Pokémon', (g) => g.n, 1], ['Légend.', (g) => g.legendaire, 1], ['Secrets', (g) => g.secret, 1], ['Attaque moy.', (g) => fr(g.attack, 1), 1], ['PV moy.', (g) => g.hp, 1]], D.byGen);
+kv('kv-gacha', [['Prix', `${D.gacha.price.x1} pièces (x10 : ${D.gacha.price.x10})`], ['Légendaire garanti', `au ${D.gacha.pity}e tirage sans Légendaire`], ['Tirage x10', `au moins 1 ${D.gacha.tenMin}`], ['Doublon', `+${D.gacha.fragments} fragments`], ...Object.entries(D.gacha.rates).map(([k, v]) => [D.rarity.find((r) => r.id === k).label, `${fr(v, 1)} %`])]);
+table('t-secrets', [['Secret', (s) => ({ text: s.name, cls: 'b' })], ['PV', (s) => s.hp, 1], ['Attaque', (s) => fr(s.attack, 1), 1], ['Défense', (s) => fr(s.defense, 1), 1], ['Vitesse', (s) => s.speed, 1], ['Chance', (s) => s.luck, 1], [`PV niv. ${D.levels.max}`, (s) => s.hp10, 1], [`Attaque niv. ${D.levels.max}`, (s) => fr(s.attack10, 1), 1], ['Attaque de départ', (s) => s.signature]], D.secrets);
+table('t-outliers', [['Pokémon', (o) => ({ text: o.name, cls: 'b' })], ['Rareté', (o) => o.rarity], ['Attaque', (o) => fr(o.attack, 1), 1], ['PV', (o) => o.hp, 1], ['Écart', (o) => `${o.dev > 0 ? '+' : ''}${Math.round(o.dev * 100)} %`, 1]], D.outliers);
+table('t-levelcosts', [['Rareté', (r) => ({ text: r.label, cls: 'b' })], ...D.levels.costs.commune.map((_, i) => [`${i + 1}→${i + 2}`, (r) => D.levels.costs[r.id][i], 1]), ['Total', (r) => D.levels.costs[r.id].reduce((a, b) => a + b, 0), 1]], D.rarity);
+
+// ---- attaques
+$('med-base').textContent = `${D.medians.base} dégâts/s`; $('med-evo').textContent = `${D.medians.evo} dégâts/s`;
+table('t-attacks', [
+  ['Attaque (niv. max)', (a) => ({ text: a.from, cls: 'b', sub: `${a.type} · ${a.baseStats}` })],
+  ['Dégâts/s', (a) => a.base, 1],
+  ['Zone', (a) => a.baseZone],
+  ['Évolution', (a) => ({ text: a.to, cls: 'b', sub: a.evoStats })],
+  ['Dégâts/s', (a) => a.evo, 1],
+  ['Zone', (a) => a.evoZone],
+  ['Rapport', (a) => x(a.ratio), 1],
+  ['Avis', (a) => ({ text: VERDICT[a.verdict], chip: a.verdict, sub: a.why })],
+], D.attacks, (a) => ({ 'data-v': a.verdict }));
+table('t-status', [['Statut', (s) => ({ text: s.label, cls: 'b' })], ['Durée', (s) => (s.duration ? `${fr(s.duration / 1000, 1)} s` : 'immédiat'), 1], ['Effet', (s) => s.effect]], D.status);
+document.querySelectorAll('.filters').forEach((g) => g.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; g.querySelectorAll('button').forEach((q) => q.setAttribute('aria-pressed', String(q === b))); for (const tr of $(g.dataset.table).querySelectorAll('tbody tr')) tr.hidden = b.dataset.v !== 'all' && tr.dataset.v !== b.dataset.v; }));
+
+// ---- objets
+$('items-intro').textContent = `${D.formulas.maxItems} objets différents au maximum par partie, ${D.formulas.maxAttacks} attaques. Un objet se prend ${D.itemStars + 1} fois : ${D.itemStars} étoiles, puis son évolution (qui s'ajoute aux étoiles). La cadence d'attaque est plafonnée à ×2.`;
+table('t-items', [['Objet', (i) => ({ text: i.name, cls: 'b' })], ['Par étoile', (i) => i.star], [`${D.itemStars} étoiles`, (i) => i.stars5], ['Évolution', (i) => i.evo], ['Total au max', (i) => i.max]], D.items);
+table('t-bonus', [['Bonus', (b) => ({ text: b.name, cls: 'b' })], ['Effet', (b) => b.effect], ['Poids', (b) => fr(b.weight, 2), 1], ['Cumul', (b) => b.stack]], D.bonuses);
+kv('kv-draw', [['Choix par level-up', D.draw.choices], ['Poids nouvelle attaque', fr(D.draw.weights.attackNew, 2)], ['Poids amélioration d\'attaque', fr(D.draw.weights.attackUp, 2)], ['Poids nouvel objet', fr(D.draw.weights.itemNew, 2)], ['Poids amélioration d\'objet', fr(D.draw.weights.itemUp, 2)], ['Évolutions', `${x(D.draw.evolutionWeightMult)} plus fréquentes`], ['Chance', `+${pct(D.draw.luckMultPerPoint)} aux bons choix par point`], ['Bonus avant la fin', `poids ${fr(D.draw.bonusWeight, 3)}`]]);
+table('t-training', [['Amélioration', (t) => ({ text: t.name, cls: 'b', sub: t.perRank })], ['Rangs', (t) => t.ranks, 1], ['Prix des rangs', (t) => t.costs.map((c) => fr(c)).join(' · ')], ['Total', (t) => fr(t.total), 1], ['Au max', (t) => t.max]], D.training);
+
+// ---- Survie
+const S = D.survival;
+table('t-diff', [['Difficulté', (d) => ({ text: d.label, cls: 'b' })], ['PV sauvages', (d) => x(d.hpMult), 1], ['Dégâts sauvages', (d) => x(d.damageMult), 1], ['PV boss', (d) => x(d.bossHpMult), 1], ['Dégâts boss', (d) => x(d.bossDamageMult), 1], ['Pièces', (d) => x(d.coinMult), 1], [`+ / ${S.stepSeconds} s`, (d) => `+${pct(d.stepBonus)}`, 1], [`Vitesse / ${S.stepSeconds} s`, (d) => `+${pct(d.speedPerStep)} (max +${pct(S.maxSpeed)})`, 1], ['Boss à chaque retour', (d) => x(d.bossGrowth), 1]], D.difficulties);
+table('t-survival', [['Temps', (r) => `${fr(r.min, 1)} min`, 1], ...D.difficulties.flatMap((d) => [[`PV ${d.label}`, (r) => x(r[`${d.id}_hp`]), 1], [`Vitesse ${d.label}`, (r) => x(r[`${d.id}_speed`]), 1]]), ['Apparition (ms)', (r) => r.interval, 1], ['Taille des groupes', (r) => fr(r.group, 1), 1]], S.curve);
+table('t-bossranks', [['Rang', (b) => ({ text: b.id === 'boss' ? 'Boss' : 'Mini-boss', cls: 'b' })], ['Toutes les', (b) => `${fr(b.every, 1)} min`, 1], ['PV', (b) => fr(b.hp), 1], ['Dégâts', (b) => b.damage, 1], ['Taille', (b) => x(b.size), 1], ['Vitesse', (b) => x(b.speed), 1], ['Charge (ms)', (b) => b.melee, 1], ['Zones (ms)', (b) => b.zone, 1], ['Onde (ms)', (b) => b.nova || '—', 1], ['Pièces', (b) => b.coins, 1]], S.bossRanks);
+table('t-bossevents', [['Arrivée', (e) => `${fr(e.t, 1)} min`, 1], ['Boss', (e) => ({ text: `${e.rank} n°${e.n}`, cls: 'b' })], ['Vitesse', (e) => x(e.speed), 1], ['Cadence d\'attaque', (e) => x(e.attack), 1], ...D.difficulties.map((d) => [`PV ${d.label}`, (e) => fr(e[`${d.id}_hp`]), 1]), ...D.difficulties.map((d) => [`Dégâts ${d.label}`, (e) => fr(e[`${d.id}_dmg`]), 1])], S.bossEvents);
+
+// ---- Aventure
+const A = D.adventure.rules;
+kv('kv-adv', [['Une étape', `${A.rounds} manches de ${A.roundSeconds} s (boss aux manches 10 et 20)`], ['Pokémon par manche', `${A.waveBase} + ${A.wavePerRound} × (manche − 1)`], ['PV par étape', `+${pct(A.hpPerStage)} (et +${pct(A.hpPerRound)} par manche)`], ['Dégâts par étape', `+${pct(A.damagePerStage)} (et +${pct(A.damagePerRound)} par manche)`], ['Vitesse par étape', `+${pct(A.speedPerStage)}, max +${pct(A.maxSpeed)}`], ['Cadence des boss par étape', `+${pct(A.bossAttackPerStage)}, max +${pct(A.maxBossAttack)}`], ['Boss (PV de base)', `micro ${A.bosses.micro.hp} · mini ${A.bosses.mini.hp} · boss ${A.bosses.boss.hp} · champion ${A.bosses.champion.hp}`], ['Ligue', `index ${A.leagueFirst} + ${A.leagueStep} par niveau, + décalage de la région`], ['Pièces', `${A.rewards.base} + ${A.rewards.perWorld}/monde + ${A.rewards.perStage}/étape ; ×${A.rewards.miniMult} étape 5, ×${A.rewards.finalMult} étape 10 ; rejouer ×${A.rewards.replayMult}`]]);
+table('t-regions', [['Région', (r) => ({ text: r.name, cls: 'b' })], ['Décalage', (r) => `+${r.offset}`, 1], ['Index (début → Maître)', (r) => `${r.firstG} → ${r.lastG}`, 1], ['Pièces ×', (r) => x(r.rewardMult), 1], ['Pièces des étapes', (r) => fr(r.stageCoins), 1], ['Pièces de la Ligue', (r) => fr(r.leagueCoins), 1]], D.adventure.regions);
+table('t-worlds', [['Région', (w) => w.region], ['Monde', (w) => ({ text: `${w.world}. ${w.map}`, cls: 'b', sub: w.badge })], ['Index', (w) => w.g, 1], ['PV sauvages', (w) => w.hp, 1], ['Vitesse (fin)', (w) => w.speed, 1], ['PV de base moy.', (w) => fr(w.wildHp, 1), 1], ['Boss étape 5', (w) => w.mini], ['Boss étape 10', (w) => w.final], ['Pièces (1re fois)', (w) => fr(w.coins), 1]], D.adventure.worlds);
+table('t-leagues', [['Région', (l) => l.region], ['Niveau', (l) => ({ text: `${l.level}. ${l.title}`, cls: 'b' })], ['Garde (manche 10)', (l) => l.guard], ['Champion (manche 20)', (l) => l.champion], ['Index', (l) => l.g, 1], ['PV sauvages', (l) => l.hp, 1], ['PV du champion', (l) => fr(l.championHp), 1], ['Dégâts du champion', (l) => fr(l.championDmg), 1], ['Cadence', (l) => l.bossAttack, 1], ['Pièces', (l) => fr(l.reward), 1]], D.adventure.leagues);
+
+// ---- cartes
+table('t-regionwild', [['Région (cartes de Survie)', (r) => ({ text: r.region, cls: 'b' })], ['PV moy.', (r) => fr(r.hp, 1), 1], ['PV au début', (r) => fr(r.startHp, 1), 1], ['Dégâts moy.', (r) => fr(r.damage, 1), 1], ['Vitesse moy.', (r) => r.speed, 1]], D.regionWild);
+table('t-maps', [['Carte', (m) => ({ text: m.name, cls: 'b', sub: m.region })], ['Espèces', (m) => m.species, 1], ['PV moy.', (m) => fr(m.all.hp, 1), 1], ['Dégâts moy.', (m) => fr(m.all.damage, 1), 1], ['Vitesse moy.', (m) => m.all.speed, 1], ['Dernière espèce', (m) => `${m.last} min`, 1], ['Mini-boss (Survie)', (m) => m.mini], ['Boss (Survie)', (m) => m.bosses], ['Pokémon sauvages (apparition)', (m) => ({ text: '', sub: m.pool })]], D.maps);
+
+// ---- économie
+const E = D.economy;
+tiles('tiles-eco', [[fr(E.advTotal), 'pièces : Aventure (1re fois)'], [fr(E.achTotal), 'pièces : succès'], [fr(E.income), 'total (hors Survie)'], [fr(E.trainingTotal), 'entraînement complet'], [`${Math.round((E.trainingTotal / E.income) * 100)} %`, 'part de l\'entraînement'], [`${E.pull.x1} / ${E.pull.x10}`, 'prix booster x1 / x10']]);
+table('t-ach', [['Succès', (c) => ({ text: c.label, cls: 'b' })], ['Familles', (c) => c.families, 1], ['Pièces au total', (c) => fr(c.total), 1]], E.achByCat);
+
+// ---- règles
+const F = D.formulas;
+kv('kv-formulas', [['Dégâts', `Attaque ÷ ${F.attackDivisor} × dégâts de l'attaque (STAB ×1,25)`], ['Défense', `dégâts reçus × ${F.defenseConstant} / (${F.defenseConstant} + Défense), moins l'armure`], ['Vitesse', `${F.speedBase} + Vitesse × ${F.speedScale} pixels/s`], ['Critique', `${pct(F.luckToCrit)} par point de Chance, dégâts ×${F.critMultiplier}`], ['Esquive max', pct(F.maxDodge)], ['Vol de vie max', `${pct(F.lifestealCapPerSecond)} des PV par seconde`], ['Invulnérabilité', `${F.invulnMs} ms après un coup`], ['Aimant de base', `${F.magnet} pixels`], ['Attaques / objets', `${F.maxAttacks} / ${F.maxItems}`], ['XP', `${F.xp.base} × niveau^${F.xp.exponent}`], ['Pièces lâchées', `${pct(D.survival.coinDrop)} des ennemis, coffre ${pct(D.survival.chest)}`]]);
+table('t-xp', [['Niveau', (r) => r.level, 1], ['XP pour le suivant', (r) => fr(r.next), 1], ['XP depuis le niveau 1', (r) => fr(r.total), 1]], D.xpTable);
+
+// ---- graphiques (une échelle, crosshair + infobulle)
+function lineChart(hostId, legendId, series, xs, opts) {
+  const host = $(hostId); host.replaceChildren();
+  const leg = $(legendId); leg.replaceChildren();
+  for (const s of series) { const k = el('span', { cls: 'key' }, leg); const i = el('i', {}, k); i.style.background = s.color; k.append(s.name); }
+  const W = 960, H = 300, L = 46, R = 16, T = 12, B = 30;
+  const max = opts.yMax ?? Math.max(...series.flatMap((s) => s.values.filter((v) => v != null))) * 1.08;
+  const xAt = (i) => L + ((W - L - R) * i) / Math.max(1, xs.length - 1);
+  const yAt = (v) => T + (H - T - B) * (1 - v / max);
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', opts.label);
+  const mk = (tag, a) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); svg.appendChild(e); return e; };
+  // environ 5 graduations, à des valeurs rondes (1, 2, 5, 10…)
+  const raw = max / 5; const mag = Math.pow(10, Math.floor(Math.log10(raw))); const step = opts.yStep ?? [1, 2, 5, 10].map((k) => k * mag).find((v) => v >= raw);
+  for (let v = 0; v <= max; v += step) { mk('line', { x1: L, x2: W - R, y1: yAt(v), y2: yAt(v), stroke: 'var(--grid)' }); const t = mk('text', { x: L - 6, y: yAt(v) + 4, 'text-anchor': 'end' }); t.textContent = `×${fr(v, 1)}`; }
+  (opts.xTicks || []).forEach(({ i, text }) => { const t = mk('text', { x: xAt(i), y: H - 8, 'text-anchor': 'middle' }); t.textContent = text; });
+  for (const s of series) {
+    let d = ''; s.values.forEach((v, i) => { if (v == null) return; d += `${d && s.values[i - 1] != null ? 'L' : 'M'}${xAt(i).toFixed(1)},${yAt(v).toFixed(1)}`; });
+    mk('path', { d, fill: 'none', stroke: s.color, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' });
+  }
+  const cross = mk('line', { y1: T, y2: H - B, stroke: 'var(--muted)', opacity: 0 });
+  const dots = series.map((s) => mk('circle', { r: 4.5, fill: s.color, stroke: 'var(--surface)', 'stroke-width': 2, opacity: 0 }));
+  const hit = mk('rect', { x: L, y: T, width: W - L - R, height: H - T - B, fill: 'transparent', tabindex: 0 });
+  host.appendChild(svg);
+  const tip = el('div', { cls: 'tip' }, host); tip.hidden = true;
+  let cur = 0;
+  const show = (i) => {
+    cur = i; const xx = xAt(i); cross.setAttribute('x1', xx); cross.setAttribute('x2', xx); cross.setAttribute('opacity', 1);
+    tip.replaceChildren(); el('div', { cls: 't', text: opts.xLabel(i) }, tip);
+    series.forEach((s, k) => { const v = s.values[i]; dots[k].setAttribute('opacity', v == null ? 0 : 1); if (v == null) return; dots[k].setAttribute('cx', xx); dots[k].setAttribute('cy', yAt(v));
+      const row = el('div', { cls: 'row' }, tip); const key = el('i', {}, row); key.style.background = s.color; el('b', { text: x(v) }, row); el('span', { text: s.name }, row); });
+    tip.hidden = false; const sc = svg.getBoundingClientRect().width / W; let left = xx * sc + 12; if (left + 180 > host.clientWidth) left = xx * sc - 190; tip.style.left = `${Math.max(0, left)}px`; tip.style.top = `${T * sc}px`;
+  };
+  const near = (cx) => { const rc = svg.getBoundingClientRect(); const px = ((cx - rc.left) * W) / rc.width; let b = 0, bd = 1e9; xs.forEach((_, i) => { const dd = Math.abs(xAt(i) - px); if (dd < bd) { bd = dd; b = i; } }); return b; };
+  hit.addEventListener('pointermove', (e) => show(near(e.clientX)));
+  hit.addEventListener('pointerleave', () => { tip.hidden = true; cross.setAttribute('opacity', 0); dots.forEach((d) => d.setAttribute('opacity', 0)); });
+  hit.addEventListener('focus', () => show(cur)); hit.addEventListener('blur', () => { tip.hidden = true; });
+  hit.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') show(Math.min(xs.length - 1, cur + 1)); if (e.key === 'ArrowLeft') show(Math.max(0, cur - 1)); });
+}
+const COLORS = ['var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)'];
+lineChart('c-survival', 'leg-survival', D.difficulties.map((d, k) => ({ name: d.label, color: COLORS[k], values: S.curve.map((r) => r[`${d.id}_hp`]) })), S.curve,
+  { label: 'PV des Pokémon sauvages selon le temps, par difficulté', xLabel: (i) => `${fr(S.curve[i].min, 1)} min`, xTicks: S.curve.map((r, i) => ({ i, text: `${fr(r.min, 1)}` })).filter((_, i) => i % 2 === 0) });
+{
+  const curve = D.adventure.curve; const regions = [...new Set(curve.map((c) => c.region))];
+  const ticks = regions.map((r) => { const idx = curve.map((c, i) => [c, i]).filter(([c]) => c.region === r).map(([, i]) => i); return { i: idx[Math.floor(idx.length / 2)], text: r }; });
+  lineChart('c-adv', 'leg-adv', regions.map((r, k) => ({ name: r, color: COLORS[k % 4], values: curve.map((c) => (c.region === r ? c.hp : null)) })), curve,
+    { label: "PV des Pokémon sauvages à chaque étape de l'Aventure", xLabel: (i) => `${curve[i].label} · index ${curve[i].g} · dégâts ×${fr(curve[i].dmg, 2)} · vitesse ×${fr(curve[i].speed, 2)}`, xTicks: ticks });
+}
+</script>

@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "verifier": "tsc --noEmit && vitest run && vite build",
-    "artifact": "node scripts/build-artifact.mjs"
+    "artifact": "node scripts/build-artifact.mjs && vite-node scripts/equilibrage.ts",
+    "equilibrage": "vite-node scripts/equilibrage.ts"
   },
   "dependencies": {
     "phaser": "^3.90.0"
