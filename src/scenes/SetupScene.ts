@@ -15,7 +15,11 @@ import { setupView, VIEW } from '../ui/view';
 import { onAction } from '../meta/keybinds';
 
 const CARD_W = 270;
-const CARD_H = 238;
+const CARD_H = 222;
+/** Ligne des boutons de région (sous les cartes de difficulté, sans les toucher même agrandies). */
+const REGION_Y = 340;
+/** Haut de l'aperçu des cartes. */
+const MAPS_Y = 362;
 
 /** Préparation du mode Survie : choix de la difficulté, aperçu des cartes possibles (tirées au hasard). */
 type SurvivalRegion = RegionId | 'melange';
@@ -48,7 +52,7 @@ export class SetupScene extends Phaser.Scene {
     this.cards = DIFFICULTY_IDS.map((id, i) => {
       const d = DIFFICULTIES[id];
       const x = width / 2 + (i - 1) * (CARD_W + 18);
-      const box = this.add.container(x, 200);
+      const box = this.add.container(x, 190);
       box.add(panel(this, -CARD_W / 2, -CARD_H / 2, CARD_W, CARD_H, 'panel'));
       const band = this.add.graphics();
       band.fillStyle(d.color).fillRect(-CARD_W / 2 + 8, -CARD_H / 2 + 8, CARD_W - 16, 28);
@@ -67,7 +71,7 @@ export class SetupScene extends Phaser.Scene {
         ['Boss à chaque retour', `×${String(d.bossGrowth).replace('.', ',')}`],
       ];
       rows.forEach(([k, v], r) => {
-        const y = -CARD_H / 2 + 54 + r * 23;
+        const y = -CARD_H / 2 + 52 + r * 22;
         box.add(label(this, -CARD_W / 2 + 18, y, k, 13, UI.textDim).setOrigin(0, 0.5));
         const good = r >= 5 ? false : r === 4 ? v !== 'normal' && Number(v.slice(1).replace(',', '.')) > 1 : v !== 'normal' && Number(v.slice(1).replace(',', '.')) < 1;
         box.add(label(this, CARD_W / 2 - 18, y, v, 13, r >= 5 ? '#ffcb05' : v === 'normal' ? UI.text : good ? '#69f08a' : '#ff8a80').setOrigin(1, 0.5));
@@ -84,12 +88,12 @@ export class SetupScene extends Phaser.Scene {
     });
 
     // Région, puis les cartes possibles (tirées au hasard)
-    const my = 340;
-    label(this, 140, my, 'CARTES', 15, '#ffcb05').setOrigin(0.5);
+    const my = REGION_Y;
+    label(this, 150, my, 'CARTES', 15, '#ffcb05').setOrigin(0.5);
     const choices: SurvivalRegion[] = [...REGION_IDS, 'melange'];
     this.regionButtons = choices.map((r, i) => ({
       r,
-      b: new Button(this, width / 2 - 220 + i * 110, my, r === 'melange' ? 'MÉLANGE' : REGIONS[r].name.toUpperCase(), () => this.pickRegion(r), 104, 28, 'blue'),
+      b: new Button(this, width / 2 - 228 + i * 114, my, r === 'melange' ? 'MÉLANGE' : REGIONS[r].name.toUpperCase(), () => this.pickRegion(r), 108, 30, 'blue'),
     }));
     this.pickRegion(this.region, false);
 
@@ -111,21 +115,39 @@ export class SetupScene extends Phaser.Scene {
     this.mapsBox = box;
     const { width } = VIEW;
     if (r === 'melange') {
-      // mélange : trop de cartes pour toutes les montrer, juste un résumé par région
-      const y = 340 + 18;
+      // mélange : trop de cartes pour toutes les montrer ; une fiche par région avec l'aperçu de ses cartes
+      const y = MAPS_Y;
       box.add(panel(this, width / 2 - 380, y, 760, 104, 'panel'));
-      box.add(label(this, width / 2, y + 20, `Toutes les cartes : ${MAP_IDS.length} cartes des ${REGION_IDS.length} régions, tirées au hasard`, 14, '#ffffff').setOrigin(0.5));
+      box.add(label(this, width / 2, y + 17, `MÉLANGE : les ${MAP_IDS.length} cartes des ${REGION_IDS.length} régions, tirées au hasard`, 14, '#ffffff').setOrigin(0.5));
+      const cw = 176;
+      const tile = 19;
       REGION_IDS.forEach((id, i) => {
-        const x = width / 2 - 285 + i * 190;
+        const cx = width / 2 - 370 + i * (cw + 12);
+        const cy = y + 32;
         const R = REGIONS[id];
-        const chip = this.add.graphics();
-        chip.fillStyle(UI.ink).fillRoundedRect(x - 84, y + 40, 168, 50, 8);
-        chip.fillStyle(R.color, 0.85).fillRoundedRect(x - 82, y + 42, 164, 46, 7);
-        box.add(chip);
-        // aperçu : le sol du 1er monde de la région
-        box.add(this.add.tileSprite(x - 78, y + 46, 38, 38, `ground_${REGION_MAPS[id][0]}`).setOrigin(0).setTileScale(0.5));
-        box.add(label(this, x + 14, y + 56, R.name.toUpperCase(), 14, '#ffffff', { strokeThickness: 3 }).setOrigin(0.5));
-        box.add(label(this, x + 14, y + 75, `${REGION_MAPS[id].length} cartes`, 11, '#ffffff', { strokeThickness: 3 }).setOrigin(0.5));
+        const maps = REGION_MAPS[id];
+        const g = this.add.graphics();
+        g.fillStyle(UI.ink).fillRoundedRect(cx - 2, cy - 2, cw + 4, 64, 8);
+        g.fillStyle(0x141c30).fillRoundedRect(cx, cy, cw, 60, 7);
+        g.fillStyle(R.color).fillRoundedRect(cx, cy, cw, 26, { tl: 7, tr: 7, bl: 0, br: 0 });
+        g.fillStyle(0xffffff, 0.25).fillRect(cx + 4, cy + 2, cw - 8, 3);
+        g.fillStyle(0x000000, 0.3).fillRect(cx, cy + 24, cw, 2);
+        box.add(g);
+        box.add(label(this, cx + 10, cy + 13, R.name.toUpperCase(), 15, '#ffffff', { stroke: '#10121a', strokeThickness: 4 }).setOrigin(0, 0.5));
+        // nombre de cartes : pastille claire, chiffre foncé, bien lisible
+        const pill = this.add.graphics();
+        pill.fillStyle(UI.ink).fillRoundedRect(cx + cw - 82, cy + 4, 76, 18, 9);
+        pill.fillStyle(0xfff6d8).fillRoundedRect(cx + cw - 81, cy + 5, 74, 16, 8);
+        box.add(pill);
+        box.add(label(this, cx + cw - 44, cy + 13, `${maps.length} cartes`, 12, UI.textDark, { strokeThickness: 0 }).setOrigin(0.5));
+        // aperçu : le sol de chacune de ses cartes
+        const tx = cx + (cw - (maps.length * tile + (maps.length - 1) * 2)) / 2;
+        maps.forEach((m, k) => {
+          const x = tx + k * (tile + 2);
+          box.add(this.add.rectangle(x - 1, cy + 32, tile + 2, 24, UI.ink).setOrigin(0));
+          box.add(this.add.tileSprite(x, cy + 33, tile, 22, `ground_${m}`).setOrigin(0).setTileScale(0.5));
+          box.add(this.add.rectangle(x, cy + 33, tile, 3, MAPS[m].color).setOrigin(0));
+        });
       });
       if (sound) sfx.pick();
       return;
@@ -135,8 +157,8 @@ export class SetupScene extends Phaser.Scene {
     const cols = small ? 8 : 4;
     const pw = small ? 104 : 196;
     const ph = small ? 26 : 46;
-    const gap = small ? 6 : 14;
-    const y0 = 340 + 18;
+    const gap = small ? 6 : 12;
+    const y0 = MAPS_Y;
     ids.forEach((id, i) => {
       const m = MAPS[id];
       const x = width / 2 + ((i % cols) - (cols - 1) / 2) * (pw + gap);
