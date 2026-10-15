@@ -220,6 +220,48 @@ const SHAPES: Record<BadgeShape, Mask> = {
     const w = 3.3 * Math.sqrt(Math.max(0, 1 - ((u - 1.5) / 7.4) ** 2));
     return u > -5.6 && Math.abs(v - Math.sin(u * 0.3) * 0.5) <= w;
   },
+
+  // ------------------------------------------------------------------ Sinnoh
+  // arbre : feuillage rond et tronc évasé
+  foret: (x, y) => (x - 7.5) ** 2 + ((y - 6) * 1.1) ** 2 <= 40 || (y >= 10 && y <= 15 && Math.abs(x - 7.5) <= 1.4 + Math.max(0, y - 13) * 1.2),
+  // goutte au-dessus d'un rond dans l'eau
+  palustre: (x, y) => {
+    const ring = ((x - 7.5) / 7.4) ** 2 + ((y - 12.4) / 2.9) ** 2;
+    if (ring <= 1 && ring >= 0.42) return true;
+    if (y >= 5.5 && y <= 10.5) return (x - 7.5) ** 2 + (y - 7.5) ** 2 <= 10;
+    return y >= 0.5 && y < 5.5 && Math.abs(x - 7.5) <= ((y - 0.5) / 5) * 3.1;
+  },
+  // bloc de charbon taillé
+  charbon: (x, y) => inside([[3, 4], [7.5, 1], [12.5, 2.5], [15.5, 8], [12.5, 14.5], [5, 15.5], [0.5, 10]], x + 0.5, y + 0.5),
+  // phare : lanterne, tour et deux faisceaux
+  phare: (x, y) => {
+    const ax = Math.abs(x - 7.5);
+    if ((x - 7.5) ** 2 + (y - 3.6) ** 2 <= 6.5) return true;
+    if (y >= 5 && y <= 15) return ax <= 2.1 + (y - 5) * 0.28;
+    return ax >= 2 && ax <= 7.6 && Math.abs(y - 3.6) <= 0.6 + (ax - 2) * 0.32;
+  },
+  // vieille clé ouvragée
+  relique: (x, y) => {
+    const d = Math.hypot(x - 7.5, y - 4.2);
+    if (d <= 4.2 && d >= 1.7) return true;
+    if (y >= 7 && y <= 15 && Math.abs(x - 7.5) <= 1.1) return true;
+    return x >= 8 && x <= 11 && (y === 11 || y === 13 || y === 14);
+  },
+  // feuille de nénuphar encochée (marais)
+  fange: (x, y) => {
+    const dx = x - 7.5;
+    const dy = y - 8;
+    if (dx * dx + dy * dy * 1.15 > 52) return false;
+    return !(dx > 0 && dy < 0 && Math.abs(dy) > dx * 0.25 && Math.abs(dy) < dx * 1.6);
+  },
+  // glaçon : cube vu en perspective
+  glacon: (x, y) => inside([[8, 0.5], [15.5, 4.2], [15.5, 11.8], [8, 15.5], [0.5, 11.8], [0.5, 4.2]], x + 0.5, y + 0.5),
+  // pavé : pierre carrée aux coins arrondis
+  pave: (x, y) => {
+    const dx = Math.abs(x - 7.5);
+    const dy = Math.abs(y - 7.5);
+    return dx <= 7 && dy <= 6.6 && dx + dy <= 11.6;
+  },
 };
 
 /** Masque dessiné à la main : 16 lignes de 16 caractères (`#` = plein). */
@@ -366,6 +408,55 @@ export function generateBadges(scene: Phaser.Scene): void {
       if (b.shape === 'pluie') for (const x of [3, 8, 13]) put(0xd8f0ff, x, 11);
       // dune : rides de sable
       if (b.shape === 'dune') for (const [x, y] of [[2, 8], [3, 10], [4, 12], [6, 13], [3, 7]]) put(dark, x, y);
+      // arbre : tronc brun et reflets du feuillage
+      if (b.shape === 'foret') {
+        for (let y = 10; y <= 15; y++) for (let x = 5; x <= 10; x++) if (SHAPES.foret(x, y) && y >= 11 && Math.abs(x - 7.5) <= 1.4 + Math.max(0, y - 13) * 1.2) put(y === 15 || x > 8 ? 0x4a2a14 : 0x7a4a2a, x, y);
+        for (const [x, y] of [[5, 4], [9, 6], [6, 8], [10, 3]]) put(shade(b.color, 1.3), x, y);
+      }
+      // goutte : reflet ; rond dans l'eau plus clair au fond
+      if (b.shape === 'palustre') {
+        put(0xffffff, 6, 6);
+        for (const x of [3, 4, 11, 12]) put(shade(b.color, 1.3), x, 14);
+      }
+      // charbon : arêtes et éclat de braise
+      if (b.shape === 'charbon') {
+        for (let k = 0; k < 6; k++) {
+          put(dark, 4 + k, 5 + Math.round(k * 0.4));
+          put(dark, 9 + Math.round(k * 0.3), 7 + k);
+        }
+        put(0xff8a3a, 6, 11);
+        put(0xffd24a, 7, 11);
+      }
+      // phare : bandes rouges et lanterne allumée
+      if (b.shape === 'phare') {
+        for (let y = 7; y <= 14; y += 3) for (let x = 5; x <= 10; x++) if (SHAPES.phare(x, y) && Math.abs(x - 7.5) <= 2.1 + (y - 5) * 0.28) put(0xe8402a, x, y);
+        for (const [x, y] of [[7, 3], [8, 3], [7, 4], [8, 4]]) put(0xfff8d0, x, y);
+      }
+      // clé : pierre précieuse au milieu de l'anneau
+      if (b.shape === 'relique') {
+        put(0x4ad0e8, 7, 4);
+        put(0xffffff, 7, 4);
+        for (let y = 8; y <= 14; y += 2) put(dark, 8, y);
+      }
+      // nénuphar : nervures
+      if (b.shape === 'fange') for (let k = 1; k <= 5; k++) {
+        put(dark, 7 - k, 8 + Math.round(k * 0.3));
+        put(dark, 7, 8 + k);
+        put(dark, 7 + Math.round(k * 0.7), 8 + Math.round(k * 0.7));
+      }
+      // glaçon : face du dessus claire, arêtes
+      if (b.shape === 'glacon') {
+        for (let y = 2; y <= 7; y++) for (let x = 2; x <= 13; x++) if (Math.abs(x - 7.5) / 7 + Math.abs(y - 4.2) / 3.6 <= 1) put(0xe8faff, x, y);
+        for (let y = 8; y <= 15; y++) put(dark, 7, y);
+      }
+      // pavé : joints entre les pierres
+      if (b.shape === 'pave') {
+        for (let x = 1; x <= 14; x++) put(dark, x, 7);
+        for (let y = 2; y <= 6; y++) put(dark, 6, y);
+        for (let y = 8; y <= 13; y++) put(dark, 10, y);
+        put(shade(b.color, 1.3), 3, 10);
+        put(shade(b.color, 1.3), 12, 4);
+      }
       // éclat en haut à gauche (pour les nouvelles formes : le premier point bien à l'intérieur)
       const inShape = (x: number, y: number) => SHAPES[b.shape](x, y) && SHAPES[b.shape](x - 1, y) && SHAPES[b.shape](x, y - 1);
       const shine = KANTO_SHAPES.includes(b.shape) ? [4, 3] : [[4, 3], [5, 4], [4, 5], [6, 3], [5, 6], [6, 5], [7, 4], [6, 7], [8, 6]].find(([x, y]) => inShape(x, y));

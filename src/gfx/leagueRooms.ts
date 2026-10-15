@@ -3,9 +3,9 @@ import { toCss } from './color';
 import { P } from './uiKit';
 
 /**
- * Salles de la Ligue en pixel art (gros pixels de P×P), une par combat : `room_1` … `room_11`
+ * Salles de la Ligue en pixel art (gros pixels de P×P), une par combat : `room_1` … `room_16`
  * (1-5 : Kanto ; 6 : Maître de Johto ; 7 : sommet du Pilier Céleste ; 8 : Maître de Hoenn ;
- * 9 : abysses de Lugia ; 10 : chambre des Golems ; 11 : Île du Sud).
+ * 9 : abysses de Lugia ; 10 : chambre des Golems ; 11 : Île du Sud ; 12-16 : Ligue de Sinnoh).
  * Mur du fond décoré, sol à dalles, tapis qui mène de la porte (en bas) à l'estrade du boss (au fond),
  * décors à la thématique du conseil. Les salles des Maîtres (au sommet de la tour) sont plus hautes.
  */
@@ -349,6 +349,20 @@ class Room {
     this.put(0x3aa040, x + 2, y - 2);
     for (const [dx, dy] of [[0, -4], [-1, -3], [1, -3], [-2, -3], [2, -3], [-1, -2], [1, -2], [0, -2]]) this.put(0xe8304a, x + dx, y + dy);
     this.put(0xffe066, x, y - 3);
+  }
+
+
+  /** Vrille sombre du Monde Distorsion, partant d'un coin (`dx`, `dy` : direction). */
+  tendril(x: number, y: number, dx: 1 | -1, dy: 1 | -1 = 1): void {
+    for (const [len, ph, spread] of [[22, 0, 0.5], [16, 2, 1.1], [12, 4, 0.2]]) {
+      for (let i = 0; i < len; i++) {
+        const px = x + dx * Math.round(i * spread + Math.sin(i * 0.5 + ph) * 2);
+        const py = y + dy * Math.round(i * (1 - spread * 0.3));
+        const w = i < len * 0.4 ? 3 : i < len * 0.75 ? 2 : 1;
+        for (let k = 0; k < w; k++) this.put(0x14060e, px + dx * k, py);
+        if (i % 5 === 2) this.put(0xc8282a, px, py);
+      }
+    }
   }
 
   banner(x: number, y: number, c: number, emblem: number): void {
@@ -842,6 +856,250 @@ const THEMES: Theme[] = [
       r.banner(r.cx - 26, 4, 0xd84a5a, 0xffffff);
       r.banner(r.cx + 26, 4, 0x3a6ad8, 0xffffff);
       for (const [x, y] of [[32, ROOM_WALL + 16], [r.w - 33, ROOM_WALL + 14], [34, r.h - 10], [r.w - 36, r.h - 8]]) r.hibiscus(x, y);
+    },
+  },
+  // 12 — Conseil 4 de Sinnoh (Créfollet, gardé par Créhelf) : lac souterrain des trois gardiens
+  {
+    wall: [0x22283a, 0x2a3246, 0x323c54],
+    wallLine: 0x161a28,
+    trim: 0x8ad8f0,
+    floor: [0x5a6478, 0x525c70],
+    grout: 0x363e50,
+    carpet: 0x3a5aa8,
+    carpetTrim: 0xd8e8ff,
+    dais: [0xd8e4f0, 0xa8b8d0, 0x6a7a98],
+    wallPattern: (put, x, y) => {
+      // roche de caverne et brume claire en bas du mur
+      const v = Math.sin(x * 0.15 + Math.sin(y * 0.5) * 1.6) + Math.sin(x * 0.05 - y * 0.3);
+      if (y > 15 && dither(x, y) < (y - 15) / 12 && Math.sin(x * 0.12 + y) > -0.2) put(0x6a7a98, x, y);
+      else if (v > 1.3) put(0x3e4a64, x, y);
+      else if (v < -1.4) put(0x161a28, x, y);
+      return false;
+    },
+    floorTile: (x, y) => {
+      // lac cristallin de part et d'autre de l'allée, galets au fond
+      const ly = y - ROOM_WALL;
+      for (const cx of [26, 116]) {
+        const k = ((x - cx) / 24) ** 2 + ((ly - 22) / 15) ** 2;
+        if (k < 1) {
+          if (k > 0.82) return 0x8ad8f0;
+          const h = hash(x, y, 22);
+          return h < 0.06 ? 0x6aa8b8 : h < 0.09 ? 0xd8f8ff : k < 0.5 ? 0x3a98c0 : 0x4ab0d0;
+        }
+      }
+      return null;
+    },
+    decor: (r) => {
+      // stalactites
+      for (let x = 4; x < r.w - 4; x += 4) {
+        const len = 2 + Math.floor(hash(x, 1, 23) * 5);
+        for (let j = 0; j < len; j++) r.put(j === len - 1 ? 0x6a7a98 : 0x161a28, x, 1 + j);
+      }
+      // les trois gemmes des gardiens des lacs, sur leurs socles
+      for (const [dx, c, l] of [[-34, 0xe8b820, 0xfff3a0], [0, 0xd85aa0, 0xffd0ec], [34, 0x3a7ae0, 0xd0e8ff]] as const) {
+        const gx = r.cx + dx;
+        r.rect(0x6a7a98, gx - 4, 17, 9, 5);
+        r.rect(0xa8b8d0, gx - 4, 17, 9, 1);
+        r.disc(shade(c, 0.5), gx, 11, 5, 0.9);
+        r.disc(c, gx, 11, 3.6, 1.2);
+        r.disc(l, gx - 1, 10, 1.4, 1.2);
+        r.put(0xffffff, gx - 1, 9);
+      }
+      // rochers et brume au bord de l'eau
+      for (const [x, y] of [[10, ROOM_WALL + 8], [r.w - 11, ROOM_WALL + 9], [44, r.h - 4], [r.w - 45, r.h - 4]]) {
+        r.disc(0x22283a, x, y, 5, 0.6);
+        r.disc(0x5a6478, x - 1, y - 1, 4, 0.55);
+      }
+      for (const [x, y, w] of [[26, ROOM_WALL + 10, 20], [r.w - 27, ROOM_WALL + 14, 18], [26, r.h - 9, 14]])
+        for (let i = -w; i <= w; i++) if ((i + y) % 3) r.put(0xd8eef8, x + i, y + Math.round(Math.sin(i * 0.3)));
+    },
+  },
+  // 13 — Conseil 4 de Sinnoh (Darkrai, gardé par Cresselia) : l'Île Nouvelle Lune, nuit de cauchemar
+  {
+    wall: [0x0e0818, 0x160e24, 0x221634],
+    wallLine: 0x0e0818,
+    trim: 0xd8b8f8,
+    floor: [0x241c30, 0x1e1828],
+    grout: 0x120e1a,
+    carpet: 0x3a2a6a,
+    carpetTrim: 0xd8b8f8,
+    dais: [0x6a5a8a, 0x44386a, 0x261e3e],
+    wallPattern: (put, x, y) => {
+      // étoiles, grand croissant de lune, rubans pâles de Cresselia
+      const h = hash(x, y, 24);
+      if (h < 0.015) put(h < 0.006 ? 0xfff3c0 : 0xd8d0f0, x, y);
+      const mx = 122;
+      const my = 10;
+      if ((x - mx) ** 2 + (y - my) ** 2 <= 81 && (x - mx - 4) ** 2 + (y - my + 2) ** 2 > 52) put(x - mx < -4 ? 0xfff8d8 : 0xf0dc90, x, y);
+      else if ((x - mx) ** 2 + (y - my) ** 2 <= 121 && (x - mx - 4) ** 2 + (y - my + 2) ** 2 > 52 && dither(x, y) < 0.3) put(0x4a3a6a, x, y);
+      if (Math.abs(y - 8 - Math.sin(x * 0.09) * 4) < 0.7 && x < 90 && hash(Math.floor(x / 7), 0, 25) < 0.75) put(0xd8b8f8, x, y);
+      if (Math.abs(y - 13 - Math.sin(x * 0.07 + 2) * 3) < 0.6 && x > 20 && x < 120 && hash(Math.floor(x / 5), 1, 25) < 0.6) put(0x9a7ad0, x, y);
+      return false;
+    },
+    floorTile: (x, y) => {
+      // terre sombre de l'île, herbe noire-bleutée
+      const h = hash(x, y, 26);
+      if (h < 0.05) return 0x2a3a3a;
+      if (h < 0.08) return 0x3a2e4e;
+      return (Math.floor(x / 9) + Math.floor((y - ROOM_WALL) / 7)) % 2 && h < 0.5 ? 0x221a2e : 0x1e1828;
+    },
+    decor: (r) => {
+      // fumée noire du cauchemar qui monte des bords
+      for (const [x, y, s] of [[10, ROOM_WALL + 4, 1], [r.w - 11, ROOM_WALL + 6, 1], [16, r.h - 6, 0.8], [r.w - 17, r.h - 5, 0.8]]) {
+        for (const [dx, dy, rr] of [[-4, 0, 5], [2, -4, 5], [-1, -9, 4], [3, -13, 3]]) r.disc(0x05030a, x + dx * s, y + dy * s, rr * s, 0.8);
+        for (const [dx, dy, rr] of [[-4, 0, 5], [2, -4, 5], [-1, -9, 4]]) r.ring(0x3a1e4a, x + dx * s, y + dy * s, rr * s, 0.8);
+        r.put(0xff3a5a, x - 1, y - 5);
+        r.put(0x40e0ff, x + 2, y - 5);
+      }
+      // arbres morts
+      for (const [x, dir] of [[30, 1], [r.w - 31, -1]] as const) {
+        r.rect(0x0a0610, x, ROOM_WALL - 6, 2, 22);
+        for (let i = 0; i < 9; i++) {
+          r.put(0x0a0610, x + dir * i, ROOM_WALL - 6 - Math.floor(i * 0.7));
+          r.put(0x0a0610, x - dir * Math.floor(i * 0.6), ROOM_WALL - 2 - i);
+        }
+      }
+      // rubans lavande sur le sol
+      for (const [x0, y0] of [[36, r.h - 12], [r.w - 56, ROOM_WALL + 18]])
+        for (let i = 0; i < 20; i++) r.put(i % 5 === 0 ? 0xffffff : 0xd8b8f8, x0 + i, y0 + Math.round(Math.sin(i * 0.5) * 1.5));
+      r.banner(r.cx - 26, 4, 0x3a2a6a, 0xf0dc90);
+      r.banner(r.cx + 26, 4, 0x3a2a6a, 0xf0dc90);
+    },
+  },
+  // 14 — Conseil 4 de Sinnoh (Heatran, gardé par Regigigas) : chambre de magma du Mont Abrupt
+  {
+    wall: [0x3a2a26, 0x2e2220, 0x221816],
+    wallLine: 0x160e0c,
+    trim: 0xff8a3a,
+    floor: [0x50525c, 0x484a54],
+    grout: 0x2a2a30,
+    carpet: 0x3a3e4a,
+    carpetTrim: 0xff8a3a,
+    dais: [0x9a9eaa, 0x6a6e78, 0x40424c],
+    wallPattern: (put, x, y) => {
+      // roche sombre parcourue de veines de lave
+      const v = Math.abs(Math.sin(x * 0.11 + Math.sin(y * 0.4) * 2.2 + y * 0.05));
+      if (v < 0.05) put(0xffb02a, x, y);
+      else if (v < 0.12) put(0xd8501c, x, y);
+      else if (v < 0.2 && dither(x, y) < 0.5) put(0x6a2a18, x, y);
+      return false;
+    },
+    floorTile: (x, y) => {
+      // bassins de lave sur les côtés
+      const ly = y - ROOM_WALL;
+      for (const [cx, cy, rx] of [[20, 26, 14], [123, 22, 13]]) {
+        const k = ((x - cx) / rx) ** 2 + ((ly - cy) / (rx * 0.45)) ** 2;
+        if (k < 1) return k > 0.75 ? 0x9a321c : k > 0.4 ? 0xff7a1a : hash(x, y, 27) < 0.2 ? 0xfff1b0 : 0xffc04a;
+        if (k < 1.3) return 0x2a2224;
+      }
+      return null;
+    },
+    decor: (r) => {
+      // sceau de Regigigas : deux rangées de points sur le mur
+      r.disc(0x160e0c, r.cx, 11, 10, 0.75);
+      r.disc(0x5a5e6a, r.cx, 11, 9, 0.7);
+      r.disc(0x7a7e8a, r.cx - 1, 10, 7, 0.65);
+      for (const [dx, dy] of [[-6, -2], [-3, -2], [0, -2], [3, -2], [6, -2], [-4, 2], [0, 2], [4, 2]]) {
+        r.rect(0x2a2a30, r.cx + dx, 11 + dy, 2, 2);
+        r.put(0xff9a4a, r.cx + dx, 11 + dy);
+      }
+      // pics de roche d'acier et cheminées de magma
+      for (const [x, y, h] of [[8, ROOM_WALL + 12, 12], [r.w - 9, ROOM_WALL + 14, 10], [44, r.h - 3, 8], [r.w - 45, r.h - 3, 9]]) {
+        for (let j = 0; j < h; j++) {
+          const half = Math.round(((h - j) / h) * 4);
+          for (let i = -half; i <= half; i++) r.put(i < -1 ? 0x9a9eaa : i > 1 ? 0x2a2a30 : 0x6a6e78, x + i, y - j);
+        }
+        r.put(0xff7a1a, x, y - h);
+      }
+      r.brazier(32, ROOM_WALL + 14);
+      r.brazier(r.w - 33, ROOM_WALL + 14);
+    },
+  },
+  // 15 — Conseil 4 de Sinnoh (Dialga, gardé par Palkia) : les Colonnes Lances sous un ciel cosmique
+  {
+    wall: [0x14103a, 0x1e1850, 0x2a2266],
+    wallLine: 0x14103a,
+    trim: 0xc8d0ff,
+    floor: [0xe2e0ea, 0xd8d6e2],
+    grout: 0x9a96a8,
+    carpet: 0x4a5ac8,
+    carpetTrim: 0xf0a8d8,
+    dais: [0xffffff, 0xd8d6e2, 0x9a96a8],
+    wallPattern: (put, x, y) => {
+      // étoiles, et deux failles : bleue (le temps) et rose (l'espace)
+      const h = hash(x, y, 28);
+      if (h < 0.02) put(h < 0.008 ? 0xffffff : 0xb8c0ff, x, y);
+      for (const [cx, c, l] of [[38, 0x3a6ae0, 0xc8dcff], [104, 0xd85aa8, 0xffd0ec]] as const) {
+        const off = Math.sin(y * 1.3 + cx) * 2 + Math.sin(y * 0.5) * 2;
+        const wdt = 3.2 - Math.abs(y - 11) * 0.22;
+        const dx = Math.abs(x - cx - off);
+        if (wdt > 0 && dx < wdt) put(dx < wdt * 0.4 ? 0xffffff : dx < wdt * 0.75 ? l : c, x, y);
+        else if (wdt > 0 && dx < wdt + 2 && dither(x, y) < 0.5) put(shade(c, 0.55), x, y);
+      }
+      return false;
+    },
+    floorTile: (x, y) => {
+      const ly = y - ROOM_WALL;
+      if (x % 12 === 0 || ly % 8 === 0) return 0x9a96a8;
+      if (x % 12 === 1 || ly % 8 === 1) return 0xffffff;
+      const tx = Math.floor(x / 12);
+      const ty = Math.floor(ly / 8);
+      if (hash(tx, ty, 29) < 0.3 && Math.abs((x % 12) - (ly % 8) * 1.2 - 2) < 0.6) return 0xa8a4b8;
+      return (tx + ty) % 2 ? 0xe2e0ea : 0xd8d6e2;
+    },
+    decor: (r) => {
+      // colonnes brisées dressées sur le ciel
+      for (const [x, h] of [[8, 30], [22, 22], [r.w - 9, 28], [r.w - 23, 20], [52, 12], [r.w - 53, 14]]) {
+        const base = ROOM_WALL + (x < 30 || x > r.w - 30 ? 10 : 2);
+        r.rect(0x9a96a8, x - 4, base - 2, 9, 2);
+        for (let j = 0; j < h; j++) {
+          const jag = j < 3 ? [2, 1, 0][j] : 0;
+          for (let i = -3 + jag; i <= 3; i++) r.put(i < -1 ? 0xffffff : i > 1 ? 0xa8a4b8 : 0xe2e0ea, x + i, base - 2 - h + j);
+        }
+      }
+      // éclats de temps et d'espace au sol
+      for (const [x, y, c, l] of [[36, ROOM_WALL + 20, 0x3a6ae0, 0xc8dcff], [r.w - 37, ROOM_WALL + 24, 0xd85aa8, 0xffd0ec], [30, r.h - 6, 0xd85aa8, 0xffd0ec], [r.w - 31, r.h - 5, 0x3a6ae0, 0xc8dcff]] as const)
+        r.crystal(x, y, 7, [c, l, 0xffffff]);
+    },
+  },
+  // 16 — Maître de Sinnoh (Arceus, gardé par Giratina) : la Salle de l'Origine
+  {
+    wall: [0xfff8e8, 0xf4ead0, 0xe8dcb8],
+    wallLine: 0xd8b860,
+    trim: 0xffcb05,
+    floor: [0xfaf4e6, 0xeee4d0],
+    grout: 0xc9a227,
+    carpet: 0x2a8a5a,
+    carpetTrim: 0xffcb05,
+    dais: [0xfff3b0, 0xffcb05, 0xb07800],
+    master: true,
+    wallPattern: (_p, x, y) => y % 8 === 7 || (x % 20 === 0 && y % 8 > 1),
+    floorDetail: (r) => {
+      // anneau doré incrusté autour de l'estrade
+      r.ring(0xffcb05, r.cx, ROOM_WALL + ROOM_DAIS_DY + 2, 30, 0.42);
+      r.ring(0xb07800, r.cx, ROOM_WALL + ROOM_DAIS_DY + 3, 30, 0.42);
+    },
+    decor: (r) => {
+      // la roue dorée d'Arceus derrière l'estrade, ses joyaux verts
+      r.disc(0xb07800, r.cx, 11, 11, 0.95);
+      r.disc(0xffcb05, r.cx, 11, 10, 0.92);
+      r.disc(0xfff8e8, r.cx, 11, 7.5, 0.9);
+      r.disc(0xffcb05, r.cx, 11, 3, 1);
+      for (let k = 0; k < 4; k++) {
+        const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
+        for (let i = 3; i < 8; i++) r.put(0xd8a820, r.cx + Math.round(Math.cos(a) * i), 11 + Math.round(Math.sin(a) * i * 0.9));
+        r.disc(0x1a6a3a, r.cx + Math.cos(a) * 10, 11 + Math.sin(a) * 9.2, 1.8);
+        r.put(0x5ae890, r.cx + Math.round(Math.cos(a) * 10), 11 + Math.round(Math.sin(a) * 9.2));
+      }
+      for (const x of [8, 28, r.w - 29, r.w - 9]) r.pillar(x, 2, ROOM_WALL + 2, [0xffffff, 0xf4ead0, 0xc9a227]);
+      for (const x of [16, 36, r.w - 37, r.w - 17]) r.pillar(x, ROOM_WALL + 14, r.h - 4, [0xffffff, 0xf4ead0, 0xc9a227]);
+      r.banner(r.cx - 22, 4, 0x2a8a5a, 0xffcb05);
+      r.banner(r.cx + 22, 4, 0x2a8a5a, 0xffcb05);
+      // vrilles du Monde Distorsion qui s'infiltrent par les coins
+      r.tendril(2, 1, 1);
+      r.tendril(r.w - 3, 1, -1);
+      r.tendril(2, r.h - 2, 1, -1);
+      r.tendril(r.w - 3, r.h - 2, -1, -1);
     },
   },
 ];
