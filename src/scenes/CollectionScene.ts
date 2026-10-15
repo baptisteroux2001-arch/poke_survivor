@@ -72,7 +72,8 @@ export class CollectionScene extends Phaser.Scene {
     this.filterButton = new Button(this, PANEL_X - 75, 27, '▼ Filtres', () => this.toggleFilterPanel(), 120, 36, 'blue');
     this.filterSummary = label(this, PANEL_X - 152, 27, '', 12, UI.textDim).setOrigin(1, 0.5).setVisible(false);
     // monte d'un coup tous les Pokémon qui ont assez de fragments
-    this.upgradeAllButton = new Button(this, PANEL_X - 232, 27, '▲ Tout améliorer', () => this.upgradeAll(), 180, 36, 'gold');
+    // un peu plus étroit que les autres pour laisser la place au compteur « Obtenus … »
+    this.upgradeAllButton = new Button(this, PANEL_X - 222, 27, '▲ Tout améliorer', () => this.upgradeAll(), 160, 36, 'gold');
     // au-dessus des vignettes de la grille : celles qui défilent sous le bandeau (masquées) restent cliquables
     this.filterButton.setDepth(10);
     this.upgradeAllButton.setDepth(10);

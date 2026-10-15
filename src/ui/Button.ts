@@ -30,6 +30,7 @@ export class Button extends Phaser.GameObjects.Container {
     }).setOrigin(0.5);
     this.add([this.bg, this.text]);
     this.setSize(width, height);
+    this.fitText();
     this.setInteractive({ useHandCursor: true });
     this.on('pointerover', () => this.state_('hover'));
     this.on('pointerout', () => this.state_(''));
@@ -59,6 +60,14 @@ export class Button extends Phaser.GameObjects.Container {
 
   setLabel(text: string): this {
     this.text.setText(text);
+    this.fitText();
     return this;
+  }
+
+  /** Texte trop long pour le bouton : réduit pour rester dans le cadre. */
+  private fitText(): void {
+    this.text.setScale(1);
+    const room = this.width - 16;
+    if (this.text.width > room) this.text.setScale(room / this.text.width);
   }
 }
