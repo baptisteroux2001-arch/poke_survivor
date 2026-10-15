@@ -33,7 +33,7 @@ export interface MapDef {
   look?: string;
   /** Pokémon sauvages de la carte. */
   pool: SpawnEntry[];
-  /** Mini-boss (à 2, 6, 10… min) et boss (à 4, 8, 12… min), pris dans l'ordre puis en boucle. */
+  /** Mini-boss (à 2:30, 7:30, 12:30…) et boss (à 5, 10, 15… min), pris dans l'ordre puis en boucle. */
   miniBosses: EnemyId[];
   bosses: EnemyId[];
 }

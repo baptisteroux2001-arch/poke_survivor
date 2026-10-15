@@ -105,7 +105,7 @@ export const BOSSES: Record<BossRankId, BossRank> = {
   },
   mini: {
     label: 'BOSS',
-    everyMinutes: 2,
+    everyMinutes: 2.5,
     hp: 3000,
     damage: 22,
     sizeMult: 1.7,
@@ -130,7 +130,7 @@ export const BOSSES: Record<BossRankId, BossRank> = {
   },
   boss: {
     label: 'BOSS',
-    everyMinutes: 4,
+    everyMinutes: 5,
     hp: 15000,
     damage: 50,
     sizeMult: 2.3,

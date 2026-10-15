@@ -15,7 +15,7 @@ export interface SpawnRules {
   damage(): number;
   /** Multiplicateur de vitesse des Pokémon sauvages (1 si absent). */
   speed?(): number;
-  /** Mode Survie : un boss automatique toutes les 2 min (mini-boss, puis boss une fois sur deux), avec cette difficulté. */
+  /** Mode Survie : un boss automatique toutes les 2 min 30 (mini-boss, puis boss une fois sur deux), avec cette difficulté. */
   autoBosses?: DifficultyDef;
   /**
    * Aventure : pas d'apparitions continues, seulement des vagues de taille fixe (startWave).
@@ -26,7 +26,7 @@ export interface SpawnRules {
 
 /**
  * Fait apparaître les Pokémon sauvages de la carte autour du joueur, de plus en plus vite.
- * En mode Survie, ajoute un boss toutes les 2 minutes : mini-boss à 2, 6, 10… min, gros boss à 4, 8, 12… min ;
+ * En mode Survie, ajoute un boss toutes les 2 min 30 : mini-boss à 2:30, 7:30, 12:30…, gros boss à 5, 10, 15… min ;
  * en Aventure, les boss sont appelés par les manches (voir GameScene).
  */
 export class SpawnSystem {

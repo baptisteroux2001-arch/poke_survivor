@@ -19,10 +19,10 @@ import { sfx } from '../gfx/sfx';
 import { setupView, VIEW } from '../ui/view';
 
 const SLOT = 36;
-/** Boîte du Pokémon (nom, PV, EXP) en haut à gauche, attaques dessous, objets encore dessous. */
+/** Boîte du Pokémon (nom, PV, EXP) en haut à gauche ; « ATTAQUES » et ses 4 cases dessous, puis les 6 cases d'objets et « OBJETS ». */
 const BOX = { x: 8, y: 8, w: 258, h: 84 };
-const ATTACKS_Y = 100;
-const ITEMS_Y = 152;
+const ATTACKS_Y = 112;
+const ITEMS_Y = 164;
 /** Rainure intérieure de la barre de PV (dans la texture ui_hp). */
 const HP = { x: BOX.x + 14, y: BOX.y + 30, w: 230, h: 18 };
 
@@ -60,9 +60,9 @@ export class HudScene extends Phaser.Scene {
   private shownHp = 1;
   /** Barre de vie du boss suivi (en haut, sous le timer). */
   private bossBox!: Phaser.GameObjects.Container;
-  private bossName!: Phaser.GameObjects.Text;
-  private bossBar!: Phaser.GameObjects.Graphics;
-  private tracked: Enemy | null = null;
+  /** Barres affichées (une par boss en vie) et la liste qu'elles représentent. */
+  private bossRows: { e: Enemy; bar: Phaser.GameObjects.Graphics; x: number; y: number; w: number; h: number }[] = [];
+  private bossKey = '';
   /** Multiplicateur de difficulté affiché à côté du timer. */
   private multText!: Phaser.GameObjects.Text;
   private shownMult = 1;
@@ -121,11 +121,9 @@ export class HudScene extends Phaser.Scene {
       this.tweens.add({ targets: hurt, alpha: 0, duration: 260 });
     };
     // Barre de vie du boss
-    this.bossBox = this.add.container(width / 2, 78).setVisible(false);
-    this.bossBox.add(panel(this, -190, -22, 380, 48, 'panel'));
-    this.bossName = label(this, 0, -7, '', 13, '#ffd0d0').setOrigin(0.5);
-    this.bossBar = this.add.graphics();
-    this.bossBox.add([this.bossName, this.bossBar]);
+    this.bossBox = this.add.container(width / 2, 56).setVisible(false);
+    this.bossRows = [];
+    this.bossKey = '';
 
     const onBoss = (e: Enemy) => this.bossArrives(e);
     const onRound = (r: number) => this.roundUp(r);
@@ -263,7 +261,6 @@ export class HudScene extends Phaser.Scene {
   /** Alerte quand un mini-boss ou un boss arrive. */
   private bossArrives(e: Enemy): void {
     const big = e.rank === 'boss' || e.rank === 'champion';
-    if (!this.tracked?.active || RANK_ORDER[e.rank] >= RANK_ORDER[this.tracked.rank]) this.tracked = e;
     const { width, height } = VIEW;
     sfx.bossAlarm(big);
     // bandeaux rouges qui clignotent en haut et en bas
@@ -303,31 +300,67 @@ export class HudScene extends Phaser.Scene {
     sfx.evolve();
   }
 
-  /** Barre de vie du boss suivi ; passe au suivant s'il en reste un en vie. */
+  /**
+   * Barres de vie de tous les boss en vie, du plus important au moins important. Un seul : grande barre ;
+   * deux : deux barres plus fines l'une sous l'autre ; trois et plus : petites barres sur deux colonnes
+   * (6 au maximum, puis « +N »).
+   */
   private updateBossBar(): void {
-    if (!this.tracked?.active || !this.tracked.boss) {
-      this.tracked = null;
-      for (const e of this.gameScene.enemies.getChildren() as Enemy[]) {
-        if (e.active && e.boss && (!this.tracked || RANK_ORDER[e.rank] > RANK_ORDER[this.tracked.rank])) this.tracked = e;
-      }
+    const list = (this.gameScene.enemies.getChildren() as Enemy[])
+      .filter((e) => e.active && e.boss)
+      .sort((a, b) => RANK_ORDER[b.rank] - RANK_ORDER[a.rank] || a.uid - b.uid);
+    const key = list.map((e) => e.uid).join(',');
+    if (key !== this.bossKey) {
+      this.bossKey = key;
+      this.buildBossRows(list);
     }
-    const e = this.tracked;
-    this.bossBox.setVisible(!!e);
-    if (!e) return;
-    const big = e.rank === 'boss' || e.rank === 'champion';
-    // juste le nom du Pokémon, réduit si besoin pour rester dans le cadre
-    this.bossName.setText(getPokemon(e.enemyId).name.toUpperCase()).setColor(big ? '#ff9aa8' : '#ffc890');
-    this.bossName.setScale(Math.min(1, 340 / Math.max(1, this.bossName.width)));
-    const g = this.bossBar.clear();
-    const w = 344;
-    g.fillStyle(UI.ink).fillRect(-w / 2 - 2, 4, w + 4, 12);
-    g.fillStyle(0x242b3f).fillRect(-w / 2, 6, w, 8);
-    drawBarFill(g, -w / 2, 6, w, 8, e.hp / e.maxHp, e.rank === 'champion' ? 0xd050ff : big ? 0xff3355 : e.rank === 'micro' ? 0xffd54f : 0xff9a3c);
+    this.bossBox.setVisible(list.length > 0);
+    for (const row of this.bossRows) {
+      const e = row.e;
+      const big = e.rank === 'boss' || e.rank === 'champion';
+      const g = row.bar.clear();
+      g.fillStyle(UI.ink).fillRect(row.x - 2, row.y - 2, row.w + 4, row.h + 4);
+      g.fillStyle(0x242b3f).fillRect(row.x, row.y, row.w, row.h);
+      drawBarFill(g, row.x, row.y, row.w, row.h, Math.max(0, e.hp) / e.maxHp, e.rank === 'champion' ? 0xd050ff : big ? 0xff3355 : e.rank === 'micro' ? 0xffd54f : 0xff9a3c);
+    }
+  }
+
+  private buildBossRows(list: Enemy[]): void {
+    this.bossBox.removeAll(true);
+    this.bossRows = [];
+    const n = list.length;
+    if (!n) return;
+    const shown = list.slice(0, 6);
+    // taille des cadres selon le nombre de boss
+    const L = n === 1 ? { w: 380, h: 48, cols: 1, font: 13, bar: 8 } : n === 2 ? { w: 320, h: 34, cols: 1, font: 11, bar: 7 } : { w: 200, h: 30, cols: 2, font: 10, bar: 6 };
+    const gap = n === 1 ? 0 : 5;
+    shown.forEach((e, i) => {
+      const col = i % L.cols;
+      const rowI = Math.floor(i / L.cols);
+      // dernière ligne avec un seul boss (3, 5) : centrée
+      const alone = L.cols === 2 && col === 0 && i === shown.length - 1;
+      const x = L.cols === 1 || alone ? -L.w / 2 : -L.w - gap / 2 + col * (L.w + gap);
+      const y = rowI * (L.h + gap);
+      this.bossBox.add(panel(this, x, y, L.w, L.h, 'panel'));
+      const big = e.rank === 'boss' || e.rank === 'champion';
+      const name = label(this, x + L.w / 2, y + L.h * 0.32, getPokemon(e.enemyId).name.toUpperCase(), L.font, big ? '#ff9aa8' : '#ffc890').setOrigin(0.5);
+      name.setScale(Math.min(1, (L.w - 30) / Math.max(1, name.width)));
+      const bar = this.add.graphics();
+      this.bossBox.add([name, bar]);
+      const bw = L.w - 36;
+      this.bossRows.push({ e, bar, x: x + 18, y: y + L.h * 0.56, w: bw, h: L.bar });
+    });
+    if (n > shown.length) {
+      const rows = Math.ceil(shown.length / L.cols);
+      this.bossBox.add(label(this, 0, rows * (L.h + gap) + 6, `+${n - shown.length} boss`, 11, '#ff9aa8').setOrigin(0.5));
+    }
   }
 
   private refreshIcons(): void {
     this.icons.removeAll(true);
     const lo = this.gameScene.loadout;
+    const caption = (y: number, text: string) => this.icons.add(label(this, 12, y, text, 10, '#ffcb05', { strokeThickness: 3 }).setOrigin(0, 0.5).setLetterSpacing(1));
+    caption(ATTACKS_Y - 7, `ATTAQUES ${Object.keys(lo.attacks).length}/${GAME.maxAttacks}`);
 
     // Attaques : GAME.maxAttacks cases, vides (avec un +) tant qu'elles ne sont pas prises
     const attacks = Object.keys(lo.attacks) as AttackId[];
@@ -349,10 +382,18 @@ export class HudScene extends Phaser.Scene {
       this.hover(x, ATTACKS_Y, evolved ? `${a.name} ♛` : `${a.name} (niv. ${lvl} / ${attackMaxLevel(id)})`, [a.description]);
     }
 
-    // Objets, dans l'ordre d'obtention : sous les attaques, jamais plus larges que la boîte du Pokémon
-    // ni sur plus de 2 lignes. Plus il y en a, plus les cases rapetissent.
+    // Objets, dans l'ordre d'obtention : GAME.maxItems cases sous les attaques, vides (avec un +) tant qu'elles ne sont pas prises
     const items = Object.keys(lo.items) as ItemId[];
-    const L = itemLayout(items.length);
+    const L = itemLayout(GAME.maxItems);
+    for (let i = items.length; i < GAME.maxItems; i++) {
+      const s = L.size;
+      const x = 12 + (i % L.perRow) * (s + L.gap);
+      const y = ITEMS_Y + Math.floor(i / L.perRow) * L.rowH;
+      this.icons.add(this.add.nineslice(x, y, 'ui_slot', undefined, s, s, SLICE.slot, SLICE.slot, SLICE.slot, SLICE.slot).setOrigin(0).setTint(0x6c7690).setAlpha(0.7));
+      this.icons.add(label(this, x + s / 2, y + s / 2 - 1, '+', 22, '#aab4cc').setOrigin(0.5));
+      this.hover(x, y, "Case d'objet libre", [`${GAME.maxItems} objets différents au maximum par partie.`], s);
+    }
+    caption(ITEMS_Y + Math.ceil(GAME.maxItems / L.perRow) * L.rowH + 2, `OBJETS ${items.length}/${GAME.maxItems}`);
     items.forEach((id, i) => {
       const n = lo.items[id] ?? 0;
       const evolved = n > ITEM_STARS;

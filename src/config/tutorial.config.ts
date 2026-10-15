@@ -55,7 +55,7 @@ export function tutorialSteps(partner: string, keys: TutorialKeys): TutorialStep
     },
     {
       title: 'Survie',
-      text: `Pas de fin : tiens le plus longtemps possible, sur la carte de ton choix. Toutes les ${STEP_SECONDS} secondes, les Pokémon sauvages deviennent plus forts, et un boss arrive toutes les ${BOSSES.mini.everyMinutes} minutes. Plus la difficulté est haute, plus tu gagnes de pièces !`,
+      text: `Pas de fin : tiens le plus longtemps possible, sur la carte de ton choix. Toutes les ${STEP_SECONDS} secondes, les Pokémon sauvages deviennent plus forts, et un boss arrive toutes les ${String(BOSSES.mini.everyMinutes).replace('.5', ' min 30').replace(/^(\d+)$/, '$1 minutes')}. Plus la difficulté est haute, plus tu gagnes de pièces !`,
       target: 'entry:Setup',
       box: 'left',
       chips: Object.values(DIFFICULTIES).map((d) => ({ text: `${d.label} · pièces ×${String(d.coinMult).replace('.', ',')}`, color: d.color })),
