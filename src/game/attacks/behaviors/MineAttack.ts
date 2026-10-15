@@ -69,7 +69,6 @@ export class MineAttack extends Attack {
       this.game.vfx.flash(x, y, this.color, R);
       this.game.vfx.ring(x, y, this.color, R * 1.1);
       this.game.effects.burst(x, y, this.color, 8);
-      this.game.effects.shake(0.003, 80);
       m.img.destroy();
     }
     this.mines = keep;

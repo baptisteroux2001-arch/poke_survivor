@@ -657,7 +657,8 @@ export class GameScene extends Phaser.Scene {
     playFx(this, 'fx_explosion', e.x, e.y + e.radius * 0.3, { tint: color, scale: radius / 14, depth: e.y + 1 });
     this.effects.ring(e.x, e.y, 0xffffff, radius);
     this.effects.burst(e.x, e.y + e.radius * 0.5, 0xd8c8a8, 24);
-    this.effects.shake(0.01, 220);
+    // tremblements des boss : légers, pour garder l'écran lisible
+    this.effects.shake(0.003, 120);
     sfx.boom(true);
     if (Math.hypot(p.x - e.x, p.y - e.y) < radius + p.radius && p.invuln <= 0) this.hurtPlayer(Math.round(e.damage * damageMult));
   }
@@ -766,7 +767,7 @@ export class GameScene extends Phaser.Scene {
       }
       playFx(this, 'fx_explosion', z.x, z.y, { tint: z.color, scale: z.r / 14, depth: z.y });
       this.effects.ring(z.x, z.y, z.color, z.r, false);
-      this.effects.shake(0.004, 90);
+      this.effects.shake(0.0015, 70);
       if (Math.hypot(p.x - z.x, p.y - z.y) < z.r + p.radius * 0.5 && p.invuln <= 0) this.hurtPlayer(z.damage);
       return false;
     });
@@ -781,7 +782,7 @@ export class GameScene extends Phaser.Scene {
       (this.shots.get() as EnemyShot | null)?.fire(e.x, e.y, Math.cos(a) * speed, Math.sin(a) * speed, Math.max(1, Math.round(damage)), color);
     }
     this.effects.ring(e.x, e.y, color, e.radius * 3);
-    this.effects.shake(0.004, 120);
+    this.effects.shake(0.002, 90);
     sfx.boom(false);
   }
 
@@ -942,7 +943,7 @@ export class GameScene extends Phaser.Scene {
     p.hp -= dmg;
     p.hurtFlash();
     this.effects.number(p.x, p.y - 20, dmg, 'player');
-    this.effects.shake(0.006, 120);
+    this.effects.shake(0.002, 80);
     this.events.emit('player-hurt');
     if (p.hp <= 0) this.die();
   }
@@ -1194,7 +1195,7 @@ export class GameScene extends Phaser.Scene {
       const r = BOSSES[e.rank as BossRankId];
       this.effects.burst(e.x, e.y, TYPES[e.types[0]].color, 60);
       this.effects.ring(e.x, e.y, 0xffd54f, e.radius * 4);
-      this.effects.shake(0.012, 380);
+      this.effects.shake(0.005, 250);
       sfx.boom(true);
       this.dropGem(e.x, e.y, e.xp);
       this.dropChest(e.x + 20, e.y + 10);
@@ -1275,7 +1276,7 @@ export class GameScene extends Phaser.Scene {
     const p = this.player;
     p.setTintFill(0xffffff);
     this.effects.burst(p.x, p.y, TYPES[p.def.types[0]].color, 40);
-    this.effects.shake(0.015, 400);
+    this.effects.shake(0.008, 300);
     this.tweens.add({ targets: p, alpha: 0, angle: 90, duration: 700 });
     this.time.delayedCall(900, () => this.scene.start('GameOver', this.result()));
   }

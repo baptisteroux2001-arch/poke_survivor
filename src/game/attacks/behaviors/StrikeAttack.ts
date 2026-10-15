@@ -96,7 +96,7 @@ export class StrikeAttack extends Attack {
     this.game.vfx.ring(st.x, st.y, this.color, st.r * 1.3);
     playFx(this.game, 'fx_explosion', st.x, st.y, { tint: this.color, scale: st.r / 14, glow: true });
     this.game.effects.burst(st.x, st.y, this.color, 8);
-    this.game.effects.shake(0.002, 60);
+    // pas de tremblement : avec beaucoup de frappes (Draco-Météore, Colère…), l'écran devenait illisible
   }
 
   destroy(): void {
