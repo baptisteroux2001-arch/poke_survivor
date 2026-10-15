@@ -9,7 +9,7 @@ import { MAPS } from '../src/config/maps.config';
 import { ADVENTURE, LEAGUE, WORLDS, adventureMult, leagueReward, stageIndex, stageReward } from '../src/config/adventure.config';
 import { badges, isLeagueUnlocked, isRevealed, isStageUnlocked, markRevealed, nextStage, pendingReveal, recordStageClear } from '../src/meta/adventure';
 import { save } from '../src/meta/save';
-import { DIFFICULTIES, STEP_MINUTES, difficultyMultiplier } from '../src/config/difficulty.config';
+import { DIFFICULTIES, STEP_SECONDS, difficultyMultiplier } from '../src/config/difficulty.config';
 import { TYPES, TYPE_MULT_MAX, typeMultiplier } from '../src/config/types.config';
 import { computeAttackStats } from '../src/game/attacks/attackStats';
 import { computeHit } from '../src/game/damage';
@@ -242,18 +242,18 @@ describe('mode Survie', () => {
       expect(moyen[k]).toBeLessThan(difficile[k]);
     }
   });
-  it('le multiplicateur de difficulté monte toutes les 3 minutes, sans limite', () => {
+  it('le multiplicateur de difficulté monte toutes les 30 secondes, sans limite', () => {
     const { facile, moyen, difficile } = DIFFICULTIES;
-    expect(STEP_MINUTES).toBe(1);
+    expect(STEP_SECONDS).toBe(30);
     expect(difficultyMultiplier(facile, 0)).toBe(1);
-    expect(difficultyMultiplier(facile, 0.9)).toBe(1);
-    expect(difficultyMultiplier(facile, 1)).toBe(1.1);
-    expect(difficultyMultiplier(facile, 2)).toBe(1.2);
-    expect(difficultyMultiplier(moyen, 1)).toBe(1.2);
-    expect(difficultyMultiplier(moyen, 2)).toBe(1.4);
-    expect(difficultyMultiplier(difficile, 1)).toBe(1.3);
-    expect(difficultyMultiplier(difficile, 2)).toBe(1.6);
-    expect(difficultyMultiplier(facile, 20)).toBe(3);
+    expect(difficultyMultiplier(facile, 0.45)).toBe(1);
+    expect(difficultyMultiplier(facile, 0.5)).toBe(1.1);
+    expect(difficultyMultiplier(facile, 1)).toBe(1.2);
+    expect(difficultyMultiplier(moyen, 0.5)).toBe(1.2);
+    expect(difficultyMultiplier(moyen, 1)).toBe(1.4);
+    expect(difficultyMultiplier(difficile, 0.5)).toBe(1.3);
+    expect(difficultyMultiplier(difficile, 1)).toBe(1.6);
+    expect(difficultyMultiplier(facile, 10)).toBe(3);
     // toujours plus dur : avec le temps, et de Facile à Difficile
     for (let m = 0; m < 60; m += 1) {
       for (const d of [facile, moyen, difficile]) expect(difficultyMultiplier(d, m + 1)).toBeGreaterThan(difficultyMultiplier(d, m));

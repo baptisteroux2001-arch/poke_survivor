@@ -3,7 +3,7 @@
  * (Pokémon sauvages d'un côté, mini-boss et boss de l'autre). Facile = stats normales,
  * Moyen et Difficile les augmentent. Plus c'est dur, plus les pièces rapportent.
  *
- * En plus, chaque minute (`STEP_MINUTES`), un multiplicateur de difficulté monte de `stepBonus`,
+ * En plus, toutes les 30 secondes (`STEP_SECONDS`), un multiplicateur de difficulté monte de `stepBonus`,
  * sans limite (Facile : ×1,1 puis ×1,2… ; Moyen : ×1,2 puis ×1,4… ; Difficile : ×1,3 puis ×1,6…).
  * Il s'applique aux PV et aux dégâts des Pokémon sauvages.
  *
@@ -11,7 +11,7 @@
  * multipliés par `bossGrowth` (×1,5 en Facile, ×2 en Moyen, ×2,5 en Difficile), séparément pour
  * les mini-boss et pour les boss.
  */
-export const STEP_MINUTES = 1;
+export const STEP_SECONDS = 30;
 
 export interface DifficultyDef {
   label: string;
@@ -24,7 +24,7 @@ export interface DifficultyDef {
   bossDamageMult: number;
   /** Pièces ramassées pendant la partie. */
   coinMult: number;
-  /** Hausse du multiplicateur de difficulté toutes les STEP_MINUTES minutes. */
+  /** Hausse du multiplicateur de difficulté toutes les STEP_SECONDS secondes. */
   stepBonus: number;
   /** Mini-boss / boss : PV et dégâts × ce facteur à chaque nouvelle apparition. */
   bossGrowth: number;
@@ -41,7 +41,8 @@ export const DIFFICULTY_IDS = Object.keys(DIFFICULTIES) as DifficultyId[];
 
 /** Multiplicateur de difficulté après `minutes` minutes de partie (1 au début). */
 export function difficultyMultiplier(def: DifficultyDef, minutes: number): number {
-  const steps = Math.floor(Math.max(0, minutes) / STEP_MINUTES);
+  // petite marge : 0,5 min doit bien compter comme 30 s malgré les arrondis
+  const steps = Math.floor((Math.max(0, minutes) * 60 + 1e-6) / STEP_SECONDS);
   return Math.round((1 + def.stepBonus * steps) * 100) / 100;
 }
 

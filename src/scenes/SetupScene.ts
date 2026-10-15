@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { music } from '../audio/music';
-import { DIFFICULTIES, DIFFICULTY_IDS, STEP_MINUTES, type DifficultyId } from '../config/difficulty.config';
+import { DIFFICULTIES, DIFFICULTY_IDS, STEP_SECONDS, type DifficultyId } from '../config/difficulty.config';
 import { MAPS, MAP_IDS, REGION_IDS, REGION_MAPS, type RegionId } from '../config/maps.config';
 import { REGIONS } from '../config/adventure.config';
 import { menuBackdrop } from '../gfx/backdrops';
@@ -67,7 +67,7 @@ export class SetupScene extends Phaser.Scene {
         ['Dégâts des boss', pct(d.bossDamageMult)],
         ['Pièces gagnées', pct(d.coinMult)],
         // multiplicateur atteint au premier palier (×1,1 puis ×1,2… en Facile)
-        [STEP_MINUTES === 1 ? 'Difficulté / min' : `Difficulté / ${STEP_MINUTES} min`, `×${String(Math.round((1 + d.stepBonus) * 100) / 100).replace('.', ',')}`],
+        [STEP_SECONDS % 60 === 0 ? `Difficulté / ${STEP_SECONDS / 60} min` : `Difficulté / ${STEP_SECONDS} s`, `×${String(Math.round((1 + d.stepBonus) * 100) / 100).replace('.', ',')}`],
         ['Boss à chaque retour', `×${String(d.bossGrowth).replace('.', ',')}`],
       ];
       rows.forEach(([k, v], r) => {

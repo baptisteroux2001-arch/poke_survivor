@@ -1,8 +1,9 @@
 import { WORLDS, ADVENTURE } from './adventure.config';
-import { DIFFICULTIES, STEP_MINUTES } from './difficulty.config';
+import { DIFFICULTIES, STEP_SECONDS } from './difficulty.config';
 import { ECONOMY } from './economy.config';
 import { GACHA, RARITY_ORDER } from './gacha.config';
 import { MAPS } from './maps.config';
+import { BOSSES } from './waves.config';
 import { RARITIES } from './rarities.config';
 
 /**
@@ -54,7 +55,7 @@ export function tutorialSteps(partner: string, keys: TutorialKeys): TutorialStep
     },
     {
       title: 'Survie',
-      text: `Pas de fin : tiens le plus longtemps possible, sur la carte de ton choix. ${STEP_MINUTES === 1 ? 'Chaque minute' : `Toutes les ${STEP_MINUTES} minutes`}, les Pokémon sauvages deviennent plus forts, et des boss arrivent régulièrement. Plus la difficulté est haute, plus tu gagnes de pièces !`,
+      text: `Pas de fin : tiens le plus longtemps possible, sur la carte de ton choix. Toutes les ${STEP_SECONDS} secondes, les Pokémon sauvages deviennent plus forts, et un boss arrive toutes les ${BOSSES.mini.everyMinutes} minutes. Plus la difficulté est haute, plus tu gagnes de pièces !`,
       target: 'entry:Setup',
       box: 'left',
       chips: Object.values(DIFFICULTIES).map((d) => ({ text: `${d.label} · pièces ×${String(d.coinMult).replace('.', ',')}`, color: d.color })),
