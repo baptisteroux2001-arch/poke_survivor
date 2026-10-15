@@ -150,7 +150,7 @@ export class AdventureScene extends Phaser.Scene {
     const title = this.view === 0 ? 'AVENTURE' : this.view === LEAGUE_VIEW ? 'LIGUE' : `MONDE ${this.view}`;
     // carte de la région : les onglets des régions prennent la place du sous-titre
     const sub = this.view === 0 ? undefined : this.view === LEAGUE_VIEW ? `${rname} · 5 combats contre les plus forts` : `${rname} · ${MAPS[this.worlds[this.view - 1].map].name}`;
-    screenHeader(this, title, this.view === 0 ? REGIONS[this.region].color : this.view === LEAGUE_VIEW ? 0x7e57c2 : MAPS[this.worlds[this.view - 1].map].color, sub, back, this.view ? '◀ Carte' : '◀ Menu').setText(`${save.data.coins}`);
+    screenHeader(this, title, this.view === 0 ? REGIONS[this.region].color : this.view === LEAGUE_VIEW ? 0x7e57c2 : MAPS[this.worlds[this.view - 1].map].color, sub, back, this.view ? '◀ Carte' : '◀ Menu', this.view === 0).setText(`${save.data.coins}`);
     if (this.view === 0) this.regionTabs();
     new Button(this, 644, 27, `★ Badges ${badges(this.region).length}/${this.worlds.length}`, () => this.openBadges(), 116, 36, 'gold');
 
@@ -167,12 +167,12 @@ export class AdventureScene extends Phaser.Scene {
       const R = REGIONS[r];
       const open = isRegionUnlocked(r);
       const on = r === this.region;
-      const x = 262 + i * 86;
-      const b = new Button(this, x, 27, open ? R.name.toUpperCase() : `🔒 ${R.name.toUpperCase()}`, () => this.openRegion(r), 84, 34, on ? 'gold' : open ? 'blue' : 'dark');
+      const x = 238 + i * 84;
+      const b = new Button(this, x, 27, open ? R.name.toUpperCase() : `🔒 ${R.name.toUpperCase()}`, () => this.openRegion(r), 80, 34, on ? 'gold' : open ? 'blue' : 'dark');
       if (!open) b.setAlpha(0.7);
       // nouvelle région pas encore visitée : pastille qui clignote
       if (open && !on && pendingReveal(worldReveal(1, r))) {
-        const dot = this.add.circle(x + 36, 13, 6, 0xe53935).setStrokeStyle(2, 0xffffff);
+        const dot = this.add.circle(x + 34, 13, 6, 0xe53935).setStrokeStyle(2, 0xffffff);
         this.tweens.add({ targets: dot, scale: 1.3, duration: 400, yoyo: true, repeat: -1 });
       }
     });

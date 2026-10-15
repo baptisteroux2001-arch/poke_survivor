@@ -521,6 +521,9 @@ describe('musiques', () => {
   it('chaque monde et chaque membre de la Ligue a sa musique, bien écrite', async () => {
     const { TRACKS, noteFreq } = await import('../src/audio/music');
     for (const [id, m] of Object.entries(MAPS)) expect(TRACKS, id).toHaveProperty((m as { music?: string }).music ?? id);
+    // chaque monde de chaque région a un thème qui lui est propre
+    const worldTracks = Object.entries(MAPS).map(([id, m]) => (m as { music?: string }).music ?? id);
+    expect(new Set(worldTracks).size).toBe(Object.keys(MAPS).length);
     for (let l = 1; l <= LEAGUE.levels.length; l++) expect(TRACKS).toHaveProperty(`league${l}`);
     const { REGIONS } = await import('../src/config/adventure.config');
     // Johto et Hoenn : une musique propre à chaque combat de Ligue

@@ -17,13 +17,15 @@ export function pokeballIcon(scene: Phaser.Scene, x: number, y: number, r = 9): 
 }
 
 /** Bannière de titre d'écran (en haut à gauche), teintée de la couleur de l'écran. */
-export function titleBar(scene: Phaser.Scene, title: string, color: number, subtitle?: string): void {
-  const t = label(scene, 52, 26, title, 26, '#ffffff', { stroke: '#10121a', strokeThickness: 5 }).setOrigin(0, 0.5);
-  const w = Math.max(220, t.width + 76);
+export function titleBar(scene: Phaser.Scene, title: string, color: number, subtitle?: string, compact = false): number {
+  // compact : cadre resserré quand des onglets suivent le titre (carte de l'Aventure)
+  const t = label(scene, 52, 26, title, compact ? 21 : 26, '#ffffff', { stroke: '#10121a', strokeThickness: 5 }).setOrigin(0, 0.5);
+  const w = compact ? t.width + 64 : Math.max(220, t.width + 76);
   panel(scene, 6, 4, w, 46, 'card', color);
   scene.children.bringToTop(t);
   pokeballIcon(scene, 30, 26, 10);
   if (subtitle) label(scene, w + 18, 26, subtitle, 13, UI.textDim).setOrigin(0, 0.5);
+  return w;
 }
 
 /** Badge de pièces (en haut à droite) ; renvoie le texte pour le mettre à jour. */
@@ -42,9 +44,10 @@ export function screenHeader(
   subtitle?: string,
   back: () => void = () => scene.scene.start('Menu'),
   backLabel = '◀ Menu',
+  compact = false,
 ): Phaser.GameObjects.Text {
   const { width } = VIEW;
-  titleBar(scene, title, color, subtitle);
+  titleBar(scene, title, color, subtitle, compact);
   const coins = coinsBadge(scene, width - 128, 10);
   new Button(scene, width - 62, 27, backLabel, back, 108, 36, 'dark');
   scene.input.keyboard!.on('keydown-ESC', back);

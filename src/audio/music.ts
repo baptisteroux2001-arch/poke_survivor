@@ -227,6 +227,298 @@ export const TRACKS = {
     vibrato: 0.1,
   },
 
+  // ================================================================ Mondes de Johto
+
+  // Bois aux Chênes : forêt mystérieuse et paisible, mi mineur, flûte et lucioles.
+  bois_chenes: {
+    bpm: 112,
+    lead: ['E5 - G5 - B5 - A5 G5', 'E5 - - . C5 - D5 E5', 'A5 - G5 - E5 - C5 -', 'D#5 - - - F#5 - B4 .', 'G5 - B5 - E6 - D6 B5', 'C6 - B5 - G5 - E5 G5', 'A5 - C6 - B5 - A5 F#5', 'D#5 - F#5 - E5 - - .'],
+    bass: ['E2 . B2 . E3 . B2 .', 'C2 . G2 . C3 . G2 .', 'A1 . E2 . A2 . E2 .', 'B1 . F#2 . B2 . D#3 .'],
+    arp: ['E4 G4 B4 G4 E5 B4 G4 B4', 'C4 E4 G4 E4 C5 G4 E4 G4', 'A3 C4 E4 C4 A4 E4 C4 E4', 'B3 D#4 F#4 D#4 B4 F#4 D#4 F#4'],
+    drums: ['k . . h . . s .', 'k . h . . h s h'],
+    mix: { lead: 0.2, bass: 0.28, arp: 0.05, drums: 0.26 },
+    waves: { lead: 'triangle', arp: 'sine' },
+    echo: 0.3,
+    vibrato: 0.14,
+  },
+  // Îles Tourbillon : la mer qui tournoie autour de Lugia, ré dorien, arpèges en spirale.
+  iles_tourbillon: {
+    bpm: 120,
+    lead: ['D5 - - E5 F5 - A5 -', 'G5 - F5 - D5 - - .', 'E5 - G5 - C6 - Bb5 A5', 'A5 - - - C#5 - E5 .', 'F5 - E5 F5 A5 - D6 -', 'C6 - Bb5 A5 F5 - D5 -', 'E5 - F5 G5 A5 - G5 E5', 'C#5 - - - A4 - - .'],
+    bass: ['D2 . A2 D3 . A2 D2 .', 'Bb1 . F2 Bb2 . F2 Bb1 .', 'C2 . G2 C3 . G2 C2 .', 'A1 . E2 A2 . E2 C#3 .'],
+    arp: ['D5 A4 F4 A4 D5 E5 F5 E5', 'D5 Bb4 F4 Bb4 D5 F5 G5 F5', 'E5 C5 G4 C5 E5 F5 G5 F5', 'E5 C#5 A4 C#5 E5 G5 A5 G5'],
+    drums: ['k . h s . h k h', 'k . h s . h s s'],
+    mix: { lead: 0.18, bass: 0.3, arp: 0.05, drums: 0.3 },
+    waves: { lead: 'triangle' },
+    echo: 0.35,
+    vibrato: 0.1,
+  },
+  // Ruines d'Alpha : énigmatique et lent, la mineur, notes tenues qui résonnent dans la pierre.
+  ruines_alpha: {
+    bpm: 92,
+    lead: ['A4 - - - E5 - - -', 'F5 - E5 - C5 - - -', 'D5 - - - A5 - F5 -', 'G#5 - - - B4 - - -', 'C6 - B5 - A5 - E5 -', 'A5 - - G5 F5 - - -', 'D5 - F5 - A5 - D6 -', 'B5 - - - G#5 - E5 -'],
+    bass: ['A2 - - - E2 - - -', 'F2 - - - C3 - - -', 'D2 - - - A2 - - -', 'E2 - - - B1 - - -'],
+    arp: ['A4 . E5 . C5 . B4 .', 'F4 . C5 . A4 . G4 .', 'D4 . A4 . F4 . E4 .', 'E4 . B4 . G#4 . D5 .'],
+    drums: ['k . . . . . h .', '. . h . k . . .'],
+    mix: { lead: 0.2, bass: 0.28, arp: 0.06, drums: 0.22 },
+    waves: { lead: 'triangle', arp: 'sine' },
+    echo: 0.45,
+    vibrato: 0.16,
+  },
+  // Ferme Meuh-Meuh : campagne joyeuse, do majeur, basse qui sautille et guitare en contretemps.
+  ferme: {
+    bpm: 144,
+    lead: ['G5 . E5 G5 C6 . G5 .', 'A5 . F5 A5 C6 . A5 .', 'G5 . E5 . C5 . E5 G5', 'F5 . D5 . B4 . D5 .', 'E5 G5 C6 . E6 . D6 C6', 'D6 . C6 A5 F5 . A5 C6', 'E5 . G5 . C6 . B5 A5', 'G5 - D5 . B4 . . .'],
+    bass: ['C2 . G2 . C2 . G2 .', 'F2 . C3 . F2 . C3 .', 'C2 . G2 . C2 . E2 .', 'G1 . D2 . G1 . B1 .'],
+    arp: ['. C5 E5 . . C5 E5 .', '. C5 F5 . . C5 F5 .', '. C5 E5 . . C5 E5 .', '. B4 D5 . . B4 D5 .'],
+    drums: ['k h s h k h s h', 'k h s h k k s h'],
+    mix: { lead: 0.14, bass: 0.3, arp: 0.05, drums: 0.36 },
+    vibrato: 0.06,
+  },
+  // Tour Cendrée : ruine encore fumante, la mineur harmonique, braises qui crépitent.
+  tour_cendree: {
+    bpm: 104,
+    lead: ['A4 . C5 . E5 - D5 C5', 'A4 - - . F5 - E5 .', 'D5 . F5 . A5 - G#5 A5', 'B5 - - - G#5 - E5 .', 'E6 - D6 C6 B5 - C6 A5', 'F5 - - . A5 - C6 .', 'D6 . C6 . B5 . A5 .', 'G#5 - B5 - E5 - - .'],
+    bass: ['A1 . A2 . E2 . A2 .', 'F1 . F2 . C2 . F2 .', 'D2 . D3 . A2 . D3 .', 'E2 . E3 . B2 . G#2 .'],
+    arp: ['A4 E5 C5 E5 A4 E5 C5 E5', 'F4 C5 A4 C5 F4 C5 A4 C5', 'D4 A4 F4 A4 D4 A4 F4 A4', 'E4 B4 G#4 B4 E4 B4 D5 B4'],
+    drums: ['k . s . k . s h', 'k k s . k . s s'],
+    mix: { lead: 0.14, bass: 0.3, arp: 0.04, drums: 0.36 },
+    echo: 0.25,
+    vibrato: 0.15,
+  },
+  // Mont Argenté : l'ascension finale, si mineur, héroïque et rapide.
+  mont_argente: {
+    bpm: 150,
+    lead: ['B4 - D5 - F#5 - - E5', 'D5 - B4 - G5 - F#5 E5', 'C#5 - E5 - A5 - G5 F#5', 'F#5 - - - A#4 - C#5 .', 'B5 - - A5 B5 - D6 -', 'G5 - - F#5 G5 - B5 -', 'A5 - G5 F#5 E5 - C#6 -', 'A#5 - - - F#5 - - .'],
+    bass: ['B1 B1 F#2 B1 B2 B1 F#2 B1', 'G1 G1 D2 G1 G2 G1 D2 G1', 'A1 A1 E2 A1 A2 A1 E2 A1', 'F#1 F#1 C#2 F#1 F#2 F#1 A#1 C#2'],
+    arp: ['B3 F#4 B4 D5 B4 F#4 B3 F#4', 'G3 D4 G4 B4 G4 D4 G3 D4', 'A3 E4 A4 C#5 A4 E4 A3 E4', 'F#3 C#4 F#4 A#4 F#4 C#4 F#3 C#4'],
+    drums: ['k h s h k k s h', 'k h s k k k s s'],
+    mix: { lead: 0.12, bass: 0.32, arp: 0.04, drums: 0.42 },
+    waves: { lead: 'sawtooth' },
+    echo: 0.2,
+    vibrato: 0.1,
+  },
+  // Tour Carillon : la tour de Ho-Oh, gamme pentatonique et cloches, feuilles d'automne.
+  tour_carillon: {
+    bpm: 100,
+    lead: ['A5 - - B5 A5 - F#5 -', 'D5 - E5 - F#5 - - .', 'B5 - A5 - F#5 - E5 D5', 'E5 - - - A4 - - .', 'F#5 - A5 - D6 - - B5', 'A5 - F#5 - B5 - A5 -', 'B5 - D6 - E6 - D6 B5', 'A5 - - - - . . .'],
+    bass: ['D2 . . A2 D3 . . .', 'B1 . . F#2 B2 . . .', 'G1 . . D2 G2 . . .', 'A1 . . E2 A2 . . .'],
+    arp: ['D6 . A5 . F#5 . A5 .', 'B5 . F#5 . D5 . F#5 .', 'G5 . D5 . B4 . D5 .', 'A5 . E5 . C#5 . E5 .'],
+    drums: ['k . . . s . . h', 'k . h . s . . .'],
+    mix: { lead: 0.2, bass: 0.28, arp: 0.06, drums: 0.24 },
+    waves: { lead: 'triangle', arp: 'sine' },
+    echo: 0.4,
+    vibrato: 0.18,
+  },
+  // Grotte de Glace : cristaux et courants d'air glacés, fa dièse mineur, arpèges aigus.
+  grotte_glace: {
+    bpm: 118,
+    lead: ['C#6 - - A5 F#5 - - .', 'D6 - - A5 F#5 - E5 .', 'E5 - G#5 - B5 - E6 -', 'E#5 - - - G#5 - - .', 'A5 . C#6 . F#6 - E6 C#6', 'D6 . C#6 . A5 - F#5 A5', 'B5 . G#5 . E5 - G#5 B5', 'C#6 - - - B5 - G#5 .'],
+    bass: ['F#2 . C#3 . F#2 . C#3 .', 'D2 . A2 . D2 . A2 .', 'E2 . B2 . E2 . B2 .', 'C#2 . G#2 . C#2 . E#2 .'],
+    arp: ['F#5 A5 C#6 F#6 C#6 A5 F#5 C#5', 'D5 F#5 A5 D6 A5 F#5 D5 A4', 'E5 G#5 B5 E6 B5 G#5 E5 B4', 'C#5 E#5 G#5 C#6 G#5 E#5 C#5 G#4'],
+    drums: ['k . h . s . h h', 'k . h . s h . h'],
+    mix: { lead: 0.2, bass: 0.28, arp: 0.04, drums: 0.28 },
+    waves: { lead: 'triangle', arp: 'sine' },
+    echo: 0.4,
+    vibrato: 0.1,
+  },
+
+  // ================================================================ Mondes de Hoenn
+
+  // Forêt Tropicale : pluie chaude et calypso, fa majeur, marimba en syncopes.
+  foret_tropicale: {
+    bpm: 128,
+    lead: ['C5 . F5 . A5 F5 . C6', '. A5 F5 . D5 . F5 .', 'D6 . C6 Bb5 . F5 . D5', 'E5 . G5 . C6 - - .', 'A5 C6 . A5 F5 . A5 .', 'F5 A5 . F5 D5 . F5 .', 'G5 . Bb5 . D6 . C6 Bb5', 'G5 - E5 . C5 - - .'],
+    bass: ['F2 . . F2 C3 . A2 .', 'D2 . . D2 A2 . F2 .', 'Bb1 . . Bb1 F2 . D2 .', 'C2 . . C2 G2 . E2 .'],
+    arp: ['F4 . A4 C5 . A4 F4 .', 'D4 . F4 A4 . F4 D4 .', 'Bb3 . D4 F4 . D4 Bb3 .', 'C4 . E4 G4 . E4 C4 .'],
+    drums: ['k . h k s . h h', 'k . h k s h k h'],
+    mix: { lead: 0.15, bass: 0.3, arp: 0.07, drums: 0.34 },
+    waves: { arp: 'triangle' },
+    echo: 0.15,
+    vibrato: 0.08,
+  },
+  // Fonds Marins : rêverie sous l'eau, mi bémol majeur, très lent, sons ronds et beaucoup d'écho.
+  fonds_marins: {
+    bpm: 84,
+    lead: ['G5 - - - Bb5 - - -', 'C6 - - Bb5 G5 - - -', 'Ab5 - - - C6 - Eb6 -', 'D6 - - - - . . .', 'Eb6 - D6 - Bb5 - G5 -', 'G5 - - F5 Eb5 - - -', 'F5 - Ab5 - C6 - Bb5 -', 'Bb5 - - - - . . .'],
+    bass: ['Eb2 - - - Bb2 - - -', 'C2 - - - G2 - - -', 'Ab1 - - - Eb2 - - -', 'Bb1 - - - F2 - - -'],
+    arp: ['Eb4 G4 Bb4 D5 Bb4 G4 Eb4 G4', 'C4 Eb4 G4 Bb4 G4 Eb4 C4 Eb4', 'Ab3 C4 Eb4 G4 Eb4 C4 Ab3 C4', 'Bb3 D4 F4 Ab4 F4 D4 Bb3 D4'],
+    drums: ['k . . . . . h .', '. . . . k . . h'],
+    mix: { lead: 0.22, bass: 0.28, arp: 0.07, drums: 0.2 },
+    waves: { lead: 'sine', arp: 'triangle' },
+    echo: 0.45,
+    vibrato: 0.2,
+  },
+  // Désert Tempête : tempête de sable, ré phrygien dominant, rapide et martelé.
+  desert_tempete: {
+    bpm: 158,
+    lead: ['D5 Eb5 F#5 . A5 . G5 F#5', 'G5 - Eb5 - Bb4 - - .', 'C5 Eb5 G5 . C6 . Bb5 A5', 'A5 - F#5 - D5 - - .', 'D6 . C6 . Bb5 . A5 G5', 'G5 . Bb5 . Eb6 - D6 .', 'C6 . Bb5 A5 G5 . Eb5 .', 'F#5 - Eb5 - D5 - - .'],
+    bass: ['D2 D2 A2 D2 D3 D2 A2 D2', 'Eb2 Eb2 Bb2 Eb2 Eb3 Eb2 Bb2 Eb2', 'C2 C2 G2 C2 C3 C2 G2 C2', 'D2 D2 A2 D2 D3 D2 F#2 A2'],
+    arp: ['D5 A4 F#4 A4 D5 Eb5 D5 A4', 'Eb5 Bb4 G4 Bb4 Eb5 F5 Eb5 Bb4', 'C5 G4 Eb4 G4 C5 D5 C5 G4', 'D5 A4 F#4 A4 D5 Eb5 F#5 A5'],
+    drums: ['k h k s . h k s', 'k h k s k h s s'],
+    mix: { lead: 0.12, bass: 0.32, arp: 0.04, drums: 0.42 },
+    waves: { lead: 'sawtooth' },
+    vibrato: 0.2,
+  },
+  // Nouvelle Lavandia : centrale électrique abandonnée, sol mineur, synthés saccadés et étincelles.
+  lavandia: {
+    bpm: 148,
+    lead: ['G5 . G5 . Bb5 . D6 .', 'C6 . Bb5 . G5 . Eb5 .', 'F5 . A5 . C6 . A5 F5', 'F#5 - - . A5 - D5 .', 'D6 D6 . Bb5 . G5 Bb5 D6', 'Eb6 . D6 . C6 . Bb5 G5', 'A5 . C6 . F6 . Eb6 C6', 'D6 - A5 - F#5 - - .'],
+    bass: ['G1 G2 G1 G2 G1 G2 G1 G2', 'Eb2 Eb3 Eb2 Eb3 Eb2 Eb3 Eb2 Eb3', 'F1 F2 F1 F2 F1 F2 F1 F2', 'D2 D3 D2 D3 D2 D3 F#2 A2'],
+    arp: ['G5 D5 Bb4 D5 G5 D5 Bb4 D5', 'Eb5 Bb4 G4 Bb4 Eb5 Bb4 G4 Bb4', 'F5 C5 A4 C5 F5 C5 A4 C5', 'D5 A4 F#4 A4 D5 A4 F#4 A4'],
+    drums: ['k h s h k h s h', 'k h s s k h s k'],
+    mix: { lead: 0.1, bass: 0.3, arp: 0.03, drums: 0.4 },
+    waves: { arp: 'sawtooth' },
+    echo: 0.1,
+  },
+  // Mont Chimnée : le volcan et son téléphérique, fa mineur, puissant.
+  mont_chimnee: {
+    bpm: 146,
+    lead: ['F5 . Ab5 . C6 . Ab5 F5', 'F5 - Db5 - Ab4 - Db5 .', 'Eb5 . G5 . Bb5 . C6 Bb5', 'G5 - E5 - C5 - - .', 'C6 - - Ab5 F5 - Ab5 C6', 'Db6 - C6 - Ab5 - F5 -', 'G5 - Bb5 - Eb6 - Db6 C6', 'E5 - G5 - C6 - - .'],
+    bass: ['F1 F1 C2 F1 F2 F1 C2 F1', 'Db2 Db2 Ab2 Db2 Db3 Db2 Ab2 Db2', 'Eb2 Eb2 Bb2 Eb2 Eb3 Eb2 Bb2 Eb2', 'C2 C2 G2 C2 C3 C2 E2 G2'],
+    arp: ['F4 Ab4 C5 Ab4 F4 Ab4 C5 Ab4', 'Db4 F4 Ab4 F4 Db4 F4 Ab4 F4', 'Eb4 G4 Bb4 G4 Eb4 G4 Bb4 G4', 'C4 E4 G4 E4 C4 E4 G4 E4'],
+    drums: ['k . s k k . s h', 'k k s . k k s s'],
+    mix: { lead: 0.13, bass: 0.32, arp: 0.04, drums: 0.42 },
+    waves: { lead: 'sawtooth' },
+    echo: 0.12,
+    vibrato: 0.12,
+  },
+  // Chute Météore : grotte et cascade sous les étoiles, la lydien, cosmique.
+  chute_meteore: {
+    bpm: 110,
+    lead: ['E5 - A5 - C#6 - B5 A5', 'D#6 - - - B5 - F#5 .', 'F#5 - A5 - C#6 - E6 -', 'D6 - B5 - G#5 - E5 .', 'A5 . C#6 . E6 - D#6 E6', 'F#6 - D#6 - B5 - - .', 'C#6 - B5 A5 F#5 - A5 -', 'G#5 - - - B5 - - .'],
+    bass: ['A2 . E3 . A2 . E3 .', 'B2 . F#3 . B2 . F#3 .', 'F#2 . C#3 . F#2 . C#3 .', 'E2 . B2 . E2 . G#2 .'],
+    arp: ['A4 C#5 E5 A5 C#6 A5 E5 C#5', 'B4 D#5 F#5 B5 D#6 B5 F#5 D#5', 'F#4 A4 C#5 F#5 A5 F#5 C#5 A4', 'E4 G#4 B4 E5 G#5 E5 B4 G#4'],
+    drums: ['k . h . s . h .', 'k . h k s . h h'],
+    mix: { lead: 0.18, bass: 0.28, arp: 0.04, drums: 0.3 },
+    waves: { lead: 'triangle', arp: 'sine' },
+    echo: 0.4,
+    vibrato: 0.14,
+  },
+  // Mont Mémoria : le cimetière dans la brume, do dièse mineur, lent et recueilli.
+  mont_memoria: {
+    bpm: 88,
+    lead: ['G#5 - - - E5 - C#5 -', 'E5 - - - A5 - - -', 'F#5 - G#5 - A5 - C#6 -', 'B#5 - - - G#5 - - -', 'C#6 - B5 - G#5 - E5 -', 'A5 - - - C#6 - B5 A5', 'A5 - - G#5 F#5 - - -', 'G#5 - - - - . . .'],
+    bass: ['C#2 - - - G#2 - - -', 'A1 - - - E2 - - -', 'F#1 - - - C#2 - - -', 'G#1 - - - D#2 - B#1 -'],
+    arp: ['C#5 . E5 . G#5 . E5 .', 'A4 . C#5 . E5 . C#5 .', 'F#4 . A4 . C#5 . A4 .', 'G#4 . B#4 . D#5 . B#4 .'],
+    drums: ['k . . . . . . .', 'k . . . . . h .'],
+    mix: { lead: 0.22, bass: 0.3, arp: 0.06, drums: 0.24 },
+    waves: { lead: 'triangle', arp: 'triangle' },
+    echo: 0.45,
+    vibrato: 0.22,
+  },
+  // Pilier Céleste : la tour de Rayquaza au-dessus des nuages, ré mixolydien, envolée rapide.
+  pilier_celeste: {
+    bpm: 166,
+    lead: ['D5 - F#5 - A5 - D6 -', 'E6 - - D6 C6 - G5 -', 'B5 - D6 - G6 - F#6 E6', 'E6 - - - C#6 - A5 -', 'F#6 - E6 D6 A5 - D6 F#6', 'G6 - E6 C6 G5 - C6 E6', 'D6 - B5 G5 D5 - G5 B5', 'C#6 - E6 - A6 - - .'],
+    bass: ['D2 D2 D3 D2 D2 D2 D3 D2', 'C2 C2 C3 C2 C2 C2 C3 C2', 'G1 G1 G2 G1 G1 G1 G2 G1', 'A1 A1 A2 A1 A1 A1 C#2 E2'],
+    arp: ['D5 F#5 A5 D6 A5 F#5 D5 A4', 'C5 E5 G5 C6 G5 E5 C5 G4', 'G4 B4 D5 G5 D5 B4 G4 D4', 'A4 C#5 E5 A5 E5 C#5 A4 E4'],
+    drums: ['k h s h k k s h', 'k s k s k k s s'],
+    mix: { lead: 0.1, bass: 0.32, arp: 0.04, drums: 0.44 },
+    waves: { lead: 'sawtooth' },
+    echo: 0.2,
+    vibrato: 0.1,
+  },
+
+  // ================================================================ Mondes de Sinnoh
+
+  // Prés de Floraville : champs de fleurs, si bémol majeur, doux et chantant.
+  pres_floraville: {
+    bpm: 126,
+    lead: ['F5 . D5 . F5 Bb5 - A5', 'G5 - D5 - Bb4 - - .', 'Eb5 . G5 . Bb5 . C6 Bb5', 'A5 - - G5 F5 - - .', 'D6 . C6 Bb5 F5 . Bb5 D6', 'D6 - Bb5 - G5 - Bb5 -', 'C6 . Bb5 G5 Eb5 . G5 A5', 'Bb5 - - - F5 - - .'],
+    bass: ['Bb1 . F2 . D2 . F2 .', 'G1 . D2 . Bb1 . D2 .', 'Eb2 . Bb2 . G2 . Bb2 .', 'F2 . C3 . A2 . C3 .'],
+    arp: ['Bb4 D5 F5 D5 Bb4 D5 F5 D5', 'G4 Bb4 D5 Bb4 G4 Bb4 D5 Bb4', 'Eb4 G4 Bb4 G4 Eb4 G4 Bb4 G4', 'F4 A4 C5 A4 F4 A4 C5 A4'],
+    drums: ['k . h . s . h h', 'k . h k s . h .'],
+    mix: { lead: 0.16, bass: 0.28, arp: 0.04, drums: 0.32 },
+    waves: { arp: 'triangle' },
+    echo: 0.15,
+    vibrato: 0.1,
+  },
+  // Lac Vérité : lac dans la brume, sol lydien, suspendu et serein.
+  lac_verite: {
+    bpm: 96,
+    lead: ['D5 - G5 - B5 - - A5', 'C#6 - - B5 A5 - E5 -', 'G5 - - - B5 - E6 -', 'D6 - - - A5 - - -', 'B5 - D6 - G6 - F#6 -', 'E6 - C#6 - A5 - - -', 'B5 - - A5 G5 - E5 -', 'F#5 - - - - . . .'],
+    bass: ['G2 - - - D3 - - -', 'A2 - - - E3 - - -', 'E2 - - - B2 - - -', 'D2 - - - A2 - - -'],
+    arp: ['G4 B4 D5 F#5 D5 B4 G4 B4', 'A4 C#5 E5 G5 E5 C#5 A4 C#5', 'E4 G4 B4 D5 B4 G4 E4 G4', 'D4 F#4 A4 C#5 A4 F#4 D4 F#4'],
+    drums: ['k . . . h . . .', 'k . . h . . s .'],
+    mix: { lead: 0.22, bass: 0.26, arp: 0.06, drums: 0.2 },
+    waves: { lead: 'sine', arp: 'triangle' },
+    echo: 0.45,
+    vibrato: 0.16,
+  },
+  // Mine de Charbourg : wagonnets et pioches, la dorien, rythme de travail cadencé.
+  mine_charbourg: {
+    bpm: 138,
+    lead: ['A4 . A4 C5 . E5 . D5', 'F#5 . E5 . D5 . A4 .', 'B4 . D5 G5 . F#5 . D5', 'E5 - - . G5 . E5 .', 'A5 . G5 A5 . C6 . A5', 'F#5 . A5 . D6 . C6 A5', 'B5 . A5 G5 . D5 . G5', 'E5 - - - B4 . . .'],
+    bass: ['A1 . A1 A2 . A1 E2 .', 'D2 . D2 D3 . D2 A2 .', 'G1 . G1 G2 . G1 D2 .', 'E2 . E2 E3 . E2 B2 .'],
+    arp: ['. A4 . E5 . A4 . E5', '. F#4 . D5 . F#4 . D5', '. G4 . D5 . G4 . D5', '. G4 . E5 . G4 . B4'],
+    drums: ['k . s k . k s h', 'k h s k . k s s'],
+    mix: { lead: 0.14, bass: 0.32, arp: 0.05, drums: 0.42 },
+    waves: { arp: 'triangle' },
+    echo: 0.1,
+    vibrato: 0.06,
+  },
+  // Éoliennes de la Vallée : le vent dans les pales, ré majeur, aérien et fluide.
+  eoliennes: {
+    bpm: 134,
+    lead: ['F#5 - A5 - D6 - C#6 B5', 'A5 - - - F#5 - C#5 -', 'D5 - G5 - B5 - A5 G5', 'E5 - - - C#5 - A4 -', 'D5 F#5 A5 . D6 . E6 F#6', 'E6 - C#6 - A5 - F#5 -', 'G5 - B5 - D6 - B5 G5', 'A5 - - - E5 - - .'],
+    bass: ['D2 . A2 . D3 . A2 .', 'F#2 . C#3 . F#2 . C#3 .', 'G2 . D3 . G2 . D3 .', 'A2 . E3 . A2 . C#3 .'],
+    arp: ['D5 E5 F#5 A5 F#5 E5 D5 A4', 'C#5 E5 F#5 A5 F#5 E5 C#5 A4', 'B4 D5 G5 B5 G5 D5 B4 G4', 'A4 C#5 E5 A5 E5 C#5 A4 E4'],
+    drums: ['k . h . s h . h', 'k . h h s . h h'],
+    mix: { lead: 0.16, bass: 0.28, arp: 0.045, drums: 0.32 },
+    waves: { lead: 'triangle', arp: 'triangle' },
+    echo: 0.25,
+    vibrato: 0.12,
+  },
+  // Vieux Château : manoir hanté, fa mineur, clavecin grinçant et notes qui glissent.
+  vieux_chateau: {
+    bpm: 100,
+    lead: ['C6 . B5 . C6 . Ab5 .', 'F5 - - . Db6 . C6 .', 'Bb5 . A5 . Bb5 . F5 .', 'E5 - - . G5 - - .', 'Ab5 . G5 . Ab5 . C6 .', 'F6 - Eb6 - Db6 - C6 -', 'Db6 - C6 - Bb5 - Ab5 -', 'G5 - - - E5 - - .'],
+    bass: ['F2 . C3 . . . C3 .', 'Db2 . Ab2 . . . Ab2 .', 'Bb1 . F2 . . . F2 .', 'C2 . G2 . . . E2 .'],
+    arp: ['F4 Ab4 C5 Ab4 F4 Ab4 B4 Ab4', 'Db4 F4 Ab4 F4 Db4 F4 Ab4 F4', 'Bb3 Db4 F4 Db4 Bb3 Db4 E4 Db4', 'C4 E4 G4 Bb4 G4 E4 C4 E4'],
+    drums: ['k . . h . . s .', 'k . . h . h s .'],
+    mix: { lead: 0.18, bass: 0.28, arp: 0.05, drums: 0.26 },
+    waves: { lead: 'triangle' },
+    echo: 0.38,
+    vibrato: 0.24,
+  },
+  // Grand Marais : marécage chaud et lucioles, sol mixolydien, un peu blues.
+  grand_marais: {
+    bpm: 112,
+    lead: ['G5 . Bb5 B5 . D6 . B5', 'Bb5 . G5 . E5 . G5 .', 'D5 . G5 . B5 - A5 G5', 'F#5 - A5 - C6 - A5 .', 'D6 . B5 D6 . G6 - F6', 'E6 . C6 . Bb5 . G5 .', 'B5 . A5 G5 . D5 . F5', 'F#5 - - - D5 - - .'],
+    bass: ['G1 . B1 D2 E2 . D2 B1', 'C2 . E2 G2 A2 . G2 E2', 'G1 . B1 D2 E2 . D2 B1', 'D2 . F#2 A2 B2 . A2 F#2'],
+    arp: ['. B4 . F5 . B4 . F5', '. Bb4 . E5 . Bb4 . E5', '. B4 . F5 . B4 . F5', '. C5 . F#5 . C5 . F#5'],
+    drums: ['k . h k s . h .', 'k . h k s h . h'],
+    mix: { lead: 0.15, bass: 0.32, arp: 0.04, drums: 0.32 },
+    waves: { arp: 'triangle' },
+    echo: 0.2,
+    vibrato: 0.14,
+  },
+  // Route de Frimapic : blizzard sur la route enneigée, la mineur andalou, clochettes de glace.
+  frimapic: {
+    bpm: 132,
+    lead: ['E6 - - D6 C6 - A5 -', 'B5 - - A5 G5 - D5 -', 'C6 - A5 - F5 - A5 C6', 'B5 - - - G#5 - - .', 'A5 . C6 . E6 . A6 .', 'G6 - F6 - D6 - B5 -', 'A5 . C6 . F6 . E6 D6', 'E6 - - - B5 - G#5 .'],
+    bass: ['A1 . E2 . A2 . E2 .', 'G1 . D2 . G2 . D2 .', 'F1 . C2 . F2 . C2 .', 'E1 . B1 . E2 . G#2 .'],
+    arp: ['A5 E6 C6 E6 A5 E6 C6 E6', 'G5 D6 B5 D6 G5 D6 B5 D6', 'F5 C6 A5 C6 F5 C6 A5 C6', 'E5 B5 G#5 B5 E5 B5 G#5 B5'],
+    drums: ['k . h h s . h h', 'k . h h s h h h'],
+    mix: { lead: 0.16, bass: 0.3, arp: 0.035, drums: 0.3 },
+    waves: { lead: 'triangle', arp: 'sine' },
+    echo: 0.35,
+    vibrato: 0.1,
+  },
+  // Mont Couronné : cristaux et montée vers les Colonnes Lances, mi bémol mineur, épique.
+  mont_couronne: {
+    bpm: 150,
+    lead: ['Eb5 - Gb5 - Bb5 - Eb6 -', 'D#6 - - C#6 B5 - F#5 -', 'Gb5 - Bb5 - Db6 - Bb5 Gb5', 'F5 - - - D5 - Bb4 -', 'Bb5 . Eb6 . Gb6 - F6 Eb6', 'F#6 - D#6 - B5 - D#6 F#6', 'F6 - Db6 - Bb5 - Db6 F6', 'D6 - - - Bb5 - - .'],
+    bass: ['Eb2 Eb2 Bb2 Eb2 Eb3 Eb2 Bb2 Eb2', 'B1 B1 F#2 B1 B2 B1 F#2 B1', 'Gb1 Gb1 Db2 Gb1 Gb2 Gb1 Db2 Gb1', 'Bb1 Bb1 F2 Bb1 Bb2 Bb1 D2 F2'],
+    arp: ['Eb5 Gb5 Bb5 Eb6 Bb5 Gb5 Eb5 Bb4', 'B4 D#5 F#5 B5 F#5 D#5 B4 F#4', 'Gb4 Bb4 Db5 Gb5 Db5 Bb4 Gb4 Db4', 'Bb4 D5 F5 Bb5 F5 D5 Bb4 F4'],
+    drums: ['k h s h k k s h', 'k h s k k s s s'],
+    mix: { lead: 0.1, bass: 0.32, arp: 0.04, drums: 0.42 },
+    waves: { lead: 'sawtooth', arp: 'triangle' },
+    echo: 0.25,
+    vibrato: 0.1,
+  },
+
   // ================================================================ Ligue : un thème par membre du Conseil, puis le Maître
 
   // Conseil Glace (Artikodin) : cristallin, si mineur, clochettes.

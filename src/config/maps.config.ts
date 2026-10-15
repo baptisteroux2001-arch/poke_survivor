@@ -263,7 +263,6 @@ export const MAPS = {
     color: 0x4f9a52,
     enemyOutline: { color: 0x0c140c, width: 2, rim: { color: 0xd8ffc0, alpha: 0.45, width: 1 } },
     ambient: 'lucioles',
-    music: 'prairie',
     pool: [
       { enemy: 'fouinette', weight: 6, fromMinute: 0 },
       { enemy: 'coxy', weight: 5, fromMinute: 0 },
@@ -289,7 +288,6 @@ export const MAPS = {
     color: 0x3fb8d8,
     enemyOutline: { color: 0x08141c, width: 2, rim: { color: 0xe0f8ff, alpha: 0.45, width: 1 } },
     ambient: 'embruns',
-    music: 'ocean',
     pool: [
       { enemy: 'kaiminus', weight: 6, fromMinute: 0 },
       { enemy: 'marill', weight: 5, fromMinute: 0 },
@@ -313,7 +311,6 @@ export const MAPS = {
     color: 0xd8b06a,
     enemyOutline: { color: 0x1c140a, width: 2 },
     ambient: 'poussiere',
-    music: 'desert',
     pool: [
       { enemy: 'zarbi', weight: 6, fromMinute: 0 },
       { enemy: 'natu', weight: 5, fromMinute: 0 },
@@ -334,7 +331,6 @@ export const MAPS = {
     color: 0x9ad85a,
     enemyOutline: { color: 0x14100c, width: 2 },
     ambient: 'pollen',
-    music: 'prairie',
     pool: [
       { enemy: 'wattouat', weight: 6, fromMinute: 0 },
       { enemy: 'pichu', weight: 5, fromMinute: 0 },
@@ -359,7 +355,6 @@ export const MAPS = {
     color: 0xe0703a,
     enemyOutline: { color: 0x0c0808, width: 2, rim: { color: 0xffe0c0, alpha: 0.45, width: 1 } },
     ambient: 'cendres',
-    music: 'volcan',
     pool: [
       { enemy: 'hericendre', weight: 6, fromMinute: 0 },
       { enemy: 'limagma', weight: 5, fromMinute: 0 },
@@ -378,7 +373,6 @@ export const MAPS = {
     color: 0xb8c4d8,
     enemyOutline: { color: 0x0c0e14, width: 2 },
     ambient: 'vent',
-    music: 'roche',
     pool: [
       { enemy: 'embrylex', weight: 6, fromMinute: 0 },
       { enemy: 'debugant', weight: 5, fromMinute: 0 },
@@ -398,7 +392,6 @@ export const MAPS = {
     color: 0xf0b040,
     enemyOutline: { color: 0x1a0c08, width: 2 },
     ambient: 'feuilles',
-    music: 'tour',
     pool: [
       { enemy: 'feuforeve', weight: 5, fromMinute: 0 },
       { enemy: 'melo', weight: 5, fromMinute: 0 },
@@ -418,7 +411,6 @@ export const MAPS = {
     color: 0x8ad8f0,
     enemyOutline: { color: 0x08101c, width: 2, rim: { color: 0xe8fbff, alpha: 0.45, width: 1 } },
     ambient: 'neige',
-    music: 'antre',
     pool: [
       { enemy: 'marcacrin', weight: 6, fromMinute: 0 },
       { enemy: 'lippouti', weight: 5, fromMinute: 0 },
@@ -436,7 +428,6 @@ export const MAPS = {
     color: 0x3ac46a,
     enemyOutline: { color: 0x081408, width: 2, rim: { color: 0xd8ffd0, alpha: 0.45, width: 1 } },
     ambient: 'pluie',
-    music: 'prairie',
     pool: [
       { enemy: 'zigzaton', weight: 6, fromMinute: 0 },
       { enemy: 'chenipotte', weight: 5, fromMinute: 0 },
@@ -468,7 +459,6 @@ export const MAPS = {
     color: 0x2a6ad8,
     enemyOutline: { color: 0x040a18, width: 2, rim: { color: 0xc8f0ff, alpha: 0.45, width: 1 } },
     ambient: 'bulles',
-    music: 'ocean',
     pool: [
       { enemy: 'coquiperl', weight: 5, fromMinute: 0 },
       { enemy: 'lovdisc', weight: 5, fromMinute: 0 },
@@ -501,7 +491,6 @@ export const MAPS = {
     color: 0xe08a4a,
     enemyOutline: { color: 0x1c0c06, width: 2 },
     ambient: 'tempete',
-    music: 'desert',
     pool: [
       { enemy: 'kraknoix', weight: 6, fromMinute: 0 },
       { enemy: 'cacnea', weight: 5, fromMinute: 0 },
@@ -521,7 +510,6 @@ export const MAPS = {
     color: 0x5ad8e8,
     enemyOutline: { color: 0x04080c, width: 2, rim: { color: 0xd8f8ff, alpha: 0.45, width: 1 } },
     ambient: 'etincelles',
-    music: 'centrale',
     pool: [
       { enemy: 'dynavolt', weight: 6, fromMinute: 0 },
       { enemy: 'posipi', weight: 4, fromMinute: 0 },
@@ -544,7 +532,6 @@ export const MAPS = {
     color: 0xc86048,
     enemyOutline: { color: 0x0c0808, width: 2, rim: { color: 0xffe8d8, alpha: 0.45, width: 1 } },
     ambient: 'cendres',
-    music: 'volcan',
     pool: [
       { enemy: 'poussifeu', weight: 6, fromMinute: 0 },
       { enemy: 'chamallot', weight: 5, fromMinute: 0 },
@@ -565,7 +552,6 @@ export const MAPS = {
     color: 0x8a7ae8,
     enemyOutline: { color: 0x06060e, width: 2, rim: { color: 0xe8e0ff, alpha: 0.45, width: 1 } },
     ambient: 'etoiles',
-    music: 'antre',
     pool: [
       { enemy: 'stalgamin', weight: 5, fromMinute: 0 },
       { enemy: 'seleroc', weight: 4, fromMinute: 0 },
@@ -589,7 +575,6 @@ export const MAPS = {
     color: 0x9a88c8,
     enemyOutline: { color: 0x0a0812, width: 2, rim: { color: 0xf0e8ff, alpha: 0.45, width: 1 } },
     ambient: 'brume',
-    music: 'tour',
     pool: [
       { enemy: 'polichombr', weight: 6, fromMinute: 0 },
       { enemy: 'skelenox', weight: 5, fromMinute: 0 },
@@ -613,7 +598,6 @@ export const MAPS = {
     color: 0xa8e0f8,
     enemyOutline: { color: 0x0a1018, width: 2 },
     ambient: 'plumes',
-    music: 'roche',
     pool: [
       { enemy: 'tylton', weight: 6, fromMinute: 0 },
       { enemy: 'goelise', weight: 5, fromMinute: 0 },
@@ -634,7 +618,6 @@ export const MAPS = {
     color: 0xf0a0c8,
     enemyOutline: { color: 0x14100c, width: 2 },
     ambient: 'pollen',
-    music: 'prairie',
     pool: [
       { enemy: 'etourmi', weight: 6, fromMinute: 0 },
       { enemy: 'keunotor', weight: 5, fromMinute: 0 },
@@ -666,7 +649,6 @@ export const MAPS = {
     color: 0x6ac8e8,
     enemyOutline: { color: 0x081420, width: 2, rim: { color: 0xe0f4ff, alpha: 0.45, width: 1 } },
     ambient: 'brume',
-    music: 'ocean',
     pool: [
       { enemy: 'tiplouf', weight: 6, fromMinute: 0 },
       { enemy: 'mustebouee', weight: 5, fromMinute: 0 },
@@ -688,7 +670,6 @@ export const MAPS = {
     color: 0xa07850,
     enemyOutline: { color: 0x0c0806, width: 2, rim: { color: 0xffe8c8, alpha: 0.45, width: 1 } },
     ambient: 'poussiere',
-    music: 'roche',
     pool: [
       { enemy: 'manzai', weight: 5, fromMinute: 0 },
       { enemy: 'hippopotas', weight: 5, fromMinute: 0 },
@@ -712,7 +693,6 @@ export const MAPS = {
     color: 0xf0d850,
     enemyOutline: { color: 0x0c100c, width: 2 },
     ambient: 'vent',
-    music: 'centrale',
     pool: [
       { enemy: 'lixy', weight: 6, fromMinute: 0 },
       { enemy: 'pachirisu', weight: 5, fromMinute: 0 },
@@ -734,7 +714,6 @@ export const MAPS = {
     color: 0xb070c8,
     enemyOutline: { color: 0x08060c, width: 2, rim: { color: 0xf0e0ff, alpha: 0.45, width: 1 } },
     ambient: 'brume',
-    music: 'tour',
     pool: [
       { enemy: 'moufouette', weight: 5, fromMinute: 0 },
       { enemy: 'korillon', weight: 5, fromMinute: 0 },
@@ -756,7 +735,6 @@ export const MAPS = {
     color: 0x7a9a4a,
     enemyOutline: { color: 0x0c0c06, width: 2 },
     ambient: 'lucioles',
-    music: 'desert',
     pool: [
       { enemy: 'cradopaud', weight: 6, fromMinute: 0 },
       { enemy: 'rapion', weight: 5, fromMinute: 0 },
@@ -778,7 +756,6 @@ export const MAPS = {
     color: 0xd0e8ff,
     enemyOutline: { color: 0x08101c, width: 2, rim: { color: 0xe8fbff, alpha: 0.45, width: 1 } },
     ambient: 'neige',
-    music: 'antre',
     pool: [
       { enemy: 'blizzi', weight: 6, fromMinute: 0 },
       { enemy: 'laporeille', weight: 4, fromMinute: 0 },
@@ -800,7 +777,6 @@ export const MAPS = {
     color: 0x9a8ae0,
     enemyOutline: { color: 0x08060e, width: 2, rim: { color: 0xe8e0ff, alpha: 0.45, width: 1 } },
     ambient: 'cristaux',
-    music: 'tour',
     pool: [
       { enemy: 'griknot', weight: 5, fromMinute: 0 },
       { enemy: 'riolu', weight: 4, fromMinute: 1 },

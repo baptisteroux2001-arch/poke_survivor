@@ -61,7 +61,10 @@ const BOOSTERS: Record<GenerationId, { mascot: string; title: string; titleColor
 };
 const GENS: GenerationId[] = [1, 2, 3, 4];
 /** Panneau des boosters : hauteur d'une ligne. */
-const ROW_H = 70;
+/** Miniatures des boosters (panneau de droite, grille 2 × 2). */
+const THUMB_S = 0.55;
+const CELL_W = 98;
+const CELL_H = 154;
 
 /** Booster Shop : boosters Génération 1 et 2, ouverture x1 / x10 avec les pièces, pitié visible par booster. */
 export class GachaScene extends Phaser.Scene {
@@ -75,7 +78,7 @@ export class GachaScene extends Phaser.Scene {
   private packShine!: Phaser.GameObjects.Rectangle;
   /** Booster choisi. */
   private booster: GenerationId = 1;
-  private boosterRows: { g: GenerationId; frame: Phaser.GameObjects.Graphics; pity: Phaser.GameObjects.Text }[] = [];
+  private boosterRows: { g: GenerationId; frame: Phaser.GameObjects.Graphics; pity: Phaser.GameObjects.Text; thumb: Phaser.GameObjects.Image }[] = [];
   private altarTint: Phaser.GameObjects.Image[] = [];
   private glow!: Phaser.GameObjects.Arc;
   private idle: Phaser.Tweens.Tween | null = null;
@@ -152,17 +155,17 @@ export class GachaScene extends Phaser.Scene {
 
     const { x1, x10 } = ECONOMY.pullPrice;
     this.buttons = [
-      new Button(this, width / 2 - 140, 428, `Ouvrir x1 · ${x1}`, () => this.pull(1, x1), 250, 52, 'red').withIcon('coin', 2.5),
-      new Button(this, width / 2 + 140, 428, `Ouvrir x10 · ${x10}`, () => this.pull(10, x10), 250, 52, 'gold').withIcon('coin', 2.5),
+      new Button(this, width / 2 - 128, 428, `Ouvrir x1 · ${x1}`, () => this.pull(1, x1), 236, 52, 'red').withIcon('coin', 2.5),
+      new Button(this, width / 2 + 128, 428, `Ouvrir x10 · ${x10}`, () => this.pull(10, x10), 236, 52, 'gold').withIcon('coin', 2.5),
     ];
-    label(this, width / 2 + 140, 468, `1 ${RARITIES[GACHA.tenPullMinRarity].label} garanti`, 12, toCss(RARITIES[GACHA.tenPullMinRarity].color)).setOrigin(0.5);
+    label(this, width / 2 + 128, 468, `1 ${RARITIES[GACHA.tenPullMinRarity].label} garanti`, 12, toCss(RARITIES[GACHA.tenPullMinRarity].color)).setOrigin(0.5);
     label(this, width / 2, height - 22, 'Un Pokémon déjà obtenu donne des fragments, pour le monter de niveau dans le Pokédex.', 12, '#a89cd0').setOrigin(0.5);
     this.skipButton = new Button(this, width - 84, height - 30, 'Passer ▶▶', () => this.skip(), 140, 38, 'dark').setDepth(300).setVisible(false);
     this.input.keyboard!.on('keydown-SPACE', () => this.busy && this.skip());
     this.input.keyboard!.on('keydown-LEFT', () => this.selectBooster(Math.max(1, this.booster - 1) as GenerationId));
     this.input.keyboard!.on('keydown-RIGHT', () => this.selectBooster(Math.min(GENS.length, this.booster + 1) as GenerationId));
-    this.input.keyboard!.on('keydown-UP', () => this.selectBooster(Math.max(1, this.booster - 1) as GenerationId));
-    this.input.keyboard!.on('keydown-DOWN', () => this.selectBooster(Math.min(GENS.length, this.booster + 1) as GenerationId));
+    this.input.keyboard!.on('keydown-UP', () => this.booster > 2 && this.selectBooster((this.booster - 2) as GenerationId));
+    this.input.keyboard!.on('keydown-DOWN', () => this.booster + 2 <= GENS.length && this.selectBooster((this.booster + 2) as GenerationId));
     this.refresh();
   }
 
@@ -376,53 +379,77 @@ export class GachaScene extends Phaser.Scene {
     else this.packShine.setFillStyle(color).setAlpha(alpha);
   }
 
-  /** Panneau de choix du booster (à droite) : aperçu, région, nombre de Pokémon et pitié de chacun. */
+  /**
+   * Face d'un booster (emballage, mascotte, logo POKÉMON, titre, ruban) rendue une fois dans une texture lissée,
+   * pour l'afficher en miniature dans le panneau sans que les textes deviennent illisibles.
+   */
+  private boosterFace(g: GenerationId): string {
+    const key = `booster_face_${g}`;
+    if (this.textures.exists(key)) return key;
+    const tex = boosterTextures(this, g);
+    const halo = this.add.circle(0, 4, 50, boosterAccent(g), 0.28);
+    const body = this.add.image(0, -PH / 2 + PACK_TEAR * 2, tex.body).setOrigin(0.5, 0);
+    const mascot = this.add.image(0, 8, creatureKey(BOOSTERS[g].mascot));
+    fitToSize(mascot, 108);
+    // textes un peu plus gros que sur le grand booster : ils restent lisibles une fois réduits
+    const logo = label(this, 0, -PH / 2 + 19 * 2 + 1, 'POKÉMON', 23, '#ffcb05', { stroke: '#2a4fa0', strokeThickness: 6 }).setOrigin(0.5);
+    const sub = label(this, 0, -PH / 2 + 31 * 2 + 1, BOOSTERS[g].title.toUpperCase(), 12, toCss(BOOSTERS[g].titleColor), { strokeThickness: 3 }).setOrigin(0.5);
+    if (sub.width > PW - 12) sub.setScale((PW - 12) / sub.width);
+    const ribbon = label(this, 0, PH / 2 - 17 * 2 + 1, `GÉNÉRATION ${g}`, 14, '#ffffff', { strokeThickness: 3 }).setOrigin(0.5);
+    if (ribbon.width > PW - 16) ribbon.setScale((PW - 16) / ribbon.width);
+    const top = this.add.image(-PW / 2, -PH / 2, tex.top).setOrigin(0, 0);
+    const face = this.add.container(PW / 2, PH / 2, [halo, body, mascot, logo, sub, ribbon, top]);
+    const dt = this.textures.addDynamicTexture(key, PW, PH)!;
+    dt.draw(face);
+    dt.setFilter(Phaser.Textures.FilterMode.LINEAR);
+    face.destroy();
+    return key;
+  }
+
+  /** Panneau de choix du booster (à droite) : les 4 boosters en miniature, avec région, nombre de Pokémon et pitié. */
   private buildBoosterPanel(): void {
     const x = VIEW.width - 18 - 214;
     const y = 62;
     const w = 214;
-    const h = 40 + GENS.length * ROW_H;
+    const h = 40 + Math.ceil(GENS.length / 2) * (CELL_H + 2);
     panel(this, x, y, w, h, 'panel');
     const g = this.add.graphics();
     g.fillStyle(0x7e57c2).fillRect(x + 8, y + 8, w - 16, 20);
     g.fillStyle(0xffffff, 0.3).fillRect(x + 8, y + 8, w - 16, 3);
     g.fillStyle(0x000000, 0.25).fillRect(x + 8, y + 26, w - 16, 2);
     label(this, x + w / 2, y + 17, 'BOOSTERS', 13, '#ffffff').setOrigin(0.5);
-    this.boosterRows = GENS.map((gen, i) => {
-      const ry = y + 36 + i * ROW_H;
+    this.boosterRows = GENS.map((gen) => {
+      const { cx, cy } = this.cellPos(gen);
       const frame = this.add.graphics();
-      const tex = boosterTextures(this, gen);
-      const s = 0.27;
-      const mid = ry + (ROW_H - 4) / 2;
-      this.add.image(x + 34, mid - (PH * s) / 2, tex.top).setOrigin(0.5, 0).setScale(s);
-      this.add.image(x + 34, mid - (PH * s) / 2 + PACK_TEAR * 2 * s, tex.body).setOrigin(0.5, 0).setScale(s);
-      const mini = this.add.image(x + 34, mid + 2, creatureKey(BOOSTERS[gen].mascot));
-      fitToSize(mini, 30);
+      const thumb = this.add.image(cx + CELL_W / 2, cy + 5, this.boosterFace(gen)).setOrigin(0.5, 0).setScale(THUMB_S);
       const n = ROSTER.filter((p) => p.generation === gen).length;
-      label(this, x + 62, mid - 17, GENERATIONS[gen].label, 14).setOrigin(0, 0.5);
-      label(this, x + 62, mid, `${GENERATIONS[gen].region} · ${n} Pokémon`, 11, '#c9d3ea').setOrigin(0, 0.5);
-      const pity = label(this, x + 62, mid + 17, '', 11, '#ffd54f').setOrigin(0, 0.5);
-      const zone = this.add.zone(x + 8, ry, w - 16, ROW_H - 4).setOrigin(0).setInteractive({ useHandCursor: true });
+      const ty = cy + 5 + PH * THUMB_S;
+      label(this, cx + CELL_W / 2, ty + 8, `${GENERATIONS[gen].region} · ${n}`, 10, '#c9d3ea').setOrigin(0.5);
+      const pity = label(this, cx + CELL_W / 2, ty + 21, '', 10, '#ffd54f').setOrigin(0.5);
+      const zone = this.add.zone(cx, cy, CELL_W, CELL_H).setOrigin(0).setInteractive({ useHandCursor: true });
       zone.on('pointerup', () => this.selectBooster(gen));
-      return { g: gen, frame, pity };
+      zone.on('pointerover', () => gen !== this.booster && thumb.setScale(THUMB_S * 1.05));
+      zone.on('pointerout', () => thumb.setScale(THUMB_S));
+      return { g: gen, frame, pity, thumb };
     });
     this.drawBoosterRows();
   }
 
+  /** Coin haut-gauche de la case du booster dans la grille 2 × 2. */
+  private cellPos(g: GenerationId): { cx: number; cy: number } {
+    const i = g - 1;
+    return { cx: VIEW.width - 18 - 214 + 8 + (i % 2) * (CELL_W + 2), cy: 62 + 34 + Math.floor(i / 2) * (CELL_H + 2) };
+  }
+
   private drawBoosterRows(): void {
-    const x = VIEW.width - 18 - 214;
     for (const row of this.boosterRows) {
-      const ry = 62 + 36 + (row.g - 1) * ROW_H;
-      const rh = ROW_H - 4;
+      const { cx, cy } = this.cellPos(row.g);
       const on = row.g === this.booster;
       const f = row.frame.clear();
-      f.fillStyle(on ? 0x3a2a78 : 0x000000, on ? 0.9 : 0.22).fillRect(x + 8, ry, 198, rh);
-      if (on) {
-        f.lineStyle(2, 0xffd54f, 1).strokeRect(x + 9, ry + 1, 196, rh - 2);
-        f.fillStyle(0xffd54f).fillTriangle(x + 200, ry + rh / 2, x + 194, ry + rh / 2 - 5, x + 194, ry + rh / 2 + 5);
-      }
-      const left = pullsBeforePity(this.pityOf(row.g));
-      row.pity.setText(`Légendaire dans ${left}`);
+      f.fillStyle(on ? 0x3a2a78 : 0x000000, on ? 0.9 : 0.22).fillRect(cx, cy, CELL_W, CELL_H);
+      if (on) f.lineStyle(2, 0xffd54f, 1).strokeRect(cx + 1, cy + 1, CELL_W - 2, CELL_H - 2);
+      row.thumb.setAlpha(on ? 1 : 0.8).setScale(THUMB_S);
+      row.pity.setText(`Légendaire : ${pullsBeforePity(this.pityOf(row.g))}`);
     }
   }
 
