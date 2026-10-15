@@ -69,6 +69,7 @@ export class SetupScene extends Phaser.Scene {
         // multiplicateur atteint au premier palier (×1,1 puis ×1,2… en Facile)
         [STEP_SECONDS % 60 === 0 ? `Difficulté / ${STEP_SECONDS / 60} min` : `Difficulté / ${STEP_SECONDS} s`, `×${String(Math.round((1 + d.stepBonus) * 100) / 100).replace('.', ',')}`],
         ['Boss à chaque retour', `×${String(d.bossGrowth).replace('.', ',')}`],
+        [`Vitesse ennemis / ${STEP_SECONDS} s`, `+${String(Math.round(d.speedPerStep * 1000) / 10).replace('.', ',')} %`],
       ];
       rows.forEach(([k, v], r) => {
         const y = -CARD_H / 2 + 52 + r * 22;

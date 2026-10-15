@@ -1,6 +1,6 @@
 import type { BossKit } from '../config/bossKits.config';
 import Phaser from 'phaser';
-import type { DifficultyDef } from '../config/difficulty.config';
+import { bossTempo, type DifficultyDef } from '../config/difficulty.config';
 import type { EnemyId } from '../config/enemies.config';
 import type { MapDef } from '../config/maps.config';
 import { BOSSES, SPAWN, type BossRankId } from '../config/waves.config';
@@ -13,6 +13,8 @@ export interface SpawnRules {
   /** Multiplicateurs actuels des PV et dégâts des Pokémon sauvages. */
   hp(): number;
   damage(): number;
+  /** Multiplicateur de vitesse des Pokémon sauvages (1 si absent). */
+  speed?(): number;
   /** Mode Survie : un boss automatique toutes les 2 min (mini-boss, puis boss une fois sur deux), avec cette difficulté. */
   autoBosses?: DifficultyDef;
   /**
@@ -114,7 +116,7 @@ export class SpawnSystem {
     const d = SPAWN.spawnDistance + Phaser.Math.Between(0, 80);
     const hp = this.rules.hp();
     const dmg = this.rules.damage();
-    return e.spawn(id, p.x + Math.cos(angle) * d, p.y + Math.sin(angle) * d, hp, dmg, this.game.enemyTexture(id));
+    return e.spawn(id, p.x + Math.cos(angle) * d, p.y + Math.sin(angle) * d, hp, dmg, this.game.enemyTexture(id), this.rules.speed?.() ?? 1);
   }
 
   /** Mode Survie : mini-boss ou boss de la carte, × bossGrowth de la difficulté à chaque apparition. */
@@ -127,11 +129,13 @@ export class SpawnSystem {
     const r = BOSSES[rank];
     // pas de multiplicateur de temps : × bossGrowth à chaque nouvelle apparition (mini-boss et boss séparément)
     const growth = Math.pow(diff.bossGrowth, n);
-    return this.spawnBossAs(rank, id, r.hp * growth * diff.bossHpMult, r.damage * growth * diff.bossDamageMult);
+    // et un peu plus rapide, avec des attaques plus fréquentes, à chaque retour
+    const t = bossTempo(n);
+    return this.spawnBossAs(rank, id, r.hp * growth * diff.bossHpMult, r.damage * growth * diff.bossDamageMult, { speed: t.speed, tempo: t.attack });
   }
 
   /** Fait apparaître un boss d'un rang donné, avec des PV et dégâts précis. */
-  spawnBossAs(rank: BossRankId, id: EnemyId, hp: number, dmg: number, extra: { kit?: BossKit; title?: string } = {}): Enemy | null {
+  spawnBossAs(rank: BossRankId, id: EnemyId, hp: number, dmg: number, extra: { kit?: BossKit; title?: string; speed?: number; tempo?: number } = {}): Enemy | null {
     const r = BOSSES[rank];
     // on fait de la place si la horde est pleine : le boss doit toujours arriver
     if (this.game.enemies.countActive(true) >= SPAWN.maxEnemies) {
@@ -143,7 +147,7 @@ export class SpawnSystem {
     const p = this.game.player;
     const angle = this.spawnAngle();
     e.spawn(id, p.x + Math.cos(angle) * SPAWN.spawnDistance * 0.8, p.y + Math.sin(angle) * SPAWN.spawnDistance * 0.8, 1, 1, this.game.enemyTexture(id));
-    e.makeBoss(rank, hp, dmg, r.sizeMult, r.speedMult, r.xp, this.game.clock, r);
+    e.makeBoss(rank, hp, dmg, r.sizeMult, r.speedMult * (extra.speed ?? 1), r.xp, this.game.clock, r, extra.tempo ?? 1);
     if (e.brain) e.brain.kit = extra.kit;
     e.title = extra.title;
     this.game.events.emit('boss-spawn', e);

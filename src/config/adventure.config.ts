@@ -35,6 +35,14 @@ export const ADVENTURE = {
   /** Dans une étape, chaque manche ajoute ce pourcentage (manche 1 = rien). */
   hpPerRound: 0.025,
   damagePerRound: 0.012,
+  /**
+   * Vitesse des Pokémon sauvages et des boss : × (1 + speedPerStage × g), au plus +35 %.
+   * Les boss attaquent aussi plus souvent : × (1 + bossAttackPerStage × g), au plus +40 %.
+   */
+  speedPerStage: 0.0015,
+  maxSpeedBonus: 0.35,
+  bossAttackPerStage: 0.002,
+  maxBossAttackBonus: 0.4,
 
   /** PV et dégâts de base des boss de l'Aventure (× le multiplicateur de l'étape). */
   bosses: {
@@ -441,12 +449,15 @@ export function waveSize(round: number): number {
   return ADVENTURE.waveBase + ADVENTURE.wavePerRound * (round - 1);
 }
 
-/** Multiplicateurs PV / dégâts des ennemis pour un index global (et une manche). */
-export function adventureMult(g: number, round = 1): { hp: number; damage: number } {
+/** Multiplicateurs PV / dégâts / vitesse des ennemis pour un index global (et une manche), cadence des boss. */
+export function adventureMult(g: number, round = 1): { hp: number; damage: number; speed: number; bossAttack: number } {
   const r = Math.max(0, round - 1);
+  const A = ADVENTURE;
   return {
-    hp: (1 + ADVENTURE.hpPerStage * g) * (1 + ADVENTURE.hpPerRound * r),
-    damage: (1 + ADVENTURE.damagePerStage * g) * (1 + ADVENTURE.damagePerRound * r),
+    hp: (1 + A.hpPerStage * g) * (1 + A.hpPerRound * r),
+    damage: (1 + A.damagePerStage * g) * (1 + A.damagePerRound * r),
+    speed: 1 + Math.min(A.maxSpeedBonus, A.speedPerStage * g),
+    bossAttack: 1 + Math.min(A.maxBossAttackBonus, A.bossAttackPerStage * g),
   };
 }
 

@@ -1192,6 +1192,7 @@ export function evolutionOf(id: AttackId): AttackId | undefined {
  * de la partie (mêmes stats que les objets). Quand tout est au niveau max, le choix est toujours :
  * pièces, une potion, un bonus de stat. Ils peuvent aussi sortir avant, rarement (plus souvent avec
  * de la Chance : voir DRAW.bonusWeight). Les meilleures potions sont plus rares (`weight`).
+ * Les bonus de stat se prennent sans limite : chacun ne donne qu'un petit coup de pouce (+2 % dégâts…).
  */
 export type BonusId =
   | 'pieces'
@@ -1226,21 +1227,21 @@ export interface BonusDef {
 }
 
 export const BONUSES: Record<BonusId, BonusDef> = {
-  pieces: { name: 'Bourse', icon: 'piece_rune', color: 0xffd54f, coins: 30 },
+  pieces: { name: 'Bourse', icon: 'piece_rune', color: 0xffd54f, coins: 20 },
   potion: { name: 'Potion', icon: 'potion', color: 0xab47bc, heal: 0.3, weight: 1 },
   super_potion: { name: 'Super Potion', icon: 'super_potion', color: 0xffb300, heal: 0.6, weight: 0.5 },
   hyper_potion: { name: 'Hyper Potion', icon: 'hyper_potion', color: 0xec407a, heal: 1, weight: 0.2 },
-  force: { name: 'Force', icon: 'bandeau_choix', color: 0xe53935, mods: { damagePct: 0.05 } },
-  carapace: { name: 'Carapace', icon: 'evoluroc', color: 0xab47bc, mods: { defensePct: 0.06 } },
-  vitalite: { name: 'Vitalité', icon: 'baie_sitrus', color: 0xffb300, mods: { maxHpPct: 0.08 } },
-  celerite: { name: 'Célérité', icon: 'vive_griffe', color: 0xffca28, mods: { cooldownPct: 0.04 } },
-  agilite: { name: 'Agilité', icon: 'mouchoir_choix', color: 0x4dd0e1, mods: { moveSpeedPct: 0.05 } },
-  precision: { name: 'Précision', icon: 'lentilscope', color: 0xff7043, mods: { critChance: 0.03 } },
-  puissance: { name: 'Puissance', icon: 'ceinture_pro', color: 0x8d6e63, mods: { critDamagePct: 0.12 } },
+  force: { name: 'Force', icon: 'bandeau_choix', color: 0xe53935, mods: { damagePct: 0.02 } },
+  carapace: { name: 'Carapace', icon: 'evoluroc', color: 0xab47bc, mods: { defensePct: 0.02 } },
+  vitalite: { name: 'Vitalité', icon: 'baie_sitrus', color: 0xffb300, mods: { maxHpPct: 0.03 } },
+  celerite: { name: 'Célérité', icon: 'vive_griffe', color: 0xffca28, mods: { cooldownPct: 0.015 } },
+  agilite: { name: 'Agilité', icon: 'mouchoir_choix', color: 0x4dd0e1, mods: { moveSpeedPct: 0.02 } },
+  precision: { name: 'Précision', icon: 'lentilscope', color: 0xff7043, mods: { critChance: 0.01 } },
+  puissance: { name: 'Puissance', icon: 'ceinture_pro', color: 0x8d6e63, mods: { critDamagePct: 0.04 } },
   regeneration: { name: 'Régénération', icon: 'restes', color: 0x66bb6a, mods: { regen: 0.1 } },
   chance: { name: 'Veine', icon: 'trefle', color: 0x43a047, mods: { luck: 1 } },
-  savoir: { name: 'Savoir', icon: 'oeuf_chance', color: 0xfff9c4, mods: { xpGainPct: 0.06 } },
-  portee: { name: 'Portée', icon: 'poudre_claire', color: 0x90caf9, mods: { areaPct: 0.06 } },
+  savoir: { name: 'Savoir', icon: 'oeuf_chance', color: 0xfff9c4, mods: { xpGainPct: 0.03 } },
+  portee: { name: 'Portée', icon: 'poudre_claire', color: 0x90caf9, mods: { areaPct: 0.02 } },
 };
 
 // ============================================================ TIRAGE AU LEVEL-UP
@@ -1268,6 +1269,4 @@ export const DRAW = {
   bonusLuckMult: 0.5,
   /** Relances disponibles au début de la partie (la boutique pourra en ajouter). */
   startingRerolls: 0,
-  /** Un même bonus de stat (Force, Célérité…) se prend au plus ce nombre de fois par partie ; ensuite, pièces et potions. */
-  bonusStatCap: 5,
 };

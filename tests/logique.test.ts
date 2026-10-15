@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ATTACKS, BONUSES, EVOLUTIONS, ITEMS, ITEM_STARS, attackMaxLevel, evolutionOf, itemStepBonus, type AttackId, type BonusId, type ItemId } from '../src/config/augments.config';
+import { ATTACKS, BONUSES, EVOLUTIONS, ITEMS, ITEM_STARS, attackMaxLevel, evolutionOf, itemStepBonus, type AttackId, type ItemId } from '../src/config/augments.config';
 import { POKEMON } from '../src/config/pokemon.config';
 import { ROSTER } from '../src/config/roster';
 import { ENEMIES } from '../src/config/enemies.config';
@@ -132,19 +132,37 @@ describe('level-up', () => {
     expect(availableOptions({ attacks: {}, items: five }).some((o) => o.kind === 'item-new')).toBe(true);
   });
 
-  it('un bonus de stat se prend 5 fois au plus, la cadence est au plus doublée', () => {
+  it('bonus de fin légers et sans limite, cadence au plus doublée', () => {
+    expect(BONUSES.force.mods?.damagePct).toBeLessThanOrEqual(0.02);
+    expect(BONUSES.pieces.coins).toBe(20);
     const attacks = Object.fromEntries(EVOLUTIONS.slice(0, GAME.maxAttacks).map((e) => [e.to, 1]));
     const items = Object.fromEntries((Object.keys(ITEMS) as ItemId[]).slice(0, GAME.maxItems).map((id) => [id, ITEM_STARS + 1]));
-    const taken = Object.fromEntries((Object.keys(BONUSES) as BonusId[]).filter((id) => BONUSES[id].mods).map((id) => [id, 5]));
     const rng = seededRng(7);
-    for (let i = 0; i < 200; i++) {
-      const choices = pickChoices({ attacks, items }, 3, { ...CTX, taken }, rng);
-      expect(choices).toHaveLength(3);
-      for (const c of choices) expect(c.kind === 'bonus' && BONUSES[c.id].mods).toBeFalsy();
-    }
+    let stats = 0;
+    for (let i = 0; i < 200; i++) for (const c of pickChoices({ attacks, items }, 3, CTX, rng)) if (c.kind === 'bonus' && BONUSES[c.id].mods) stats++;
+    expect(stats).toBe(200);
     const mods = emptyModifiers();
     mods.cooldownPct = 2;
     expect(computePlayerStats(POKEMON.salameche.stats, mods).cooldownMult).toBe(0.5);
+  });
+
+  it('les ennemis vont un peu plus vite avec la difficulté (plafonné), les boss attaquent plus souvent', async () => {
+    const { difficultySpeed, bossTempo, MAX_SPEED_BONUS } = await import('../src/config/difficulty.config');
+    const { adventureMult } = await import('../src/config/adventure.config');
+    for (const d of Object.values(DIFFICULTIES)) {
+      expect(difficultySpeed(d, 0)).toBe(1);
+      expect(difficultySpeed(d, 1)).toBeGreaterThan(1);
+      expect(difficultySpeed(d, 120)).toBeCloseTo(1 + MAX_SPEED_BONUS);
+    }
+    expect(difficultySpeed(DIFFICULTIES.facile, 5)).toBeLessThan(difficultySpeed(DIFFICULTIES.difficile, 5));
+    expect(bossTempo(0)).toEqual({ speed: 1, attack: 1 });
+    expect(bossTempo(2).attack).toBeGreaterThan(bossTempo(1).attack);
+    expect(bossTempo(50).speed).toBeLessThanOrEqual(1.3);
+    expect(bossTempo(50).attack).toBeLessThanOrEqual(1.5);
+    expect(adventureMult(0).speed).toBe(1);
+    expect(adventureMult(100).speed).toBeGreaterThan(1);
+    expect(adventureMult(1000).speed).toBeLessThanOrEqual(1.35);
+    expect(adventureMult(1000).bossAttack).toBeLessThanOrEqual(1.4);
   });
 
   it("une attaque au niveau max propose son évolution max, sans objet requis, puis l'originale disparaît", () => {

@@ -11,7 +11,7 @@ import { recordRun } from '../meta/achievements';
 import { trainingModifiers } from '../meta/training';
 import { BOSSES, SPAWN, type BossRankId } from '../config/waves.config';
 import { MAPS, MAP_IDS, REGION_MAPS, getMap, type FieldId, type MapDef, type MapId, type RegionId } from '../config/maps.config';
-import { difficultyMultiplier, getDifficulty, type DifficultyDef, type DifficultyId } from '../config/difficulty.config';
+import { difficultyMultiplier, difficultySpeed, getDifficulty, type DifficultyDef, type DifficultyId } from '../config/difficulty.config';
 import { ADVENTURE, REGIONS, adventureMult, leagueIndex, stageBosses, stageIndex, waveSize } from '../config/adventure.config';
 import { bossKit } from '../config/bossKits.config';
 import { recordLeagueClear, recordStageClear } from '../meta/adventure';
@@ -287,9 +287,15 @@ export class GameScene extends Phaser.Scene {
         ? {
             hp: () => adventureMult(adv.g, this.round).hp,
             damage: () => adventureMult(adv.g, this.round).damage,
+            speed: () => adventureMult(adv.g).speed,
             waves: { poolMinutes: () => (this.round - 1) * ADVENTURE.minutesPerRound, group: ADVENTURE.waveGroup },
           }
-        : { hp: () => this.difficultyMult * this.difficulty.hpMult, damage: () => this.difficultyMult * this.difficulty.damageMult, autoBosses: this.difficulty },
+        : {
+            hp: () => this.difficultyMult * this.difficulty.hpMult,
+            damage: () => this.difficultyMult * this.difficulty.damageMult,
+            speed: () => difficultySpeed(this.difficulty, this.elapsedMs / 60000),
+            autoBosses: this.difficulty,
+          },
     );
     if (adv) this.startRoundWave();
 
@@ -516,7 +522,7 @@ export class GameScene extends Phaser.Scene {
             b.t = r.aimMs * 0.6;
           } else {
             b.phase = 'chase';
-            b.nextMelee = now + r.meleeEveryMs;
+            b.nextMelee = now + r.meleeEveryMs / e.tempo;
           }
           return [0, 0];
         }
@@ -534,7 +540,7 @@ export class GameScene extends Phaser.Scene {
         if (b.t <= 0) {
           this.bossSlam(e, slamR, r.slamDamageMult);
           b.phase = 'chase';
-          b.nextMelee = now + r.meleeEveryMs;
+          b.nextMelee = now + r.meleeEveryMs / e.tempo;
         }
         return [0, 0];
       }
@@ -563,7 +569,7 @@ export class GameScene extends Phaser.Scene {
               this.bossZones(e, r.zoneCount, r.zoneRadius, r.zoneDelayMs, dmg);
           }
           b.phase = 'chase';
-          b.nextZone = now + r.zoneEveryMs;
+          b.nextZone = now + r.zoneEveryMs / e.tempo;
         }
         return [0, 0];
       }
@@ -592,7 +598,7 @@ export class GameScene extends Phaser.Scene {
           e.y = b.ty;
           this.bossSlam(e, R, r.slamDamageMult);
           b.phase = 'chase';
-          b.nextMelee = now + r.meleeEveryMs;
+          b.nextMelee = now + r.meleeEveryMs / e.tempo;
         }
         // pendant le saut, le boss ne touche pas le joueur
         e.kbx = e.kby = 0;
@@ -611,7 +617,7 @@ export class GameScene extends Phaser.Scene {
         if (b.t <= 0) {
           e.setAngle(0);
           b.phase = 'chase';
-          b.nextMelee = now + r.meleeEveryMs;
+          b.nextMelee = now + r.meleeEveryMs / e.tempo;
           return null;
         }
         const v = e.speed * 1.55 * Math.max(0, sf);
@@ -622,7 +628,7 @@ export class GameScene extends Phaser.Scene {
         blink();
         if (b.t <= 0) {
           b.phase = 'chase';
-          b.nextNova = now + r.novaEveryMs;
+          b.nextNova = now + r.novaEveryMs / e.tempo;
           const waves = r.novaWaves ?? 1;
           for (let w = 0; w < waves; w++) {
             this.time.delayedCall(w * 380, () => e.active && this.bossNova(e, r.novaShots, r.novaSpeed, e.damage * r.novaDamageMult));
@@ -635,7 +641,7 @@ export class GameScene extends Phaser.Scene {
         blink();
         if (b.t <= 0) {
           b.phase = 'chase';
-          b.nextLine = now + (r.lineEveryMs ?? 7000);
+          b.nextLine = now + (r.lineEveryMs ?? 7000) / e.tempo;
           this.bossLine(e, r.lineCount ?? 8, e.damage * r.zoneDamageMult);
         }
         return [0, 0];
@@ -1322,7 +1328,7 @@ export class GameScene extends Phaser.Scene {
   /** Tire les choix du prochain level-up. */
   drawChoices(): UpgradeOption[] {
     const p = this.player;
-    return pickChoices(this.loadout, DRAW.choices, { luck: p.stats.luck, taken: this.runBonuses });
+    return pickChoices(this.loadout, DRAW.choices, { luck: p.stats.luck });
   }
 
   private openLevelUp(): void {
@@ -1464,6 +1470,8 @@ export class GameScene extends Phaser.Scene {
     const m = adventureMult(a.g);
     const base = A.bosses[rank];
     return this.spawner.spawnBossAs(rank, id, base.hp * m.hp, base.damage * m.damage, {
+      speed: m.speed,
+      tempo: m.bossAttack,
       kit: rank === 'micro' ? bossKit(id) : undefined,
       title: !a.league && final && rank === 'boss' ? 'BOSS FINAL' : undefined,
     });

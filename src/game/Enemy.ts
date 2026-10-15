@@ -67,6 +67,8 @@ export class Enemy extends Phaser.GameObjects.Sprite {
   maxHp = 0;
   damage = 0;
   speed = 0;
+  /** Boss : cadence d'attaque (1 = normale, 1.3 = attaques 30 % plus fréquentes). */
+  tempo = 1;
   radius = 10;
   /** Épaisseur du contour à l'écran (pixels). */
   margin = 0;
@@ -91,7 +93,7 @@ export class Enemy extends Phaser.GameObjects.Sprite {
   private tintKey: StatusId | 'none' | '' = '';
 
   /** `texture` : version contournée du sprite propre à la carte (voir gfx/outline.ts). */
-  spawn(id: EnemyId, x: number, y: number, hpMult: number, damageMult: number, texture?: string): this {
+  spawn(id: EnemyId, x: number, y: number, hpMult: number, damageMult: number, texture?: string, speedMult = 1): this {
     this.uid = nextUid++;
     this.enemyId = id;
     this.def = getEnemy(id);
@@ -103,7 +105,8 @@ export class Enemy extends Phaser.GameObjects.Sprite {
     this.maxHp = Math.max(1, Math.round(this.def.hp * hpMult));
     this.hp = this.maxHp;
     this.damage = Math.max(1, Math.round(this.def.damage * damageMult));
-    this.speed = this.def.speed * Phaser.Math.FloatBetween(0.9, 1.1);
+    this.speed = this.def.speed * speedMult * Phaser.Math.FloatBetween(0.9, 1.1);
+    this.tempo = 1;
     this.facesLeft = facesLeft(id);
     this.kbx = this.kby = 0;
     this.flash = 0;
@@ -125,12 +128,13 @@ export class Enemy extends Phaser.GameObjects.Sprite {
   }
 
   /** Transforme l'ennemi qui vient d'apparaître en mini-boss ou boss. */
-  makeBoss(rank: Exclude<EnemyRank, 'normal'>, hp: number, damage: number, sizeMult: number, speedMult: number, xp: number, now: number, r: { meleeEveryMs: number; zoneEveryMs: number; novaEveryMs: number; lineEveryMs?: number }): this {
+  makeBoss(rank: Exclude<EnemyRank, 'normal'>, hp: number, damage: number, sizeMult: number, speedMult: number, xp: number, now: number, r: { meleeEveryMs: number; zoneEveryMs: number; novaEveryMs: number; lineEveryMs?: number }, tempo = 1): this {
     this.boss = true;
     this.rank = rank;
     this.maxHp = this.hp = Math.max(1, Math.round(hp));
     this.damage = Math.max(1, Math.round(damage));
     this.speed = this.def.speed * speedMult;
+    this.tempo = tempo;
     this.xp = xp;
     this.setScale(this.scaleX * sizeMult);
     this.margin *= sizeMult;
@@ -138,10 +142,10 @@ export class Enemy extends Phaser.GameObjects.Sprite {
     this.brain = {
       phase: 'chase',
       t: 0,
-      nextMelee: now + r.meleeEveryMs * 0.5,
-      nextZone: r.zoneEveryMs > 0 ? now + r.zoneEveryMs * 0.45 : Infinity,
-      nextNova: r.novaEveryMs > 0 ? now + r.novaEveryMs * 0.8 : Infinity,
-      nextLine: r.lineEveryMs ? now + r.lineEveryMs * 0.7 : Infinity,
+      nextMelee: now + (r.meleeEveryMs * 0.5) / tempo,
+      nextZone: r.zoneEveryMs > 0 ? now + (r.zoneEveryMs * 0.45) / tempo : Infinity,
+      nextNova: r.novaEveryMs > 0 ? now + (r.novaEveryMs * 0.8) / tempo : Infinity,
+      nextLine: r.lineEveryMs ? now + (r.lineEveryMs * 0.7) / tempo : Infinity,
       combo: 0,
       dirX: 1,
       dirY: 0,
