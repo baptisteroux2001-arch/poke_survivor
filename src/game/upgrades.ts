@@ -194,7 +194,9 @@ const MOD_LABELS: Record<keyof Modifiers, (v: number) => string> = {
 };
 
 function pct(v: number): string {
-  return `${Math.round(v * 100)} %`;
+  // une décimale sous 10 % quand il en faut une (0,5 % d'aspiration de l'Aimant Polaire)
+  const p = Math.round(v * 1000) / 10;
+  return `${Math.abs(p) < 10 && p % 1 !== 0 ? String(p).replace('.', ',') : Math.round(p)} %`;
 }
 
 /** Texte lisible d'un ensemble de bonus. */

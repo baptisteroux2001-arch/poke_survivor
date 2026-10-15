@@ -1111,7 +1111,7 @@ export const ITEMS = {
   },
   aimant: {
     name: 'Aimant', desc: '+25 % rayon de ramassage', perStar: { magnetPct: 0.25 }, icon: 'aimant', color: 0x90a4ae,
-    evolution: { name: 'Aimant Polaire', desc: "+100 % rayon, 5 % de chance qu'une gemme aspire toute l'XP de l'écran", bonus: { magnetPct: 1, gemVacuumChance: 0.05 }, icon: 'aimant_polaire' },
+    evolution: { name: 'Aimant Polaire', desc: "+100 % rayon, 0,5 % de chance qu'une gemme aspire toute l'XP de l'écran", bonus: { magnetPct: 1, gemVacuumChance: 0.005 }, icon: 'aimant_polaire' },
   },
   oeuf_chance: {
     name: 'Œuf Chance', desc: '+10 % XP', perStar: { xpGainPct: 0.1 }, icon: 'oeuf_chance', color: 0xfff9c4,
