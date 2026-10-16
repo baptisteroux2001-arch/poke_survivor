@@ -57,6 +57,11 @@ export const GAME = {
     critMultiplier: 2,
     /** Esquive maximale. */
     maxDodge: 0.6,
+    /**
+     * Cadence d'attaque maximale (×3 : recharges × 1/3 au plus). L'entraînement et ses prestiges (jusqu'à −60 %, ×2,5)
+     * se multiplient avec les objets et bonus de la partie : au prestige 10, une Griffe Éclair (−40 %) mène au plafond.
+     */
+    maxAttackSpeed: 3,
     /** Vol de vie : soin maximal par seconde (fraction des PV max). */
     lifestealCapPerSecond: 0.04,
   },

@@ -175,6 +175,7 @@ export function itemTotal(id: ItemId, n: number): Modifiers {
 const MOD_LABELS: Record<keyof Modifiers, (v: number) => string> = {
   damagePct: (v) => `+${pct(v)} dégâts`,
   cooldownPct: (v) => `+${pct(v)} vitesse d'attaque`,
+  metaCooldownPct: (v) => `+${pct(v)} vitesse d'attaque`,
   critChance: (v) => `+${pct(v)} chance de critique`,
   critDamagePct: (v) => `+${pct(v)} dégâts critiques`,
   areaPct: (v) => `+${pct(v)} zone d'effet`,

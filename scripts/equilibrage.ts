@@ -431,7 +431,7 @@ for (const a of attackRows as (typeof attackRows[number] & { verdict: string; wh
 {
   const cd = itemTotal('vive_griffe', ITEM_STARS + 1).cooldownPct;
   const proj = itemTotal('de_pipe', ITEM_STARS + 1).projectileBonus;
-  alerts.push({ level: 'info', area: 'Objets', text: `${GAME.maxItems} objets différents par partie ; Vive Griffe au max : −${Math.round(cd * 100)} % de recharge (cadence plafonnée à ×2) ; Dé Pipé au max : +${proj} projectiles.` });
+  alerts.push({ level: 'info', area: 'Objets', text: `${GAME.maxItems} objets différents par partie ; Vive Griffe au max : −${Math.round(cd * 100)} % de recharge (cadence plafonnée à ×${String(GAME.formulas.maxAttackSpeed).replace('.', ',')}) ; Dé Pipé au max : +${proj} projectiles.` });
 }
 for (const d of diffRows) {
   // dernier boss avant 20 min : combien de fois plus fort que le premier de son rang

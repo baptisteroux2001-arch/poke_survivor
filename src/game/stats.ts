@@ -5,6 +5,11 @@ import type { PokemonStats } from '../config/pokemon.config';
 export interface Modifiers {
   damagePct: number;
   cooldownPct: number;
+  /**
+   * Vitesse d'attaque de l'entraînement et de ses prestiges : elle se multiplie avec celle de la partie
+   * (objets, bonus) au lieu de s'y ajouter, pour que les objets de cadence gardent leur intérêt.
+   */
+  metaCooldownPct: number;
   /** Chance de critique ajoutée (0.05 = +5 %). */
   critChance: number;
   critDamagePct: number;
@@ -47,6 +52,7 @@ export function emptyModifiers(): Modifiers {
   return {
     damagePct: 0,
     cooldownPct: 0,
+    metaCooldownPct: 0,
     critChance: 0,
     critDamagePct: 0,
     areaPct: 0,
@@ -128,8 +134,8 @@ export function computePlayerStats(base: PokemonStats, mods: Modifiers): PlayerS
     lifesteal: mods.lifesteal,
     dodge: Math.min(f.maxDodge, mods.dodge),
     magnetRadius: GAME.player.baseMagnet * (1 + mods.magnetPct),
-    // cadence au plus doublée (recharge ×0,5), quels que soient les objets et l’entraînement
-    cooldownMult: Math.max(0.5, 1 - mods.cooldownPct),
+    // entraînement × partie, cadence au plus ×maxAttackSpeed (recharge ×1/3), quels que soient les objets, l’entraînement et ses prestiges
+    cooldownMult: Math.max(1 / f.maxAttackSpeed, (1 - Math.min(0.9, mods.metaCooldownPct)) * (1 - Math.min(0.9, mods.cooldownPct))),
     areaMult: 1 + mods.areaPct,
     projSpeedMult: 1 + mods.projSpeedPct,
     durationMult: 1 + mods.durationPct,

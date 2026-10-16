@@ -69,5 +69,8 @@ export function allTrainingModifiers(): { mods: Modifiers; rerolls: number } {
   const t = trainingModifiers();
   const p = prestigeModifiers();
   addModifiers(t.mods, p.mods, 1);
+  // la vitesse d'attaque de l'entraînement se multiplie avec celle de la partie (voir computePlayerStats)
+  t.mods.metaCooldownPct += t.mods.cooldownPct;
+  t.mods.cooldownPct = 0;
   return { mods: t.mods, rerolls: t.rerolls + p.rerolls };
 }

@@ -132,7 +132,7 @@ describe('level-up', () => {
     expect(availableOptions({ attacks: {}, items: five }).some((o) => o.kind === 'item-new')).toBe(true);
   });
 
-  it('bonus de fin légers et sans limite, cadence au plus doublée', () => {
+  it('bonus de fin légers et sans limite, cadence au plus ×3 (entraînement × partie)', () => {
     expect(BONUSES.force.mods?.damagePct).toBeLessThanOrEqual(0.02);
     const attacks = Object.fromEntries(EVOLUTIONS.slice(0, GAME.maxAttacks).map((e) => [e.to, 1]));
     const items = Object.fromEntries((Object.keys(ITEMS) as ItemId[]).slice(0, GAME.maxItems).map((id) => [id, ITEM_STARS + 1]));
@@ -144,7 +144,15 @@ describe('level-up', () => {
     expect(stats).toBeLessThan(450);
     const mods = emptyModifiers();
     mods.cooldownPct = 2;
-    expect(computePlayerStats(POKEMON.salameche.stats, mods).cooldownMult).toBe(0.5);
+    expect(computePlayerStats(POKEMON.salameche.stats, mods).cooldownMult).toBeCloseTo(1 / 3);
+    // entraînement complet + prestige 10 (−60 %, ×2,5) : sous le plafond, les objets de cadence servent encore
+    const meta = emptyModifiers();
+    meta.metaCooldownPct = 0.6;
+    expect(computePlayerStats(POKEMON.salameche.stats, meta).cooldownMult).toBeCloseTo(0.4);
+    meta.cooldownPct = 0.1;
+    expect(computePlayerStats(POKEMON.salameche.stats, meta).cooldownMult).toBeCloseTo(0.36);
+    meta.cooldownPct = 0.4;
+    expect(computePlayerStats(POKEMON.salameche.stats, meta).cooldownMult).toBeCloseTo(1 / 3);
   });
 
   it('les ennemis vont un peu plus vite avec la difficulté (plafonné), les boss attaquent plus souvent', async () => {
