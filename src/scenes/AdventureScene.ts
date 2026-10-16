@@ -152,7 +152,7 @@ export class AdventureScene extends Phaser.Scene {
     const sub = this.view === 0 ? undefined : this.view === LEAGUE_VIEW ? `${rname} · 5 combats contre les plus forts` : `${rname} · ${MAPS[this.worlds[this.view - 1].map].name}`;
     screenHeader(this, title, this.view === 0 ? REGIONS[this.region].color : this.view === LEAGUE_VIEW ? 0x7e57c2 : MAPS[this.worlds[this.view - 1].map].color, sub, back, this.view ? '◀ Carte' : '◀ Menu', this.view === 0).setText(`${save.data.coins}`);
     if (this.view === 0) this.regionTabs();
-    new Button(this, 644, 27, `★ Badges ${badges(this.region).length}/${this.worlds.length}`, () => this.openBadges(), 116, 36, 'gold');
+    new Button(this, 636, 27, `★ Badges ${badges(this.region).length}/${this.worlds.length}`, () => this.openBadges(), 104, 36, 'gold');
 
     if (this.view === 0) this.buildRegion();
     else this.buildWorld();
