@@ -6,9 +6,10 @@ import type { RarityId } from './rarities.config';
  * - le Pokémon joué gagne de l'XP à chaque partie (la même que l'XP de joueur, voir meta/player) ;
  * - un doublon tiré au Booster Shop donne des Super Bonbons de CE Pokémon : chacun vaut `candyXp` XP.
  *   Une quantité fixe d'XP (pas un niveau entier) : très efficace au début, beaucoup moins vers le niveau 100.
- *   Les Pokémon rares sortent moins souvent : leurs doublons donnent plus de bonbons. Avec autant de doublons
- *   qu'il en fallait pour finir l'ancien niveau 10 (Commune 34 … Secret 5), les bonbons font environ la moitié
- *   du chemin jusqu'au niveau 100 ; le reste se gagne en jouant.
+ *   Les Pokémon rares sortent moins souvent : leurs doublons donnent un peu plus de bonbons, mais pas trop, car
+ *   les Légendaires sont garantis (pitié, boosters gagnés). Avec autant de doublons qu'il en fallait pour finir
+ *   l'ancien niveau 10 (Commune 34 … Secret 5), les bonbons font environ la moitié du chemin jusqu'au niveau 100
+ *   pour les Communes à Rares, et un tiers pour les Épiques, Légendaires et Secrets ; le reste se gagne en jouant.
  *
  * Puissance : le niveau 100 donne le même bonus qu'avant (+54 % PV et Attaque, +45 % Défense, +13,5 % Vitesse),
  * réparti également sur les 99 niveaux. La rareté garde donc tout son poids (un Secret niveau 1 frappe plus fort
@@ -23,7 +24,7 @@ export const POKEMON_LEVELS = {
   /** XP donnée par un Super Bonbon. */
   candyXp: 500,
   /** Super Bonbons gagnés à chaque doublon, selon la rareté. */
-  candiesPerDuplicate: { commune: 3, peu_commune: 4, rare: 6, epique: 11, legendaire: 13, secret: 20 } satisfies Record<RarityId, number>,
+  candiesPerDuplicate: { commune: 3, peu_commune: 4, rare: 6, epique: 8, legendaire: 9, secret: 12 } satisfies Record<RarityId, number>,
   /** Pokémon déjà au niveau max : le doublon rapporte des pièces à la place (par bonbon). */
   coinsPerCandyAtMax: 10,
 };

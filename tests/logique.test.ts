@@ -506,13 +506,19 @@ describe('niveaux des Pokémon', () => {
     expect(migrateOldLevel(10)).toBe(100);
   });
 
-  it('Super Bonbons : liés au Pokémon, XP fixe, environ la moitié du chemin avec les doublons de l’ancien niveau 10', () => {
+  it('Super Bonbons : liés au Pokémon, XP fixe, au plus la moitié du chemin avec les doublons de l’ancien niveau 10', () => {
     const oldDuplicates = { commune: 34, peu_commune: 26, rare: 16, epique: 9, legendaire: 8, secret: 5 } as const;
+    const C = POKEMON_LEVELS.candiesPerDuplicate;
     for (const [r, n] of Object.entries(oldDuplicates)) {
-      const xp = n * POKEMON_LEVELS.candiesPerDuplicate[r as keyof typeof oldDuplicates] * POKEMON_LEVELS.candyXp;
-      expect(xp / pokemonXpTo(100), r).toBeGreaterThan(0.4);
-      expect(xp / pokemonXpTo(100), r).toBeLessThan(0.6);
+      const xp = n * C[r as keyof typeof oldDuplicates] * POKEMON_LEVELS.candyXp;
+      // Communes à Rares : environ la moitié ; Épiques et plus (Légendaires garantis) : environ un tiers
+      const [min, max] = ['commune', 'peu_commune', 'rare'].includes(r) ? [0.4, 0.6] : [0.25, 0.42];
+      expect(xp / pokemonXpTo(100), r).toBeGreaterThan(min);
+      expect(xp / pokemonXpTo(100), r).toBeLessThan(max);
     }
+    // plus la rareté est haute, plus un doublon donne de bonbons
+    const order = ['commune', 'peu_commune', 'rare', 'epique', 'legendaire', 'secret'] as const;
+    for (let k = 1; k < order.length; k++) expect(C[order[k]]).toBeGreaterThan(C[order[k - 1]]);
     const owned = save.data.owned;
     save.data.owned = {};
     const coins = save.data.coins;
