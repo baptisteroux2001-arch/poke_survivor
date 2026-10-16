@@ -74,7 +74,7 @@ export interface WorldDef {
 }
 
 export type BadgeShape =
-  | 'feuille' | 'goutte' | 'soleil' | 'eclair' | 'roc' | 'flamme' | 'oeil' | 'croc'
+  | 'prisme' | 'goutte' | 'ame' | 'eclair' | 'roc' | 'flamme' | 'marais' | 'terre'
   // Johto
   | 'essaim' | 'maree' | 'runes' | 'plaine' | 'brasier' | 'mineral' | 'brume' | 'glacier'
   // Hoenn
@@ -88,7 +88,7 @@ export type BadgeShape =
 export const WORLDS: WorldDef[] = [
   {
     map: 'prairie',
-    badge: { name: 'Badge Feuille', color: 0x66bb6a, shape: 'feuille' },
+    badge: { name: 'Badge Prisme', color: 0x66bb6a, shape: 'prisme' },
     bosses: [['machoc', 'roucoups'], ['racaillou', 'herbizarre'], ['tentacool', 'evoli'], ['voltorbe', 'leveinard'], ['fantominus', null], ['bulbizarre', 'metamorph'], ['herbizarre', 'racaillou'], ['leveinard', 'tentacool'], ['evoli', 'voltorbe'], ['fantominus', null]],
     mini: 'roucarnage',
     final: 'ronflex',
@@ -102,7 +102,7 @@ export const WORLDS: WorldDef[] = [
   },
   {
     map: 'desert',
-    badge: { name: 'Badge Soleil', color: 0xffa726, shape: 'soleil' },
+    badge: { name: 'Badge Âme', color: 0xf06aa8, shape: 'ame' },
     bosses: [['goupix', 'machoc'], ['abra', 'insecateur'], ['racaillou', 'kadabra'], ['caninos', 'machopeur'], ['insecateur', null], ['pyroli', 'gravalanch'], ['kadabra', 'caninos'], ['machopeur', 'pyroli'], ['goupix', 'gravalanch'], ['machoc', null]],
     mini: 'feunard',
     final: 'mackogneur',
@@ -130,14 +130,14 @@ export const WORLDS: WorldDef[] = [
   },
   {
     map: 'tour',
-    badge: { name: 'Badge Spectre', color: 0x9575cd, shape: 'oeil' },
+    badge: { name: 'Badge Marais', color: 0xf0c028, shape: 'marais' },
     bosses: [['fantominus', 'abra'], ['metamorph', 'spectrum'], ['kadabra', 'tentacruel'], ['staross', 'leveinard'], ['spectrum', null], ['abra', 'metamorph'], ['fantominus', 'kadabra'], ['tentacruel', 'staross'], ['leveinard', 'ectoplasma'], ['florizarre', null]],
     mini: 'ectoplasma',
     final: 'alakazam',
   },
   {
     map: 'antre',
-    badge: { name: 'Badge Dragon', color: 0x26c6da, shape: 'croc' },
+    badge: { name: 'Badge Terre', color: 0x4aa84a, shape: 'terre' },
     bosses: [['minidraco', 'magicarpe'], ['carabaffe', 'draco'], ['ptera', 'lokhlass'], ['minidraco', 'roucarnage'], ['draco', null], ['magicarpe', 'dracaufeu'], ['carabaffe', 'ptera'], ['lokhlass', 'tortank'], ['roucarnage', 'dracaufeu'], ['tortank', null]],
     mini: 'leviator',
     final: 'dracolosse',

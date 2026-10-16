@@ -12,11 +12,12 @@ const N = 16;
 type Mask = (x: number, y: number) => boolean;
 
 const SHAPES: Record<BadgeShape, Mask> = {
-  // feuille en diagonale
-  feuille: (x, y) => {
-    const u = (x - 7.5 + (y - 7.5)) / Math.SQRT2;
-    const v = (x - 7.5 - (y - 7.5)) / Math.SQRT2;
-    return (u * u) / 52 + (v * v) / 14 <= 1;
+  // Badge Prisme (Céladopole) : fleur à huit pétales aux couleurs de l'arc-en-ciel
+  prisme: (x, y) => {
+    const dx = x - 7.5;
+    const dy = y - 7.5;
+    const a = Math.atan2(dy, dx);
+    return Math.hypot(dx, dy) <= 4.4 + 3.2 * Math.abs(Math.cos(a * 4)) ** 0.7;
   },
   // goutte d'eau
   goutte: (x, y) => {
@@ -24,14 +25,11 @@ const SHAPES: Record<BadgeShape, Mask> = {
     if (y >= cy - 1) return (x - 7.5) ** 2 + (y - cy) ** 2 <= 30;
     return Math.abs(x - 7.5) <= ((y - 1) / (cy - 2)) * 5.4 && y >= 1;
   },
-  // soleil : disque + rayons
-  soleil: (x, y) => {
-    const dx = x - 7.5;
-    const dy = y - 7.5;
-    const d = Math.hypot(dx, dy);
-    if (d <= 4.6) return true;
-    const a = Math.atan2(dy, dx);
-    return d <= 7.6 && Math.cos(a * 8) > 0.55;
+  // Badge Âme (Parmanie, le Parc Safari) : cœur
+  ame: (x, y) => {
+    const X = (x - 7.5) / 7.2;
+    const Y = -(y - 7.6) / 6.6;
+    return (X * X + Y * Y - 1) ** 3 - X * X * Y ** 3 <= 0;
   },
   // éclair
   eclair: (x, y) => inside([[9, 0], [3, 9], [7, 9], [5, 15], [13, 5], [9, 5], [12, 0]], x + 0.5, y + 0.5),
@@ -49,18 +47,16 @@ const SHAPES: Record<BadgeShape, Mask> = {
     const sway = Math.sin(y * 0.6) * 1.2;
     return Math.abs(x - 7.5 - sway) <= half && y >= 1;
   },
-  // œil
-  oeil: (x, y) => {
-    const dx = (x - 7.5) / 7.5;
-    const dy = (y - 7.5) / 4.6;
-    return Math.abs(dy) <= 1 - dx * dx;
+  // Badge Marais (Safrania, gagné après la Tour Pokémon) : disque doré, anneau gravé, cœur rond
+  marais: (x, y) => {
+    const d = Math.hypot(x - 7.5, y - 7.5);
+    return d <= 7.4 && !(d > 3.9 && d < 5.1);
   },
-  // croc / écaille de dragon
-  croc: (x, y) => {
-    if (y < 1 || y > 15) return false;
-    const half = 6.5 * (1 - (y - 1) / 15) ** 0.7;
-    const curve = ((y - 1) / 14) ** 2 * 3;
-    return Math.abs(x - 7.5 + curve) <= half;
+  // Badge Terre (Jadielle, le dernier avant la Route Victoire) : feuille stylisée, tige en bas
+  terre: (x, y) => {
+    if (y >= 13) return Math.abs(x - 7.5) <= 0.6 && y <= 15;
+    const u = (y - 6.5) / 6.6;
+    return Math.abs(x - 7.5) <= 6.6 * (1 - u * u) ** 0.9 * (u < 0 ? 1 - u * 0.15 : 1);
   },
 
   // ------------------------------------------------------------------ Johto
@@ -359,19 +355,41 @@ function draw(scene: Phaser.Scene, key: string, mask: Mask, color: number, detai
   tex.refresh();
 }
 
-const KANTO_SHAPES: BadgeShape[] = ['feuille', 'goutte', 'soleil', 'eclair', 'roc', 'flamme', 'oeil', 'croc'];
+const KANTO_SHAPES: BadgeShape[] = ['goutte', 'eclair', 'roc', 'flamme'];
 
 export function generateBadges(scene: Phaser.Scene): void {
   for (const w of ALL_WORLDS) {
     const b = w.badge;
     draw(scene, `badge_${b.shape}`, SHAPES[b.shape], b.color, (put) => {
       // petits détails et éclat
-      if (b.shape === 'feuille') for (let i = 3; i <= 12; i++) put(shade(b.color, 0.55), i, 15 - i);
-      if (b.shape === 'oeil') {
-        for (let y = 5; y <= 10; y++) for (let x = 5; x <= 10; x++) if ((x - 7.5) ** 2 + (y - 7.5) ** 2 <= 6) put(0x2a1a40, x, y);
-        put(0xffffff, 6, 6);
+      // Prisme : pétales arc-en-ciel autour d'un cœur doré
+      if (b.shape === 'prisme') {
+        const rainbow = [0xf05a5a, 0xf8a040, 0xf8e050, 0x6ad06a, 0x5ab0f0, 0xb07ae8];
+        for (let y = 0; y < 16; y++)
+          for (let x = 0; x < 16; x++) {
+            const dx = x - 7.5;
+            const dy = y - 7.5;
+            const d = Math.hypot(dx, dy);
+            if (!SHAPES.prisme(x, y) || d < 2.6) continue;
+            const ins = SHAPES.prisme(x - 1, y) && SHAPES.prisme(x + 1, y) && SHAPES.prisme(x, y - 1) && SHAPES.prisme(x, y + 1);
+            if (!ins) continue;
+            const k = Math.floor((((Math.atan2(dy, dx) + Math.PI) / (Math.PI * 2)) * 8 + 0.5) % 8);
+            put(rainbow[k % 6], x, y);
+          }
+        for (let y = 6; y <= 9; y++) for (let x = 6; x <= 9; x++) if ((x - 7.5) ** 2 + (y - 7.5) ** 2 <= 3) put(0xffe066, x, y);
       }
-      if (b.shape === 'soleil') for (let y = 6; y <= 9; y++) for (let x = 6; x <= 9; x++) put(0xfff3b0, x, y);
+      // Âme : reflet au creux du cœur
+      if (b.shape === 'ame') put(shade(b.color, 1.35), 10, 5);
+      // Marais : cœur rond plus clair
+      if (b.shape === 'marais') for (let y = 6; y <= 9; y++) for (let x = 6; x <= 9; x++) if ((x - 7.5) ** 2 + (y - 7.5) ** 2 <= 3) put(0xfff3b0, x, y);
+      // Terre : nervures de la feuille
+      if (b.shape === 'terre') {
+        for (let y = 2; y <= 12; y++) put(shade(b.color, 0.5), 7, y);
+        for (let k = 0; k < 4; k++) {
+          put(shade(b.color, 0.5), 6 - k, 9 - k);
+          put(shade(b.color, 0.5), 8 + k, 9 - k);
+        }
+      }
       const dark = shade(b.color, 0.45);
       // coccinelle : tête sombre, ligne des élytres et points
       if (b.shape === 'essaim') {

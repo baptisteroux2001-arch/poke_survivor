@@ -833,7 +833,8 @@ describe('V1', () => {
     // un autre compte garde sa partie
     save.load('poke-survivor-save:ami');
     expect(save.data.coins).toBe(50000);
-    expect(save.data.settings.debugUnlockAll).toBe(false);
+    // le réglage « Tout débloquer » des Paramètres est gardé tel quel
+    expect(save.data.settings.debugUnlockAll).toBe(true);
     save.unload();
   });
 });
