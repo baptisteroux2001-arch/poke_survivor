@@ -107,7 +107,7 @@ export class SetupScene extends Phaser.Scene {
     this.select(this.choice, false);
   }
 
-  /** Région choisie : boutons et aperçu des cartes de la région (ou des 24 cartes en mélange). */
+  /** Région choisie : boutons et aperçu des cartes de la région (ou de toutes les cartes en mélange). */
   private pickRegion(r: SurvivalRegion, sound = true): void {
     this.region = r;
     this.regionButtons.forEach(({ r: id, b }) => b.setAlpha(id === r ? 1 : 0.55).setScale(id === r ? 1.06 : 1));
@@ -120,10 +120,10 @@ export class SetupScene extends Phaser.Scene {
       const y = MAPS_Y;
       box.add(panel(this, width / 2 - 380, y, 760, 104, 'panel'));
       box.add(label(this, width / 2, y + 17, `MÉLANGE : les ${MAP_IDS.length} cartes des ${REGION_IDS.length} régions, tirées au hasard`, 14, '#ffffff').setOrigin(0.5));
-      const cw = 176;
-      const tile = 19;
+      const cw = 140;
+      const tile = 15;
       REGION_IDS.forEach((id, i) => {
-        const cx = width / 2 - 370 + i * (cw + 12);
+        const cx = width / 2 - 370 + i * (cw + 10);
         const cy = y + 32;
         const R = REGIONS[id];
         const maps = REGION_MAPS[id];
@@ -134,13 +134,13 @@ export class SetupScene extends Phaser.Scene {
         g.fillStyle(0xffffff, 0.25).fillRect(cx + 4, cy + 2, cw - 8, 3);
         g.fillStyle(0x000000, 0.3).fillRect(cx, cy + 24, cw, 2);
         box.add(g);
-        box.add(label(this, cx + 10, cy + 13, R.name.toUpperCase(), 15, '#ffffff', { stroke: '#10121a', strokeThickness: 4 }).setOrigin(0, 0.5));
+        box.add(label(this, cx + 8, cy + 13, R.name.toUpperCase(), 14, '#ffffff', { stroke: '#10121a', strokeThickness: 4 }).setOrigin(0, 0.5));
         // nombre de cartes : pastille claire, chiffre foncé, bien lisible
         const pill = this.add.graphics();
-        pill.fillStyle(UI.ink).fillRoundedRect(cx + cw - 82, cy + 4, 76, 18, 9);
-        pill.fillStyle(0xfff6d8).fillRoundedRect(cx + cw - 81, cy + 5, 74, 16, 8);
+        pill.fillStyle(UI.ink).fillRoundedRect(cx + cw - 62, cy + 4, 58, 18, 9);
+        pill.fillStyle(0xfff6d8).fillRoundedRect(cx + cw - 61, cy + 5, 56, 16, 8);
         box.add(pill);
-        box.add(label(this, cx + cw - 44, cy + 13, `${maps.length} cartes`, 12, UI.textDark, { strokeThickness: 0 }).setOrigin(0.5));
+        box.add(label(this, cx + cw - 33, cy + 13, `${maps.length} cartes`, 11, UI.textDark, { strokeThickness: 0 }).setOrigin(0.5));
         // aperçu : le sol de chacune de ses cartes
         const tx = cx + (cw - (maps.length * tile + (maps.length - 1) * 2)) / 2;
         maps.forEach((m, k) => {

@@ -5,6 +5,7 @@ import { build } from 'vite';
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { convertEditorGrid } from './spriteGrid.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = resolve(root, 'dist-artifact');
@@ -25,13 +26,31 @@ await build({
 
 const code = readFileSync(resolve(outDir, 'jeu.js'), 'utf8').replace(/<\/script/gi, '<\\/script');
 
+// Réglages de la grille d'éditeur, lus dans game.config.ts (même conversion que le jeu).
+const gameCfg = readFileSync(resolve(root, 'src/config/game.config.ts'), 'utf8');
+const gridMatch = gameCfg.match(/editorGrid:\s*\{\s*block:\s*(\d+),\s*gridColors:\s*\[([^\]]*)\]/);
+const editorGrid = { block: Number(gridMatch[1]), gridColors: gridMatch[2].split(',').map((x) => Number(x.trim())) };
+
 // Sprites des Pokémon intégrés à la page (un Artifact ne peut pas charger d'images externes).
+// Les captures d'éditeur des Pokémon sont converties à l'avance (voir spriteGrid.mjs) :
+// sans perte, et la page reste bien sous la limite de 16 Mo.
+let gain = 0;
 const sprites = Object.fromEntries(
   ['pokemon', 'items', 'attacks', 'fx'].flatMap((folder) => {
     const dir = resolve(root, 'public/sprites', folder);
     return readdirSync(dir)
       .filter((f) => f.endsWith('.png'))
-      .map((f) => [`sprites/${folder}/${f}`, `data:image/png;base64,${readFileSync(resolve(dir, f)).toString('base64')}`]);
+      .map((f) => {
+        let buf = readFileSync(resolve(dir, f));
+        if (folder === 'pokemon') {
+          const small = convertEditorGrid(buf, editorGrid);
+          if (small && small.length < buf.length) {
+            gain += buf.length - small.length;
+            buf = small;
+          }
+        }
+        return [`sprites/${folder}/${f}`, `data:image/png;base64,${buf.toString('base64')}`];
+      });
   }),
 );
 const html = `<title>Poké Survivor</title>
@@ -59,4 +78,4 @@ ${code}
 `;
 mkdirSync(outDir, { recursive: true });
 writeFileSync(resolve(outDir, 'poke-survivor.html'), html);
-console.log(`dist-artifact/poke-survivor.html (${Math.round(html.length / 1024)} Ko dont ${Object.keys(sprites).length} sprites, Phaser ${phaserVersion} via jsDelivr)`);
+console.log(`dist-artifact/poke-survivor.html (${Math.round(html.length / 1024)} Ko dont ${Object.keys(sprites).length} sprites, ${Math.round(gain / 1024)} Ko gagnés par la conversion, Phaser ${phaserVersion} via jsDelivr)`);

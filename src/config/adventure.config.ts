@@ -80,7 +80,9 @@ export type BadgeShape =
   // Hoenn
   | 'feuillage' | 'pluie' | 'dune' | 'dynamo' | 'chaleur' | 'meteore' | 'esprit' | 'plume'
   // Sinnoh
-  | 'foret' | 'palustre' | 'charbon' | 'phare' | 'relique' | 'fange' | 'glacon' | 'pave';
+  | 'foret' | 'palustre' | 'charbon' | 'phare' | 'relique' | 'fange' | 'glacon' | 'pave'
+  // Unys
+  | 'trio' | 'jet' | 'sismique' | 'volt' | 'cloche' | 'basique' | 'stalactite' | 'legende';
 
 /** Les 8 mondes de Kanto, dans l'ordre de l'aventure. Les Pokémon sauvages sont ceux de la carte (maps.config.ts). */
 export const WORLDS: WorldDef[] = [
@@ -287,7 +289,9 @@ export interface LeagueLevel {
    * 6 Sanctuaire de Celebi (Maître de Johto), 7 Sommet du Pilier Céleste (Rayquaza), 8 Salle cosmique (Maître de Hoenn),
    * 9 Abysses de Lugia, 10 Chambre des Golems (Regice, Registeel), 11 Île du Sud (Latios, Latias),
    * 12 Lacs Sacrés (Créhelf, Créfollet), 13 Île Nouvelle Lune (Cresselia, Darkrai), 14 Mont Abrupt (Regigigas, Heatran),
-   * 15 Colonnes Lances (Palkia, Dialga), 16 Salle de l'Origine (Maître de Sinnoh : Giratina, Arceus).
+   * 15 Colonnes Lances (Palkia, Dialga), 16 Salle de l'Origine (Maître de Sinnoh : Giratina, Arceus),
+   * 17 Plateau des Justiciers (Cobaltium, Keldeo), 18 Ciel des Tempêtes (Boréas, Démétéros), 19 Île de la Liberté (Meloetta, Victini),
+   * 20 Château de N (Reshiram, Zekrom), 21 Gouffre Gelé (Maître d'Unys : Genesect, Kyurem).
    * Par défaut : le niveau.
    */
   room?: number;
@@ -399,20 +403,89 @@ export const SINNOH_LEAGUE: LeagueLevel[] = [
     { title: 'Maître de la Ligue', map: 'sinnoh_5', guard: 'giratina', champion: 'arceus', reward: 1800, trophy: { name: 'Coupe de l\'Origine', color: 0xffcb05 }, room: 16, cup: 5, music: 'sinnoh5' },
 ];
 
+/** Les 8 mondes d'Unys (Pokémon de la 5e génération seulement). */
+export const UNYS_WORLDS: WorldDef[] = [
+  {
+    map: 'bois_empoigne',
+    badge: { name: 'Badge Trio', color: 0x6ad060, shape: 'trio' },
+    bosses: [['ratentif', 'ponchiot'], ['poichigeon', 'larveyette'], ['venipatte', 'lianaja'], ['colombeau', 'couverdure'], ['scobolide', null], ['miradar', 'ponchien'], ['ratentif', 'poichigeon'], ['venipatte', 'larveyette'], ['ponchiot', 'lianaja'], ['miradar', null]],
+    mini: 'manternel',
+    final: 'majaspic',
+  },
+  {
+    map: 'pont_sagiciel',
+    badge: { name: 'Badge Jet', color: 0x58b0f0, shape: 'jet' },
+    bosses: [['couaneton', 'tritonde'], ['flotajou', 'viskuse'], ['bargantua', 'mamanbo'], ['mateloutre', 'batracne'], ['carapagos', null], ['moyade', 'tritonde'], ['couaneton', 'flotajou'], ['bargantua', 'mamanbo'], ['viskuse', 'mateloutre'], ['batracne', null]],
+    mini: 'lakmecygne',
+    final: 'clamiral',
+  },
+  {
+    map: 'desert_delassant',
+    badge: { name: 'Badge Sismique', color: 0xd0a050, shape: 'sismique' },
+    bosses: [['mascaiman', 'rototaupe'], ['darumarond', 'crabicoque'], ['tutafeh', 'maracachi'], ['escroco', 'cryptero'], ['grotichon', null], ['crabaraque', 'tutankafer'], ['crabicoque', 'rototaupe'], ['mascaiman', 'darumarond'], ['tutafeh', 'maracachi'], ['cryptero', null]],
+    mini: 'darumacho',
+    final: 'roitiflam',
+  },
+  {
+    map: 'meanville',
+    badge: { name: 'Badge Volt', color: 0xf8d838, shape: 'volt' },
+    bosses: [['zebibron', 'statitik'], ['anchwatt', 'tic'], ['chinchidou', 'emolga'], ['clic', 'lamperoie'], ['pashmilla', null], ['zeblitz', 'zebibron'], ['anchwatt', 'statitik'], ['tic', 'lamperoie'], ['chinchidou', 'emolga'], ['clic', null]],
+    mini: 'mygavolt',
+    final: 'ohmassacre',
+  },
+  {
+    map: 'tour_celeste',
+    badge: { name: 'Badge Céleste', color: 0xb890f0, shape: 'cloche' },
+    bosses: [['funecire', 'munna'], ['chovsourir', 'scrutella'], ['nucleos', 'lewsor'], ['melancolux', 'mesmerella'], ['meios', null], ['rhinolove', 'mushana'], ['funecire', 'munna'], ['chovsourir', 'scrutella'], ['lewsor', 'melancolux'], ['nucleos', null]],
+    mini: 'symbios',
+    final: 'lugulabre',
+  },
+  {
+    map: 'volucite',
+    badge: { name: 'Badge Basique', color: 0xa0a8c0, shape: 'basique' },
+    bosses: [['chacripan', 'miamiasme'], ['charpenti', 'baggiguane'], ['scalpion', 'kungfouine'], ['zorua', 'ouvrifier'], ['judokrak', null], ['karaclee', 'leopardus'], ['chacripan', 'miamiasme'], ['charpenti', 'baggiguane'], ['scalpion', 'kungfouine'], ['zorua', null]],
+    mini: 'zoroark',
+    final: 'betochef',
+  },
+  {
+    map: 'mont_fore',
+    badge: { name: 'Badge Stalactite', color: 0x9ad8f8, shape: 'stalactite' },
+    bosses: [['sorbebe', 'polarhume'], ['nodulithe', 'vivaldaim'], ['grindur', 'sorboul'], ['geolithe', 'hexagel'], ['haydaim', null], ['noacier', 'sorbebe'], ['polarhume', 'grindur'], ['nodulithe', 'vivaldaim'], ['sorboul', 'geolithe'], ['hexagel', null]],
+    mini: 'polagriffe',
+    final: 'gigalithe',
+  },
+  {
+    map: 'tour_dragospire',
+    badge: { name: 'Badge Légende', color: 0x48c0a0, shape: 'legende' },
+    bosses: [['coupenotte', 'gringolem'], ['furaiglon', 'vostourno'], ['solochi', 'incisache'], ['drakkarmin', 'diamat'], ['vaututrice', null], ['gueriaigle', 'golemastoc'], ['coupenotte', 'vostourno'], ['gringolem', 'furaiglon'], ['incisache', 'solochi'], ['diamat', null]],
+    mini: 'trioxhydre',
+    final: 'tranchodon',
+  },
+];
+
+/** Ligue d'Unys : une salle par duo de légendaires. */
+export const UNYS_LEAGUE: LeagueLevel[] = [
+    { title: 'Conseil 4 — Justiciers', map: 'unys_1', guard: 'cobaltium', champion: 'keldeo', reward: 600, trophy: { name: 'Coupe des Justiciers', color: 0x7ad8c0 }, room: 17, cup: 1, music: 'unys1' },
+    { title: 'Conseil 4 — Nuées', map: 'unys_2', guard: 'boreas', champion: 'demeteros', reward: 800, trophy: { name: 'Coupe des Nuées', color: 0x9ab0e8 }, room: 18, cup: 2, music: 'unys2' },
+    { title: 'Conseil 4 — Victoire', map: 'unys_3', guard: 'meloetta', champion: 'victini', reward: 1000, trophy: { name: 'Coupe Victoire', color: 0xf8a040 }, room: 19, cup: 3, music: 'unys3' },
+    { title: 'Conseil 4 — Vérité et Idéal', map: 'unys_4', guard: 'reshiram', champion: 'zekrom', reward: 1200, trophy: { name: 'Coupe Noir et Blanc', color: 0xe8ecf8 }, room: 20, cup: 4, music: 'unys4' },
+    { title: 'Maître de la Ligue', map: 'unys_5', guard: 'genesect', champion: 'kyurem', reward: 1800, trophy: { name: 'Coupe du Gouffre', color: 0xffcb05 }, room: 21, cup: 5, music: 'unys5' },
+];
+
 export interface RegionDef {
   name: string;
   /** Génération des Pokémon de la région. */
-  generation: 1 | 2 | 3 | 4;
+  generation: 1 | 2 | 3 | 4 | 5;
   color: number;
   /** Couleurs de la mer sur la carte de la région : fond, vaguelettes claires, vaguelettes sombres. */
   sea: [number, number, number];
   worlds: WorldDef[];
   league: LeagueLevel[];
-  /** Préfixe des clés de sauvegarde (« 1-3 » à Kanto, « J1-3 » à Johto, « H1-3 » à Hoenn). */
-  prefix: '' | 'J' | 'H' | 'S';
+  /** Préfixe des clés de sauvegarde (« 1-3 » à Kanto, « J1-3 » à Johto, « H1-3 » à Hoenn, « S1-3 » à Sinnoh, « U1-3 » à Unys). */
+  prefix: '' | 'J' | 'H' | 'S' | 'U';
   /**
    * Décalage de l'index de difficulté : chaque région commence un peu en dessous de la Ligue précédente
-   * (petit répit), puis monte plus haut : Johto +60, Hoenn +110, Sinnoh +160 (une région fait 80 étapes, sa Ligue va jusqu'à +100).
+   * (petit répit), puis monte plus haut : Johto +60, Hoenn +110, Sinnoh +160, Unys +210 (une région fait 80 étapes, sa Ligue va jusqu'à +100).
    */
   offset: number;
   /** Multiplicateur des pièces gagnées. */
@@ -420,18 +493,19 @@ export interface RegionDef {
 }
 
 /**
- * Les 3 régions de l'Aventure, dans l'ordre : Johto s'ouvre en devenant Maître de la Ligue de Kanto,
- * Hoenn en devenant Maître de celle de Johto.
+ * Les 5 régions de l'Aventure, dans l'ordre : chacune s'ouvre en devenant Maître de la Ligue de la précédente
+ * (Johto après Kanto, Hoenn après Johto, Sinnoh après Hoenn, Unys après Sinnoh).
  */
 export const REGIONS: Record<RegionId, RegionDef> = {
   kanto: { name: 'Kanto', generation: 1, color: 0xe53935, sea: [0x3f8fd8, 0x4c9ce2, 0x3584cc], worlds: WORLDS, league: LEAGUE.levels, prefix: '', offset: 0, rewardMult: 1 },
   johto: { name: 'Johto', generation: 2, color: 0x5b8fd8, sea: [0x2f7fb8, 0x3c8cc4, 0x2674aa], worlds: JOHTO_WORLDS, league: JOHTO_LEAGUE, prefix: 'J', offset: 60, rewardMult: 1.5 },
   hoenn: { name: 'Hoenn', generation: 3, color: 0x3fae6a, sea: [0x28a8c8, 0x38b8d4, 0x1e98b8], worlds: HOENN_WORLDS, league: HOENN_LEAGUE, prefix: 'H', offset: 110, rewardMult: 2 },
   sinnoh: { name: 'Sinnoh', generation: 4, color: 0x8a6ad8, sea: [0x3a64b0, 0x4a74c0, 0x2e58a4], worlds: SINNOH_WORLDS, league: SINNOH_LEAGUE, prefix: 'S', offset: 160, rewardMult: 2.5 },
+  unys: { name: 'Unys', generation: 5, color: 0x4a5a78, sea: [0x2a6a98, 0x3a7aa8, 0x205e8a], worlds: UNYS_WORLDS, league: UNYS_LEAGUE, prefix: 'U', offset: 210, rewardMult: 3 },
 };
 
-/** Tous les mondes des 3 régions (badges, cartes). */
-export const ALL_WORLDS: WorldDef[] = [...WORLDS, ...JOHTO_WORLDS, ...HOENN_WORLDS, ...SINNOH_WORLDS];
+/** Tous les mondes des 5 régions (badges, cartes). */
+export const ALL_WORLDS: WorldDef[] = [...WORLDS, ...JOHTO_WORLDS, ...HOENN_WORLDS, ...SINNOH_WORLDS, ...UNYS_WORLDS];
 
 /** Index global de difficulté d'un niveau de Ligue. */
 export function leagueIndex(level: number, region: RegionId = 'kanto'): number {

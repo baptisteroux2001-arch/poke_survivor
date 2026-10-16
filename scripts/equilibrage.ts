@@ -72,7 +72,7 @@ const rarityRows = RARITY_ORDER.map((r) => {
 const baseRarity = rarityRows[0] as Record<Stat, number>;
 for (const row of rarityRows) row.mult = r2((row.attack as number) / baseRarity.attack);
 
-const byGen = ([1, 2, 3, 4] as const).map((g) => {
+const byGen = ([1, 2, 3, 4, 5] as const).map((g) => {
   const list = ROSTER.filter((p) => p.generation === g);
   return {
     gen: g,

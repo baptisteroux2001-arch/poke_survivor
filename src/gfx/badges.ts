@@ -5,7 +5,7 @@ import { toCss } from './color';
 import { P } from './uiKit';
 
 /**
- * Badges des mondes des 3 régions, en pixel art 16×16, générés au démarrage : `badge_<forme>`. Volume automatique : reflet en haut à gauche, ombre en bas à droite.
+ * Badges des mondes des 5 régions, en pixel art 16×16, générés au démarrage : `badge_<forme>`. Volume automatique : reflet en haut à gauche, ombre en bas à droite.
  */
 const N = 16;
 
@@ -262,6 +262,50 @@ const SHAPES: Record<BadgeShape, Mask> = {
     const dy = Math.abs(y - 7.5);
     return dx <= 7 && dy <= 6.6 && dx + dy <= 11.6;
   },
+
+  // ------------------------------------------------------------------ Unys
+  // trio : trois disques en triangle (les trois singes)
+  trio: (x, y) => (x - 7.5) ** 2 + (y - 4.4) ** 2 <= 13 || (x - 3.9) ** 2 + (y - 10.6) ** 2 <= 13 || (x - 11.1) ** 2 + (y - 10.6) ** 2 <= 13,
+  // jet : aile en flèche
+  jet: (x, y) => inside([[8, 0.5], [15.5, 13], [10, 10.5], [8, 15.5], [6, 10.5], [0.5, 13]], x + 0.5, y + 0.5),
+  // sismique : bloc de terre fendu en deux
+  sismique: (x, y) => {
+    if (!inside([[2, 2], [14, 2], [15.5, 9], [12, 15], [4, 15], [0.5, 9]], x + 0.5, y + 0.5)) return false;
+    const crackX = 7.5 + Math.round(Math.sin(y * 1.3) * 1.2);
+    return x !== crackX;
+  },
+  // volt : éclair dans un losange
+  volt: (x, y) => {
+    const d = Math.abs(x - 7.5) + Math.abs(y - 7.5);
+    if (d > 8.2) return false;
+    if (d < 6.3) return !inside([[9, 2], [5, 8.5], [7.5, 8.5], [6, 14], [11, 7], [8.5, 7], [10.5, 2]], x + 0.5, y + 0.5);
+    return true;
+  },
+  // cloche de la Tour Céleste
+  cloche: (x, y) => {
+    if (y <= 1) return Math.abs(x - 7.5) <= 1.1;
+    if (y >= 13) return Math.abs(x - 7.5) <= 1.6 && y <= 15;
+    return y >= 2 && y <= 12 && Math.abs(x - 7.5) <= 2.2 + ((y - 2) / 10) ** 1.6 * 5.4;
+  },
+  // basique : pavé carré à coins coupés, encoche au centre
+  basique: (x, y) => {
+    const dx = Math.abs(x - 7.5);
+    const dy = Math.abs(y - 7.5);
+    if (dx > 7.2 || dy > 7.2 || dx + dy > 11.8) return false;
+    return !(dx <= 1.6 && dy <= 1.6);
+  },
+  // stalactite : trois pics de glace tournés vers le bas
+  stalactite: (x, y) => {
+    if (y <= 3) return x >= 0 && x <= 15;
+    for (const [cx, h, w] of [[3.5, 10, 3.2], [8, 15, 3.6], [12.5, 11, 3]] as const) if (y <= h && Math.abs(x - cx) <= w * (1 - (y - 3) / (h - 2))) return true;
+    return false;
+  },
+  // légende : écaille de dragon (losange élancé et ailerons)
+  legende: (x, y) => {
+    const dx = Math.abs(x - 7.5);
+    if (dx / 4.6 + Math.abs(y - 7.5) / 7.6 <= 1) return true;
+    return y >= 4 && y <= 10 && dx <= 7.6 && dx >= 3 && y - 4 <= (dx - 3) * 1.4;
+  },
 };
 
 /** Masque dessiné à la main : 16 lignes de 16 caractères (`#` = plein). */
@@ -456,6 +500,33 @@ export function generateBadges(scene: Phaser.Scene): void {
         for (let y = 8; y <= 13; y++) put(dark, 10, y);
         put(shade(b.color, 1.3), 3, 10);
         put(shade(b.color, 1.3), 12, 4);
+      }
+      // trio : un cœur par singe (feu, eau, plante)
+      if (b.shape === 'trio')
+        for (const [cx, cy, c] of [[7.5, 4.4, 0xe8503a], [3.9, 10.6, 0x3a8ae8], [11.1, 10.6, 0x3ab84a]] as const)
+          for (let y = Math.floor(cy - 1); y <= Math.ceil(cy + 1); y++) for (let x = Math.floor(cx - 1); x <= Math.ceil(cx + 1); x++) if ((x - cx) ** 2 + (y - cy) ** 2 <= 1.6) put(c, x, y);
+      // jet : nervure centrale claire
+      if (b.shape === 'jet') for (let y = 3; y <= 13; y++) put(y < 7 ? 0xffffff : shade(b.color, 1.3), 7, y);
+      // volt : éclair blanc au cœur du losange
+      if (b.shape === 'volt') for (const [x, y] of [[9, 3], [8, 4], [7, 5], [6, 6], [6, 7], [7, 7], [8, 7], [9, 7], [8, 8], [7, 9], [7, 10], [6, 11]]) put(0xfff8c0, x, y);
+      // cloche : battant et anneau
+      if (b.shape === 'cloche') {
+        for (let x = 3; x <= 12; x++) put(dark, x, 10);
+        put(dark, 7, 13);
+        put(dark, 8, 13);
+      }
+      // basique : joints
+      if (b.shape === 'basique') {
+        for (let x = 1; x <= 14; x++) if (Math.abs(x - 7.5) > 1.6) put(dark, x, 7);
+        for (let y = 1; y <= 14; y++) if (Math.abs(y - 7.5) > 1.6) put(dark, 7, y);
+      }
+      // stalactite : reflets glacés
+      if (b.shape === 'stalactite') for (const [x, y] of [[2, 5], [7, 6], [7, 9], [12, 5], [3, 1], [9, 1]]) put(0xffffff, x, y);
+      // légende : nervure et œil du dragon
+      if (b.shape === 'legende') {
+        for (let y = 2; y <= 13; y++) put(dark, 7, y);
+        put(0xffe066, 6, 6);
+        put(0xffe066, 9, 6);
       }
       // éclat en haut à gauche (pour les nouvelles formes : le premier point bien à l'intérieur)
       const inShape = (x: number, y: number) => SHAPES[b.shape](x, y) && SHAPES[b.shape](x - 1, y) && SHAPES[b.shape](x, y - 1);

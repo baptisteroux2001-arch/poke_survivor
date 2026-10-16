@@ -233,17 +233,20 @@ describe('level-up', () => {
 });
 
 describe('roster', () => {
-  it('les Pokémon des générations 1 à 4 (sauf Scorplane), numéros uniques, sprites présents', async () => {
+  it('les Pokémon des générations 1 à 5 (sauf Scorplane), numéros uniques, sprites présents', async () => {
     const { existsSync } = await import('node:fs');
     const list = Object.values(POKEMON);
-    expect(list).toHaveLength(492);
+    expect(list).toHaveLength(648);
     expect(new Set(list.map((p) => p.dex)).size).toBe(list.length);
     // n° 207 (Scorplane) : pas d'image fournie
-    for (let d = 1; d <= 493; d++) if (d !== 207) expect(list.some((p) => p.dex === d), `n° ${d}`).toBe(true);
+    for (let d = 1; d <= 649; d++) if (d !== 207) expect(list.some((p) => p.dex === d), `n° ${d}`).toBe(true);
     expect(ROSTER.filter((p) => p.generation === 1)).toHaveLength(151);
     expect(ROSTER.filter((p) => p.generation === 2)).toHaveLength(99);
     expect(ROSTER.filter((p) => p.generation === 3)).toHaveLength(135);
     expect(ROSTER.filter((p) => p.generation === 4)).toHaveLength(107);
+    expect(ROSTER.filter((p) => p.generation === 5)).toHaveLength(156);
+    for (const id of ['victini', 'kyurem', 'keldeo', 'meloetta', 'genesect'] as const) expect(POKEMON[id].rarity, id).toBe('secret');
+    for (const id of ['cobaltium', 'terrakium', 'viridium', 'boreas', 'fulguris', 'reshiram', 'zekrom', 'demeteros'] as const) expect(POKEMON[id].rarity, id).toBe('legendaire');
     for (const id of ['arceus', 'darkrai', 'cresselia', 'crehelf', 'crefollet', 'crefadet'] as const) expect(POKEMON[id].rarity, id).toBe('secret');
     for (const id of ['dialga', 'palkia', 'giratina', 'heatran', 'regigigas', 'phione', 'manaphy', 'shaymin'] as const) expect(POKEMON[id].rarity, id).toBe('legendaire');
     expect(POKEMON.deoxys.rarity).toBe('secret');
@@ -274,12 +277,12 @@ describe('roster', () => {
 });
 
 describe('mode Survie', () => {
-  it('les 32 cartes (8 par région) ont la même chance', async () => {
+  it('les 40 cartes (8 par région) ont la même chance', async () => {
     const { REGION_MAPS } = await import('../src/config/maps.config');
     const w = Object.values(MAPS).map((m) => m.weight);
-    expect(w).toHaveLength(32);
-    for (const x of w) expect(x / w.reduce((a, b) => a + b, 0)).toBeCloseTo(1 / 32);
-    expect(new Set(Object.values(REGION_MAPS).flat()).size).toBe(32);
+    expect(w).toHaveLength(40);
+    for (const x of w) expect(x / w.reduce((a, b) => a + b, 0)).toBeCloseTo(1 / 40);
+    expect(new Set(Object.values(REGION_MAPS).flat()).size).toBe(40);
     for (const ids of Object.values(REGION_MAPS)) expect(ids).toHaveLength(8);
   });
   it('la difficulté monte de Facile à Difficile', () => {
@@ -509,7 +512,7 @@ describe('entraînement', () => {
 });
 
 describe('capture : équité des tirages', () => {
-  it.each([1, 2, 3, 4])('booster génération %i : dans une même rareté, chaque Pokémon a la même chance (± 8 %)', (gen) => {
+  it.each([1, 2, 3, 4, 5])('booster génération %i : dans une même rareté, chaque Pokémon a la même chance (± 8 %)', (gen) => {
     const cands = ROSTER.filter((p) => p.generation === gen).map((p) => ({ id: p.id as string, rarity: p.rarity }));
     const rng = seededRng(2024 + gen);
     const counts: Record<string, number> = {};
@@ -584,8 +587,8 @@ describe('musiques', () => {
     expect(new Set(worldTracks).size).toBe(Object.keys(MAPS).length);
     for (let l = 1; l <= LEAGUE.levels.length; l++) expect(TRACKS).toHaveProperty(`league${l}`);
     const { REGIONS } = await import('../src/config/adventure.config');
-    // Johto et Hoenn : une musique propre à chaque combat de Ligue
-    for (const r of ['johto', 'hoenn', 'sinnoh'] as const) {
+    // Johto, Hoenn, Sinnoh et Unys : une musique propre à chaque combat de Ligue
+    for (const r of ['johto', 'hoenn', 'sinnoh', 'unys'] as const) {
       const ids = REGIONS[r].league.map((L) => L.music);
       expect(new Set(ids).size, r).toBe(5);
       for (const id of ids) expect(TRACKS, `${r} : ${id}`).toHaveProperty(id!);
@@ -879,7 +882,7 @@ describe('régions de l’Aventure', () => {
     }
   });
   it('Johto s’ouvre avec le Maître de Kanto, Hoenn avec celui de Johto ; chaque région a ses clés', async () => {
-    const { REGIONS } = await import('../src/config/adventure.config');
+    const { REGIONS, leagueIndex } = await import('../src/config/adventure.config');
     const A = await import('../src/meta/adventure');
     save.data.settings.debugUnlockAll = false;
     save.data.adventure = { cleared: {}, revealed: [] };
@@ -905,8 +908,16 @@ describe('régions de l’Aventure', () => {
     // la difficulté et les pièces montent d'une région à l'autre
     expect(stageIndex(1, 1, 'johto')).toBeGreaterThan(stageIndex(1, 1));
     expect(stageIndex(1, 1, 'hoenn')).toBeGreaterThan(stageIndex(1, 1, 'johto'));
-    for (const reg of ['johto', 'hoenn'] as const)
+    for (const reg of ['johto', 'hoenn', 'sinnoh', 'unys'] as const)
       for (let w = 1; w <= 8; w++) for (let st = 1; st <= 10; st++) expect(stageReward(w, st, true, reg) % 10).toBe(0);
+    // Unys s'ouvre avec le Maître de Sinnoh, après Hoenn ; sa difficulté démarre sous la Ligue de Sinnoh
+    expect(A.isRegionUnlocked('unys')).toBe(false);
+    save.data.adventure.cleared[`SL-${REGIONS.sinnoh.league.length}`] = 1;
+    expect(A.isRegionUnlocked('unys')).toBe(true);
+    expect(A.recordStageClear(1, 1, 'unys').reward).toBeGreaterThan(stageReward(1, 1, true, 'sinnoh'));
+    expect(save.data.adventure.cleared['U1-1']).toBe(1);
+    expect(stageIndex(1, 1, 'unys')).toBeGreaterThan(stageIndex(1, 1, 'sinnoh'));
+    expect(stageIndex(1, 1, 'unys')).toBeLessThan(leagueIndex(5, 'sinnoh'));
     save.data.adventure = { cleared: {} };
   });
 });

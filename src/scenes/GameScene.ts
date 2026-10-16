@@ -215,7 +215,7 @@ export class GameScene extends Phaser.Scene {
     } else {
       // Mode Survie : carte au hasard (même chance pour chacune), difficulté choisie avant la partie
       this.difficultyId = data?.difficulty ?? save.data.settings.difficulty;
-      // région choisie avant la partie (Kanto, Johto, Hoenn, ou mélange des trois)
+      // région choisie avant la partie (une des 5 régions, ou mélange de toutes)
       const region = data?.region ?? save.data.settings.survivalRegion ?? 'melange';
       const ids = region === 'melange' ? MAP_IDS : REGION_MAPS[region];
       this.mapId = data?.map ?? weightedPick(ids, (id) => MAPS[id].weight) ?? 'prairie';

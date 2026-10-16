@@ -161,18 +161,18 @@ export class AdventureScene extends Phaser.Scene {
 
   // ------------------------------------------------------------------ onglets des régions
 
-  /** Onglets Kanto, Johto, Hoenn : une région s'ouvre en devenant Maître de la Ligue de la précédente. */
+  /** Onglets des 5 régions (Kanto … Unys) : une région s'ouvre en devenant Maître de la Ligue de la précédente. */
   private regionTabs(): void {
     REGION_IDS.forEach((r, i) => {
       const R = REGIONS[r];
       const open = isRegionUnlocked(r);
       const on = r === this.region;
-      const x = 238 + i * 84;
-      const b = new Button(this, x, 27, open ? R.name.toUpperCase() : `🔒 ${R.name.toUpperCase()}`, () => this.openRegion(r), 80, 34, on ? 'gold' : open ? 'blue' : 'dark');
+      const x = 232 + i * 76;
+      const b = new Button(this, x, 27, open ? R.name.toUpperCase() : `🔒 ${R.name.toUpperCase()}`, () => this.openRegion(r), 72, 34, on ? 'gold' : open ? 'blue' : 'dark');
       if (!open) b.setAlpha(0.7);
       // nouvelle région pas encore visitée : pastille qui clignote
       if (open && !on && pendingReveal(worldReveal(1, r))) {
-        const dot = this.add.circle(x + 34, 13, 6, 0xe53935).setStrokeStyle(2, 0xffffff);
+        const dot = this.add.circle(x + 30, 13, 6, 0xe53935).setStrokeStyle(2, 0xffffff);
         this.tweens.add({ targets: dot, scale: 1.3, duration: 400, yoyo: true, repeat: -1 });
       }
     });
@@ -701,8 +701,8 @@ export class AdventureScene extends Phaser.Scene {
       body.fillStyle(0x6a6088).fillRect(wx0, r.y + r.h + 4, wx1 - wx0, slab - 8);
       body.fillStyle(0x9a90b8).fillRect(wx0, r.y + r.h + 4, wx1 - wx0, 2);
     }
-    // toit pointu, flèche et drapeau au sommet (couleurs de la région : violet à Kanto, vermillon à Johto, jade à Hoenn)
-    const [roofL, roofD, flag] = { kanto: [0x7e57c2, 0x5a3a96, 0xe53935], johto: [0xd8503a, 0xa0302a, 0xffcb05], hoenn: [0x2aa878, 0x1a7454, 0x4ab8f0], sinnoh: [0x4a5ad8, 0x2e3a98, 0xd8e0ff] }[this.region];
+    // toit pointu, flèche et drapeau au sommet (couleurs de la région : violet à Kanto, vermillon à Johto, jade à Hoenn, bleu roi à Sinnoh, noir et blanc à Unys)
+    const [roofL, roofD, flag] = { kanto: [0x7e57c2, 0x5a3a96, 0xe53935], johto: [0xd8503a, 0xa0302a, 0xffcb05], hoenn: [0x2aa878, 0x1a7454, 0x4ab8f0], sinnoh: [0x4a5ad8, 0x2e3a98, 0xd8e0ff], unys: [0xe8ecf8, 0x2a2c36, 0x4ac8ff] }[this.region];
     const roof = this.add.graphics();
     tower.add(roof);
     const cx = left + rw / 2;

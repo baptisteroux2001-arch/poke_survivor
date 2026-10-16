@@ -300,6 +300,8 @@ function grounds(scene: Phaser.Scene): void {
   hoennGrounds(scene);
   sinnohGrounds(scene);
   sinnohArenaGrounds(scene);
+  unysGrounds(scene);
+  unysArenaGrounds(scene);
 }
 
 /** Dalles carrées de taille `t` (joints, reflet en haut à gauche) ; `fill(x, y, tile)` colore l'intérieur. */
@@ -1474,6 +1476,323 @@ function sinnohArenaGrounds(scene: Phaser.Scene): void {
       w(a % 20 === 0 ? 0x2ad870 : 0xe0c060, 32 + Math.round(Math.cos(t) * 11), 32 + Math.round(Math.sin(t) * 11));
     }
     speckle(put, rng, S, 12, [0xfff8e0]);
+  });
+}
+
+/** Sols des 8 mondes d'Unys. */
+function unysGrounds(scene: Phaser.Scene): void {
+  const B = 96;
+  // Forêt d'Empoigne : sous-bois sombre, mousse, feuilles mortes, racines et petits champignons
+  canvas(scene, 'ground_bois_empoigne', B, B, (put) => {
+    const rng = seededRng(7101);
+    const w = wrapped(put, B);
+    mottle(put, rng, B, 0x3e6a32, [0x4a7a3a, 0x48783a], [0x32582a, 0x345a2c], 0.08, 0x42703a);
+    speckle(put, rng, B, 360, [0x52843e, 0x2c4e24, 0x5a7a3a]);
+    // racines qui serpentent
+    for (let k = 0; k < 5; k++)
+      trail(rng, 26 + Math.floor(rng() * 16), 0.7, (x, y, i) => {
+        w(0x3a2a18, x, y + 1);
+        w(i % 5 === 0 ? 0x8a6a42 : 0x6a4a2a, x, y);
+      });
+    // feuilles mortes
+    for (let k = 0; k < 70; k++) {
+      const x = Math.floor(rng() * B);
+      const y = Math.floor(rng() * B);
+      const c = [0xc87a2a, 0xa85a1e, 0xd8a040, 0x8a6a2a][k % 4];
+      w(c, x, y, 2, 1);
+      w(shade(c, 0.7), x + 1, y + 1);
+    }
+    // petits champignons rouges à points blancs
+    for (let k = 0; k < 8; k++) {
+      const x = Math.floor(rng() * B);
+      const y = Math.floor(rng() * B);
+      w(0xe8e0d0, x + 1, y + 1);
+      w(0xd83a2a, x, y, 3, 1);
+      w(0xffffff, x + 1, y);
+    }
+  });
+
+  // Pont Sagiciel : tablier du pont, dalles claires, bandes peintes, joints de dilatation rivetés
+  canvas(scene, 'ground_pont_sagiciel', B, B, (put) => {
+    const rng = seededRng(7202);
+    const w = wrapped(put, B);
+    for (let y = 0; y < B; y++)
+      for (let x = 0; x < B; x++) {
+        const n = rng();
+        const ly = y % 24;
+        put(ly === 0 ? 0x6a7280 : ly === 1 ? 0xd8dee8 : n < 0.08 ? 0xa8b0bc : n < 0.14 ? 0xc0c8d2 : 0xb6bec8, x, y);
+      }
+    // rivets des joints
+    for (let y = 0; y < B; y += 24) for (let x = 3; x < B; x += 8) w(0x4a5260, x, y + 2);
+    // bandes blanches en pointillés (une voie sur deux)
+    for (let x = 0; x < B; x++) if (x % 16 < 9) w(0xf4f6fa, x, 12, 1, 2);
+    for (let x = 0; x < B; x++) if ((x + 8) % 16 < 9) w(0xf4f6fa, x, 60, 1, 2);
+    // flaques qui reflètent le ciel et traces d'usure
+    for (const [cx, cy, r] of [[30, 38, 6], [74, 84, 5], [82, 30, 4]])
+      blob(w, cx, cy, r, r * 0.45, (d, _dx, dy) => (dy < 0 && d > 0.4 ? 0xe0f4ff : 0x8ac0e0));
+    speckle(put, rng, B, 140, [0x9aa2ae, 0xcad2dc]);
+    for (let i = 0; i < 4; i++) crack(put, rng, B, 8 + Math.floor(rng() * 8), 0x8a929e);
+  });
+
+  // Désert Délassant : sable orangé, dunes, dalles de grès à moitié enfouies (ruines du Château Enfoui)
+  canvas(scene, 'ground_desert_delassant', B, B, (put) => {
+    const rng = seededRng(7303);
+    const w = wrapped(put, B);
+    mottle(put, rng, B, 0xe0a860, [0xeab870, 0xe8b46c], [0xd09650, 0xd29852], 0.08, 0xe4ae66);
+    speckle(put, rng, B, 300, [0xf0c482, 0xc88a48, 0xf4d090]);
+    // ondulations des dunes
+    for (let k = 0; k < 7; k++) {
+      const y0 = k * (B / 7) + Math.floor(rng() * 4);
+      const ph = rng() * Math.PI * 2;
+      for (let x = 0; x < B; x++) {
+        if ((x + k * 11) % 31 > 22) continue;
+        const y = Math.round(y0 + 1.6 * Math.sin((x / B) * Math.PI * 4 + ph));
+        w(0xc08040, x, y);
+        w(0xf8dca0, x, y - 1);
+      }
+    }
+    // dalles de grès gravées, ensablées sur les bords
+    for (const [x0, y0, ww, hh] of [[12, 52, 16, 10], [60, 14, 14, 9], [66, 70, 12, 8]]) {
+      for (let y = 0; y < hh; y++)
+        for (let x = 0; x < ww; x++) {
+          if (hash2(x0 + x, y0 + y) < 0.18 && (x < 2 || y < 2 || x > ww - 3 || y > hh - 3)) continue; // sable par-dessus
+          w(y === 0 || x === 0 ? 0xf0d0a0 : y === hh - 1 || x === ww - 1 ? 0xa87848 : 0xd4a870, x0 + x, y0 + y);
+        }
+      // motif gravé (soleil stylisé)
+      const cx = x0 + Math.floor(ww / 2);
+      const cy = y0 + Math.floor(hh / 2);
+      for (const [dx, dy] of [[0, 0], [-2, 0], [2, 0], [0, -2], [0, 2], [-1, -1], [1, 1], [1, -1], [-1, 1]]) w(0x9a6a3a, cx + dx, cy + dy);
+    }
+    speckle(put, rng, B, 12, [0x8a6a4a]);
+  });
+
+  // Fête de Méanville : pavés colorés de la fête foraine, confettis et tickets
+  canvas(scene, 'ground_meanville', B, B, (put) => {
+    const rng = seededRng(7404);
+    const w = wrapped(put, B);
+    const colors = [0xd85a5a, 0xf0c050, 0x5a9ae0, 0x6ac078];
+    for (let y = 0; y < B; y++)
+      for (let x = 0; x < B; x++) {
+        // pavés décalés d'une rangée sur l'autre
+        const row = Math.floor(y / 8);
+        const lx = (x + (row % 2) * 6) % 12;
+        const ly = y % 8;
+        const tile = Math.floor((x + (row % 2) * 6) / 12) + row * 7;
+        const base = (tile * 5) % 9 === 0 ? colors[tile % 4] : (tile % 3 === 0 ? 0xd8c8b0 : 0xcab89e);
+        put(lx === 0 || ly === 0 ? 0x7a6a5a : lx === 1 || ly === 1 ? shade(base, 1.12) : rng() < 0.06 ? shade(base, 0.92) : base, x, y);
+      }
+    // confettis
+    for (let k = 0; k < 90; k++) w([0xff5a8a, 0xffe066, 0x5ac8ff, 0x8aff8a, 0xffffff][k % 5], Math.floor(rng() * B), Math.floor(rng() * B));
+    // tickets tombés
+    for (let k = 0; k < 4; k++) {
+      const x = Math.floor(rng() * B);
+      const y = Math.floor(rng() * B);
+      w(0xe84a3a, x, y, 5, 3);
+      w(0xffe0a0, x + 1, y + 1, 3, 1);
+    }
+  });
+
+  // Tour Céleste : dalles de pierre pâle, pétales d'offrande et gouttes de cire
+  canvas(scene, 'ground_tour_celeste', B, B, (put) => {
+    const rng = seededRng(7505);
+    const w = wrapped(put, B);
+    for (let y = 0; y < B; y++)
+      for (let x = 0; x < B; x++) {
+        const tile = (Math.floor(x / 16) + Math.floor(y / 16)) % 2;
+        const lx = x % 16;
+        const ly = y % 16;
+        const n = rng();
+        let c = tile ? (n < 0.08 ? 0xb8b0c8 : 0xc0b8d0) : n < 0.08 ? 0xa8a0bc : 0xb0a8c2;
+        if (lx === 0 || ly === 0) c = 0x6a6280;
+        else if (lx === 1 || ly === 1) c = 0xd8d2e4;
+        put(c, x, y);
+      }
+    for (let i = 0; i < 5; i++) crack(put, rng, B, 8 + Math.floor(rng() * 10), 0x7a7290);
+    // pétales roses et blancs
+    for (let k = 0; k < 40; k++) {
+      const x = Math.floor(rng() * B);
+      const y = Math.floor(rng() * B);
+      w(k % 3 ? 0xf0a8c8 : 0xffffff, x, y);
+      if (k % 2) w(0xd88aac, x + 1, y);
+    }
+    // gouttes de cire
+    for (let k = 0; k < 10; k++) {
+      const x = Math.floor(rng() * B);
+      const y = Math.floor(rng() * B);
+      blob(w, x, y, 1.6, 1, () => 0xf4ecd8);
+      w(0xffffff, x - 1, y);
+    }
+  });
+
+  // Rues de Volucité : bitume mouillé, passage piéton, plaque d'égout, flaques
+  canvas(scene, 'ground_volucite', B, B, (put) => {
+    const rng = seededRng(7606);
+    const w = wrapped(put, B);
+    mottle(put, rng, B, 0x4a4e58, [0x545862, 0x52566a], [0x3e424c, 0x40444e], 0.1, 0x464a54);
+    speckle(put, rng, B, 420, [0x5a5e68, 0x363a42, 0x62666e]);
+    // passage piéton
+    for (let k = 0; k < 6; k++) w(0xe8eaf0, 8 + k * 8, 22, 5, 22);
+    for (let k = 0; k < 6; k++) w(0xb8bcc8, 8 + k * 8, 43, 5, 1);
+    // ligne jaune continue
+    w(0xe8c040, 0, 70, B, 1);
+    w(0xb89a30, 0, 71, B, 1);
+    // plaque d'égout
+    blob(w, 74, 34, 6, 6, (d, dx, dy) => (d > 0.8 ? 0x2a2c32 : (dx + dy) % 3 === 0 ? 0x5a5e66 : 0x3a3e46));
+    // flaques
+    for (const [cx, cy, r] of [[20, 82, 7], [62, 88, 5], [88, 54, 4]])
+      blob(w, cx, cy, r, r * 0.45, (d, _dx, dy) => (dy < 0 && d > 0.45 ? 0x9aa8c0 : 0x5a6478));
+    for (let i = 0; i < 5; i++) crack(put, rng, B, 10 + Math.floor(rng() * 10), 0x2e3238);
+  });
+
+  // Mont Foré : glace bleutée de la mine, plaques de roche, givre et éclats
+  canvas(scene, 'ground_mont_fore', B, B, (put) => {
+    const rng = seededRng(7707);
+    const w = wrapped(put, B);
+    mottle(put, rng, B, 0x9ac8e4, [0xb0d8ee, 0xacd6ec], [0x86b6d6, 0x88b8d8], 0.06, 0xa2cee8);
+    // plaques de roche grise qui percent la glace
+    for (let k = 0; k < 7; k++) {
+      const cx = Math.floor(rng() * B);
+      const cy = Math.floor(rng() * B);
+      const r = 4 + rng() * 5;
+      blob(w, cx, cy, r, r * 0.7, (d, dx, dy) => (d > 0.8 ? 0x4a5462 : dy < 0 && dx < 0 ? 0x8a94a2 : 0x6a7482));
+    }
+    // fissures blanches de la glace
+    for (let i = 0; i < 7; i++) crack(put, rng, B, 10 + Math.floor(rng() * 12), 0xe8f8ff);
+    // givre et éclats
+    speckle(put, rng, B, 160, [0xffffff, 0xd8f0fc]);
+    for (let k = 0; k < 10; k++) {
+      const x = Math.floor(rng() * B);
+      const y = Math.floor(rng() * B);
+      for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) w(0xc8e8f8, x + dx, y + dy);
+      w(0xffffff, x, y);
+    }
+  });
+
+  // Tour Dragospire : grosses briques antiques vert-de-gris, mousse et gravures de dragon
+  canvas(scene, 'ground_tour_dragospire', B, B, (put) => {
+    const rng = seededRng(7808);
+    const w = wrapped(put, B);
+    for (let y = 0; y < B; y++)
+      for (let x = 0; x < B; x++) {
+        const row = Math.floor(y / 12);
+        const lx = (x + (row % 2) * 12) % 24;
+        const ly = y % 12;
+        const n = rng();
+        let c = n < 0.1 ? 0x6a8a80 : n < 0.18 ? 0x5a7a70 : 0x628278;
+        if (lx === 0 || ly === 0) c = 0x2e403a;
+        else if (lx === 1 || ly === 1) c = 0x8aa8a0;
+        put(c, x, y);
+      }
+    // mousse dans les joints
+    for (let k = 0; k < 120; k++) {
+      const x = Math.floor(rng() * B);
+      const y = Math.floor(rng() * 8) * 12;
+      w(k % 3 ? 0x4a7a3a : 0x6aa04a, x, y);
+    }
+    for (let i = 0; i < 6; i++) crack(put, rng, B, 10 + Math.floor(rng() * 12), 0x26342e);
+    // spirales gravées (motif de dragon)
+    for (const [cx, cy] of [[30, 30], [72, 66]]) {
+      for (let a = 0; a < 40; a++) {
+        const t = a * 0.32;
+        const r = 1 + a * 0.13;
+        w(0x3a524a, cx + Math.round(Math.cos(t) * r), cy + Math.round(Math.sin(t) * r));
+      }
+    }
+  });
+}
+
+/** Sols des arènes de la Ligue d'Unys. */
+function unysArenaGrounds(scene: Phaser.Scene): void {
+  // Plateau des Justiciers : herbe rase de montagne, cercle de pierres, entailles d'épée
+  canvas(scene, 'ground_arene_justice', S, S, (put) => {
+    const rng = seededRng(8101);
+    const w = wrapped(put, S);
+    mottle(put, rng, S, 0x5a9a4a, [0x66a654, 0x64a452], [0x4e8a40, 0x508c42], 0.08, 0x5ea04e);
+    speckle(put, rng, S, 160, [0x72b25e, 0x447a38]);
+    // dalles plates en cercle
+    for (let a = 0; a < 8; a++) {
+      const t = (a / 8) * Math.PI * 2;
+      const cx = 32 + Math.round(Math.cos(t) * 18);
+      const cy = 32 + Math.round(Math.sin(t) * 18);
+      blob(w, cx, cy, 3, 2, (d, _dx, dy) => (d > 0.7 ? 0x6a6a64 : dy < 0 ? 0xc8c8be : 0x9a9a92));
+    }
+    // entailles d'épée (trois traits parallèles)
+    for (const [x0, y0] of [[10, 10], [44, 46]])
+      for (let k = 0; k < 3; k++)
+        for (let i = 0; i < 7; i++) {
+          w(0x3a5a2e, x0 + i + k * 3, y0 + i);
+          w(0xd8f0c0, x0 + i + k * 3 + 1, y0 + i);
+        }
+  });
+  // Ciel des Tempêtes : nuages d'orage gris-bleu, traînées de vent, éclairs dans les creux
+  canvas(scene, 'ground_arene_tempete', S, S, (put) => {
+    const rng = seededRng(8202);
+    const w = wrapped(put, S);
+    mottle(put, rng, S, 0x5a6480, [0x6a7490, 0x68728e], [0x4a5470, 0x4c5672], 0.07, 0x5e6884);
+    // bourrelets de nuages plus clairs
+    for (let k = 0; k < 9; k++) {
+      const cx = Math.floor(rng() * S);
+      const cy = Math.floor(rng() * S);
+      blob(w, cx, cy, 6, 3, (d, _dx, dy) => (dy < -1 && d < 0.8 ? 0x8a94ae : d > 0.85 ? 0x444c66 : 0x747e98));
+    }
+    // traînées de vent
+    for (let k = 0; k < 16; k++) {
+      const x = Math.floor(rng() * S);
+      const y = Math.floor(rng() * S);
+      for (let i = 0; i < 6; i++) w(i % 3 === 2 ? 0xc8d0e4 : 0x9aa4bc, x + i, y);
+    }
+    // éclairs zigzag
+    for (const [x0, y0] of [[14, 40], [48, 10]]) {
+      let x = x0;
+      for (let i = 0; i < 12; i++) {
+        x += i % 4 < 2 ? 1 : -1;
+        w(0x8a7a2a, x + 1, y0 + i);
+        w(0xffe866, x, y0 + i);
+      }
+    }
+  });
+  // Île de la Liberté : dalles crème et orange, emblème « V » de Victini en flammes
+  canvas(scene, 'ground_arene_liberte', S, S, (put) => {
+    const rng = seededRng(8303);
+    const w = wrapped(put, S);
+    tiles(put, 16, 0xb87a3a, 0xfff4dc, (_x, _y, tx, ty) => ((tx + ty) % 2 ? (rng() < 0.06 ? 0xf0dcb8 : 0xf4e2c0) : rng() < 0.06 ? 0xe8a868 : 0xeeb070));
+    // grand V au centre d'une dalle
+    for (let i = 0; i < 9; i++) {
+      for (const s of [-1, 1]) {
+        w(0xc83a1a, 32 + s * (4 - Math.floor(i / 2)), 24 + i, 2, 1);
+        w(0xff8a2a, 32 + s * (4 - Math.floor(i / 2)), 24 + i);
+      }
+    }
+    w(0xffe066, 31, 33, 2, 1);
+    speckle(put, rng, S, 10, [0xffe8a0]);
+  });
+  // Château de N : marbre noir et blanc en damier, liserés bleus
+  canvas(scene, 'ground_arene_ideaux', S, S, (put) => {
+    const rng = seededRng(8404);
+    const w = wrapped(put, S);
+    tiles(put, 16, 0x5a6a9a, 0xd8e0f8, (x, y, tx, ty) => {
+      const n = rng();
+      const white = (tx + ty) % 2 === 0;
+      // veines du marbre
+      const vein = Math.abs(Math.sin(x * 0.35 + y * 0.18 + tx * 3)) < 0.06;
+      if (white) return vein ? 0xa4a8b6 : n < 0.05 ? 0xb8bcc8 : 0xc0c4d0;
+      return vein ? 0x4e5262 : n < 0.05 ? 0x3e4250 : 0x464a58;
+    });
+    for (const [x, y, c] of [[8, 40, 0x4ac8ff], [40, 8, 0xff8a4a], [56, 56, 0x4ac8ff]] as const) {
+      w(c, x, y, 2, 1);
+      w(0xffffff, x, y);
+    }
+  });
+  // Gouffre Gelé : glace sombre bleu nuit, fissures cyan qui luisent, congères
+  canvas(scene, 'ground_arene_gouffre', S, S, (put) => {
+    const rng = seededRng(8505);
+    const w = wrapped(put, S);
+    mottle(put, rng, S, 0x34506a, [0x3e5c78, 0x3c5a76], [0x2a4258, 0x2c445a], 0.07, 0x385470);
+    for (let i = 0; i < 6; i++) crack(put, rng, S, 12 + Math.floor(rng() * 12), 0, [0x4ac8e8, 0xc8f4ff]);
+    // congères
+    for (const [cx, cy, r] of [[14, 50, 8], [50, 20, 7]])
+      blob(w, cx, cy, r, r * 0.4, (d, _dx, dy) => (d > 0.8 ? 0x9ab8d0 : dy < 0 ? 0xffffff : 0xdce8f4));
+    speckle(put, rng, S, 30, [0xe8f8ff, 0x8ad8f0]);
   });
 }
 
@@ -3275,6 +3594,452 @@ const PROPS: Record<LookId, ((put: Put, ctx: CanvasRenderingContext2D, x: number
         put(0xc8bca0, x + 1, y - 22 + j, 2, 1);
       }
       put(0xffcb05, x - 3, y - 13, 7, 1);
+    },
+  ],
+  // ------------------------------------------------------------------ Unys
+  bois_empoigne: [
+    // grand arbre aux racines apparentes
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 13, 3);
+      for (const dx of [-6, -3, 3, 6]) put(0x3a2414, x + dx - (dx < 0 ? 1 : 0), y - 2, 2, 2);
+      put(0x3a2414, x - 3, y - 16, 7, 15);
+      put(0x6a4428, x - 2, y - 16, 4, 15);
+      put(0x8a6038, x - 2, y - 12, 1, 6);
+      for (const [cx, cy, r] of [[-8, -20, 7], [8, -20, 7], [0, -27, 9], [-3, -18, 6]]) {
+        blob(put, x + cx, y + cy + 1, r, r * 0.8, () => 0x1e4a1e);
+        blob(put, x + cx, y + cy, r - 1, (r - 1) * 0.8, (d, dx, dy) => (dy < -r * 0.3 && dx < r * 0.3 ? 0x6aa84a : d > 0.7 ? 0x2a5e2a : 0x3e7a34));
+      }
+    },
+    // champignons (Trompignon)
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 9, 2);
+      for (const [dx, h, r] of [[-5, 6, 4], [3, 9, 5], [8, 4, 3]] as const) {
+        put(0xe8e0d0, x + dx - 1, y - h, 3, h);
+        put(0xb8ae9c, x + dx + 1, y - h, 1, h);
+        blob(put, x + dx, y - h, r, r * 0.6, (d, ddx, dy) => (dy > 0 ? null : d > 0.75 ? 0x8a1e1a : (ddx * 3 + dy * 5) % 7 === 0 ? 0xffffff : 0xd83a2a));
+      }
+    },
+    // tronc couché couvert de mousse
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 13, 2);
+      put(0x3a2414, x - 12, y - 7, 24, 7);
+      put(0x6a4428, x - 12, y - 6, 24, 4);
+      put(0x8a6038, x - 12, y - 6, 24, 1);
+      blob(put, x - 12, y - 4, 2.5, 3.5, (d) => (d > 0.6 ? 0x6a4428 : 0xc8a070));
+      put(0x8a6038, x - 12, y - 4);
+      for (let i = -10; i < 12; i += 2) put(i % 4 ? 0x4a8a3a : 0x6aaa4a, x + i, y - 8, 2, 1);
+      for (const dx of [-4, 6]) {
+        put(0x4a8a3a, x + dx, y - 10, 1, 2);
+        put(0x9ad86a, x + dx, y - 11);
+      }
+    },
+  ],
+  pont_sagiciel: [
+    // pylône blanc du pont et ses haubans
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 8, 2);
+      put(0x8a92a0, x - 5, y - 4, 11, 4);
+      put(0xe8ecf2, x - 5, y - 4, 11, 1);
+      for (const dx of [-3, 2]) {
+        put(0xf4f6fa, dx + x, y - 42, 2, 38);
+        put(0xb8c0cc, dx + x + 1, y - 42, 1, 38);
+      }
+      put(0xf4f6fa, x - 3, y - 30, 7, 2);
+      put(0xf4f6fa, x - 3, y - 42, 7, 2);
+      put(0xe84a3a, x - 1, y - 45, 2, 3);
+      for (const s of [-1, 1]) for (let i = 0; i < 14; i++) put(0xc8d0dc, x + s * (3 + i), y - 40 + Math.round(i * 2.4));
+    },
+    // lampadaire du pont
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 4, 1);
+      put(0x4a5260, x - 1, y - 24, 2, 24);
+      put(0x8a92a0, x - 1, y - 24, 1, 24);
+      put(0x4a5260, x - 1, y - 25, 7, 2);
+      put(0x2a3040, x + 3, y - 24, 5, 2);
+      put(0xfff3b0, x + 4, y - 22, 3, 1);
+      put(0x4a5260, x - 3, y - 2, 6, 2);
+    },
+    // garde-corps et bouée
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 12, 1);
+      for (let i = -12; i <= 12; i++) {
+        put(0x9aa2ae, x + i, y - 9);
+        put(0xe8ecf2, x + i, y - 10);
+        if (i % 4 === 0) put(0xc8d0dc, x + i, y - 9, 1, 9);
+      }
+      for (let a = 0; a < 28; a++) {
+        const t = (a / 28) * Math.PI * 2;
+        put(Math.floor(a / 7) % 2 ? 0xffffff : 0xe84a3a, x + Math.round(Math.cos(t) * 4), y - 5 + Math.round(Math.sin(t) * 4));
+      }
+    },
+  ],
+  desert_delassant: [
+    // colonne de grès brisée
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 8, 2);
+      put(0xa87848, x - 7, y - 3, 14, 3);
+      put(0xf0d0a0, x - 7, y - 3, 14, 1);
+      for (let j = 0; j < 18; j++) {
+        const cut = j < 4 ? [3, 2, 1, 0][j] : 0;
+        for (let i = -5 + cut; i <= 5; i++) put(i === 5 ? 0x9a6a3a : i % 3 === 0 ? 0xc89860 : i < -2 ? 0xf0d0a0 : 0xdcb47c, x + i, y - 21 + j);
+      }
+      put(0xe8c890, x - 3, y - 22, 6, 1);
+      blob(put, x, y, 9, 2, (d) => (d > 0.6 ? 0xd09650 : 0xe8b46c));
+    },
+    // cactus en fleurs (Maracachi)
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 6, 2);
+      put(0x2e6a2a, x - 2, y - 18, 5, 18);
+      put(0x5aac4a, x - 1, y - 18, 2, 18);
+      put(0x2e6a2a, x - 7, y - 12, 5, 3);
+      put(0x2e6a2a, x - 7, y - 16, 3, 5);
+      put(0x5aac4a, x - 6, y - 16, 1, 5);
+      put(0x2e6a2a, x + 3, y - 9, 5, 3);
+      put(0x2e6a2a, x + 6, y - 14, 3, 6);
+      put(0x5aac4a, x + 7, y - 14, 1, 6);
+      for (const [dx, dy] of [[0, -19], [-6, -17], [7, -15]]) {
+        put(0xf05a8a, x + dx, y + dy, 2, 1);
+        put(0xffe066, x + dx, y + dy);
+      }
+    },
+    // tête de statue ensablée
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 10, 2);
+      blob(put, x, y - 7, 8, 8, (d, dx, dy) => (dy > 4 ? null : d > 0.85 ? 0x8a5a2a : dx < -2 && dy < 0 ? 0xf0d0a0 : 0xd4a870));
+      put(0x5a3a1a, x - 4, y - 9, 2, 2);
+      put(0x5a3a1a, x + 2, y - 9, 2, 2);
+      put(0x8a5a2a, x - 2, y - 4, 4, 1);
+      blob(put, x, y - 2, 11, 3, (d, _dx, dy) => (dy < 0 && d > 0.5 ? 0xf8dca0 : 0xe8b46c));
+    },
+  ],
+  meanville: [
+    // petite grande roue
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 12, 2);
+      for (const s of [-1, 1]) for (let j = 0; j < 22; j++) put(0x4a5260, x + s * Math.round(j * 0.45), y - j);
+      const cy = y - 24;
+      for (let a = 0; a < 70; a++) {
+        const t = (a / 70) * Math.PI * 2;
+        put(0xd8dce4, x + Math.round(Math.cos(t) * 13), cy + Math.round(Math.sin(t) * 13));
+      }
+      for (let k = 0; k < 8; k++) {
+        const t = (k / 8) * Math.PI * 2;
+        for (let i = 1; i < 13; i++) if (i % 2) put(0xa8aebc, x + Math.round(Math.cos(t) * i), cy + Math.round(Math.sin(t) * i));
+        const gx = x + Math.round(Math.cos(t) * 13);
+        const gy = cy + Math.round(Math.sin(t) * 13);
+        put([0xe84a3a, 0xffcb05, 0x4a9ae8, 0x6ac078][k % 4], gx - 1, gy, 3, 3);
+      }
+      blob(put, x, cy, 2, 2, (d) => (d > 0.5 ? 0x8a90a0 : 0xffe066));
+    },
+    // chariot de ballons
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 8, 2);
+      put(0xe84a3a, x - 6, y - 8, 12, 6);
+      put(0xffffff, x - 6, y - 6, 12, 1);
+      for (const dx of [-4, 3]) blob(put, x + dx, y - 1, 1.6, 1.6, (d) => (d > 0.5 ? 0x2a2a32 : 0x6a6a78));
+      for (const [dx, dy, c] of [[-6, -24, 0xff5a8a], [0, -28, 0x5ac8ff], [6, -23, 0xffe066], [-2, -20, 0x8aff8a]] as const) {
+        for (let i = 0; i < -dy - 10; i++) put(0xd8d8d8, x + Math.round((dx * i) / (-dy - 8)), y - 9 - i);
+        blob(put, x + dx, y + dy, 3, 3.6, (d, ddx, ddy) => (ddx < 0 && ddy < 0 && d < 0.5 ? 0xffffff : c));
+      }
+    },
+    // lampadaire électrique et guirlande
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 5, 1);
+      put(0x2a2a3a, x - 1, y - 26, 3, 26);
+      put(0x5a5a6a, x - 1, y - 26, 1, 26);
+      blob(put, x, y - 29, 3.5, 3.5, (d) => (d > 0.7 ? 0xd8a020 : 0xfff3b0));
+      for (let i = 0; i < 14; i++) {
+        const py = y - 24 + Math.round(Math.sin((i / 14) * Math.PI) * 4);
+        put(0x3a3a4a, x + 2 + i, py);
+        if (i % 3 === 1) put([0xe84a3a, 0xffcb05, 0x4a9ae8][Math.floor(i / 3) % 3], x + 2 + i, py + 1, 2, 2);
+      }
+    },
+  ],
+  tour_celeste: [
+    // pierre tombale fleurie
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 8, 2);
+      blob(put, x, y - 14, 6, 4, (d, dx) => (d > 0.8 ? 0x5a5270 : dx < -1 ? 0xd8d2e4 : 0xa8a0bc));
+      put(0x5a5270, x - 6, y - 14, 12, 13);
+      put(0xa8a0bc, x - 5, y - 14, 10, 12);
+      put(0xd8d2e4, x - 5, y - 14, 2, 12);
+      put(0x6a6280, x - 2, y - 11, 4, 1);
+      put(0x6a6280, x - 3, y - 8, 6, 1);
+      for (const [dx, c] of [[-4, 0xf0a8c8], [-2, 0xffffff], [3, 0xf0a8c8]] as const) {
+        put(0x3e8a36, x + dx, y - 1, 1, 2);
+        put(c, x + dx, y - 2);
+      }
+    },
+    // bougies d'offrande
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 7, 2);
+      for (const [dx, h] of [[-5, 6], [-1, 9], [3, 7], [6, 4]] as const) {
+        put(0xe8dcc8, x + dx, y - h, 2, h);
+        put(0xffffff, x + dx, y - h, 1, h);
+        put(0x2a2a2a, x + dx, y - h - 1);
+        put(0xffb030, x + dx, y - h - 3, 1, 2);
+        put(0xfff3b0, x + dx, y - h - 2);
+      }
+    },
+    // lanterne de pierre
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 7, 2);
+      put(0x6a6280, x - 5, y - 3, 10, 3);
+      put(0x8a82a0, x - 2, y - 12, 4, 9);
+      put(0x6a6280, x - 6, y - 14, 12, 2);
+      put(0x8a82a0, x - 4, y - 20, 8, 6);
+      put(0xffd890, x - 2, y - 19, 4, 3);
+      put(0x6a6280, x - 7, y - 22, 14, 2);
+      put(0xa8a0bc, x - 5, y - 24, 10, 2);
+      put(0xa8a0bc, x - 1, y - 26, 2, 2);
+    },
+  ],
+  volucite: [
+    // réverbère de la grande ville
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 4, 1);
+      put(0x2a2c34, x - 1, y - 30, 3, 30);
+      put(0x5a5e68, x - 1, y - 30, 1, 30);
+      put(0x2a2c34, x - 2, y - 31, 12, 2);
+      put(0x3a3e48, x + 6, y - 30, 5, 2);
+      put(0xfff3b0, x + 7, y - 28, 3, 1);
+      put(0x2a2c34, x - 3, y - 2, 7, 2);
+    },
+    // poubelle débordante (Miamiasme n'est pas loin)
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 6, 2);
+      put(0x3a5a3a, x - 5, y - 11, 10, 11);
+      put(0x5a8a5a, x - 5, y - 11, 2, 11);
+      for (let j = 2; j < 11; j += 3) put(0x2a4a2a, x - 5, y - 11 + j, 10, 1);
+      put(0x2a3a2a, x - 6, y - 13, 12, 2);
+      for (const [dx, dy, c] of [[-3, -15, 0xd8d8c8], [1, -16, 0x8ab8e0], [4, -14, 0xe8c040]] as const) put(c, x + dx, y + dy, 2, 2);
+      put(0xd8d8c8, x + 7, y - 1, 3, 1);
+    },
+    // cône et barrière de chantier
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 11, 2);
+      for (const dx of [-9, 9]) put(0x3a3a42, x + dx, y - 10, 1, 10);
+      for (let i = -9; i <= 9; i++) {
+        put(Math.floor((i + 9) / 3) % 2 ? 0xffffff : 0xe84a3a, x + i, y - 10, 1, 2);
+        put(Math.floor((i + 9) / 3) % 2 ? 0xe84a3a : 0xffffff, x + i, y - 6, 1, 2);
+      }
+      for (let j = 0; j < 8; j++) {
+        const hw = Math.max(0, 3 - Math.floor(j / 2.7));
+        put(j % 3 === 1 ? 0xffffff : 0xf07a1a, x + 12 - hw, y - 1 - j, hw * 2 + 1, 1);
+      }
+    },
+  ],
+  mont_fore: [
+    // stalagmite de glace
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 7, 2);
+      for (let j = 0; j < 22; j++) {
+        const half = Math.max(0, Math.round(6 - j * 0.28));
+        for (let i = -half; i <= half; i++) put(i < -half / 2 ? 0xffffff : i > half / 2 ? 0x6aa8d0 : 0xb0dcf4, x + i, y - j);
+      }
+      for (const [dx, h] of [[-8, 8], [7, 10]] as const)
+        for (let j = 0; j < h; j++) {
+          const half = Math.max(0, Math.round(2.5 - j * 0.3));
+          for (let i = -half; i <= half; i++) put(i < 0 ? 0xe8f8ff : 0x8ac0e0, x + dx + i, y - j);
+        }
+    },
+    // rocher givré
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 10, 2);
+      blob(put, x, y - 6, 10, 6, (d, dx, dy) => (dy < -3 ? 0xf4fbff : d > 0.8 ? 0x3a4452 : dx < -2 ? 0x8a94a2 : 0x6a7482));
+      for (let i = -9; i <= 9; i++) if ((i + 20) % 4 === 0) put(0xc8e8f8, x + i, y - 2, 1, 2);
+    },
+    // sapin enneigé
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 8, 2);
+      put(0x4a3020, x - 1, y - 4, 3, 4);
+      for (let k = 0; k < 4; k++) {
+        const top = y - 6 - k * 6;
+        const half = 9 - k * 2;
+        for (let j = 0; j < 7; j++) {
+          const hw = Math.round((half * (j + 1)) / 7);
+          for (let i = -hw; i <= hw; i++) put(j < 2 ? 0xffffff : i > hw / 2 ? 0x1e4a3a : 0x2e6a4a, x + i, top - 6 + j);
+        }
+      }
+    },
+  ],
+  tour_dragospire: [
+    // stèle gravée d'un dragon
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 8, 2);
+      put(0x2e403a, x - 7, y - 26, 14, 26);
+      put(0x6a8a80, x - 6, y - 25, 12, 24);
+      put(0x8aa8a0, x - 6, y - 25, 2, 24);
+      for (let a = 0; a < 30; a++) {
+        const t = a * 0.4;
+        const r = 1 + a * 0.13;
+        put(0x2e403a, x + Math.round(Math.cos(t) * r), y - 14 + Math.round(Math.sin(t) * r));
+      }
+      put(0x3a524a, x - 4, y - 23, 8, 1);
+      for (const dx of [-6, 4]) put(0x4a7a3a, x + dx, y - 3, 2, 3);
+    },
+    // muret effondré couvert de lierre
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 12, 2);
+      for (const [dx, dy, w] of [[-12, -6, 9], [-3, -6, 8], [5, -6, 7], [-8, -12, 8], [0, -12, 6]] as const) {
+        put(0x2e403a, x + dx, y + dy, w, 6);
+        put(0x628278, x + dx, y + dy, w - 1, 5);
+        put(0x8aa8a0, x + dx, y + dy, w - 1, 1);
+      }
+      for (let i = -11; i < 10; i += 2) {
+        const h = 2 + ((i * 7 + 20) % 6);
+        for (let j = 0; j < h; j++) put(j % 2 ? 0x4a8a3a : 0x6aaa4a, x + i, y - 12 + j);
+      }
+    },
+    // brasero antique
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 7, 2);
+      put(0x2e403a, x - 2, y - 10, 4, 10);
+      put(0x2e403a, x - 6, y - 14, 12, 4);
+      put(0x6a8a80, x - 6, y - 14, 12, 1);
+      blob(put, x, y - 17, 4, 4, (d, _dx, dy) => (dy > 1 ? null : d < 0.3 ? 0xfff3b0 : d < 0.65 ? 0xffb030 : 0xe85a1a));
+      put(0xffd24a, x, y - 22);
+    },
+  ],
+  // ------------------------------------------------------------------ Ligue d'Unys
+  arene_justice: [
+    // épée plantée dans la pierre
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 9, 2);
+      blob(put, x, y - 4, 9, 5, (d, dx, dy) => (d > 0.8 ? 0x4a4a46 : dy < -1 && dx < 2 ? 0xb8b8b0 : 0x8a8a84));
+      put(0x8a92a0, x - 1, y - 22, 3, 16);
+      put(0xe8ecf2, x - 1, y - 22, 1, 16);
+      put(0x6a4a2a, x - 5, y - 24, 11, 2);
+      put(0xc8a040, x - 5, y - 24, 11, 1);
+      put(0x6a4a2a, x - 1, y - 30, 3, 6);
+      put(0x5ad8a0, x, y - 31);
+    },
+    // menhir
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 6, 2);
+      for (let j = 0; j < 24; j++) {
+        const half = j > 20 ? 3 - (j - 20) : 4;
+        for (let i = -half; i <= half; i++) put(i < -1 ? 0xb8b8b0 : i > 2 ? 0x5a5a56 : 0x8a8a84, x + i, y - j);
+      }
+      for (let j = 4; j < 18; j += 4) put(0x4a8a3a, x - 4, y - j, 2, 2);
+    },
+    // touffe d'herbe et fleurs blanches
+    (put, _ctx, x, y) => {
+      for (let k = -4; k <= 4; k++) {
+        const h = 5 + ((k * 5 + 9) % 4);
+        for (let i = 0; i < h; i++) put(i > h - 2 ? 0x9ad86a : 0x4a8a3a, x + k * 2, y - i);
+      }
+      for (const dx of [-6, 1, 7]) put(0xffffff, x + dx, y - 8);
+    },
+  ],
+  arene_tempete: [
+    // nuage d'orage
+    (put, _ctx, x, y) => {
+      for (const [cx, cy, r] of [[-7, -4, 6], [2, -7, 8], [10, -3, 5]])
+        blob(put, x + cx, y + cy, r, r * 0.65, (d, _dx, dy) => (dy < -r * 0.3 && d < 0.8 ? 0xa8b0c4 : d > 0.8 ? 0x3a4258 : 0x6a7288));
+      for (let i = 0; i < 8; i++) put(0xffe866, x + 1 + (i % 4 < 2 ? 1 : 0), y + 1 + i);
+    },
+    // tourbillon de vent
+    (put, _ctx, x, y) => {
+      for (let j = 0; j < 22; j++) {
+        const half = 1 + Math.round(j * 0.3);
+        const off = Math.round(Math.sin(j * 0.6) * 2);
+        for (let i = -half; i <= half; i++) if ((i + j) % 3) put(i === -half || i === half ? 0x8a94ae : 0xc8d0e4, x + i + off, y - j);
+      }
+    },
+    // rocher frappé par la foudre
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 9, 2);
+      blob(put, x, y - 5, 9, 6, (d, dx, dy) => (d > 0.8 ? 0x2a2e3a : dy < -1 && dx < 1 ? 0x7a8094 : 0x52586a));
+      for (let i = 0; i < 6; i++) put(0xffe866, x - 1 + (i % 2), y - 10 + i);
+      put(0xffffff, x, y - 10);
+    },
+  ],
+  arene_liberte: [
+    // phare de l'île
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 7, 2);
+      for (let j = 0; j < 30; j++) {
+        const half = 5 - Math.floor(j / 10);
+        for (let i = -half; i <= half; i++) put(Math.floor(j / 5) % 2 ? 0xffffff : 0xe84a3a, x + i, y - j);
+        put(0x8a3a2a, x + half, y - j);
+      }
+      put(0x3a3a44, x - 3, y - 36, 7, 6);
+      put(0xfff3b0, x - 2, y - 35, 5, 4);
+      put(0xe84a3a, x - 3, y - 38, 7, 2);
+      put(0x3a3a44, x, y - 40, 1, 2);
+    },
+    // fanion de la victoire
+    (put, _ctx, x, y) => {
+      put(0x6a4a2a, x, y - 22, 1, 22);
+      for (let j = 0; j < 9; j++) put(j % 2 ? 0xff8a2a : 0xf8a040, x + 1, y - 22 + j, 10 - j, 1);
+      put(0xffffff, x + 3, y - 19, 2, 1);
+    },
+    // massif de fleurs orange
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 9, 2);
+      blob(put, x, y - 4, 9, 4.5, (d) => (d > 0.75 ? 0x3e8a36 : 0x5aac4a));
+      for (let k = 0; k < 14; k++) {
+        const fx = x + Math.round(Math.cos(k * 2.4) * (k % 8));
+        const fy = y - 4 + Math.round(Math.sin(k * 2.4) * (k % 8) * 0.45);
+        put(k % 3 ? 0xff8a2a : 0xffe066, fx, fy);
+      }
+    },
+  ],
+  arene_ideaux: [
+    // colonne noire et blanche
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 7, 2);
+      put(0x2a2c36, x - 6, y - 3, 12, 3);
+      put(0x2a2c36, x - 6, y - 30, 12, 3);
+      for (let j = 0; j < 24; j++) {
+        put(0xf0f2f8, x - 4, y - 27 + j, 4, 1);
+        put(0x1a1c24, x, y - 27 + j, 4, 1);
+      }
+      put(0x4ac8ff, x - 4, y - 16, 8, 1);
+    },
+    // vasque à flamme bleue (Reshiram)
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 7, 2);
+      put(0x1a1c24, x - 2, y - 8, 4, 8);
+      put(0xd8dce8, x - 6, y - 12, 12, 4);
+      put(0xffffff, x - 6, y - 12, 12, 1);
+      blob(put, x, y - 16, 4, 5, (d, _dx, dy) => (dy > 2 ? null : d < 0.3 ? 0xffffff : d < 0.65 ? 0x8ae0ff : 0x3a8ae8));
+    },
+    // éclats de foudre noire (Zekrom)
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 8, 2);
+      for (const [dx, h] of [[-4, 10], [1, 15], [5, 8]] as const)
+        for (let i = 0; i < h; i++) {
+          put(0x14161e, x + dx + (i % 4 < 2 ? 0 : 1), y - i, 2, 1);
+          if (i % 3 === 0) put(0x4ac8ff, x + dx + (i % 4 < 2 ? 0 : 1), y - i);
+        }
+    },
+  ],
+  arene_gouffre: [
+    // pics de glace
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 9, 2);
+      for (const [dx, h, wd] of [[-5, 14, 3], [1, 22, 4], [7, 11, 3]] as const)
+        for (let j = 0; j < h; j++) {
+          const half = Math.max(0, Math.round(wd - (j * wd) / h));
+          for (let i = -half; i <= half; i++) put(i < 0 ? 0xe8f8ff : i > 0 ? 0x4a88b8 : 0x9ad0f0, x + dx + i, y - j);
+        }
+    },
+    // rocher pris dans la glace
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 10, 2);
+      blob(put, x, y - 6, 10, 7, (d, dx, dy) => (d > 0.85 ? 0x2a4a68 : dx < -3 && dy < 0 ? 0xd8f0ff : 0x8ac0e0));
+      blob(put, x + 1, y - 5, 5, 4, (d) => (d > 0.7 ? 0x2a2e3a : 0x4a5262));
+    },
+    // éclat de cristal de Kyurem
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 6, 2);
+      for (let j = 0; j < 16; j++) {
+        const half = j < 10 ? 3 : 3 - (j - 10) / 2;
+        for (let i = -Math.round(half); i <= Math.round(half); i++) put(i < 0 ? 0xc8f4ff : 0x4ac8e8, x + i, y - j);
+      }
+      put(0xffffff, x - 1, y - 12, 1, 4);
     },
   ],
 };

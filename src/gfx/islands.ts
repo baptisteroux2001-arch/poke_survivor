@@ -657,6 +657,101 @@ class Decor {
     this.put(0x9ac8ff, x - 1, y - 2);
     this.put(0xf0a8d8, x + 1, y - 2);
   }
+
+  // ------------------------------------------------------------------ Unys
+
+  /** Pylône blanc d'un pont suspendu et ses haubans (Pont Sagiciel). */
+  bridgePylon(x: number, y: number, h = 18): void {
+    this.rect(0xf4f6fa, x - 2, y - h, 1, h);
+    this.rect(0xb8c0cc, x + 2, y - h, 1, h);
+    this.rect(0xf4f6fa, x - 2, y - h, 5, 1);
+    this.rect(0xf4f6fa, x - 2, y - Math.round(h * 0.55), 5, 1);
+    this.put(0xe84a3a, x, y - h - 1);
+    for (const s of [-1, 1]) for (let i = 1; i < 12; i++) this.put(0xc8d0dc, x + s * (2 + i), y - h + 1 + Math.round(i * (h - 3) / 11));
+  }
+
+  /** Tablier de pont (largeur `w`), avec garde-corps. */
+  bridgeDeck(x: number, y: number, w: number): void {
+    for (let i = 0; i < w; i++) {
+      this.put(0x6a7280, x + i, y + 1);
+      this.put(0xb6bec8, x + i, y);
+      this.put(i % 3 ? 0xe8ecf2 : 0x9aa2ae, x + i, y - 1);
+    }
+  }
+
+  /** Château ensablé : murs de grès, créneaux, porte noire. */
+  sandCastle(x: number, y: number): void {
+    this.rect(0x5a3a1a, x - 10, y - 12, 21, 12);
+    this.rect(0xa06a38, x - 9, y - 9, 19, 9);
+    this.rect(0x7a4e26, x + 7, y - 9, 3, 9);
+    for (let i = -9; i <= 9; i += 3) this.rect(0xa06a38, x + i, y - 11, 2, 2);
+    for (const sx of [-10, 9]) {
+      this.rect(0x5a3a1a, x + sx - 1, y - 16, 5, 16);
+      this.rect(0xb07840, x + sx, y - 14, 3, 14);
+      this.rect(0xe0b070, x + sx, y - 14, 1, 14);
+      this.rect(0xb07840, x + sx - 1, y - 15, 5, 1);
+    }
+    this.rect(0x1a1008, x - 2, y - 5, 5, 5);
+    this.disc(0xe0a860, x - 4, y, 7, 0.3);
+    this.disc(0xe0a860, x + 6, y, 6, 0.3);
+  }
+
+  /** Grande roue (rayon `r`). */
+  ferrisWheel(x: number, y: number, r = 8): void {
+    for (let j = 0; j < r + 2; j++) {
+      this.put(0x4a5260, x - Math.round(j * 0.45), y - j);
+      this.put(0x4a5260, x + Math.round(j * 0.45), y - j);
+    }
+    const cy = y - r - 2;
+    for (let a = 0; a < 48; a++) {
+      const t = (a / 48) * Math.PI * 2;
+      this.put(0xd8dce4, x + Math.round(Math.cos(t) * r), cy + Math.round(Math.sin(t) * r));
+    }
+    for (let k = 0; k < 8; k++) {
+      const t = (k / 8) * Math.PI * 2;
+      for (let i = 2; i < r; i += 2) this.put(0xa8aebc, x + Math.round(Math.cos(t) * i), cy + Math.round(Math.sin(t) * i));
+      this.rect([0xe84a3a, 0xffcb05, 0x4a9ae8, 0x6ac078][k % 4], x + Math.round(Math.cos(t) * r) - 1, cy + Math.round(Math.sin(t) * r), 2, 2);
+    }
+    this.put(0xffe066, x, cy);
+  }
+
+  /** Tour Céleste : tour de pierre pâle à étages, cloche au sommet. */
+  celestialTower(x: number, y: number, h = 26): void {
+    for (let j = 0; j < h; j++) {
+      const half = 5 - Math.floor((j / h) * 3);
+      this.rect(0xb0a8c2, x - half, y - j - 1, half * 2 + 1, 1);
+      this.put(0xd8d2e4, x - half, y - j - 1);
+      this.put(0x6a6280, x + half, y - j - 1);
+      if (j % 7 === 6) this.rect(0x8a82a0, x - half - 1, y - j - 1, half * 2 + 3, 1);
+    }
+    for (const wy of [6, 13, 20]) this.rect(0x3a3450, x, y - wy, 1, 2);
+    this.rect(0x8a82a0, x - 2, y - h - 4, 5, 3);
+    this.rect(0xe8c040, x - 1, y - h - 3, 3, 2);
+    this.put(0xffe9a0, x - 1, y - h - 3);
+    this.rect(0x8a82a0, x, y - h - 6, 1, 2);
+  }
+
+  /** Gratte-ciel de Volucité (largeur `w`, hauteur `h`). */
+  skyscraper(x: number, y: number, w: number, h: number, c = 0x8a94a8): void {
+    this.rect(c, x, y - h, w, h);
+    this.rect(shade(c, 0.7), x + w - 2, y - h, 2, h);
+    this.rect(shade(c, 1.25), x, y - h, 1, h);
+    for (let j = 3; j < h - 1; j += 3) for (let i = 1; i < w - 2; i += 2) this.put((i * 7 + j * 3) % 5 === 0 ? 0xffe9a0 : 0x5a7aa8, x + i, y - h + j);
+    this.rect(shade(c, 0.6), x - 1, y - h - 1, w + 2, 1);
+  }
+
+  /** Tour Dragospire : tour ronde antique vert-de-gris, sommet effondré. */
+  dragonspire(x: number, y: number, h = 30): void {
+    for (let j = 0; j < h; j++) {
+      const half = 6 - Math.floor(j / 12);
+      for (let i = -half; i <= half; i++) this.put(i < -half + 2 ? 0x8aa8a0 : i > half - 2 ? 0x3a524a : (j + Math.abs(i) * 2) % 6 === 0 ? 0x4a6a60 : 0x628278, x + i, y - j - 1);
+      if (j % 8 === 7) this.rect(0x2e403a, x - half, y - j - 1, half * 2 + 1, 1);
+    }
+    // sommet brisé
+    for (const [dx, hh] of [[-4, 3], [-2, 1], [1, 4], [3, 2]]) this.rect(0x628278, x + dx, y - h - hh, 2, hh);
+    for (const wy of [8, 16, 24]) this.rect(0x14201c, x - 1, y - wy, 2, 3);
+    for (let j = 4; j < h; j += 5) this.put(0x4a8a3a, x - 5 + (j % 3), y - j);
+  }
 }
 
 /** Tourbillon sur l'eau : spirale d'écume à deux bras autour d'un œil sombre (aplati). */
@@ -1540,6 +1635,160 @@ const BIOMES: Record<MapId, Biome> = {
       d.crystal(58, 60, 5, [0xb05aa0, 0xf0a8d8, 0xffe0f4]);
     },
   },
+  // ------------------------------------------------------------------ Unys
+  bois_empoigne: {
+    ground: [0x5aa848, 0x46903a, 0x36782e],
+    rim: 0x9ad87a,
+    cliff: [0x7a5a3a, 0x5a4028, 0x3e2c1a],
+    seed: 261,
+    floor: (put, on, rng) => {
+      for (let k = 0; k < 40; k++) {
+        const x = Math.floor(rng() * 96);
+        const y = Math.floor(rng() * 76);
+        if (on(x, y)) put([0xc87a2a, 0xd8a040, 0x2e5e26][k % 3], x, y);
+      }
+    },
+    decor: (d) => {
+      for (const [x, y, s] of [[18, 46, 1], [28, 40, 1.1], [40, 38, 1.2], [56, 38, 1.2], [68, 40, 1.1], [78, 46, 1], [24, 54, 0.9], [72, 55, 0.9], [48, 46, 1.4]] as const) d.oak(x, y, s, [0x14381a, 0x1e5224, 0x2e7a32, 0x6aaa4a]);
+      for (const [x, y] of [[36, 56], [60, 58]]) {
+        d.rect(0xe8e0d0, x, y - 2, 1, 2);
+        d.rect(0xd83a2a, x - 1, y - 3, 3, 1);
+      }
+    },
+  },
+  pont_sagiciel: {
+    ground: [0x8ad06a, 0x6ab854, 0x52a040],
+    rim: 0xc0f0a0,
+    cliff: [0x8a8070, 0x6a6254, 0x4a443a],
+    seed: 263,
+    // deux rives reliées par le pont
+    shape: islets([[22, 46, 20], [76, 46, 18]], 0.62),
+    decor: (d) => {
+      d.house(16, 44, 0x4a7ad8);
+      d.house(24, 48, 0xe84a3a);
+      d.skyscraper(80, 46, 6, 14, 0x9aa2b8);
+      d.skyscraper(72, 48, 5, 10, 0x8a94a8);
+      d.tree(30, 52);
+      d.tree(68, 54);
+    },
+    water: (put) => {
+      const d = new Decor(put);
+      d.bridgeDeck(34, 45, 32);
+      d.bridgePylon(46, 45, 16);
+      d.bridgePylon(54, 45, 16);
+      for (const i of [36, 37, 62, 63]) d.rect(0xeafcff, i, 48, 1, 1);
+    },
+  },
+  desert_delassant: {
+    ground: [0xf0c47a, 0xe0a860, 0xc88a48],
+    rim: 0xfff0b8,
+    cliff: [0xb07840, 0x8a5a30, 0x6a4020],
+    seed: 269,
+    floor: (put, on) => {
+      for (let y = 30; y < 66; y += 4)
+        for (let x = 10; x < 88; x++) if (on(x, y) && (x + y * 3) % 17 < 5) put(0xc88a48, x, y + Math.round(Math.sin(x * 0.3)));
+    },
+    decor: (d, rng) => {
+      d.sandCastle(48, 46);
+      d.column(26, 50, 7, true, SAND_ROCK);
+      d.column(70, 52, 6, true, SAND_ROCK);
+      d.cactus(20, 46);
+      d.cactus(76, 44, 7);
+      d.sandstorm(34, 40, 5);
+      d.flowers(62, 58, rng, 3, [0xf05a8a]);
+    },
+  },
+  meanville: {
+    ground: [0x9ad87a, 0x7cc060, 0x62a84a],
+    rim: 0xd0f4b0,
+    cliff: [0x8a7a6a, 0x6a5c50, 0x4a4038],
+    seed: 271,
+    floor: (put, on) => {
+      // allées pavées de la fête foraine
+      for (let x = 14; x < 84; x++) if (on(x, 52)) {
+        put(0xd8c8b0, x, 52);
+        put(0xcab89e, x, 53);
+      }
+      for (let y = 36; y < 60; y++) if (on(48, y)) put(0xd8c8b0, 48, y);
+    },
+    decor: (d) => {
+      d.ferrisWheel(66, 50, 9);
+      d.pylon(26, 46);
+      d.pylon(80, 52);
+      d.house(34, 46, 0xffcb05);
+      d.house(44, 50, 0xe84a3a);
+      for (const [x, y] of [[20, 55], [56, 56], [38, 58]]) {
+        d.rect(0x2a2a3a, x, y - 6, 1, 6);
+        d.rect(0xfff3b0, x - 1, y - 7, 3, 1);
+      }
+    },
+  },
+  tour_celeste: {
+    ground: [0x8ac87a, 0x6eae62, 0x58964e],
+    rim: 0xc8ecb0,
+    cliff: [0x7a7090, 0x5e5674, 0x443e58],
+    seed: 277,
+    floor: (put, on, rng) => {
+      for (let k = 0; k < 30; k++) {
+        const x = Math.floor(rng() * 96);
+        const y = Math.floor(rng() * 76);
+        if (on(x, y)) put(k % 2 ? 0xf0a8c8 : 0xffffff, x, y);
+      }
+    },
+    decor: (d) => {
+      d.mountain(48, 50, 16, 10, false, [0x8ac87a, 0x5e9a52, 0, 0]);
+      d.celestialTower(48, 44, 24);
+      for (const [x, y] of [[28, 48], [34, 54], [62, 54], [68, 48], [24, 56], [72, 56]]) d.grave(x, y);
+      for (const [x, y] of [[18, 46], [80, 46]]) d.pine(x, y, 8);
+    },
+  },
+  volucite: {
+    ground: [0x8a8e98, 0x72767e, 0x5c6068],
+    rim: 0xb8bcc8,
+    cliff: [0x5a5e68, 0x464a52, 0x32363c],
+    seed: 281,
+    floor: (put, on) => {
+      for (let x = 10; x < 88; x++) if (on(x, 55)) put(x % 4 < 2 ? 0xe8c040 : 0x5c6068, x, 55);
+    },
+    decor: (d) => {
+      for (const [x, w, h, c] of [[20, 6, 14, 0x9aa2b8], [27, 7, 22, 0x7a849a], [35, 6, 18, 0xa8b0c4], [43, 8, 30, 0x8a94a8], [52, 7, 24, 0x6a7488], [60, 6, 20, 0x9aa2b8], [67, 7, 26, 0x7a849a], [75, 6, 15, 0xa8b0c4]] as const) d.skyscraper(x, 50 + (x % 3), w, h, c);
+      d.boat(84, 60, -1);
+    },
+  },
+  mont_fore: {
+    ground: [0xe8f4ff, 0xc8dcf0, 0xa8c4e0],
+    rim: 0xffffff,
+    cliff: [0x6a7a90, 0x52607a, 0x3a465a],
+    seed: 283,
+    decor: (d) => {
+      const snowy = [0x1e4a34, 0x2e6a4a, 0xffffff];
+      d.mountain(48, 50, 20, 26, true, [0x8a94a8, 0x5e6a80, 0xffffff, 0xd8e4f0]);
+      d.iceCave(48, 50);
+      for (const [x, y, h] of [[16, 46, 8], [24, 40, 9], [74, 40, 9], [82, 46, 8], [22, 54, 7], [76, 54, 7]]) d.pine(x, y, h, snowy);
+      d.crystal(34, 56, 6, [0x4a88b8, 0x9ad0f0, 0xe8f8ff]);
+      d.crystal(62, 57, 7, [0x4a88b8, 0x9ad0f0, 0xe8f8ff]);
+    },
+  },
+  tour_dragospire: {
+    ground: [0x7ab89a, 0x5e9e80, 0x4a846a],
+    rim: 0xb0e0c8,
+    cliff: [0x4a6058, 0x384a44, 0x283632],
+    seed: 293,
+    floor: (put, on, rng) => {
+      for (let k = 0; k < 40; k++) {
+        const x = Math.floor(rng() * 96);
+        const y = Math.floor(rng() * 76);
+        if (on(x, y)) put(k % 3 ? 0x8aa8a0 : 0x3a524a, x, y);
+      }
+    },
+    decor: (d) => {
+      d.mountain(30, 50, 12, 14, true, [0x7a8a90, 0x5a6a70, 0xffffff, 0xd8e4f0]);
+      d.mountain(68, 50, 13, 16, true, [0x7a8a90, 0x5a6a70, 0xffffff, 0xd8e4f0]);
+      d.dragonspire(48, 48, 30);
+      d.column(24, 58, 6, true, [0x3a524a, 0x628278, 0x8aa8a0]);
+      d.column(74, 58, 7, true, [0x3a524a, 0x628278, 0x8aa8a0]);
+    },
+  },
 };
 
 /** Forme de l'île : ellipse aux bords irréguliers (stable pour une graine donnée). */
@@ -1680,7 +1929,7 @@ interface LeagueStyle {
   extra?: (d: Decor, put: Put, cx: number) => void;
 }
 
-const LEAGUE_STYLES: Record<'kanto' | 'johto' | 'hoenn' | 'sinnoh', LeagueStyle> = {
+const LEAGUE_STYLES: Record<'kanto' | 'johto' | 'hoenn' | 'sinnoh' | 'unys', LeagueStyle> = {
   kanto: { front: [0x6a46b0, 0x7e57c2, 0xb09ae8], tower: [0x7e57c2, 0x5a3a96], dome: [0xb07800, 0xffcb05, 0xfff3b0], flag: 0xe53935 },
   // Johto : toits vermillon recourbés et or, érables rouges sur le plateau
   johto: {
@@ -1729,14 +1978,38 @@ const LEAGUE_STYLES: Record<'kanto' | 'johto' | 'hoenn' | 'sinnoh', LeagueStyle>
       d.pine(cx + 31, 42, 8, [0x1e4a34, 0x2e6a4a, 0xffffff]);
     },
   },
+  // Unys : palais noir et blanc (Reshiram et Zekrom), dôme d'ébène, flammes bleues aux tours
+  unys: {
+    front: [0x2a2c36, 0x3a3e4e, 0xe8ecf8],
+    tower: [0xf0f2f8, 0x9aa2b8],
+    dome: [0x14161e, 0x3a3e4e, 0x8ae0ff],
+    flag: 0x4ac8ff,
+    extra: (d, put, cx) => {
+      // flèche bicolore au sommet
+      for (let j = 0; j < 5; j++) {
+        put(0xf0f2f8, cx - 1, j);
+        put(0x14161e, cx + 1, j);
+      }
+      put(0x4ac8ff, cx, 0);
+      // vasques à flamme bleue et sapins sombres
+      for (const x of [cx - 12, cx + 12]) {
+        d.rect(0x2a2c36, x, 36, 1, 4);
+        d.rect(0x8ae0ff, x - 1, 34, 3, 2);
+        d.rect(0xffffff, x, 34, 1, 1);
+      }
+      d.pine(cx - 31, 42, 8, [0x1a2a2e, 0x2a3e44, 0x4a6a70]);
+      d.pine(cx + 31, 42, 8, [0x1a2a2e, 0x2a3e44, 0x4a6a70]);
+    },
+  },
 };
 
-/** Îles volantes de la Ligue : `isl_ligue` (Kanto), `isl_ligue_johto`, `isl_ligue_hoenn`, `isl_ligue_sinnoh` (même taille, même ancrage). */
+/** Îles volantes de la Ligue : `isl_ligue` (Kanto), `isl_ligue_johto`, `isl_ligue_hoenn`, `isl_ligue_sinnoh`, `isl_ligue_unys` (même taille, même ancrage). */
 export function generateLeagueIsland(scene: Phaser.Scene): void {
   drawLeagueIsland(scene, 'isl_ligue', LEAGUE_STYLES.kanto);
   drawLeagueIsland(scene, 'isl_ligue_johto', LEAGUE_STYLES.johto);
   drawLeagueIsland(scene, 'isl_ligue_hoenn', LEAGUE_STYLES.hoenn);
   drawLeagueIsland(scene, 'isl_ligue_sinnoh', LEAGUE_STYLES.sinnoh);
+  drawLeagueIsland(scene, 'isl_ligue_unys', LEAGUE_STYLES.unys);
 }
 
 function drawLeagueIsland(scene: Phaser.Scene, key: string, st: LeagueStyle): void {
@@ -2482,6 +2755,147 @@ const WORLD_STYLES: Record<MapId, WorldStyle> = {
         d.spearPillar(x, y - 31);
       }],
       [12, (d, x, y) => d.mountain(x, y, 11, 16, true, [0x9a92b0, 0x6a6284, 0xffffff, 0xd8d4e8])],
+    ],
+  },
+  // ------------------------------------------------------------------ Unys
+  bois_empoigne: {
+    road: [0xb89a6a, 0x9a7e52, 0x4a3420],
+    specks: [0xc87a2a, 0xd8a040, 0x2e5e26, 0x9ad87a],
+    density: 90,
+    decor: [
+      [7, (d, x, y, r) => d.oak(x, y, 0.8 + r() * 0.4, [0x14381a, 0x1e5224, 0x2e7a32, 0x6aaa4a])],
+      [2, (d, x, y) => {
+        d.rect(0xe8e0d0, x, y - 2, 1, 2);
+        d.rect(0xd83a2a, x - 1, y - 3, 3, 1);
+        d.rect(0xe8e0d0, x + 3, y - 1, 1, 1);
+        d.rect(0xd83a2a, x + 2, y - 2, 3, 1);
+      }],
+      [1, (d, x, y) => d.fern(x, y)],
+    ],
+    landmarks: [
+      [14, (d, x, y) => d.oak(x, y, 1.8, [0x14381a, 0x1e5224, 0x2e7a32, 0x6aaa4a])],
+      [10, (d, x, y) => d.house(x, y, 0x6aaa4a)],
+    ],
+  },
+  pont_sagiciel: {
+    road: [0xd8dee8, 0xb6bec8, 0x6a7280],
+    specks: [0x6ab854, 0xc0f0a0, 0xffffff],
+    decor: [
+      [3, (d, x, y) => d.tree(x, y)],
+      [2, (d, x, y) => d.house(x, y, [0x4a7ad8, 0xe84a3a, 0xffcb05][(x + y) % 3])],
+      [1, (d, x, y) => d.rock(x, y, 2)],
+    ],
+    landmarks: [
+      [20, (d, x, y) => {
+        d.bridgeDeck(x - 18, y, 37);
+        d.bridgePylon(x - 8, y, 24);
+        d.bridgePylon(x + 8, y, 24);
+      }],
+      [12, (d, x, y) => {
+        d.skyscraper(x - 6, y, 5, 16, 0x9aa2b8);
+        d.skyscraper(x, y, 6, 22, 0x7a849a);
+      }],
+    ],
+  },
+  desert_delassant: {
+    road: [0xf8e0b0, 0xe0c088, 0x8a5a30],
+    specks: [0xc88a48, 0xfff0b8, 0xb07840],
+    decor: [
+      [3, (d, x, y) => d.cactus(x, y)],
+      [3, (d, x, y, r) => d.column(x, y, 3 + Math.floor(r() * 5), true, SAND_ROCK)],
+      [2, (d, x, y) => d.sandstorm(x, y - 3, 4)],
+      [1, (d, x, y) => d.rock(x, y, 2, SAND_ROCK)],
+    ],
+    landmarks: [
+      [18, (d, x, y) => d.sandCastle(x, y)],
+      [12, (d, x, y) => d.pyramid(x, y, 13)],
+    ],
+  },
+  meanville: {
+    road: [0xd8c8b0, 0xcab89e, 0x7a6a5a],
+    specks: [0xff5a8a, 0xffe066, 0x5ac8ff, 0x62a84a],
+    decor: [
+      [3, (d, x, y) => d.tree(x, y)],
+      [2, (d, x, y) => d.pylon(x, y)],
+      [2, (d, x, y) => {
+        d.rect(0x2a2a3a, x, y - 7, 1, 7);
+        d.rect(0xfff3b0, x - 1, y - 8, 3, 1);
+      }],
+      [1, (d, x, y) => d.house(x, y, [0xffcb05, 0xe84a3a][(x + y) % 2])],
+    ],
+    landmarks: [
+      [18, (d, x, y) => d.ferrisWheel(x, y, 13)],
+      [12, (d, x, y) => d.powerStation(x, y)],
+    ],
+  },
+  tour_celeste: {
+    road: [0xe0d8e8, 0xc8bcd4, 0x5e5674],
+    specks: [0xf0a8c8, 0xffffff, 0x58964e],
+    decor: [
+      [4, (d, x, y) => d.grave(x, y)],
+      [2, (d, x, y) => d.pine(x, y, 8)],
+      [2, (d, x, y) => d.candle(x, y)],
+      [1, (d, x, y, r) => d.flowers(x, y, r, 4, [0xf0a8c8, 0xffffff])],
+    ],
+    landmarks: [
+      [16, (d, x, y) => {
+        d.mountain(x, y, 14, 8, false, [0x8ac87a, 0x5e9a52, 0, 0]);
+        d.celestialTower(x, y - 6, 34);
+      }],
+    ],
+  },
+  volucite: {
+    road: [0x9aa0aa, 0x7a7e88, 0x32363c],
+    specks: [0x5c6068, 0xb8bcc8, 0xe8c040],
+    density: 60,
+    decor: [
+      [5, (d, x, y, r) => d.skyscraper(x - 3, y, 5 + Math.floor(r() * 3), 10 + Math.floor(r() * 14), [0x9aa2b8, 0x7a849a, 0xa8b0c4, 0x6a7488][Math.floor(r() * 4)])],
+      [2, (d, x, y) => d.tree(x, y, [0x1f4a2a, 0x2e6a3a, 0x4a8a4a, 0x7aaa6a])],
+      [1, (d, x, y) => {
+        d.rect(0x2a2c34, x, y - 8, 1, 8);
+        d.rect(0xfff3b0, x, y - 9, 3, 1);
+      }],
+    ],
+    landmarks: [
+      [14, (d, x, y) => {
+        d.skyscraper(x - 9, y, 7, 30, 0x7a849a);
+        d.skyscraper(x - 1, y, 8, 40, 0x8a94a8);
+        d.skyscraper(x + 8, y, 6, 26, 0xa8b0c4);
+      }],
+      [12, (d, x, y) => {
+        d.skyscraper(x - 4, y, 6, 22, 0x6a7488);
+        d.skyscraper(x + 3, y, 5, 16, 0x9aa2b8);
+      }],
+    ],
+  },
+  mont_fore: {
+    road: [0xc8d6e8, 0xa8bad4, 0x52607a],
+    specks: [0xffffff, 0xc8dcf0, 0x9ad0f0],
+    density: 70,
+    decor: [
+      [5, (d, x, y, r) => d.pine(x, y, 8 + Math.floor(r() * 4), [0x1e4a34, 0x2e6a4a, 0xffffff])],
+      [2, (d, x, y, r) => d.crystal(x, y, 4 + Math.floor(r() * 4), [0x4a88b8, 0x9ad0f0, 0xe8f8ff])],
+      [1, (d, x, y) => d.rock(x, y, 2, [0x52607a, 0x8a94a8, 0xffffff])],
+    ],
+    landmarks: [
+      [20, (d, x, y) => {
+        d.mountain(x, y, 20, 30, true, [0x8a94a8, 0x5e6a80, 0xffffff, 0xd8e4f0]);
+        d.iceCave(x, y);
+      }],
+      [12, (d, x, y) => d.mountain(x, y, 11, 14, true, [0x8a94a8, 0x5e6a80, 0xffffff, 0xd8e4f0])],
+    ],
+  },
+  tour_dragospire: {
+    road: [0xb0c8c0, 0x8aa8a0, 0x283632],
+    specks: [0x3a524a, 0x8aa8a0, 0xb0e0c8],
+    decor: [
+      [3, (d, x, y, r) => d.column(x, y, 3 + Math.floor(r() * 5), true, [0x3a524a, 0x628278, 0x8aa8a0])],
+      [3, (d, x, y) => d.pine(x, y, 9, [0x1e4a3a, 0x2e6a4a, 0x4a8a5a])],
+      [2, (d, x, y) => d.rock(x, y, 3, [0x283632, 0x4a6058, 0x8aa8a0])],
+    ],
+    landmarks: [
+      [18, (d, x, y) => d.dragonspire(x, y, 40)],
+      [12, (d, x, y) => d.mountain(x, y, 12, 16, true, [0x7a8a90, 0x5a6a70, 0xffffff, 0xd8e4f0])],
     ],
   },
 };
@@ -3314,6 +3728,90 @@ const GYMS: Record<MapId, (d: Decor, x: number, y: number) => void> = {
     d.crystal(x - 19, y, 8, [0xb05aa0, 0xf0a8d8, 0xffe0f4]);
     d.crystal(x + 19, y, 7, [0x5a7ad8, 0x9ac8ff, 0xe8f0ff]);
     gymDoor(d, x, y - 3, pal[0], y - 33);
+  },
+  // ------------------------------------------------------------------ Unys
+  // restaurant de l'arène d'Ogoesse : façade de briques, auvent rayé tricolore
+  bois_empoigne: (d, x, y) => {
+    d.rect(0xa8583a, x - 15, y - 16, 31, 16);
+    for (let j = 0; j < 16; j += 3) for (let i = (j / 3) % 2 ? 0 : 2; i < 31; i += 4) d.rect(0x8a4428, x - 15 + i, y - 16 + j, 1, 3);
+    for (let j = 0; j < 16; j += 3) d.rect(0x8a4428, x - 15, y - 16 + j, 31, 1);
+    roof(d, x, y - 16, 17, 5, 0x6a4a3a, 0x4a3428);
+    for (let i = -15; i <= 15; i++) d.rect([0xe8503a, 0x3a8ae8, 0x3ab84a][Math.floor((i + 15) / 3) % 3], x + i, y - 12, 1, 3);
+    for (const wx of [-11, -7, 6, 10]) d.rect(0xffe9a0, x + wx, y - 8, 2, 3);
+    gymDoor(d, x, y, 0x4a3428, y - 21);
+  },
+  // aérodrome de Parsemille : hangar arrondi et piste
+  pont_sagiciel: (d, x, y) => {
+    for (let i = -20; i <= 20; i++) d.rect(i % 4 ? 0x6a7280 : 0xf4f6fa, x + i, y, 1, 1);
+    for (let j = 0; j < 14; j++) {
+      const half = Math.round(16 * Math.sqrt(1 - ((13 - j) / 14) ** 2));
+      d.rect(j < 4 ? 0xe8ecf2 : 0xb6bec8, x - half, y - 1 - (13 - j) - 1, half * 2 + 1, 1);
+    }
+    for (let i = -14; i <= 14; i += 4) d.rect(0x8a92a0, x + i, y - 13, 1, 12);
+    d.rect(0x58b0f0, x - 6, y - 24, 13, 2);
+    d.rect(0xffffff, x - 2, y - 26, 5, 2);
+    gymDoor(d, x, y - 1, 0x6a7280, y - 18);
+  },
+  // arène de Port Yoneuve : mine de terre ocre, poutres de bois
+  desert_delassant: (d, x, y) => {
+    d.mountain(x, y, 18, 18, false, [0xd8a868, 0xa87848, 0, 0]);
+    for (const dx of [-7, 6]) d.rect(0x6a4422, x + dx, y - 12, 2, 12);
+    d.rect(0x9a6a3a, x - 8, y - 13, 17, 2);
+    d.rect(0x1a1008, x - 5, y - 11, 11, 11);
+    gymDoor(d, x, y, 0x6a4422, y - 17);
+  },
+  // arène de Méanville : podium de défilé, spots jaunes, éclairs
+  meanville: (d, x, y) => {
+    d.rect(0x2a2a3a, x - 16, y - 18, 33, 18);
+    d.rect(0x4a4a5a, x - 16, y - 18, 33, 2);
+    for (let i = -14; i <= 14; i += 7) {
+      d.disc(0xffe066, x + i, y - 21, 2.2);
+      d.rect(0xfff8c0, x + i, y - 22, 1, 1);
+    }
+    for (const [ex, ey] of [[-11, -12], [10, -12]]) for (const [dx, dy] of [[1, 0], [0, 1], [1, 2], [0, 3], [1, 4]]) d.rect(0xffe066, x + ex + dx, y + ey + dy, 1, 1);
+    d.rect(0xff5a8a, x - 16, y - 3, 33, 1);
+    gymDoor(d, x, y, 0x4a4a5a, y - 14);
+  },
+  // musée de Maillard : colonnes blanches et fronton
+  tour_celeste: (d, x, y) => {
+    d.rect(0xd8d2e4, x - 16, y - 2, 33, 2);
+    d.rect(0xc0b8d0, x - 14, y - 16, 29, 14);
+    for (let i = -12; i <= 12; i += 6) {
+      d.rect(0xf4f0f8, x + i, y - 15, 2, 13);
+      d.rect(0xa8a0bc, x + i + 2, y - 15, 1, 13);
+    }
+    roof(d, x, y - 16, 17, 7, 0xd8d2e4, 0xa8a0bc);
+    gymDoor(d, x, y - 2, 0x8a82a0, y - 19);
+  },
+  // arène de Volucité : immeuble de verre et ruches
+  volucite: (d, x, y) => {
+    d.skyscraper(x - 13, y, 26, 22, 0x8a94a8);
+    d.rect(0xe8c040, x - 13, y - 4, 26, 1);
+    for (const hx of [-9, 8]) {
+      d.disc(0xd8a020, x + hx, y - 26, 2.5, 1.2);
+      d.rect(0x6a4a1a, x + hx - 1, y - 27, 3, 1);
+    }
+    gymDoor(d, x, y, 0x5a6478, y - 15);
+  },
+  // arène de Flocombe : pagode de glace
+  mont_fore: (d, x, y) => {
+    d.rect(0xc8e8f8, x - 14, y - 12, 29, 12);
+    d.rect(0x9ad0f0, x + 11, y - 12, 4, 12);
+    roof(d, x, y - 12, 17, 5, 0xe8f8ff, 0x8ac0e0);
+    d.rect(0xc8e8f8, x - 9, y - 22, 19, 6);
+    roof(d, x, y - 22, 12, 4, 0xe8f8ff, 0x8ac0e0);
+    for (const ix of [-14, -6, 6, 14]) for (let j = 0; j < 3; j++) d.rect(0xffffff, x + ix, y - 11 + j, 1, 1);
+    gymDoor(d, x, y, 0x6aa8d0, y - 16);
+  },
+  // arène de Janusia : temple vert-de-gris et deux têtes de dragon
+  tour_dragospire: (d, x, y) => {
+    d.temple(x, y);
+    for (const s of [-1, 1]) {
+      d.rect(0x3a524a, x + s * 15 - 1, y - 14, 3, 14);
+      d.rect(0x628278, x + s * 15 - 2, y - 17, 5, 3);
+      d.rect(0xffe066, x + s * 15 + (s > 0 ? 1 : -1), y - 16, 1, 1);
+    }
+    gymDoor(d, x, y, 0x3a524a, y - 17);
   },
 };
 

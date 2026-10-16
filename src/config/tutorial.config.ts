@@ -48,7 +48,7 @@ export function tutorialSteps(partner: string, keys: TutorialKeys): TutorialStep
     },
     {
       title: 'Aventure',
-      text: `${WORLDS.length} mondes à explorer, chacun avec ${ADVENTURE.stagesPerWorld} étapes. Chaque étape a ses boss, et à l'étape ${ADVENTURE.finalStage}, le boss final du monde t'attend dans son arène : bats-le pour gagner son badge et découvrir le monde suivant. Avec les ${WORLDS.length} badges, la Ligue Pokémon t'attend : les 4 membres du Conseil, puis le Maître ! Deviens Maître de la Ligue de Kanto pour ouvrir Johto, puis Hoenn, puis Sinnoh, chacune avec ses 8 mondes et ses Pokémon.`,
+      text: `${WORLDS.length} mondes à explorer, chacun avec ${ADVENTURE.stagesPerWorld} étapes. Chaque étape a ses boss, et à l'étape ${ADVENTURE.finalStage}, le boss final du monde t'attend dans son arène : bats-le pour gagner son badge et découvrir le monde suivant. Avec les ${WORLDS.length} badges, la Ligue Pokémon t'attend : les 4 membres du Conseil, puis le Maître ! Deviens Maître de la Ligue de Kanto pour ouvrir Johto, puis Hoenn, Sinnoh et Unys, chacune avec ses 8 mondes et ses Pokémon.`,
       target: 'entry:Adventure',
       box: 'left',
       chips: WORLDS.map((w) => ({ text: MAPS[w.map].name, color: MAPS[w.map].color })),
@@ -68,7 +68,7 @@ export function tutorialSteps(partner: string, keys: TutorialKeys): TutorialStep
     },
     {
       title: 'Booster Shop',
-      text: `Le Booster Shop : choisis un booster, Génération 1 (Kanto), 2 (Johto), 3 (Hoenn) ou 4 (Sinnoh), et ouvre-le avec tes pièces pour obtenir de nouveaux Pokémon ! ${ECONOMY.pullPrice.x1} pièces la carte, ou ${fmt(ECONOMY.pullPrice.x10)} pour 10 cartes (avec au moins un ${RARITIES[GACHA.tenPullMinRarity].label}). Dans chaque booster, un Légendaire est garanti au bout de ${GACHA.pityLegendary} cartes. Si tu retombes sur un Pokémon que tu as déjà, tu gagnes des fragments.`,
+      text: `Le Booster Shop : choisis un booster, Génération 1 (Kanto), 2 (Johto), 3 (Hoenn), 4 (Sinnoh) ou 5 (Unys), et ouvre-le avec tes pièces pour obtenir de nouveaux Pokémon ! ${ECONOMY.pullPrice.x1} pièces la carte, ou ${fmt(ECONOMY.pullPrice.x10)} pour 10 cartes (avec au moins un ${RARITIES[GACHA.tenPullMinRarity].label}). Dans chaque booster, un Légendaire est garanti au bout de ${GACHA.pityLegendary} cartes. Si tu retombes sur un Pokémon que tu as déjà, tu gagnes des fragments.`,
       target: 'entry:Gacha',
       box: 'left',
       chips: RARITY_ORDER.map((r) => ({ text: RARITIES[r].label, color: RARITIES[r].color })),

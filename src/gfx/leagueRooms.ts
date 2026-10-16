@@ -3,9 +3,9 @@ import { toCss } from './color';
 import { P } from './uiKit';
 
 /**
- * Salles de la Ligue en pixel art (gros pixels de P×P), une par combat : `room_1` … `room_16`
+ * Salles de la Ligue en pixel art (gros pixels de P×P), une par combat : `room_1` … `room_21`
  * (1-5 : Kanto ; 6 : Maître de Johto ; 7 : sommet du Pilier Céleste ; 8 : Maître de Hoenn ;
- * 9 : abysses de Lugia ; 10 : chambre des Golems ; 11 : Île du Sud ; 12-16 : Ligue de Sinnoh).
+ * 9 : abysses de Lugia ; 10 : chambre des Golems ; 11 : Île du Sud ; 12-16 : Ligue de Sinnoh ; 17-21 : Ligue d'Unys).
  * Mur du fond décoré, sol à dalles, tapis qui mène de la porte (en bas) à l'estrade du boss (au fond),
  * décors à la thématique du conseil. Les salles des Maîtres (au sommet de la tour) sont plus hautes.
  */
@@ -1100,6 +1100,229 @@ const THEMES: Theme[] = [
       r.tendril(r.w - 3, 1, -1);
       r.tendril(2, r.h - 2, 1, -1);
       r.tendril(r.w - 3, r.h - 2, -1, -1);
+    },
+  },
+  // 17 — Conseil 4 d'Unys (Keldeo, gardé par Cobaltium) : le Plateau des Justiciers à l'aube
+  {
+    wall: [0x7ab0e8, 0xa8cff0, 0xf4d8b0],
+    wallLine: 0x5a7aa8,
+    trim: 0x7ad8c0,
+    floor: [0x5ea04e, 0x58984a],
+    grout: 0x3e7a34,
+    carpet: 0x2a7a6a,
+    carpetTrim: 0xc8f0e0,
+    dais: [0xc8c8be, 0x9a9a92, 0x6a6a64],
+    wallPattern: (put, x, y) => {
+      // montagnes au loin (bleutées puis vertes), soleil qui se lève
+      const far = 13 + Math.round(Math.sin(x * 0.07) * 3 + Math.sin(x * 0.19 + 1) * 2);
+      const near = 18 + Math.round(Math.sin(x * 0.05 + 2) * 2 + Math.sin(x * 0.23) * 1.5);
+      if ((x - 104) ** 2 + (y - 12) ** 2 <= 20 && y < far) put(y < 10 ? 0xfff8d8 : 0xffe0a0, x, y);
+      if (y >= near) put(hash(x, y, 40) < 0.1 ? 0x4a8a3a : 0x3e7a34, x, y);
+      else if (y >= far) put(y === far ? 0xb8d0e8 : dither(x, y) < 0.5 ? 0x6a8ab0 : 0x7a9ac0, x, y);
+      else if (hash(x, y, 41) < 0.004) put(0xffffff, x, y);
+      return false;
+    },
+    floorTile: (x, y) => {
+      // herbe rase et dalles plates
+      const h = hash(x, y, 42);
+      if (h < 0.06) return 0x72b25e;
+      if (h < 0.09) return 0x447a38;
+      const ly = y - ROOM_WALL;
+      for (const [cx, cy] of [[22, 20], [121, 18], [30, 36], [113, 36]]) if (((x - cx) / 5) ** 2 + ((ly - cy) / 2.4) ** 2 <= 1) return ly < cy ? 0xc8c8be : 0x9a9a92;
+      return 0x5ea04e;
+    },
+    decor: (r) => {
+      // menhirs et épées plantées des trois Justiciers
+      for (const [x, h] of [[10, 18], [r.w - 11, 16], [40, 10], [r.w - 41, 11]]) {
+        const base = ROOM_WALL + (x < 30 || x > r.w - 30 ? 12 : 4);
+        for (let j = 0; j < h; j++) {
+          const half = j > h - 3 ? 1 : 3;
+          for (let i = -half; i <= half; i++) r.put(i < -1 ? 0xc8c8be : i > 1 ? 0x5a5a56 : 0x8a8a84, x + i, base - j);
+        }
+      }
+      for (const [x, y, c] of [[28, ROOM_WALL + 22, 0x5ad8a0], [r.w - 29, ROOM_WALL + 20, 0x6ab8ff], [r.cx + 34, r.h - 8, 0xffb04a]] as const) {
+        r.rect(0x8a92a0, x, y - 10, 2, 9);
+        r.rect(0xe8ecf2, x, y - 10, 1, 9);
+        r.rect(0x6a4a2a, x - 3, y - 11, 8, 1);
+        r.rect(0x6a4a2a, x, y - 14, 2, 3);
+        r.put(c, x, y - 15);
+        r.disc(0x6a6a64, x + 0.5, y, 3, 0.4);
+      }
+      r.banner(r.cx - 26, 4, 0x2a7a6a, 0xc8f0e0);
+      r.banner(r.cx + 26, 4, 0x2a7a6a, 0xc8f0e0);
+    },
+  },
+  // 18 — Conseil 4 d'Unys (Démétéros, gardé par Boréas) : le Ciel des Tempêtes
+  {
+    wall: [0x2a3048, 0x3a4260, 0x4a5474],
+    wallLine: 0x1a1e30,
+    trim: 0xffe866,
+    floor: [0x5a6480, 0x545e7a],
+    grout: 0x3a4260,
+    carpet: 0x6a4ab0,
+    carpetTrim: 0xffe866,
+    dais: [0xa8b0c4, 0x7a8098, 0x4a5270],
+    wallPattern: (put, x, y) => {
+      // nuages d'orage roulés, deux éclairs
+      const c = Math.sin(x * 0.12 + Math.sin(y * 0.5) * 1.5) + Math.sin(x * 0.05 - y * 0.3);
+      if (c > 1.2) put(0x6a7290, x, y);
+      else if (c > 0.8 && dither(x, y) < 0.5) put(0x545c7a, x, y);
+      for (const x0 of [34, 110]) {
+        const bx = x0 + (Math.floor(y / 3) % 2 ? 2 : -1) + Math.floor(y / 6);
+        if (y > 2 && y < 20 && Math.abs(x - bx) < 0.6) put(0xffffff, x, y);
+        else if (y > 2 && y < 20 && Math.abs(x - bx) < 1.6) put(0xffe866, x, y);
+      }
+      return false;
+    },
+    floorTile: (x, y) => {
+      // dalles de pierre flottantes, nuages par les trous
+      const ly = y - ROOM_WALL;
+      const tx = Math.floor(x / 12);
+      const ty = Math.floor(ly / 8);
+      if (x % 12 === 0 || ly % 8 === 0) return 0x2a3048;
+      if (hash(tx, ty, 43) < 0.12 && Math.abs(tx - 6) > 1) return dither(x, y) < 0.5 ? 0x8a94ae : 0x6a7490;
+      return (tx + ty) % 2 ? 0x5a6480 : 0x545e7a;
+    },
+    decor: (r) => {
+      // nuages qui débordent sur la salle
+      for (const [x, y, s] of [[8, ROOM_WALL + 6, 7], [r.w - 9, ROOM_WALL + 8, 7], [14, r.h - 4, 6], [r.w - 15, r.h - 4, 6]]) r.cloud(x, y, s);
+      // pylônes à éclairs (Fulguris) et tourbillons de vent (Boréas)
+      r.tesla(30, ROOM_WALL + 16);
+      r.tesla(r.w - 31, ROOM_WALL + 16);
+      for (const [x0, y0] of [[44, r.h - 10], [r.w - 60, ROOM_WALL + 18]])
+        for (let i = 0; i < 16; i++) r.put(i % 4 === 0 ? 0xffffff : 0xc8d0e4, x0 + i, y0 + Math.round(Math.sin(i * 0.6) * 1.5));
+      r.banner(r.cx - 26, 4, 0x6a4ab0, 0xffe866);
+      r.banner(r.cx + 26, 4, 0x6a4ab0, 0xffe866);
+    },
+  },
+  // 19 — Conseil 4 d'Unys (Victini, gardé par Meloetta) : l'Île de la Liberté au crépuscule
+  {
+    wall: [0xf0784a, 0xf8a868, 0x3a7ab8],
+    wallLine: 0xb85a3a,
+    trim: 0xffe066,
+    floor: [0xf4e2c0, 0xeeb070],
+    grout: 0xb87a3a,
+    carpet: 0xd83a2a,
+    carpetTrim: 0xffe066,
+    dais: [0xfff4dc, 0xeeb070, 0xb87a3a],
+    wallPattern: (put, x, y) => {
+      // soleil couchant sur la mer, le phare de l'île
+      if ((x - 70) ** 2 + (y - 15) ** 2 <= 36 && y < 16) put(y < 12 ? 0xfff3b0 : 0xffd060, x, y);
+      if (y >= 16) put((x + y * 3) % 9 === 0 ? 0xf8c070 : y > 19 ? 0x2a5a98 : 0x3a6aa8, x, y);
+      const lx = 118;
+      if (y >= 2 && y < 16 && Math.abs(x - lx) <= 2 - (y < 6 ? 1 : 0)) put(Math.floor(y / 3) % 2 ? 0xffffff : 0xe84a3a, x, y);
+      if (y === 2 && Math.abs(x - lx) <= 4) put(0xfff3b0, x, y);
+      // notes de musique de Meloetta
+      for (const [nx, ny] of [[20, 6], [30, 10], [46, 5]]) {
+        if ((x - nx) ** 2 + ((y - ny) * 1.4) ** 2 <= 2) put(0x3a2a6a, x, y);
+        if (x === nx + 1 && y >= ny - 4 && y <= ny) put(0x3a2a6a, x, y);
+      }
+      return false;
+    },
+    decor: (r) => {
+      // palmiers, braseros de la victoire, fleurs orange
+      r.palm(10, ROOM_WALL + 14, 1);
+      r.palm(r.w - 11, ROOM_WALL + 14, -1);
+      r.brazier(30, ROOM_WALL + 14);
+      r.brazier(r.w - 31, ROOM_WALL + 14);
+      for (const [x, y] of [[20, r.h - 6], [r.w - 21, r.h - 7], [44, ROOM_WALL + 22], [r.w - 45, ROOM_WALL + 22]]) r.hibiscus(x, y);
+      // grand V de Victini derrière l'estrade
+      for (let i = 0; i < 9; i++)
+        for (const s of [-1, 1]) {
+          r.rect(0xc83a1a, r.cx + s * (5 - Math.floor(i / 2)) - 1, 3 + i, 3, 1);
+          r.put(0xffb030, r.cx + s * (5 - Math.floor(i / 2)), 3 + i);
+        }
+      r.banner(r.cx - 26, 4, 0xd83a2a, 0xffe066);
+      r.banner(r.cx + 26, 4, 0xd83a2a, 0xffe066);
+    },
+  },
+  // 20 — Conseil 4 d'Unys (Zekrom, gardé par Reshiram) : la salle du trône du Château de N
+  {
+    wall: [0x14161e, 0x1e202a, 0x2a2c36],
+    wallLine: 0x0a0b10,
+    trim: 0x4ac8ff,
+    floor: [0xc8ccd8, 0x3a3e4c],
+    grout: 0x5a6a9a,
+    carpet: 0x3a3e8a,
+    carpetTrim: 0x8ae0ff,
+    dais: [0xf0f2f8, 0x9aa2b8, 0x3a3e4e],
+    wallPattern: (put, x, y) => {
+      // moitié gauche : flamme blanche (Reshiram) ; moitié droite : foudre noire (Zekrom)
+      if (x < 71) {
+        const f = Math.sin(x * 0.3 + y * 0.4) + Math.sin(x * 0.11 - y * 0.2);
+        if (f > 1.3) put(0xe8ecf8, x, y);
+        else if (f > 0.9 && dither(x, y) < 0.5) put(0x9aa2b8, x, y);
+      } else {
+        const bx = 104 + (Math.floor(y / 3) % 2 ? 3 : -2);
+        if (y > 1 && y < 21 && Math.abs(x - bx) < 1.2) put(0x4ac8ff, x, y);
+        else if (y > 1 && y < 21 && Math.abs(x - bx) < 2.4) put(0x1a5a8a, x, y);
+      }
+      return x % 24 === 0 && y > 2;
+    },
+    floorTile: (x, y) => {
+      // damier de marbre noir et blanc
+      const ly = y - ROOM_WALL;
+      if (x % 10 === 0 || ly % 7 === 0) return 0x5a6a9a;
+      const white = (Math.floor(x / 10) + Math.floor(ly / 7)) % 2 === 0;
+      return white ? (hash(x, y, 44) < 0.05 ? 0xb8bcc8 : 0xc8ccd8) : hash(x, y, 44) < 0.05 ? 0x464a58 : 0x3a3e4c;
+    },
+    decor: (r) => {
+      for (const x of [8, 28, r.w - 29, r.w - 9]) r.pillar(x, 2, ROOM_WALL + 2, x < r.cx ? [0xffffff, 0xd8dce8, 0x9aa2b8] : [0x4a4e5e, 0x2a2c36, 0x14161e]);
+      // vasques : flamme bleue à gauche, éclairs à droite
+      for (const [x, c, l] of [[36, 0x3a8ae8, 0x8ae0ff], [r.w - 37, 0x1a5a8a, 0x4ac8ff]] as const) {
+        r.rect(0x2a2c36, x - 1, ROOM_WALL + 8, 3, 8);
+        r.rect(0xd8dce8, x - 4, ROOM_WALL + 6, 9, 2);
+        r.disc(c, x, ROOM_WALL + 3, 3.2);
+        r.disc(l, x - 0.5, ROOM_WALL + 2.5, 1.8);
+      }
+      r.banner(r.cx - 26, 4, 0xf0f2f8, 0x3a8ae8);
+      r.banner(r.cx + 26, 4, 0x2a2c36, 0x4ac8ff);
+    },
+  },
+  // 21 — Maître d'Unys (Kyurem, gardé par Genesect) : le Gouffre Gelé
+  {
+    wall: [0x1a2a40, 0x24384e, 0x30485e],
+    wallLine: 0x101c2c,
+    trim: 0x8ae0ff,
+    floor: [0x385470, 0x34506a],
+    grout: 0x24384e,
+    carpet: 0x4a6aa8,
+    carpetTrim: 0xc8f4ff,
+    dais: [0xe8f8ff, 0x9ad0f0, 0x4a88b8],
+    master: true,
+    wallPattern: (put, x, y) => {
+      // paroi de glace : grandes facettes et reflets cyan
+      const f = Math.abs(Math.sin(x * 0.17 + Math.floor(y / 6) * 1.3));
+      if (f < 0.06) put(0x8ae0ff, x, y);
+      else if (f < 0.14 && dither(x, y) < 0.5) put(0x4a88b8, x, y);
+      else if (hash(x, y, 45) < 0.01) put(0xe8f8ff, x, y);
+      return false;
+    },
+    floorTile: (x, y) => {
+      const h = hash(x, y, 46);
+      const v = Math.abs(Math.sin(x * 0.09 + y * 0.21) + Math.sin(x * 0.05 - y * 0.13));
+      if (v < 0.04) return 0xc8f4ff;
+      if (h < 0.04) return 0xe8f8ff;
+      return (Math.floor(x / 11) + Math.floor((y - ROOM_WALL) / 7)) % 2 ? 0x385470 : 0x34506a;
+    },
+    decor: (r) => {
+      r.icicles(1, 2, r.w - 2);
+      // grands cristaux de glace de Kyurem
+      for (const [x, y, h] of [[8, ROOM_WALL + 14, 18], [20, ROOM_WALL + 8, 12], [r.w - 9, ROOM_WALL + 14, 20], [r.w - 21, ROOM_WALL + 8, 11], [32, r.h - 4, 10], [r.w - 33, r.h - 4, 9]])
+        r.crystal(x, y, h, [0x4a88b8, 0x9ad0f0, 0xffffff]);
+      // éclats de Genesect (rouge et violet) pris dans la glace
+      for (const [x, y] of [[44, ROOM_WALL + 20], [r.w - 45, ROOM_WALL + 22]]) {
+        r.disc(0x9ad0f0, x, y, 3, 0.6);
+        r.rect(0x8a3aa8, x - 1, y - 1, 2, 1);
+        r.put(0xe84a3a, x + 1, y);
+      }
+      // congères sur le sol
+      for (const [x, y, rr] of [[14, r.h - 6, 9], [r.w - 15, r.h - 6, 9]]) {
+        r.disc(0x9ab8d0, x, y + 1, rr, 0.35);
+        r.disc(0xffffff, x, y, rr - 1, 0.3);
+      }
+      r.banner(r.cx - 22, 4, 0x4a6aa8, 0xc8f4ff);
+      r.banner(r.cx + 22, 4, 0x4a6aa8, 0xc8f4ff);
     },
   },
 ];

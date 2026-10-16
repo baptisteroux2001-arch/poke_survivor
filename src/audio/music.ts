@@ -765,6 +765,164 @@ export const TRACKS = {
     echo: 0.15,
     vibrato: 0.12,
   },
+  // ================================================================ Mondes d'Unys
+
+  // Forêt d'Empoigne : sous-bois mystérieux, mi mineur, mélodie qui se faufile entre les arbres.
+  bois_empoigne: {
+    bpm: 120,
+    lead: ['E5 - G5 - B5 - A5 G5', 'F#5 - - - D5 - B4 -', 'C5 - E5 - G5 - F#5 E5', 'D#5 - - - B4 - - .', 'E5 . G5 . B5 . E6 D6', 'C6 - B5 - A5 - G5 -', 'A5 . G5 . F#5 . E5 .', 'D#5 - - - E5 - - .'],
+    bass: ['E2 . B2 . E3 . B2 .', 'D2 . A2 . D3 . A2 .', 'C2 . G2 . C3 . G2 .', 'B1 . F#2 . B2 . D#3 .'],
+    arp: ['E4 G4 B4 G4 E4 G4 B4 G4', 'D4 F#4 A4 F#4 D4 F#4 A4 F#4', 'C4 E4 G4 E4 C4 E4 G4 E4', 'B3 D#4 F#4 D#4 B3 D#4 F#4 D#4'],
+    drums: ['k . h . s . h .', 'k . h k s . h h'],
+    mix: { lead: 0.2, bass: 0.28, arp: 0.05, drums: 0.3 },
+    waves: { lead: 'triangle', arp: 'triangle' },
+    echo: 0.3,
+    vibrato: 0.12,
+  },
+  // Pont Sagiciel : la traversée du grand pont, sol majeur, large et lumineux.
+  pont_sagiciel: {
+    bpm: 140,
+    lead: ['D5 - G5 - B5 - D6 -', 'C6 - B5 - A5 - G5 -', 'E5 - A5 - C6 - E6 -', 'D6 - - - B5 - A5 -', 'G5 . B5 . D6 . G6 F#6', 'E6 - D6 - C6 - B5 -', 'A5 - C6 - B5 - A5 -', 'G5 - - - D5 - - .'],
+    bass: ['G2 . D3 . G2 . D3 .', 'E2 . B2 . E2 . B2 .', 'C2 . G2 . C2 . G2 .', 'D2 . A2 . D2 . F#2 .'],
+    arp: ['G4 B4 D5 G5 D5 B4 G4 B4', 'E4 G4 B4 E5 B4 G4 E4 G4', 'C4 E4 G4 C5 G4 E4 C4 E4', 'D4 F#4 A4 D5 A4 F#4 D4 F#4'],
+    drums: ['k . h . s . h h', 'k h h k s . h h'],
+    mix: { lead: 0.15, bass: 0.3, arp: 0.045, drums: 0.36 },
+    echo: 0.2,
+    vibrato: 0.08,
+  },
+  // Désert Délassant : sable et ruines du Château Enfoui, la phrygien dominant, ondulant.
+  desert_delassant: {
+    bpm: 118,
+    lead: ['A4 - Bb4 - C#5 - D5 -', 'E5 - - F5 E5 - D5 -', 'C#5 - D5 - E5 - G5 F5', 'E5 - - - - . . .', 'A5 - G5 F5 E5 - D5 -', 'C#5 - D5 - Bb4 - A4 -', 'Bb4 - C#5 - E5 - G5 -', 'A5 - - - E5 - - .'],
+    bass: ['A1 . . A1 E2 . . .', 'Bb1 . . Bb1 F2 . . .', 'G1 . . G1 D2 . . .', 'A1 . . A1 E2 . C#2 .'],
+    arp: ['A3 C#4 E4 A4 E4 C#4 A3 E3', 'Bb3 D4 F4 Bb4 F4 D4 Bb3 F3', 'G3 Bb3 D4 G4 D4 Bb3 G3 D3', 'A3 C#4 E4 A4 E4 C#4 A3 C#4'],
+    drums: ['k . . h s . h .', 'k . h . s h . h'],
+    mix: { lead: 0.18, bass: 0.3, arp: 0.05, drums: 0.3 },
+    waves: { lead: 'triangle' },
+    echo: 0.3,
+    vibrato: 0.2,
+  },
+  // Fête de Méanville : manèges et lumières, do majeur, sautillant et joyeux.
+  meanville: {
+    bpm: 150,
+    lead: ['G5 . E5 . G5 . C6 .', 'B5 . A5 . G5 . E5 .', 'F5 . A5 . C6 . A5 .', 'G5 - - . G5 . G5 .', 'E6 . D6 . C6 . G5 .', 'A5 . B5 . C6 . E6 .', 'D6 . C6 . B5 . D6 .', 'C6 - - - G5 . E5 .'],
+    bass: ['C2 . G2 . C3 . G2 .', 'A1 . E2 . A2 . E2 .', 'F2 . C3 . F2 . C3 .', 'G2 . D3 . G2 . B2 .'],
+    arp: ['C5 E5 G5 E5 C5 E5 G5 E5', 'A4 C5 E5 C5 A4 C5 E5 C5', 'F4 A4 C5 A4 F4 A4 C5 A4', 'G4 B4 D5 B4 G4 B4 D5 B4'],
+    drums: ['k h s h k h s h', 'k h s k k h s s'],
+    mix: { lead: 0.14, bass: 0.3, arp: 0.045, drums: 0.38 },
+    waves: { bass: 'square' },
+    echo: 0.1,
+    vibrato: 0.05,
+  },
+  // Tour Céleste : la cloche des âmes, la mineur, lent et recueilli.
+  tour_celeste: {
+    bpm: 88,
+    lead: ['A5 - - - E5 - - -', 'F5 - E5 - D5 - C5 -', 'D5 - - - A4 - - -', 'B4 - C5 - D5 - E5 -', 'A5 - - - C6 - B5 -', 'A5 - G5 - F5 - E5 -', 'F5 - - - D5 - E5 -', 'E5 - - - - . . .'],
+    bass: ['A2 - - - E3 - - -', 'F2 - - - C3 - - -', 'D2 - - - A2 - - -', 'E2 - - - B2 - G#2 -'],
+    arp: ['A4 C5 E5 A5 E5 C5 A4 E4', 'F4 A4 C5 F5 C5 A4 F4 C4', 'D4 F4 A4 D5 A4 F4 D4 A3', 'E4 G#4 B4 E5 B4 G#4 E4 B3'],
+    drums: ['k . . . . . h .', 'k . . . s . . .'],
+    mix: { lead: 0.24, bass: 0.26, arp: 0.06, drums: 0.18 },
+    waves: { lead: 'sine', arp: 'sine' },
+    echo: 0.5,
+    vibrato: 0.15,
+  },
+  // Rues de Volucité : la grande ville, ré mineur, groove de jazz sous la pluie.
+  volucite: {
+    bpm: 132,
+    lead: ['D5 . F5 . A5 - G5 F5', 'E5 . C5 . G5 - - .', 'Bb4 . D5 . F5 - E5 D5', 'C#5 . E5 . A5 - - .', 'D6 . C6 . A5 . F5 .', 'G5 . F5 . E5 . C5 .', 'F5 . E5 . D5 . Bb4 .', 'A4 - C#5 - E5 - D5 .'],
+    bass: ['D2 . D2 F2 A2 . A2 .', 'C2 . C2 E2 G2 . G2 .', 'Bb1 . Bb1 D2 F2 . F2 .', 'A1 . A1 C#2 E2 . G2 .'],
+    arp: ['. F4 . A4 . F4 . C5', '. E4 . G4 . E4 . Bb4', '. D4 . F4 . D4 . A4', '. C#4 . E4 . G4 . A4'],
+    drums: ['k . h s . k h s', 'k h h s . k s h'],
+    mix: { lead: 0.15, bass: 0.32, arp: 0.05, drums: 0.36 },
+    waves: { lead: 'triangle', bass: 'square' },
+    echo: 0.2,
+    vibrato: 0.1,
+  },
+  // Mont Foré : galeries gelées, si mineur, notes cristallines suspendues.
+  mont_fore: {
+    bpm: 108,
+    lead: ['B5 - F#5 - D5 - F#5 -', 'G5 - - - E5 - - -', 'A5 - E5 - C#5 - E5 -', 'F#5 - - - - . . .', 'D6 - C#6 - B5 - F#5 -', 'G5 - A5 - B5 - D6 -', 'C#6 - B5 - A5 - E5 -', 'F#5 - - - B4 - - .'],
+    bass: ['B1 - - - F#2 - - -', 'G1 - - - D2 - - -', 'A1 - - - E2 - - -', 'F#1 - - - C#2 - A#1 -'],
+    arp: ['B4 D5 F#5 B5 F#5 D5 B4 F#4', 'G4 B4 D5 G5 D5 B4 G4 D4', 'A4 C#5 E5 A5 E5 C#5 A4 E4', 'F#4 A#4 C#5 F#5 C#5 A#4 F#4 C#4'],
+    drums: ['k . . h . . s .', 'k . h . . h s .'],
+    mix: { lead: 0.22, bass: 0.26, arp: 0.06, drums: 0.24 },
+    waves: { lead: 'triangle', arp: 'sine' },
+    echo: 0.4,
+    vibrato: 0.08,
+  },
+  // Tour Dragospire : tour antique des dragons, ré dorien, épique et ancien.
+  tour_dragospire: {
+    bpm: 146,
+    lead: ['D5 - A5 - G5 - F5 E5', 'D5 - - - C5 - D5 -', 'F5 - C6 - B5 - A5 G5', 'A5 - - - - . . .', 'D6 . C6 . A5 . G5 .', 'F5 . G5 . A5 . B5 .', 'C6 - B5 - G5 - E5 -', 'D5 - - - A4 - - .'],
+    bass: ['D2 D2 D3 D2 D2 D2 A2 D2', 'C2 C2 C3 C2 C2 C2 G2 C2', 'F1 F1 F2 F1 G1 G1 G2 G1', 'A1 A1 A2 A1 A1 A1 E2 A1'],
+    arp: ['D4 F4 A4 D5 A4 F4 D4 A3', 'C4 E4 G4 C5 G4 E4 C4 G3', 'F3 A3 C4 F4 G4 B4 D5 B4', 'A3 C#4 E4 A4 E4 C#4 A3 E3'],
+    drums: ['k h s h k k s h', 'k h s k k h s s'],
+    mix: { lead: 0.11, bass: 0.32, arp: 0.045, drums: 0.42 },
+    waves: { lead: 'sawtooth' },
+    echo: 0.15,
+    vibrato: 0.12,
+  },
+  // ================================================================ Ligue d'Unys : un thème par duo de légendaires
+
+  // Justiciers (Cobaltium, Keldeo) : chevaleresque, la majeur, galop héroïque.
+  unys1: {
+    bpm: 156,
+    lead: ['A5 . E5 . A5 . C#6 .', 'B5 . A5 . G#5 . E5 .', 'F#5 . A5 . D6 . F#6 .', 'E6 - - - C#6 - - .', 'D6 . C#6 . B5 . A5 .', 'G#5 . A5 . B5 . E6 .', 'C#6 . B5 . A5 . G#5 .', 'A5 - - - E5 - - .'],
+    bass: ['A1 . A2 A1 . A1 A2 .', 'E2 . E3 E2 . E2 E3 .', 'D2 . D3 D2 . D2 D3 .', 'E2 . E3 E2 . E2 G#2 .'],
+    arp: ['A4 C#5 E5 A5 E5 C#5 A4 E4', 'E4 G#4 B4 E5 B4 G#4 E4 B3', 'D4 F#4 A4 D5 A4 F#4 D4 A3', 'E4 G#4 B4 E5 B4 G#4 E4 G#4'],
+    drums: ['k h s h k k s h', 'k h s k k h s s'],
+    mix: { lead: 0.13, bass: 0.32, arp: 0.045, drums: 0.42 },
+    echo: 0.15,
+    vibrato: 0.1,
+  },
+  // Nuées (Boréas, Démétéros) : la tempête qui gronde, fa dièse mineur, rapide et tourbillonnant.
+  unys2: {
+    bpm: 168,
+    lead: ['F#5 G#5 A5 . C#6 . F#6 .', 'E6 . D6 . C#6 . A5 .', 'D5 E5 F#5 . A5 . D6 .', 'C#6 - - - G#5 - - .', 'F#6 . E6 . F#6 . C#6 .', 'D6 . C#6 . D6 . A5 .', 'B5 . A5 . G#5 . E#5 .', 'F#5 - - - C#5 - - .'],
+    bass: ['F#1 F#1 F#2 F#1 F#1 F#1 F#2 F#1', 'D1 D1 D2 D1 D1 D1 D2 D1', 'B1 B1 B2 B1 B1 B1 B2 B1', 'C#1 C#1 C#2 C#1 C#1 C#1 E#1 G#1'],
+    arp: ['F#3 A3 C#4 F#4 A4 F#4 C#4 A3', 'D3 F#3 A3 D4 F#4 D4 A3 F#3', 'B2 D3 F#3 B3 D4 B3 F#3 D3', 'C#3 E#3 G#3 C#4 E#4 C#4 G#3 E#3'],
+    drums: ['k h s k k h s h', 'k s k s k k s s'],
+    mix: { lead: 0.11, bass: 0.32, arp: 0.05, drums: 0.44 },
+    waves: { lead: 'sawtooth' },
+    echo: 0.2,
+    vibrato: 0.16,
+  },
+  // Victoire (Meloetta, Victini) : la chanson de la victoire, si bémol majeur, triomphal et chantant.
+  unys3: {
+    bpm: 150,
+    lead: ['Bb5 - F5 - Bb5 - D6 -', 'C6 - Bb5 - A5 - F5 -', 'G5 - Bb5 - Eb6 - D6 C6', 'D6 - - - Bb5 - - .', 'F6 . Eb6 . D6 . Bb5 .', 'C6 . D6 . Eb6 . G6 .', 'F6 . D6 . C6 . A5 .', 'Bb5 - - - F5 - - .'],
+    bass: ['Bb1 . F2 . Bb2 . F2 .', 'F1 . C2 . F2 . C2 .', 'Eb2 . Bb2 . Eb2 . G2 .', 'Bb1 . F2 . D2 . F2 .'],
+    arp: ['Bb4 D5 F5 Bb5 F5 D5 Bb4 F4', 'F4 A4 C5 F5 C5 A4 F4 C4', 'Eb4 G4 Bb4 Eb5 Bb4 G4 Eb4 Bb3', 'Bb4 D5 F5 Bb5 F5 D5 Bb4 D5'],
+    drums: ['k h s h k h s h', 'k h s k k h s s'],
+    mix: { lead: 0.13, bass: 0.3, arp: 0.045, drums: 0.4 },
+    waves: { arp: 'triangle' },
+    echo: 0.15,
+    vibrato: 0.14,
+  },
+  // Vérité et Idéal (Reshiram, Zekrom) : affrontement du noir et du blanc, sol mineur, dramatique.
+  unys4: {
+    bpm: 162,
+    lead: ['G5 - D6 - Bb5 - A5 G5', 'F#5 - - - D5 - - .', 'Eb5 - G5 - C6 - Bb5 A5', 'D6 - - - - . . .', 'G6 . F6 . Eb6 . D6 .', 'C6 . Bb5 . A5 . G5 .', 'A5 . Bb5 . C6 . F#5 .', 'G5 - - - D5 - - .'],
+    bass: ['G1 G1 G2 G1 G1 G1 G2 G1', 'D1 D1 D2 D1 D1 D1 F#1 A1', 'C2 C2 C3 C2 C2 C2 C3 C2', 'D2 D2 D3 D2 D2 D2 F#2 A2'],
+    arp: ['G3 Bb3 D4 G4 Bb4 G4 D4 Bb3', 'D3 F#3 A3 D4 F#4 D4 A3 F#3', 'C3 Eb3 G3 C4 Eb4 C4 G3 Eb3', 'D3 F#3 A3 D4 F#4 D4 A3 F#3'],
+    drums: ['k h s k k h s h', 'k k s k k k s s'],
+    mix: { lead: 0.1, bass: 0.32, arp: 0.045, drums: 0.44 },
+    waves: { lead: 'sawtooth' },
+    echo: 0.15,
+    vibrato: 0.1,
+  },
+  // Maître d'Unys (Genesect, Kyurem) : grand final glacé, do dièse mineur puis mi majeur.
+  unys5: {
+    bpm: 172,
+    lead: ['C#6 - G#5 - E5 - G#5 C#6', 'B5 - A5 - G#5 - E5 -', 'A5 - C#6 - E6 - D#6 C#6', 'B5 - - - G#5 - - .', 'E6 - B5 - G#5 - B5 E6', 'F#6 - E6 - D#6 - B5 -', 'C#6 - E6 - G#6 - F#6 E6', 'D#6 - - - B5 - G#5 -'],
+    bass: ['C#2 C#2 C#3 C#2 C#2 C#2 C#3 C#2', 'A1 A1 A2 A1 A1 A1 A2 A1', 'E2 E2 E3 E2 E2 E2 E3 E2', 'B1 B1 B2 B1 B1 B1 D#2 F#2'],
+    arp: ['C#4 E4 G#4 C#5 E5 C#5 G#4 E4', 'A3 C#4 E4 A4 C#5 A4 E4 C#4', 'E4 G#4 B4 E5 G#5 E5 B4 G#4', 'B3 D#4 F#4 B4 D#5 B4 F#4 D#4'],
+    drums: ['k h s k k h s h', 'k s k s k k s s'],
+    mix: { lead: 0.1, bass: 0.32, arp: 0.045, drums: 0.44 },
+    waves: { lead: 'sawtooth', arp: 'triangle' },
+    echo: 0.2,
+    vibrato: 0.12,
+  },
 } satisfies Record<string, Track>;
 
 export type TrackId = keyof typeof TRACKS;

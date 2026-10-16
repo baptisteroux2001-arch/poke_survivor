@@ -58,15 +58,18 @@ const BOOSTERS: Record<GenerationId, { mascot: string; title: string; titleColor
   2: { mascot: 'lugia', title: 'Vagues de Johto', titleColor: 0xe6f0ff, altar: 0x9ac4ff },
   3: { mascot: 'rayquaza', title: 'Ciel de Hoenn', titleColor: 0xfff0a8, altar: 0x8fe8a8 },
   4: { mascot: 'dialga', title: 'Diamant de Sinnoh', titleColor: 0xe0e8ff, altar: 0xa8b0ff },
+  5: { mascot: 'zekrom', title: 'Noir & Blanc d\'Unys', titleColor: 0xe8f4ff, altar: 0x8ae0ff },
 };
-const GENS: GenerationId[] = [1, 2, 3, 4];
+const GENS: GenerationId[] = [1, 2, 3, 4, 5];
 /** Panneau des boosters : hauteur d'une ligne. */
-/** Miniatures des boosters (panneau de droite, grille 2 × 2). */
-const THUMB_S = 0.55;
-const CELL_W = 98;
-const CELL_H = 154;
+/** Miniatures des boosters (panneau de droite, grille de 3 colonnes). */
+const THUMB_S = 0.5;
+const CELL_W = 80;
+const CELL_H = 140;
+const COLS = 3;
+const PANEL_W = 16 + COLS * (CELL_W + 2) - 2;
 
-/** Booster Shop : boosters Génération 1 et 2, ouverture x1 / x10 avec les pièces, pitié visible par booster. */
+/** Booster Shop : un booster par génération (1 à 5), ouverture x1 / x10 avec les pièces, pitié visible par booster. */
 export class GachaScene extends Phaser.Scene {
   private coinsText!: Phaser.GameObjects.Text;
   private pityText!: Phaser.GameObjects.Text;
@@ -164,8 +167,8 @@ export class GachaScene extends Phaser.Scene {
     this.input.keyboard!.on('keydown-SPACE', () => this.busy && this.skip());
     this.input.keyboard!.on('keydown-LEFT', () => this.selectBooster(Math.max(1, this.booster - 1) as GenerationId));
     this.input.keyboard!.on('keydown-RIGHT', () => this.selectBooster(Math.min(GENS.length, this.booster + 1) as GenerationId));
-    this.input.keyboard!.on('keydown-UP', () => this.booster > 2 && this.selectBooster((this.booster - 2) as GenerationId));
-    this.input.keyboard!.on('keydown-DOWN', () => this.booster + 2 <= GENS.length && this.selectBooster((this.booster + 2) as GenerationId));
+    this.input.keyboard!.on('keydown-UP', () => this.booster > COLS && this.selectBooster((this.booster - COLS) as GenerationId));
+    this.input.keyboard!.on('keydown-DOWN', () => this.booster + COLS <= GENS.length && this.selectBooster((this.booster + COLS) as GenerationId));
     this.refresh();
   }
 
@@ -406,12 +409,12 @@ export class GachaScene extends Phaser.Scene {
     return key;
   }
 
-  /** Panneau de choix du booster (à droite) : les 4 boosters en miniature, avec région, nombre de Pokémon et pitié. */
+  /** Panneau de choix du booster (à droite) : les boosters en miniature, avec région, nombre de Pokémon et pitié. */
   private buildBoosterPanel(): void {
-    const x = VIEW.width - 18 - 214;
+    const x = VIEW.width - 18 - PANEL_W;
     const y = 62;
-    const w = 214;
-    const h = 40 + Math.ceil(GENS.length / 2) * (CELL_H + 2);
+    const w = PANEL_W;
+    const h = 38 + Math.ceil(GENS.length / COLS) * (CELL_H + 2);
     panel(this, x, y, w, h, 'panel');
     const g = this.add.graphics();
     g.fillStyle(0x7e57c2).fillRect(x + 8, y + 8, w - 16, 20);
@@ -435,10 +438,10 @@ export class GachaScene extends Phaser.Scene {
     this.drawBoosterRows();
   }
 
-  /** Coin haut-gauche de la case du booster dans la grille 2 × 2. */
+  /** Coin haut-gauche de la case du booster dans la grille. */
   private cellPos(g: GenerationId): { cx: number; cy: number } {
     const i = g - 1;
-    return { cx: VIEW.width - 18 - 214 + 8 + (i % 2) * (CELL_W + 2), cy: 62 + 34 + Math.floor(i / 2) * (CELL_H + 2) };
+    return { cx: VIEW.width - 18 - PANEL_W + 8 + (i % COLS) * (CELL_W + 2), cy: 62 + 34 + Math.floor(i / COLS) * (CELL_H + 2) };
   }
 
   private drawBoosterRows(): void {
@@ -471,14 +474,15 @@ export class GachaScene extends Phaser.Scene {
 
   private pityOf(g: GenerationId): number {
     const gc = save.data.gacha;
-    return g === 1 ? gc.pity : g === 2 ? (gc.pity2 ?? 0) : g === 3 ? (gc.pity3 ?? 0) : (gc.pity4 ?? 0);
+    return g === 1 ? gc.pity : g === 2 ? (gc.pity2 ?? 0) : g === 3 ? (gc.pity3 ?? 0) : g === 4 ? (gc.pity4 ?? 0) : (gc.pity5 ?? 0);
   }
 
   private setPity(g: GenerationId, pity: number): void {
     if (g === 1) save.data.gacha.pity = pity;
     else if (g === 2) save.data.gacha.pity2 = pity;
     else if (g === 3) save.data.gacha.pity3 = pity;
-    else save.data.gacha.pity4 = pity;
+    else if (g === 4) save.data.gacha.pity4 = pity;
+    else save.data.gacha.pity5 = pity;
   }
 
   private refresh(): void {

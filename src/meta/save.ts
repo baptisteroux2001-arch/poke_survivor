@@ -67,8 +67,9 @@ export interface SaveData {
     pity3: number;
     /** Pitié du booster Génération 4. */
     pity4?: number;
+    pity5?: number;
     /** Dernier booster choisi. */
-    booster?: 1 | 2 | 3 | 4;
+    booster?: 1 | 2 | 3 | 4 | 5;
     totalPulls: number;
   };
   settings: {
@@ -86,7 +87,7 @@ export interface SaveData {
     difficulty: DifficultyId;
     /** Dernière région vue dans l'Aventure. */
     adventureRegion?: RegionId;
-    /** Région choisie pour le mode Survie (« melange » : les cartes des 3 régions). */
+    /** Région choisie pour le mode Survie (« melange » : les cartes de toutes les régions). */
     survivalRegion?: RegionId | 'melange';
   };
 }
