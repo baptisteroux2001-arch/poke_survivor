@@ -41,7 +41,7 @@ export interface MapDef {
 /** Cartes du mode Survie (une est tirée au hasard selon `weight` : même chance pour chacune). */
 export const MAPS = {
   prairie: {
-    name: 'Prairie',
+    name: 'Bourg Palette',
     weight: 1,
     color: 0x7cc77c,
     enemyOutline: { color: 0x14101c, width: 2 },
@@ -79,7 +79,7 @@ export const MAPS = {
     bosses: ['ronflex', 'florizarre'],
   },
   desert: {
-    name: 'Désert',
+    name: 'Parc Safari',
     weight: 1,
     color: 0xf0c86a,
     enemyOutline: { color: 0x2a1408, width: 2 },
@@ -115,7 +115,7 @@ export const MAPS = {
     bosses: ['dracolosse', 'alakazam'],
   },
   roche: {
-    name: 'Roche',
+    name: 'Mont Sélénite',
     weight: 1,
     color: 0xb8aea4,
     enemyOutline: { color: 0x0e0c14, width: 2, rim: { color: 0xfff6e0, alpha: 0.45, width: 1 } },
@@ -143,7 +143,7 @@ export const MAPS = {
     bosses: ['grolem', 'ectoplasma'],
   },
   volcan: {
-    name: 'Volcan',
+    name: 'Volcan de Cramois\'Île',
     weight: 1,
     color: 0xff7a2a,
     enemyOutline: { color: 0x0a0606, width: 2 },
@@ -161,7 +161,7 @@ export const MAPS = {
     bosses: ['dracaufeu', 'sulfura'],
   },
   ocean: {
-    name: 'Océan',
+    name: 'Îles Écume',
     weight: 1,
     color: 0x4fc3f7,
     // sol bleu-vert foncé : les Pokémon Eau (bleu clair) ressortent, avec contour sombre et liseré clair
@@ -192,7 +192,7 @@ export const MAPS = {
     bosses: ['leviator', 'tortank'],
   },
   centrale: {
-    name: 'Centrale',
+    name: 'Centrale de la Route 10',
     weight: 1,
     color: 0xffd54f,
     // sol métallique gris-bleu foncé : les Pokémon Électrik (jaunes) ressortent nettement
@@ -217,7 +217,7 @@ export const MAPS = {
     bosses: ['electhor', 'voltali'],
   },
   tour: {
-    name: 'Tour Hantée',
+    name: 'Tour Pokémon',
     weight: 1,
     color: 0xb39ddb,
     // dalles gris-bleu (pas violettes) + liseré clair : les spectres violets ne s'y fondent pas
@@ -240,7 +240,7 @@ export const MAPS = {
     bosses: ['alakazam', 'mewtwo'],
   },
   antre: {
-    name: 'Antre des Dragons',
+    name: 'Route Victoire',
     weight: 1,
     color: 0x4dd0e1,
     enemyOutline: { color: 0x06060c, width: 2, rim: { color: 0xe8f8ff, alpha: 0.5, width: 1 } },

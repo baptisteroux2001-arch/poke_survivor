@@ -126,6 +126,41 @@ class Decor {
     this.rect(shade(roof, 1.3), x - 5, y - 7, 11, 1);
   }
 
+  /** Labo du Prof. Chen : grand bâtiment blanc, toit gris-bleu, baies vitrées. */
+  lab(x: number, y: number): void {
+    this.rect(0xf4f4f0, x - 8, y - 7, 17, 7);
+    this.rect(0xd0d0cc, x + 6, y - 7, 3, 7);
+    for (const wx of [-6, -3, 3]) this.rect(0x6ab8f0, x + wx, y - 5, 2, 2);
+    this.rect(0x5a6a7a, x - 1, y - 3, 2, 3);
+    for (let j = 0; j < 3; j++) this.rect(j % 2 ? 0x6a7a8e : 0x8a9aae, x - 9 + j, y - 8 - j, 19 - j * 2, 1);
+    this.rect(0xb8c8d8, x - 9, y - 8, 19, 1);
+    // antenne sur le toit
+    this.rect(0x5a6a7a, x + 5, y - 14, 1, 4);
+    this.put(0xe84a3a, x + 5, y - 15);
+  }
+
+  /** Entrée du Parc Safari : cabane aux couleurs du Safari, enseigne, clôture. */
+  safariGate(x: number, y: number): void {
+    this.rect(0xd8b880, x - 7, y - 6, 15, 6);
+    this.rect(0xb89860, x + 5, y - 6, 3, 6);
+    this.rect(0x3a2414, x - 1, y - 4, 3, 4);
+    for (let j = 0; j < 4; j++) for (let i = -8 + j; i <= 8 - j; i++) this.put(Math.floor((i + 8) / 2) % 2 ? 0xf0d040 : 0x3a9a3a, x + i, y - 7 - j);
+    this.rect(0x6a4422, x - 3, y - 13, 7, 3);
+    this.rect(0xfff3b0, x - 2, y - 12, 5, 1);
+    for (const s of [-1, 1]) for (let i = 9; i <= 15; i++) {
+      this.put(0x8a5a2a, x + s * i, y - 2);
+      if (i % 3 === 0) this.rect(0x6a4422, x + s * i, y - 3, 1, 3);
+    }
+  }
+
+  /** Pierre Lune : petite pierre ronde et pâle, avec son éclat. */
+  moonStone(x: number, y: number): void {
+    this.disc(0x6a6a8a, x, y - 2, 2.4, 0.9);
+    this.disc(0xd8d8f0, x - 0.4, y - 2.4, 1.8, 0.9);
+    this.put(0xffffff, x - 1, y - 3);
+    this.put(0xfff3b0, x + 2, y - 5);
+  }
+
   boat(x: number, y: number, dir = 1): void {
     // coque, mât et voile blanche
     for (let i = -4; i <= 4; i++) this.put(i * dir > 2 ? 0x6a3a1a : 0x8a5a2a, x + i, y);
@@ -804,7 +839,8 @@ const BIOMES: Record<MapId, Biome> = {
       d.tree(28, 50);
       d.tree(70, 43);
       d.tree(76, 49);
-      d.house(50, 38);
+      d.lab(50, 38);
+      d.house(36, 52, 0x3a7ad8);
       d.tree(40, 40, [0x1f5e2a, 0x2e8b3a, 0x4fb04a, 0x8ad46a]);
     },
   },
@@ -827,7 +863,7 @@ const BIOMES: Record<MapId, Biome> = {
       d.palm(40, 44, 1);
       d.palm(18, 51, 1);
       d.palm(78, 53, -1);
-      d.palm(72, 34, -1);
+      d.iceCave(74, 36);
       d.rock(26, 33, 2);
       d.boat(34, 62, 1);
       d.boat(66, 24, -1);
@@ -849,7 +885,9 @@ const BIOMES: Record<MapId, Biome> = {
         }
     },
     decor: (d) => {
-      d.pyramid(50, 38, 13);
+      d.safariGate(50, 40);
+      d.disc(0x3a8ac0, 34, 47, 4, 0.45);
+      d.disc(0x6ac0e8, 33.5, 46.5, 2.6, 0.4);
       d.cactus(24, 50);
       d.cactus(73, 52, 7);
       d.rock(32, 42, 2, [0x8a6a4a, 0xb08a5a, 0xd8b080]);
@@ -897,6 +935,9 @@ const BIOMES: Record<MapId, Biome> = {
       d.mountain(40, 42, 11, 17);
       d.mountain(58, 40, 9, 14);
       d.mountain(26, 48, 6, 9, false);
+      d.cave(42, 46);
+      d.moonStone(64, 52);
+      d.moonStone(34, 56);
       d.rock(70, 52, 3);
       d.rock(76, 46, 2);
       d.rock(32, 55, 2);
@@ -921,7 +962,7 @@ const BIOMES: Record<MapId, Biome> = {
     },
     decor: (d) => {
       d.volcano(48, 44);
-      d.rock(22, 50, 3, [0x2a1e1c, 0x4a3a34, 0x6a5248]);
+      d.house(24, 52, 0xd84a3a);
       d.rock(76, 52, 3, [0x2a1e1c, 0x4a3a34, 0x6a5248]);
       d.rock(70, 44, 2, [0x2a1e1c, 0x4a3a34, 0x6a5248]);
     },
@@ -2193,6 +2234,7 @@ const WORLD_STYLES: Record<MapId, WorldStyle> = {
       [1, (d, x, y) => d.rock(x, y, 2)],
     ],
     landmarks: [
+      [12, (d, x, y) => d.lab(x, y)],
       [10, (d, x, y) => d.house(x, y)],
       [10, (d, x, y) => d.house(x, y, 0x3a7ad8)],
     ],
@@ -2204,7 +2246,10 @@ const WORLD_STYLES: Record<MapId, WorldStyle> = {
       [5, (d, x, y, r) => d.palm(x, y, r() < 0.5 ? 1 : -1)],
       [2, (d, x, y) => d.rock(x, y, 2)],
     ],
-    landmarks: [[12, (d, x, y) => d.lighthouse(x, y)]],
+    landmarks: [
+      [12, (d, x, y) => d.lighthouse(x, y)],
+      [14, (d, x, y) => d.iceCave(x, y)],
+    ],
   },
   desert: {
     road: [0xc89848, 0xb08038, 0x7a5a26],
@@ -2220,8 +2265,14 @@ const WORLD_STYLES: Record<MapId, WorldStyle> = {
       }],
     ],
     landmarks: [
-      [14, (d, x, y) => d.pyramid(x, y, 13)],
-      [10, (d, x, y) => d.pyramid(x, y, 8)],
+      [16, (d, x, y) => d.safariGate(x, y)],
+      [12, (d, x, y) => {
+        d.disc(0x2a6a9a, x, y - 1, 9, 0.42);
+        d.disc(0x3a8ac0, x, y - 1.4, 8, 0.38);
+        d.disc(0x6ac0e8, x - 2, y - 2, 4, 0.3);
+        d.rect(0x3a9a3a, x + 6, y - 3, 1, 2);
+        d.rect(0x3a9a3a, x - 8, y - 2, 1, 2);
+      }],
     ],
   },
   centrale: {
@@ -2246,9 +2297,13 @@ const WORLD_STYLES: Record<MapId, WorldStyle> = {
     decor: [
       [3, (d, x, y) => d.rock(x, y, 3)],
       [2, (d, x, y, r) => d.mountain(x, y, 6 + Math.floor(r() * 4), 9 + Math.floor(r() * 5), r() < 0.5)],
+      [1, (d, x, y) => d.moonStone(x, y)],
     ],
     landmarks: [
-      [16, (d, x, y) => d.mountain(x, y, 16, 24)],
+      [16, (d, x, y) => {
+        d.mountain(x, y, 16, 24);
+        d.cave(x, y + 2);
+      }],
       [14, (d, x, y) => d.mountain(x, y, 12, 18)],
     ],
   },
@@ -2265,7 +2320,10 @@ const WORLD_STYLES: Record<MapId, WorldStyle> = {
     ],
     landmarks: [
       [18, (d, x, y) => d.volcano(x, y)],
-      [16, (d, x, y) => d.volcano(x, y)],
+      [12, (d, x, y) => {
+        d.house(x - 6, y, 0xd84a3a);
+        d.house(x + 6, y + 2, 0x8a8aa0);
+      }],
     ],
   },
   tour: {

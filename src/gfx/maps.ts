@@ -1834,6 +1834,21 @@ const PROPS: Record<LookId, ((put: Put, ctx: CanvasRenderingContext2D, x: number
     },
   ],
   desert: [
+    // panneau du Parc Safari
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 8, 2);
+      for (const dx of [-6, 5]) {
+        put(0x4a2e18, dx + x, y - 14, 2, 14);
+        put(0x8a5a32, dx + x, y - 14, 1, 14);
+      }
+      put(0x4a2e18, x - 9, y - 22, 19, 9);
+      put(0x3a9a3a, x - 8, y - 21, 17, 7);
+      for (let i = -8; i <= 8; i += 2) put(0xf0d040, x + i, y - 21, 1, 1);
+      // tête de Rhinocorne stylisée
+      put(0xd8c8b0, x - 3, y - 19, 6, 3);
+      put(0xffffff, x - 1, y - 20, 1, 1);
+      put(0x2a2a2a, x + 1, y - 18, 1, 1);
+    },
     // cactus
     (put, ctx, x, y) => {
       shadow(ctx, x + 2, y, 8, 2);
@@ -1893,6 +1908,18 @@ const PROPS: Record<LookId, ((put: Put, ctx: CanvasRenderingContext2D, x: number
     },
   ],
   roche: [
+    // Pierre Lune tombée du ciel, dans son petit cratère
+    (put, ctx, x, y) => {
+      shadow(ctx, x, y, 9, 2);
+      blob(put, x, y - 1, 9, 3, (d, _dx, dy) => (d > 0.75 ? (dy < 0 ? 0x4a443f : 0x9c958e) : 0x645d57));
+      blob(put, x, y - 5, 4.5, 4.5, (d, dx, dy) => (d > 0.8 ? 0x4a4a68 : dx < 0 && dy < 0 ? 0xf0f0ff : 0xc8c8e4));
+      put(0xffffff, x - 2, y - 7, 1, 1);
+      for (const [dx, dy] of [[6, -12], [-7, -10], [3, -14]]) {
+        put(0xfff3b0, x + dx, y + dy, 1, 1);
+        put(0xfff8d8, x + dx - 1, y + dy, 1, 1);
+        put(0xfff8d8, x + dx + 1, y + dy, 1, 1);
+      }
+    },
     // gros rocher
     (put, ctx, x, y) => {
       shadow(ctx, x, y, 12, 3);
