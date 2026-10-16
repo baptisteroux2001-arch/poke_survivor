@@ -14,11 +14,12 @@ export const ECONOMY = {
 
   /**
    * Survie : les Pokémon vaincus deviennent très nombreux (des dizaines de milliers en 15 min), donc les
-   * pièces lâchées suivent un débit par minute au lieu du nombre d'ennemis : perMinute + perMinuteGrowth × minute
-   * (au plus `stock` pièces en réserve), puis × le multiplicateur de pièces de la difficulté.
-   * Facile, 15 min : environ 400 pièces + celles des boss.
+   * pièces lâchées suivent surtout un débit par minute : perMinute + perMinuteGrowth × minute (au plus
+   * `stock` pièces en réserve). Réserve vide : la chance de pièce est multipliée par `emptyChanceMult`.
+   * Le tout × le multiplicateur de pièces de la difficulté. Les coffres n'en dépendent pas.
+   * Facile, 15 min : environ 1 000 pièces avec les boss et les coffres.
    */
-  survivalCoins: { perMinute: 12, perMinuteGrowth: 2, stock: 20 },
+  survivalCoins: { perMinute: 20, perMinuteGrowth: 2, stock: 30, emptyChanceMult: 0.05 },
 
   /** Coffres lâchés de temps en temps par les Pokémon sauvages (toujours par les mini-boss et boss). */
   chest: {
@@ -28,7 +29,9 @@ export const ECONOMY = {
     /** Coffres au sol en même temps (au-delà, plus de nouveaux coffres). */
     maxOnMap: 4,
     /** Contenu : poids relatifs. */
-    rewards: { coins: 40, xp: 35, magnet: 25 },
+    rewards: { coins: 40, xp: 30, magnet: 20, heart: 20 },
+    /** Cœur : soigne cette part des PV max (une Potion soigne 30 %). */
+    heartHeal: 0.1,
     /** Pièces : entre min et max (avant les multiplicateurs de pièces). */
     coins: { min: 8, max: 20 },
     /** XP : une gemme valant cette fraction de l'XP du niveau en cours. */

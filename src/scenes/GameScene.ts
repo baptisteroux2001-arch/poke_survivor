@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { label } from '../ui/text';
 import { drawBarFill, hpColor, UI } from '../gfx/uiKit';
 import { music, type TrackId } from '../audio/music';
 import { BONUSES, DRAW, STATUS, itemStepBonus, type AttackId, type BonusId } from '../config/augments.config';
@@ -1022,14 +1023,9 @@ export class GameScene extends Phaser.Scene {
     this.effects.burst(x, y - 8, 0xffd54f, 26);
     this.effects.ring(x, y, 0xffe066, 60, false);
     sfx.chest();
-    let reward = weightedPick(Object.entries(C.rewards), ([, w]) => w)?.[0] ?? 'coins';
-    // Survie : les pièces d'un coffre viennent du même débit que celles des Pokémon ; s'il est vide, de l'XP
-    let n = Phaser.Math.Between(C.coins.min, C.coins.max) + Math.round(this.player.stats.luck * 0.5);
-    if (reward === 'coins' && !this.adventure) {
-      n = Math.min(n, Math.floor(this.coinBudget));
-      this.coinBudget -= n;
-      if (n <= 0) reward = 'xp';
-    }
+    // les coffres ne dépendent pas du débit de pièces de la Survie
+    const reward = weightedPick(Object.entries(C.rewards), ([, w]) => w)?.[0] ?? 'coins';
+    const n = Phaser.Math.Between(C.coins.min, C.coins.max) + Math.round(this.player.stats.luck * 0.5);
     if (reward === 'coins') {
       for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2;
@@ -1050,6 +1046,13 @@ export class GameScene extends Phaser.Scene {
         gem.speed = -200;
       } else this.gainXp(value);
       this.effects.number(x, y - 34, 'EXP !', 'heal');
+    } else if (reward === 'heart') {
+      // cœur : petit soin (bien moins qu'une potion)
+      const p = this.player;
+      this.healPlayer(p.stats.maxHp * C.heartHeal);
+      const heart = label(this, x, y - 14, '♥', 26, '#ff5a7a', { stroke: '#3a0a14', strokeThickness: 5 }).setOrigin(0.5).setDepth(1e7);
+      this.tweens.add({ targets: heart, x: p.x, y: p.y - 20, scale: 0.6, alpha: 0.2, duration: 520, ease: 'Quad.easeIn', onComplete: () => heart.destroy() });
+      this.effects.number(x, y - 34, `+${Math.round(C.heartHeal * 100)} % PV`, 'heal');
     } else {
       const m = this.specials.get() as Pickup | null;
       if (m) {
@@ -1228,9 +1231,11 @@ export class GameScene extends Phaser.Scene {
     this.effects.burst(e.x, e.y, TYPES[e.types[0]].color, 10);
     this.dropGem(e.x, e.y, e.xp);
     const coinChance = ECONOMY.coinDropChance + p.stats.luck * ECONOMY.coinDropChancePerLuck;
-    // Survie : seulement tant qu'il reste des pièces dans le débit de la minute
-    if (Math.random() < coinChance && (this.adventure || this.coinBudget >= 1)) {
-      if (!this.adventure) this.coinBudget -= 1;
+    // Survie : chance normale tant qu'il reste des pièces dans le débit de la minute, beaucoup plus faible ensuite
+    const SC = ECONOMY.survivalCoins;
+    const flowing = this.adventure || this.coinBudget >= 1;
+    if (Math.random() < coinChance * (flowing ? 1 : SC.emptyChanceMult)) {
+      if (!this.adventure && flowing) this.coinBudget -= 1;
       this.spawnPickup('coin', e.x + 6, e.y, ECONOMY.coinValue);
     }
     const C = ECONOMY.chest;

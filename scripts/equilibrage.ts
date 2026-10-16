@@ -216,6 +216,15 @@ const trainingTotal = trainingRows.reduce((a, t) => a + t.total, 0);
 
 const diffRows = Object.entries(DIFFICULTIES).map(([id, d]) => ({ id, ...d }));
 const survivalTimes = Array.from({ length: 13 }, (_, i) => i * 2.5);
+/** Pokémon sauvages apparus après `m` minutes (modèle des apparitions de SPAWN, sans le plafond d'ennemis vivants). */
+function spawnedBy(m: number): number {
+  let n = 0;
+  for (let t = 0; t < m * 60; t += 0.25) {
+    const mm = t / 60;
+    n += ((SPAWN.groupStart + SPAWN.groupPerMinute * mm) * 0.25) / (Math.max(SPAWN.minInterval, SPAWN.startInterval * Math.pow(SPAWN.intervalFactorPerMinute, mm)) / 1000);
+  }
+  return n;
+}
 const survivalCurve = survivalTimes.map((m) => ({
   min: m,
   ...Object.fromEntries(
@@ -233,7 +242,9 @@ const survivalCurve = survivalTimes.map((m) => ({
       const flow = SC.perMinute * m + (SC.perMinuteGrowth * m * m) / 2;
       let bossCoins = 0;
       for (let t = BOSSES.mini.everyMinutes; t <= m + 1e-6; t += BOSSES.mini.everyMinutes) bossCoins += Math.abs(t % BOSSES.boss.everyMinutes) < 1e-6 ? BOSSES.boss.coins : BOSSES.mini.coins;
-      return [`${id}_coins`, Math.round((flow + bossCoins) * d.coinMult)];
+      // réserve vide : petite chance de pièce sur les Pokémon en trop (estimation : tout ce qui apparaît est vaincu)
+      const extra = Math.max(0, spawnedBy(m) - flow) * ECONOMY.coinDropChance * SC.emptyChanceMult;
+      return [`${id}_coins`, Math.round((flow + bossCoins + extra) * d.coinMult)];
     }),
   ),
   group: r1(SPAWN.groupStart + SPAWN.groupPerMinute * m),
