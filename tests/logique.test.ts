@@ -1005,7 +1005,12 @@ describe('prestiges et niveaux de joueur', () => {
     const boosters = Array.from({ length: 100 }, (_, i) => levelReward(i + 1, 0).booster).filter(Boolean);
     expect(boosters).toHaveLength(20);
     expect(levelReward(25, 0).booster).toBe('epique');
+    expect(levelReward(45, 0).booster).toBe('classique');
     expect(levelReward(50, 0).booster).toBe('legendaire');
+    expect(levelReward(55, 0).booster).toBe('epique');
+    expect(levelReward(90, 0).booster).toBe('legendaire');
+    expect(boosters.filter((b) => b === 'legendaire')).toHaveLength(5);
+    expect(boosters.filter((b) => b === 'epique')).toHaveLength(6);
     expect(levelReward(100, 0).booster).toBe('secret');
     expect(levelReward(7, 0).booster).toBeNull();
     expect(levelReward(10, 5).gold).toBeGreaterThan(levelReward(10, 0).gold);

@@ -4,7 +4,8 @@ import type { RarityId } from './rarities.config';
  * Niveau de joueur (par compte) : on gagne de l'XP à la fin de chaque partie (Survie ou étape d'Aventure),
  * même perdue. 100 niveaux par prestige, 10 prestiges : 1 000 niveaux en tout.
  * Le niveau ne donne aucun bonus en partie : seulement des récompenses (pièces à chaque niveau,
- * un booster tous les 5 niveaux, des boosters spéciaux aux paliers).
+ * un booster tous les 5 niveaux : Cadeau, Épique au niveau 25 ; à partir du niveau 50, Légendaire aux niveaux
+ * finissant par 0 et Épique à ceux finissant par 5 ; Secret au niveau 100).
  */
 export const PLAYER = {
   levels: 100,
@@ -72,6 +73,11 @@ export function levelReward(level: number, prestige: number): { gold: number; bo
   const G = PLAYER.gold;
   const gold = round((G.base + G.perLevel * level) * (1 + G.perPrestige * prestige));
   let booster: RewardBoosterId | null = null;
-  if (level % PLAYER.boosterEvery === 0) booster = level === 100 ? 'secret' : level === 50 ? 'legendaire' : level % 25 === 0 ? 'epique' : 'classique';
+  if (level % PLAYER.boosterEvery === 0) {
+    if (level === PLAYER.levels) booster = 'secret';
+    // à partir du niveau 50 : Légendaire aux niveaux finissant par 0, Épique à ceux finissant par 5
+    else if (level >= 50) booster = level % 10 === 0 ? 'legendaire' : 'epique';
+    else booster = level === 25 ? 'epique' : 'classique';
+  }
   return { gold, booster };
 }
