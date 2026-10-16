@@ -134,13 +134,14 @@ describe('level-up', () => {
 
   it('bonus de fin légers et sans limite, cadence au plus doublée', () => {
     expect(BONUSES.force.mods?.damagePct).toBeLessThanOrEqual(0.02);
-    expect(BONUSES.pieces.coins).toBe(20);
     const attacks = Object.fromEntries(EVOLUTIONS.slice(0, GAME.maxAttacks).map((e) => [e.to, 1]));
     const items = Object.fromEntries((Object.keys(ITEMS) as ItemId[]).slice(0, GAME.maxItems).map((id) => [id, ITEM_STARS + 1]));
     const rng = seededRng(7);
     let stats = 0;
     for (let i = 0; i < 200; i++) for (const c of pickChoices({ attacks, items }, 3, CTX, rng)) if (c.kind === 'bonus' && BONUSES[c.id].mods) stats++;
-    expect(stats).toBe(200);
+    // environ la moitié des choix de fin sont des bonus de stat
+    expect(stats).toBeGreaterThan(200);
+    expect(stats).toBeLessThan(450);
     const mods = emptyModifiers();
     mods.cooldownPct = 2;
     expect(computePlayerStats(POKEMON.salameche.stats, mods).cooldownMult).toBe(0.5);
@@ -190,25 +191,30 @@ describe('level-up', () => {
   it('propose des bonus quand tout est au maximum', () => {
     const attacks = Object.fromEntries(EVOLUTIONS.slice(0, GAME.maxAttacks).map((e) => [e.to, 1]));
     const items = Object.fromEntries((Object.keys(ITEMS) as ItemId[]).slice(0, GAME.maxItems).map((id) => [id, ITEM_STARS + 1]));
-    const choices = pickChoices({ attacks, items }, 3, CTX, seededRng(1));
-    expect(choices.every((c) => c.kind === 'bonus')).toBe(true);
-    expect(choices).toHaveLength(3);
-    // des pièces, une potion, un bonus de stat passif
-    expect(choices[0]).toEqual({ kind: 'bonus', id: 'pieces' });
-    const ids = choices.map((c) => (c.kind === 'bonus' ? c.id : 'pieces'));
-    expect(BONUSES[ids[1]].heal).toBeGreaterThan(0);
-    expect(BONUSES[ids[2]].mods).toBeDefined();
-    // l'Hyper Potion est plus rare que la Potion
-    const count = (id: string) => {
-      const rng = seededRng(3);
-      let n = 0;
-      for (let i = 0; i < 2000; i++) {
-        const c = pickChoices({ attacks, items }, 3, CTX, rng)[1];
-        if (c.kind === 'bonus' && c.id === id) n++;
+    // tirage au hasard : 3 bonus différents, surtout des stats et des potions, rarement une Bourse
+    const rng = seededRng(3);
+    const n: Record<string, number> = { stat: 0, potion: 0, coins: 0, hyper: 0, petite: 0 };
+    for (let i = 0; i < 3000; i++) {
+      const choices = pickChoices({ attacks, items }, 3, CTX, rng);
+      expect(choices).toHaveLength(3);
+      expect(choices.every((c) => c.kind === 'bonus')).toBe(true);
+      const ids = choices.map((c) => (c.kind === 'bonus' ? c.id : 'pieces'));
+      expect(new Set(ids).size).toBe(3);
+      for (const id of ids) {
+        const b = BONUSES[id];
+        if (b.mods) n.stat++;
+        else if (b.heal) n.potion++;
+        else n.coins++;
+        if (id === 'hyper_potion') n.hyper++;
+        if (id === 'potion') n.petite++;
       }
-      return n;
-    };
-    expect(count('hyper_potion')).toBeLessThan(count('potion'));
+    }
+    expect(n.coins).toBeLessThan(n.potion);
+    expect(n.potion).toBeLessThan(n.stat);
+    expect(n.coins).toBeGreaterThan(0);
+    // l'Hyper Potion est plus rare que la Potion
+    expect(n.hyper).toBeLessThan(n.petite);
+    expect(BONUSES.pieces.coins).toBe(10);
   });
 
   it('les bonus sortent rarement avant, un peu plus avec de la Chance', () => {

@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { ATTACKS, BONUSES, ITEMS, ITEM_STARS, attackMaxLevel, type AttackId, type BonusId, type ItemId } from '../config/augments.config';
 import { attackIcon, describeModifiers, isEvolvedAttack, itemIcon, itemTotal } from '../game/upgrades';
+import { emptyModifiers } from '../game/stats';
 import { panel } from '../gfx/uiKit';
 import { Button } from '../ui/Button';
 import { label } from '../ui/text';
@@ -74,12 +75,25 @@ export class PauseScene extends Phaser.Scene {
       label(this, 542, y + 19, a.description, 11, '#c9d3ea', { wordWrap: { width: 380 }, strokeThickness: 2 });
     });
 
-    // Bonus de stat passifs pris au level-up
-    const bonuses = Object.entries(game.runBonuses) as [BonusId, number][];
-    if (bonuses.length) {
-      label(this, 510, height - 132, 'BONUS PASSIFS', 13, '#ffcb05');
-      const txt = bonuses.map(([id, n]) => `${BONUSES[id].name}${n > 1 ? ` ×${n}` : ''}`).join('  •  ');
-      label(this, 510, height - 112, txt, 12, '#c9d3ea', { wordWrap: { width: 410 }, strokeThickness: 2 });
+    // Bonus de stat passifs pris au level-up : nom, nombre de fois et total, sur 3 colonnes sous les attaques
+    const taken = Object.entries(game.runBonuses) as [BonusId, number][];
+    const stats = taken.filter(([id]) => BONUSES[id].mods);
+    const others = taken.filter(([id]) => !BONUSES[id].mods);
+    if (taken.length) {
+      const top = 118 + 4 * 48 + 6;
+      label(this, 510, top, 'BONUS PASSIFS', 13, '#ffcb05');
+      if (others.length)
+        label(this, 920, top + 1, others.map(([id, n]) => `${BONUSES[id].name} ×${n}`).join('  •  '), 10, '#9aa6c2', { strokeThickness: 2 }).setOrigin(1, 0);
+      const colW = 140;
+      stats.forEach(([id, n], i) => {
+        const x = 510 + (i % 3) * (colW + 4);
+        const y = top + 22 + Math.floor(i / 3) * 30;
+        const total = describeModifiers({ ...emptyModifiers(), ...Object.fromEntries(Object.entries(BONUSES[id].mods ?? {}).map(([k, v]) => [k, (v as number) * n])) }).join(', ');
+        const t1 = label(this, x, y, `${BONUSES[id].name} ×${n}`, 12, '#ffffff', { strokeThickness: 2 });
+        const t2 = label(this, x, y + 14, total, 10, '#c9d3ea', { strokeThickness: 2 });
+        for (const t of [t1, t2]) t.setScale(Math.min(1, (colW - 4) / Math.max(1, t.width)));
+      });
+      if (!stats.length) label(this, 510, top + 22, 'Aucun bonus de stat pour l\'instant', 11, '#7f8aa8');
     }
 
     this.soundPanel = null;

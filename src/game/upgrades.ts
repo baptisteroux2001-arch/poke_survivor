@@ -112,16 +112,29 @@ export function pickChoices(lo: Loadout, count: number, ctx: DrawContext, rng: R
   const regular = availableOptions(lo);
   const bonusIds = Object.keys(BONUSES) as BonusId[];
   if (regular.length === 0) {
-    // tout est au max : des pièces, une potion (les meilleures sont plus rares, sauf avec de la Chance), un bonus de stat
-    const potions = bonusIds.filter((id) => BONUSES[id].heal);
-    const potion = weightedPick(potions, (id) => (BONUSES[id].weight ?? 1) * (id === 'potion' ? 1 : 1 + ctx.luck * DRAW.bonusLuckMult), rng) ?? 'potion';
+    // tout est au max : chaque choix est un bonus tiré au hasard (stat, potion ou, plus rarement, une Bourse),
+    // sans doublon ; les meilleures potions sont plus rares, sauf avec de la Chance
     const stats = bonusIds.filter((id) => BONUSES[id].mods);
-    const out: UpgradeOption[] = [
-      { kind: 'bonus', id: 'pieces' },
-      { kind: 'bonus', id: potion },
-    ];
-    while (out.length < count && stats.length) out.push({ kind: 'bonus', id: stats.splice(Math.floor(rng() * stats.length), 1)[0] });
-    return out.slice(0, count);
+    const potions = bonusIds.filter((id) => BONUSES[id].heal);
+    const coins = bonusIds.filter((id) => BONUSES[id].coins);
+    const potionWeight = (id: BonusId) => (BONUSES[id].weight ?? 1) * (id === 'potion' ? 1 : 1 + ctx.luck * DRAW.bonusLuckMult);
+    const out: UpgradeOption[] = [];
+    const taken = new Set<BonusId>();
+    const W = DRAW.endChoiceWeights;
+    while (out.length < count) {
+      const left = {
+        stat: stats.filter((id) => !taken.has(id)),
+        potion: potions.filter((id) => !taken.has(id)),
+        coins: coins.filter((id) => !taken.has(id)),
+      };
+      const kinds = (Object.keys(W) as (keyof typeof W)[]).filter((k) => left[k].length);
+      if (!kinds.length) break;
+      const kind = weightedPick(kinds, (k) => W[k], rng) ?? kinds[0];
+      const id = kind === 'potion' ? (weightedPick(left.potion, potionWeight, rng) ?? left.potion[0]) : left[kind][Math.floor(rng() * left[kind].length)];
+      taken.add(id);
+      out.push({ kind: 'bonus', id });
+    }
+    return out;
   }
   const pool: UpgradeOption[] = [...regular, ...bonusIds.map((id) => ({ kind: 'bonus', id }) as UpgradeOption)];
   const ownedItems = Object.keys(lo.items).length;

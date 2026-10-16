@@ -1190,7 +1190,8 @@ export function evolutionOf(id: AttackId): AttackId | undefined {
 /**
  * Bonus proposés au level-up : des pièces, une potion (soin) ou un bonus de stat passif pour le reste
  * de la partie (mêmes stats que les objets). Quand tout est au niveau max, le choix est toujours :
- * pièces, une potion, un bonus de stat. Ils peuvent aussi sortir avant, rarement (plus souvent avec
+ * des bonus tirés au hasard (surtout des bonus de stat et des potions, parfois une Bourse : DRAW.endChoiceWeights).
+ * Ils peuvent aussi sortir avant, rarement (plus souvent avec
  * de la Chance : voir DRAW.bonusWeight). Les meilleures potions sont plus rares (`weight`).
  * Les bonus de stat se prennent sans limite : chacun ne donne qu'un petit coup de pouce (+2 % dégâts…).
  */
@@ -1227,7 +1228,7 @@ export interface BonusDef {
 }
 
 export const BONUSES: Record<BonusId, BonusDef> = {
-  pieces: { name: 'Bourse', icon: 'piece_rune', color: 0xffd54f, coins: 20 },
+  pieces: { name: 'Bourse', icon: 'piece_rune', color: 0xffd54f, coins: 10 },
   potion: { name: 'Potion', icon: 'potion', color: 0xab47bc, heal: 0.3, weight: 1 },
   super_potion: { name: 'Super Potion', icon: 'super_potion', color: 0xffb300, heal: 0.6, weight: 0.5 },
   hyper_potion: { name: 'Hyper Potion', icon: 'hyper_potion', color: 0xec407a, heal: 1, weight: 0.2 },
@@ -1269,4 +1270,9 @@ export const DRAW = {
   bonusLuckMult: 0.5,
   /** Relances disponibles au début de la partie (la boutique pourra en ajouter). */
   startingRerolls: 0,
+  /**
+   * Quand tout est au max : chaque choix est tiré au hasard parmi ces sortes (chances relatives).
+   * Jamais deux fois le même bonus dans un tirage ; au plus une Bourse.
+   */
+  endChoiceWeights: { stat: 50, potion: 35, coins: 15 },
 };

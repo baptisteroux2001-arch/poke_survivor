@@ -29,7 +29,7 @@ export const ECONOMY = {
     /** Coffres au sol en même temps (au-delà, plus de nouveaux coffres). */
     maxOnMap: 4,
     /** Contenu : poids relatifs. */
-    rewards: { coins: 40, xp: 30, magnet: 20, heart: 20 },
+    rewards: { xp: 35, magnet: 25, heart: 25, coins: 15 },
     /** Cœur : soigne cette part des PV max (une Potion soigne 30 %). */
     heartHeal: 0.1,
     /** Pièces : entre min et max (avant les multiplicateurs de pièces). */
