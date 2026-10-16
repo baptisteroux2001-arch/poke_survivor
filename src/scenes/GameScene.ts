@@ -9,13 +9,14 @@ import { GAME } from '../config/game.config';
 import { getRosterEntry } from '../config/roster';
 import { save } from '../meta/save';
 import { recordRun } from '../meta/achievements';
-import { trainingModifiers } from '../meta/training';
+import { allTrainingModifiers } from '../meta/training';
 import { BOSSES, SPAWN, type BossRankId } from '../config/waves.config';
 import { MAPS, MAP_IDS, REGION_MAPS, getMap, type FieldId, type MapDef, type MapId, type RegionId } from '../config/maps.config';
 import { difficultyMultiplier, difficultySpeed, getDifficulty, type DifficultyDef, type DifficultyId } from '../config/difficulty.config';
 import { ADVENTURE, REGIONS, adventureMult, leagueIndex, stageBosses, stageIndex, waveSize } from '../config/adventure.config';
 import { bossKit } from '../config/bossKits.config';
 import { recordLeagueClear, recordStageClear } from '../meta/adventure';
+import { addPlayerXp, adventureXp, survivalXp, type XpGain } from '../meta/player';
 import { weightedPick } from '../utils/random';
 import { EnemyShot } from '../game/EnemyShot';
 import { outlinedTexture } from '../gfx/outline';
@@ -89,6 +90,8 @@ export interface RunResult {
   level: number;
   kills: number;
   coins: number;
+  /** XP de joueur gagnée (niveaux, récompenses). */
+  playerXp?: XpGain;
 }
 
 export class GameScene extends Phaser.Scene {
@@ -273,7 +276,7 @@ export class GameScene extends Phaser.Scene {
     this.indicators = this.add.graphics().setScrollFactor(0).setDepth(1e7 - 3);
 
     const chosen = getRosterEntry(save.data.selected ?? '')?.id ?? GAME.starterId;
-    const training = trainingModifiers();
+    const training = allTrainingModifiers();
     this.rerolls += training.rerolls;
     this.player = new Player(this, 0, 0, chosen, save.owned(chosen)?.level ?? 1, training.mods);
     // caméra : zoom ×RES depuis le coin haut-gauche (les éléments fixes à l'écran gardent leurs
@@ -1323,7 +1326,10 @@ export class GameScene extends Phaser.Scene {
       adventure = { ...a, won: this.won, round: this.round, ...clear };
     }
     const replay: GameStart = this.mode === 'adventure' ? this.startData : { difficulty: this.difficultyId, map: this.startData.map, region: this.startData.region };
-    this.finalResult = { mode: this.mode, replay, adventure, creatureId: this.player.creatureId, mapId: this.mapId, difficulty: this.difficultyId, timeMs: this.elapsedMs, level: this.level, kills: this.kills, coins: Math.floor(this.coins) };
+    // XP de joueur : toujours gagnée, même en cas de défaite ou d'abandon
+    const xp = a ? adventureXp(a, this.won, this.round, this.kills, this.bossKills) : survivalXp(this.elapsedMs / 60000, this.difficultyId, this.kills, this.bossKills);
+    const playerXp = addPlayerXp(xp);
+    this.finalResult = { mode: this.mode, replay, adventure, creatureId: this.player.creatureId, mapId: this.mapId, difficulty: this.difficultyId, timeMs: this.elapsedMs, level: this.level, kills: this.kills, coins: Math.floor(this.coins), playerXp };
     return this.finalResult;
   }
 

@@ -1,13 +1,16 @@
 import Phaser from 'phaser';
 import { music } from '../audio/music';
-import { TRAINING, trainingCost, type TrainingDef, type TrainingId } from '../config/training.config';
+import { prestigeCostMult, TRAINING, TRAINING_PRESTIGE, type TrainingDef, type TrainingId } from '../config/training.config';
 import { menuBackdrop } from '../gfx/backdrops';
 import { toCss } from '../gfx/color';
+import { PRESTIGE_TIERS } from '../gfx/emblems';
+import { CaptureFx } from '../gfx/captureFx';
 import { sfx } from '../gfx/sfx';
-import { panel, SLICE, UI } from '../gfx/uiKit';
+import { drawBarFill, panel, SLICE, UI } from '../gfx/uiKit';
+import { addModifiers, emptyModifiers } from '../game/stats';
 import { describeModifiers } from '../game/upgrades';
 import { save } from '../meta/save';
-import { buyTraining, trainingModifiers, trainingRank } from '../meta/training';
+import { buyTraining, canPrestigeTraining, maxedTrainings, nextTrainingCost, prestigeTraining, trainingModifiers, trainingPrestige, trainingRank } from '../meta/training';
 import { Button } from '../ui/Button';
 import { screenHeader } from '../ui/screen';
 import { label } from '../ui/text';
@@ -18,27 +21,68 @@ const CARD_W = 228;
 const CARD_H = 148;
 const GAP = 8;
 
-/** Entraînement : améliorations permanentes de stats, achetées avec les pièces. */
+type Tab = 'ameliorations' | 'prestige';
+
+const mult = (m: number) => `×${String(Math.round(m * 100) / 100).replace('.', ',')}`;
+
+/** Bonus permanent d'une amélioration au prestige `p` (texte). */
+function prestigeBonusText(id: TrainingId, p: number): string {
+  if (p <= 0) return '—';
+  if (id === 'relance') {
+    const n = Math.floor(p / TRAINING_PRESTIGE.rerollEvery);
+    return n ? `+${n} relance${n > 1 ? 's' : ''}` : '—';
+  }
+  const m = addModifiers(emptyModifiers(), TRAINING_PRESTIGE.perPrestige[id], p);
+  return describeModifiers(m).join(', ') || '—';
+}
+
+/** Entraînement : améliorations permanentes de stats, achetées avec les pièces, et leurs prestiges. */
 export class TrainingScene extends Phaser.Scene {
   private grid!: Phaser.GameObjects.Container;
   private coinsText!: Phaser.GameObjects.Text;
+  private tab: Tab = 'ameliorations';
+  private tabButtons: { tab: Tab; b: Button }[] = [];
+  /** Premier clic sur « Passer le prestige » : il faut confirmer. */
+  private confirming = false;
 
   constructor() {
     super('Training');
   }
 
-  create(): void {
+  create(data?: { tab?: Tab }): void {
     setupView(this);
     music.play('menu');
     menuBackdrop(this, 0x3a1f12, 0x120a10);
-    this.coinsText = screenHeader(this, 'ENTRAÎNEMENT', 0xe0702a, 'Bonus permanents pour tous tes Pokémon');
+    this.coinsText = screenHeader(this, 'ENTRAÎNEMENT', 0xe0702a, undefined, undefined, '◀ Menu', true);
+    this.tab = data?.tab ?? 'ameliorations';
+    this.confirming = false;
     this.grid = this.add.container(0, 0);
+    const p = trainingPrestige();
+    this.tabButtons = (['ameliorations', 'prestige'] as Tab[]).map((tab, i) => ({
+      tab,
+      b: new Button(this, 330 + i * 168, 27, tab === 'ameliorations' ? 'AMÉLIORATIONS' : `★ PRESTIGE ${p}/${TRAINING_PRESTIGE.max}`, () => this.openTab(tab), 160, 34, 'blue'),
+    }));
+    // prestige disponible : l'onglet clignote
+    if (canPrestigeTraining()) {
+      const b = this.tabButtons[1].b;
+      this.tweens.add({ targets: b, scale: 1.07, duration: 420, yoyo: true, repeat: -1 });
+    }
+    this.refresh();
+  }
+
+  private openTab(tab: Tab): void {
+    if (tab === this.tab) return;
+    sfx.pick();
+    this.tab = tab;
+    this.confirming = false;
     this.refresh();
   }
 
   private refresh(): void {
     this.coinsText.setText(`${save.data.coins}`);
     this.grid.removeAll(true);
+    for (const { tab, b } of this.tabButtons) b.setVariant(tab === this.tab ? 'gold' : 'blue');
+    if (this.tab === 'prestige') return this.buildPrestige();
     const ids = Object.keys(TRAINING) as TrainingId[];
     const x0 = (VIEW.width - (COLS * CARD_W + (COLS - 1) * GAP)) / 2;
     ids.forEach((id, i) => this.card(id, x0 + (i % COLS) * (CARD_W + GAP), 60 + Math.floor(i / COLS) * (CARD_H + GAP)));
@@ -47,7 +91,7 @@ export class TrainingScene extends Phaser.Scene {
   private card(id: TrainingId, x: number, y: number): void {
     const t: TrainingDef = TRAINING[id];
     const rank = trainingRank(id);
-    const cost = trainingCost(id, rank);
+    const cost = nextTrainingCost(id);
     const maxed = cost === null;
     const affordable = cost !== null && save.data.coins >= cost;
     const c = this.add.container(x, y);
@@ -86,7 +130,9 @@ export class TrainingScene extends Phaser.Scene {
           return;
         }
         sfx.pick();
-        this.refresh();
+        // tout est au max : l'onglet Prestige s'allume
+        if (canPrestigeTraining()) this.scene.restart({ tab: 'ameliorations' });
+        else this.refresh();
       },
       CARD_W - 20,
       34,
@@ -96,5 +142,106 @@ export class TrainingScene extends Phaser.Scene {
     if (!maxed && !affordable) btn.setAlpha(0.7);
     c.add(btn);
     this.grid.add(c);
+  }
+
+  // ------------------------------------------------------------------ prestige
+
+  private buildPrestige(): void {
+    const G = this.grid;
+    const p = trainingPrestige();
+    const max = TRAINING_PRESTIGE.max;
+    const T = PRESTIGE_TIERS[p];
+    const ids = Object.keys(TRAINING) as TrainingId[];
+    const done = maxedTrainings();
+
+    // --- à gauche : médaille, progression, bouton
+    const lx = 24;
+    const ly = 60;
+    const lw = 300;
+    G.add(panel(this, lx, ly, lw, 466, 'panel'));
+    const halo = this.add.circle(lx + lw / 2, ly + 92, 62, p ? T.color : 0x5a6478, 0.25);
+    G.add(halo);
+    this.tweens.add({ targets: halo, scale: 1.12, alpha: 0.4, duration: 1200, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    G.add(this.add.image(lx + lw / 2, ly + 92, `medal_${p}`).setScale(2.2));
+    G.add(label(this, lx + lw / 2, ly + 172, p ? `PRESTIGE ${p}` : 'AUCUN PRESTIGE', 22, p ? toCss(T.light) : UI.text, { stroke: '#10121a', strokeThickness: 5 }).setOrigin(0.5));
+    G.add(label(this, lx + lw / 2, ly + 198, p ? `Médaille ${T.name} · ${p} / ${max}` : `0 / ${max}`, 13, UI.textDim).setOrigin(0.5));
+
+    // améliorations au max
+    const by = ly + 232;
+    G.add(label(this, lx + 20, by, 'Améliorations au max', 13, UI.text));
+    G.add(label(this, lx + lw - 20, by, `${done} / ${ids.length}`, 13, done === ids.length ? '#ffcb05' : UI.text).setOrigin(1, 0));
+    const bar = this.add.graphics();
+    bar.fillStyle(UI.ink).fillRect(lx + 18, by + 22, lw - 36, 14);
+    bar.fillStyle(0x242b3f).fillRect(lx + 20, by + 24, lw - 40, 10);
+    drawBarFill(bar, lx + 20, by + 24, lw - 40, 10, done / ids.length, done === ids.length ? UI.gold : 0xe0702a);
+    G.add(bar);
+
+    const info =
+      p >= max
+        ? 'Dernier prestige atteint ! Le bonus permanent est au maximum ; tu peux encore racheter l’entraînement.'
+        : `Quand les ${ids.length} améliorations sont au rang max, passe le prestige ${p + 1} : elles repartent au rang 0, tu gagnes pour toujours le bonus du prestige, et les prix passent à ${mult(prestigeCostMult(p + 1))}.`;
+    G.add(label(this, lx + lw / 2, by + 52, info, 12, '#c9d3ea', { wordWrap: { width: lw - 36 }, align: 'center', strokeThickness: 2 }).setOrigin(0.5, 0));
+
+    if (p < max) {
+      const ok = canPrestigeTraining();
+      const text = !ok ? `🔒 Prestige ${p + 1}` : this.confirming ? 'Confirmer : tout remettre à 0 ?' : `★ PASSER LE PRESTIGE ${p + 1}`;
+      const b = new Button(this, lx + lw / 2, ly + 430, text, () => this.tryPrestige(), lw - 36, 46, ok ? (this.confirming ? 'red' : 'gold') : 'dark');
+      if (!ok) b.setAlpha(0.7);
+      G.add(b);
+    }
+
+    // --- à droite : bonus permanents par amélioration
+    const rx = lx + lw + 14;
+    const rw = VIEW.width - 24 - rx;
+    G.add(panel(this, rx, ly, rw, 334, 'light'));
+    G.add(label(this, rx + 18, ly + 14, 'BONUS PERMANENTS (TOUS LES POKÉMON)', 14, UI.textDark, { strokeThickness: 0 }));
+    const c1 = rx + 280;
+    const c2 = rx + rw - 18;
+    G.add(label(this, c1, ly + 38, 'Maintenant', 11, '#5b6fa6', { strokeThickness: 0 }).setOrigin(0.5, 0));
+    G.add(label(this, c2, ly + 38, p < max ? `Au prestige ${p + 1}` : 'Maximum', 11, '#5b6fa6', { strokeThickness: 0 }).setOrigin(1, 0));
+    ids.forEach((id, i) => {
+      const y = ly + 58 + i * 22;
+      const t: TrainingDef = TRAINING[id];
+      if (i % 2) G.add(this.add.rectangle(rx + 10, y - 2, rw - 20, 22, 0x000000, 0.05).setOrigin(0));
+      G.add(this.add.rectangle(rx + 22, y + 9, 10, 10, t.color).setStrokeStyle(1, UI.ink));
+      G.add(label(this, rx + 34, y + 2, t.name, 13, UI.textDark, { strokeThickness: 0 }));
+      G.add(label(this, c1, y + 2, prestigeBonusText(id, p), 12, p ? '#2e7d32' : '#8a94a8', { strokeThickness: 0 }).setOrigin(0.5, 0));
+      G.add(label(this, c2, y + 2, prestigeBonusText(id, Math.min(max, p + 1)), 12, '#b07800', { strokeThickness: 0 }).setOrigin(1, 0));
+    });
+
+    // --- en bas à droite : les 10 médailles et le prix de l'entraînement
+    const my = ly + 346;
+    G.add(panel(this, rx, my, rw, 120, 'panel'));
+    G.add(label(this, rx + 18, my + 12, `Prix de l'entraînement : ${mult(prestigeCostMult(p))}`, 13, UI.text));
+    if (p < max) G.add(label(this, rx + rw - 18, my + 12, `après le prestige ${p + 1} : ${mult(prestigeCostMult(p + 1))}`, 12, UI.textDim).setOrigin(1, 0));
+    const step = (rw - 40) / max;
+    for (let k = 1; k <= max; k++) {
+      const x = rx + 20 + step * (k - 0.5);
+      const got = k <= p;
+      const m = this.add.image(x, my + 70, `medal_${got ? k : 0}`).setScale(0.9).setAlpha(got ? 1 : 0.45);
+      G.add(m);
+      if (k === p + 1 && p < max) this.tweens.add({ targets: m, alpha: 0.85, duration: 600, yoyo: true, repeat: -1 });
+      G.add(label(this, x, my + 104, `${k}`, 11, got ? toCss(PRESTIGE_TIERS[k].light) : UI.textDim).setOrigin(0.5));
+    }
+  }
+
+  private tryPrestige(): void {
+    if (!canPrestigeTraining()) {
+      this.cameras.main.shake(120, 0.004);
+      return;
+    }
+    if (!this.confirming) {
+      this.confirming = true;
+      sfx.pick();
+      this.refresh();
+      return;
+    }
+    prestigeTraining();
+    sfx.fanfare(true);
+    const p = trainingPrestige();
+    const fx = new CaptureFx(this);
+    const T = PRESTIGE_TIERS[p];
+    fx.confetti([T.color, T.light, 0xffffff, 0xffcb05], 2200, 1.2, 5);
+    this.time.delayedCall(1400, () => this.scene.restart({ tab: 'prestige' }));
   }
 }

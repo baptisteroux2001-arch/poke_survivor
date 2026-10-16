@@ -15,6 +15,7 @@ import { generateUiKit } from '../gfx/uiKit';
 import { generateBackdrops } from '../gfx/backdrops';
 import { generateMapTextures } from '../gfx/maps';
 import { generateBadges } from '../gfx/badges';
+import { generateEmblems } from '../gfx/emblems';
 import { generateTrophies } from '../gfx/trophies';
 import { setupView, VIEW } from '../ui/view';
 
@@ -77,6 +78,7 @@ export class BootScene extends Phaser.Scene {
     generateBackdrops(this);
     generateMapTextures(this);
     generateBadges(this);
+    generateEmblems(this);
     generateTrophies(this);
     createFxAnims(this);
     this.preparePokemonSprites();

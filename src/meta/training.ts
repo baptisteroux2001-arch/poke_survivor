@@ -1,4 +1,4 @@
-import { TRAINING, trainingCost, type TrainingDef, type TrainingId } from '../config/training.config';
+import { TRAINING, TRAINING_PRESTIGE, trainingCostAt, type TrainingDef, type TrainingId } from '../config/training.config';
 import { addModifiers, emptyModifiers, type Modifiers } from '../game/stats';
 import { save } from './save';
 
@@ -6,16 +6,52 @@ export function trainingRank(id: TrainingId): number {
   return save.data.training[id] ?? 0;
 }
 
+/** Prestige de l'entraînement atteint (0 à TRAINING_PRESTIGE.max). */
+export function trainingPrestige(): number {
+  return Math.min(TRAINING_PRESTIGE.max, save.data.trainingPrestige ?? 0);
+}
+
+/** Prix du prochain rang, au prestige actuel (null au rang max). */
+export function nextTrainingCost(id: TrainingId): number | null {
+  return trainingCostAt(id, trainingRank(id), trainingPrestige());
+}
+
 /** Achète le rang suivant. Renvoie false s'il est au max ou trop cher. */
 export function buyTraining(id: TrainingId): boolean {
-  const cost = trainingCost(id, trainingRank(id));
+  const cost = nextTrainingCost(id);
   if (cost === null || !save.spend(cost)) return false;
   save.data.training[id] = trainingRank(id) + 1;
   save.write();
   return true;
 }
 
-/** Bonus de l'Entraînement, appliqués au début de chaque partie. */
+/** Améliorations au rang max (sur 12). */
+export function maxedTrainings(ranks: Record<string, number> = save.data.training): number {
+  return (Object.keys(TRAINING) as TrainingId[]).filter((id) => (ranks[id] ?? 0) >= TRAINING[id].costs.length).length;
+}
+
+/** Prestige possible : tout est au max et le dernier prestige n'est pas atteint. */
+export function canPrestigeTraining(): boolean {
+  return trainingPrestige() < TRAINING_PRESTIGE.max && maxedTrainings() === Object.keys(TRAINING).length;
+}
+
+/** Passe le prestige : les améliorations repartent à zéro, le bonus permanent grandit. */
+export function prestigeTraining(): boolean {
+  if (!canPrestigeTraining()) return false;
+  save.data.trainingPrestige = trainingPrestige() + 1;
+  save.data.training = {};
+  save.write();
+  return true;
+}
+
+/** Bonus permanent des prestiges de l'entraînement (au prestige `p`). */
+export function prestigeModifiers(p: number = trainingPrestige()): { mods: Modifiers; rerolls: number } {
+  const mods = emptyModifiers();
+  for (const id of Object.keys(TRAINING) as TrainingId[]) addModifiers(mods, TRAINING_PRESTIGE.perPrestige[id], p);
+  return { mods, rerolls: Math.floor(p / TRAINING_PRESTIGE.rerollEvery) };
+}
+
+/** Bonus des améliorations achetées (sans les prestiges). */
 export function trainingModifiers(ranks: Record<string, number> = save.data.training): { mods: Modifiers; rerolls: number } {
   const mods = emptyModifiers();
   let rerolls = 0;
@@ -26,4 +62,12 @@ export function trainingModifiers(ranks: Record<string, number> = save.data.trai
     rerolls += (t.rerollsPerRank ?? 0) * r;
   }
   return { mods, rerolls };
+}
+
+/** Tout ce que l'entraînement apporte en partie : améliorations achetées + bonus permanent des prestiges. */
+export function allTrainingModifiers(): { mods: Modifiers; rerolls: number } {
+  const t = trainingModifiers();
+  const p = prestigeModifiers();
+  addModifiers(t.mods, p.mods, 1);
+  return { mods: t.mods, rerolls: t.rerolls + p.rerolls };
 }

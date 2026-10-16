@@ -104,6 +104,7 @@ details summary:focus-visible { outline: 2px solid var(--accent); outline-offset
     <li><a href="#pokemon">Pokémon</a></li>
     <li><a href="#attaques">Attaques</a></li>
     <li><a href="#objets">Objets & bonus</a></li>
+    <li><a href="#joueur">Niveau de joueur</a></li>
     <li><a href="#survie">Survie</a></li>
     <li><a href="#aventure">Aventure</a></li>
     <li><a href="#ligues">Ligues</a></li>
@@ -161,6 +162,18 @@ details summary:focus-visible { outline: 2px solid var(--accent); outline-offset
     </div>
     <h3>Entraînement (boutique)</h3>
     <div class="table-wrap"><table id="t-training"></table></div>
+    <h3>Prestiges de l'entraînement</h3>
+    <p class="small muted">Quand les 12 améliorations sont au max, un prestige les remet à 0 et donne un bonus permanent à tous les Pokémon. Les prix de l'entraînement montent à chaque prestige.</p>
+    <div class="table-wrap"><table id="t-tprestige"></table></div>
+  </section>
+
+  <section id="joueur">
+    <h2>Niveau de joueur</h2>
+    <p id="player-intro">—</p>
+    <div class="grid2">
+      <div class="card"><h3>Par prestige (100 niveaux)</h3><div class="table-wrap"><table id="t-pprestige"></table></div></div>
+      <div class="card"><h3>XP gagnée en fin de partie</h3><div class="table-wrap"><table id="t-pxp"></table></div></div>
+    </div>
   </section>
 
   <section id="survie">
@@ -289,6 +302,13 @@ $('items-intro').textContent = `${D.formulas.maxItems} objets différents au max
 table('t-items', [['Objet', (i) => ({ text: i.name, cls: 'b' })], ['Par étoile', (i) => i.star], [`${D.itemStars} étoiles`, (i) => i.stars5], ['Évolution', (i) => i.evo], ['Total au max', (i) => i.max]], D.items);
 table('t-bonus', [['Bonus', (b) => ({ text: b.name, cls: 'b' })], ['Effet', (b) => b.effect], ['Poids', (b) => fr(b.weight, 2), 1], ['Cumul', (b) => b.stack]], D.bonuses);
 kv('kv-draw', [['Choix par level-up', D.draw.choices], ['Poids nouvelle attaque', fr(D.draw.weights.attackNew, 2)], ['Poids amélioration d\'attaque', fr(D.draw.weights.attackUp, 2)], ['Poids nouvel objet', fr(D.draw.weights.itemNew, 2)], ['Poids amélioration d\'objet', fr(D.draw.weights.itemUp, 2)], ['Évolutions', `${x(D.draw.evolutionWeightMult)} plus fréquentes`], ['Chance', `+${pct(D.draw.luckMultPerPoint)} aux bons choix par point`], ['Bonus avant la fin', `poids ${fr(D.draw.bonusWeight, 3)}`]]);
+table('t-tprestige', [['Prestige', (r) => ({ text: r.p ? `Prestige ${r.p}` : 'Départ', cls: 'b' })], ['Prix', (r) => x(r.mult), 1], ['Entraînement complet', (r) => fr(r.cost), 1], ['Cumul jusqu\'ici', (r) => fr(r.cumulative), 1], ['Bonus permanent', (r) => r.bonus]], D.trainingPrestige);
+{
+  const L = D.playerLevels;
+  $('player-intro').textContent = `${L.levels} niveaux × ${L.prestiges} prestiges = ${fr(L.levels * L.prestiges)} niveaux. ${fr(L.xp1)} XP pour le niveau 2, ${fr(L.xp100)} XP pour finir le niveau 100 ; ${fr(L.perPrestige)} XP par prestige. Aucun bonus en partie : pièces à chaque niveau, un booster tous les 5 niveaux.`;
+  table('t-pprestige', [['Prestige', (r) => ({ text: `${r.p} → ${r.p + 1}`, cls: 'b' })], ['XP', (r) => fr(r.xp), 1], ['Pièces', (r) => fr(r.gold), 1], ['Boosters', (r) => r.boosters]], L.prestiges10);
+  table('t-pxp', [['Partie', (r) => ({ text: r.what, cls: 'b' })], ['XP', (r) => fr(r.xp), 1], ['Parties par prestige', (r) => fr(Math.round(L.perPrestige / Math.max(1, r.xp))), 1]], L.examples);
+}
 table('t-training', [['Amélioration', (t) => ({ text: t.name, cls: 'b', sub: t.perRank })], ['Rangs', (t) => t.ranks, 1], ['Prix des rangs', (t) => t.costs.map((c) => fr(c)).join(' · ')], ['Total', (t) => fr(t.total), 1], ['Au max', (t) => t.max]], D.training);
 
 // ---- Survie

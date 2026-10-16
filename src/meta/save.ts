@@ -24,7 +24,7 @@ export interface PlayStats {
   survie: Record<DifficultyId, number>;
 }
 
-export const freshStats = (): PlayStats => ({ kills: 0, bossKills: 0, runs: 0, evolutions: 0, bestLevel: 0, coinsEarned: 0, survie: { facile: 0, moyen: 0, difficile: 0 } });
+export const freshStats = (): PlayStats => ({ kills: 0, bossKills: 0, runs: 0, evolutions: 0, bestLevel: 0, coinsEarned: 0, survie: { facile: 0, moyen: 0, difficile: 0, impossible: 0 } });
 
 export interface OwnedPokemon {
   level: number;
@@ -39,6 +39,12 @@ export interface SaveData {
   selected: string | null;
   /** Rangs achetés dans l'Entraînement. */
   training: Record<string, number>;
+  /** Prestiges de l'entraînement passés (0 à 10) : bonus permanent sur tous les Pokémon. */
+  trainingPrestige?: number;
+  /** Niveau de joueur (voir meta/player). */
+  player?: { level: number; prestige: number; xp: number; totalXp: number };
+  /** Boosters gagnés avec les niveaux de joueur, pas encore ouverts. */
+  rewardBoosters?: Partial<Record<'classique' | 'epique' | 'legendaire' | 'secret', number>>;
   /** Mode Aventure : nombre de victoires par étape (« 1-3 », … ; « L-2 » pour la Ligue). */
   adventure: {
     cleared: Record<string, number>;

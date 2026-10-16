@@ -13,6 +13,7 @@ import { label } from '../ui/text';
 import type { RunResult } from './GameScene';
 import { setupView, VIEW } from '../ui/view';
 import { achievementToast } from '../ui/achievementToast';
+import { xpSummary } from '../ui/xpSummary';
 
 /** Écran de fin de partie perdue (K.O.) ou abandonnée. */
 export class GameOverScene extends Phaser.Scene {
@@ -57,10 +58,12 @@ export class GameOverScene extends Phaser.Scene {
       label(this, width / 2 + 196, 240 + i * 33, v, 18, i === 0 ? '#b07800' : UI.textDark, { strokeThickness: 0 }).setOrigin(1, 0);
     });
 
+    xpSummary(this, width / 2 - 220, 388, 440, result.playerXp);
+
     const replay = () => this.scene.start('Game', result.replay);
-    new Button(this, width / 2 - 135, height - 70, adv ? '▶ Réessayer' : '▶ Rejouer', replay, 240, 46, 'red');
-    if (adv) new Button(this, width / 2 + 135, height - 70, 'Carte', () => this.scene.start('Adventure', { world: adv.league ? 9 : adv.world }), 240, 46, 'blue');
-    else new Button(this, width / 2 + 135, height - 70, 'Menu', () => this.scene.start('Menu'), 240, 46, 'blue');
+    new Button(this, width / 2 - 135, height - 42, adv ? '▶ Réessayer' : '▶ Rejouer', replay, 240, 46, 'red');
+    if (adv) new Button(this, width / 2 + 135, height - 42, 'Carte', () => this.scene.start('Adventure', { world: adv.league ? 9 : adv.world }), 240, 46, 'blue');
+    else new Button(this, width / 2 + 135, height - 42, 'Menu', () => this.scene.start('Menu'), 240, 46, 'blue');
     this.input.keyboard!.once('keydown-ENTER', replay);
     this.input.keyboard!.once('keydown-SPACE', replay);
   }

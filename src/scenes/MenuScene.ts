@@ -7,8 +7,9 @@ import { sfx } from '../gfx/sfx';
 import { creatureKey, fitToSize } from '../gfx/textures';
 import { panel, SLICE, UI } from '../gfx/uiKit';
 import { save } from '../meta/save';
-import { coinsBadge, pokeballIcon } from '../ui/screen';
+import { coinsBadge } from '../ui/screen';
 import { currentPlayer, setCurrentPlayer } from '../meta/profiles';
+import { player, playerMaxed } from '../meta/player';
 import { openAccountPanel } from '../ui/accountPanel';
 import { label } from '../ui/text';
 import { setupView, VIEW } from '../ui/view';
@@ -219,11 +220,15 @@ export class MenuScene extends Phaser.Scene {
     const name = currentPlayer();
     if (!name) return;
     const t = label(this, 44, 29, name, 16, UI.textDark, { strokeThickness: 0 }).setOrigin(0, 0.5);
-    const w = Math.max(150, t.width + 70);
+    // niveau de joueur à côté du pseudo (l'emblème du prestige remplace la Poké Ball)
+    const lp = player();
+    const lv = label(this, 44 + t.width + 8, 29, playerMaxed(lp) ? 'Nv MAX' : `Nv ${lp.level}`, 13, '#3b6fd8', { strokeThickness: 0 }).setOrigin(0, 0.5);
+    const w = Math.max(150, t.width + lv.width + 78);
     const bg = panel(this, 12, 12, w, 34, 'light').setInteractive({ useHandCursor: true });
     this.targets.account = new Phaser.Geom.Rectangle(8, 8, w + 8, 42);
     this.children.bringToTop(t);
-    pokeballIcon(this, 30, 29, 8);
+    this.children.bringToTop(lv);
+    this.add.image(29, 29, `emblem_${lp.prestige}`).setScale(0.42);
     label(this, 12 + w - 16, 28, '▾', 14, '#5b6fa6', { strokeThickness: 0 }).setOrigin(0.5);
     const go = (logout: boolean) => {
       if (logout) {

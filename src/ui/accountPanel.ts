@@ -7,6 +7,10 @@ import { sfx } from '../gfx/sfx';
 import { creatureKey, fitToSize } from '../gfx/textures';
 import { panel, UI } from '../gfx/uiKit';
 import { badges, trophies } from '../meta/adventure';
+import { player, playerMaxed } from '../meta/player';
+import { PRESTIGE_TIERS } from '../gfx/emblems';
+import { xpToNext } from '../config/player.config';
+import { drawBarFill } from '../gfx/uiKit';
 import { changePassword, exportAccount, getProfile, sessionRemembered, setSession } from '../meta/profiles';
 import { save } from '../meta/save';
 import { fmtNum } from '../config/achievements.config';
@@ -48,7 +52,7 @@ const CSS = `
 export function openAccountPanel(scene: Phaser.Scene, name: string, actions: { switchAccount: () => void; logout: () => void; onClose?: () => void }): () => void {
   const { width, height } = VIEW;
   const W = 600;
-  const H = 360;
+  const H = 440;
   const x0 = (width - W) / 2;
   const y0 = (height - H) / 2 + 6;
   const box = scene.add.container(0, 0).setDepth(300);
@@ -95,7 +99,7 @@ export function openAccountPanel(scene: Phaser.Scene, name: string, actions: { s
   const trophyCount = REGION_IDS.reduce((n, r) => n + trophies(r).length, 0);
   const trophyMax = REGION_IDS.reduce((n, r) => n + REGIONS[r].league.length, 0);
   const st = save.data.stats;
-  const best = Math.max(st.survie.facile, st.survie.moyen, st.survie.difficile);
+  const best = Math.max(st.survie.facile, st.survie.moyen, st.survie.difficile, st.survie.impossible ?? 0);
   const rows: [string, string][] = [
     ['Pièces', fmtNum(save.data.coins)],
     ['Pokémon obtenus', `${owned} / ${ROSTER.length}`],
@@ -115,8 +119,25 @@ export function openAccountPanel(scene: Phaser.Scene, name: string, actions: { s
     box.add(label(scene, rx + rw - 10, y + 1, v, 14, UI.textDark, { strokeThickness: 0 }).setOrigin(1, 0.5));
   });
 
+  // niveau de joueur : emblème du prestige, niveau, XP, vers l'écran des récompenses
+  const lp = player();
+  const lvY = y0 + 262;
+  box.add(scene.add.rectangle(x0 + 24, lvY, W - 48, 64, 0xe9e3cc, 0.9).setOrigin(0).setStrokeStyle(2, 0xc9c2a6));
+  box.add(scene.add.image(x0 + 58, lvY + 32, `emblem_${lp.prestige}`).setScale(0.8));
+  const lpMax = playerMaxed(lp);
+  box.add(label(scene, x0 + 92, lvY + 10, lpMax ? 'Niveau MAX' : `Niveau ${lp.level}`, 17, UI.textDark, { strokeThickness: 0 }));
+  box.add(label(scene, x0 + 92, lvY + 32, lp.prestige ? `Prestige ${lp.prestige} · ${PRESTIGE_TIERS[lp.prestige].name}` : 'Sans prestige', 12, '#5b6fa6', { strokeThickness: 0 }));
+  const xb = scene.add.graphics();
+  const need = xpToNext(lp.level);
+  xb.fillStyle(0x10121a).fillRect(x0 + 238, lvY + 15, 164, 14);
+  xb.fillStyle(0x242b3f).fillRect(x0 + 240, lvY + 17, 160, 10);
+  drawBarFill(xb, x0 + 240, lvY + 17, 160, 10, lpMax ? 1 : lp.xp / need, lpMax ? 0xffcb05 : 0x42a5f5);
+  box.add(xb);
+  box.add(label(scene, x0 + 320, lvY + 42, lpMax ? 'Tous les niveaux terminés' : `${lp.xp} / ${need} XP`, 11, '#5b6fa6', { strokeThickness: 0 }).setOrigin(0.5));
+  box.add(new Button(scene, x0 + W - 92, lvY + 32, 'Récompenses ▶', () => { close(); scene.scene.start('Levels'); }, 136, 34, 'gold'));
+
   // « Rester connecté »
-  const remY = y0 + 270;
+  const remY = y0 + 350;
   let remember = sessionRemembered();
   const remBtn = new Button(scene, x0 + W / 2, remY, '', () => {
     remember = !remember;

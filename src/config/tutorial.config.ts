@@ -81,13 +81,13 @@ export function tutorialSteps(partner: string, keys: TutorialKeys): TutorialStep
     },
     {
       title: 'Entraînement',
-      text: "Des améliorations permanentes, achetées avec tes pièces : attaque, défense, PV, vitesse, critiques, chance… Elles comptent pour tous tes Pokémon, dans l'Aventure comme en Survie.",
+      text: "Des améliorations permanentes, achetées avec tes pièces : attaque, défense, PV, vitesse, critiques, chance… Elles comptent pour tous tes Pokémon, dans l'Aventure comme en Survie. Tout au max ? Passe un prestige (onglet Prestige) : les améliorations repartent à zéro, mais tu gardes un bonus permanent, jusqu'au prestige 10.",
       target: 'entry:Training',
       box: 'left',
     },
     {
       title: 'Succès',
-      text: 'Des missions à paliers : vaincre des Pokémon, battre des boss, finir des mondes, survivre en Survie… Chaque palier atteint rapporte des pièces. Une pastille rouge apparaît quand il y a une récompense à récupérer.',
+      text: 'Des missions à paliers : vaincre des Pokémon, battre des boss, finir des mondes, survivre en Survie… Chaque palier atteint rapporte des pièces. Une pastille rouge apparaît quand il y a une récompense à récupérer. Chaque partie te donne aussi de l\'XP de joueur (ton niveau est à côté de ton pseudo) : des pièces à chaque niveau et un booster tous les 5 niveaux.',
       target: 'entry:Achievements',
       box: 'left',
     },

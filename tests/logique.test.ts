@@ -8,7 +8,7 @@ import { BOSSES } from '../src/config/waves.config';
 import { MAPS } from '../src/config/maps.config';
 import { ADVENTURE, LEAGUE, WORLDS, adventureMult, leagueReward, stageIndex, stageReward } from '../src/config/adventure.config';
 import { badges, isLeagueUnlocked, isRevealed, isStageUnlocked, markRevealed, nextStage, pendingReveal, recordStageClear } from '../src/meta/adventure';
-import { save } from '../src/meta/save';
+import { freshStats, save } from '../src/meta/save';
 import { DIFFICULTIES, STEP_SECONDS, difficultyMultiplier } from '../src/config/difficulty.config';
 import { TYPES, TYPE_MULT_MAX, typeMultiplier } from '../src/config/types.config';
 import { computeAttackStats } from '../src/game/attacks/attackStats';
@@ -285,11 +285,12 @@ describe('mode Survie', () => {
     expect(new Set(Object.values(REGION_MAPS).flat()).size).toBe(40);
     for (const ids of Object.values(REGION_MAPS)) expect(ids).toHaveLength(8);
   });
-  it('la difficulté monte de Facile à Difficile', () => {
-    const { facile, moyen, difficile } = DIFFICULTIES;
-    for (const k of ['hpMult', 'damageMult', 'bossHpMult', 'bossDamageMult'] as const) {
+  it('la difficulté monte de Facile à Impossible', () => {
+    const { facile, moyen, difficile, impossible } = DIFFICULTIES;
+    for (const k of ['hpMult', 'damageMult', 'bossHpMult', 'bossDamageMult', 'coinMult', 'stepBonus', 'bossGrowth', 'speedPerStep'] as const) {
       expect(facile[k]).toBeLessThan(moyen[k]);
       expect(moyen[k]).toBeLessThan(difficile[k]);
+      expect(difficile[k]).toBeLessThan(impossible[k]);
     }
   });
   it('Survie : les pièces suivent un débit par minute, et la difficulté pèse lourd', async () => {
@@ -952,3 +953,110 @@ describe('boss des étapes', () => {
     }
   });
 });
+
+describe('prestiges et niveaux de joueur', () => {
+  it('Impossible : plus dur que Difficile, rapporte plus de pièces et d\'XP', () => {
+    const { difficile, impossible } = DIFFICULTIES;
+    expect(impossible.hpMult).toBeGreaterThan(difficile.hpMult);
+    expect(impossible.coinMult).toBeGreaterThan(difficile.coinMult);
+    expect(impossible.xpMult).toBeGreaterThan(difficile.xpMult);
+    expect(freshStats().survie).toHaveProperty('impossible');
+  });
+
+  it('prestige de l\'entraînement : seulement quand tout est au max, remet à zéro, bonus permanent, prix plus élevés', async () => {
+    const { TRAINING_PRESTIGE, trainingCostAt } = await import('../src/config/training.config');
+    const T = await import('../src/meta/training');
+    save.data.training = {};
+    save.data.trainingPrestige = 0;
+    expect(T.canPrestigeTraining()).toBe(false);
+    for (const id of Object.keys(TRAINING) as (keyof typeof TRAINING)[]) save.data.training[id] = TRAINING[id].costs.length;
+    expect(T.maxedTrainings()).toBe(Object.keys(TRAINING).length);
+    expect(T.canPrestigeTraining()).toBe(true);
+    const fullDamage = T.trainingModifiers().mods.damagePct;
+    expect(T.prestigeTraining()).toBe(true);
+    expect(T.trainingPrestige()).toBe(1);
+    expect(save.data.training).toEqual({});
+    // bonus permanent appliqué en partie, même sans aucune amélioration achetée
+    expect(T.allTrainingModifiers().mods.damagePct).toBeCloseTo(0.02);
+    // au prestige 10 : la moitié d'un entraînement complet, pas plus
+    const p10 = T.prestigeModifiers(TRAINING_PRESTIGE.max);
+    expect(p10.mods.damagePct).toBeCloseTo(fullDamage / 2);
+    expect(p10.mods.maxHpPct).toBeLessThanOrEqual(0.25 + 1e-9);
+    expect(p10.rerolls).toBe(2);
+    // prix : montent à chaque prestige, chiffres ronds
+    for (let p = 0; p < TRAINING_PRESTIGE.max; p++) expect(trainingCostAt('attaque', 9, p + 1)!).toBeGreaterThan(trainingCostAt('attaque', 9, p)!);
+    for (let p = 0; p <= TRAINING_PRESTIGE.max; p++) expect(trainingCostAt('attaque', 3, p)! % 10).toBe(0);
+    // le dernier prestige ne se dépasse pas
+    save.data.trainingPrestige = TRAINING_PRESTIGE.max;
+    for (const id of Object.keys(TRAINING) as (keyof typeof TRAINING)[]) save.data.training[id] = TRAINING[id].costs.length;
+    expect(T.canPrestigeTraining()).toBe(false);
+    save.data.training = {};
+    save.data.trainingPrestige = 0;
+  });
+
+  it('niveaux de joueur : 100 niveaux × 10 prestiges, récompenses à chaque niveau, boosters tous les 5', async () => {
+    const { PLAYER, levelReward, xpPerPrestige, xpToNext: toNext } = await import('../src/config/player.config');
+    const Pm = await import('../src/meta/player');
+    expect(PLAYER.levels * PLAYER.prestiges).toBe(1000);
+    // les premiers niveaux vont vite, les derniers demandent plus
+    expect(toNext(1)).toBeLessThan(toNext(50));
+    expect(toNext(100)).toBeLessThan(1000);
+    // récompenses d'un prestige : 20 boosters (dont Épique, Légendaire et Secret aux paliers)
+    const boosters = Array.from({ length: 100 }, (_, i) => levelReward(i + 1, 0).booster).filter(Boolean);
+    expect(boosters).toHaveLength(20);
+    expect(levelReward(25, 0).booster).toBe('epique');
+    expect(levelReward(50, 0).booster).toBe('legendaire');
+    expect(levelReward(100, 0).booster).toBe('secret');
+    expect(levelReward(7, 0).booster).toBeNull();
+    expect(levelReward(10, 5).gold).toBeGreaterThan(levelReward(10, 0).gold);
+    // XP : une partie de Survie de 15 min en Moyen fait passer quelques niveaux au début
+    const xp15 = Pm.survivalXp(15, 'moyen', 2000, 6);
+    expect(xp15).toBeGreaterThan(500);
+    expect(xpPerPrestige() / xp15).toBeGreaterThan(20);
+    expect(xpPerPrestige() / xp15).toBeLessThan(120);
+    expect(Pm.survivalXp(15, 'impossible', 2000, 6)).toBeGreaterThan(xp15);
+    // une étape d'Aventure perdue rapporte moins qu'une victoire
+    const a = { region: 'kanto' as const, world: 3, stage: 4, league: 0 };
+    expect(Pm.adventureXp(a, true, 20, 500, 2)).toBeGreaterThan(Pm.adventureXp(a, false, 10, 500, 2));
+    expect(Pm.adventureXp({ ...a, region: 'unys' }, true, 20, 500, 2)).toBeGreaterThan(Pm.adventureXp(a, true, 20, 500, 2));
+    // gain d'XP : niveaux, pièces, boosters, prestige
+    save.data.player = Pm.freshPlayer();
+    save.data.rewardBoosters = {};
+    const coins = save.data.coins;
+    const g = Pm.addPlayerXp(toNext(1) + toNext(2) + toNext(3) + toNext(4) + 1);
+    expect(g.after.level).toBe(5);
+    expect(g.levelUps.map((u) => u.level)).toEqual([2, 3, 4, 5]);
+    expect(save.data.coins - coins).toBe(g.levelUps.reduce((s, u) => s + u.gold, 0));
+    expect(Pm.rewardBoosters().classique).toBe(1);
+    // tout un prestige d'un coup : prestige 1, niveau 1, booster Secret
+    Pm.addPlayerXp(xpPerPrestige());
+    expect(Pm.player().prestige).toBe(1);
+    expect(Pm.rewardBoosters().secret).toBe(1);
+    // fin des 1 000 niveaux : prestige 10, plus de niveau au-delà
+    Pm.addPlayerXp(xpPerPrestige() * 20);
+    expect(Pm.player().prestige).toBe(10);
+    expect(Pm.playerMaxed()).toBe(true);
+    expect(Pm.globalLevel()).toBe(1000);
+    const before = { ...Pm.player() };
+    expect(Pm.addPlayerXp(5000).levelUps).toHaveLength(0);
+    expect(Pm.player().level).toBe(before.level);
+    save.data.player = Pm.freshPlayer();
+    save.data.rewardBoosters = {};
+  });
+
+  it('boosters spéciaux : la rareté garantie est toujours là', () => {
+    const pool = ROSTER.filter((p) => p.generation === 5).map((p) => ({ id: p.id, rarity: p.rarity }));
+    const rng = seededRng(77);
+    for (let k = 0; k < 200; k++) {
+      for (const min of ['epique', 'legendaire', 'secret'] as const) {
+        const { results } = drawPack(5, 0, pool, rng, min);
+        expect(results).toHaveLength(5);
+        expect(results.some((r) => RARITY_RANK(r.rarity) >= RARITY_RANK(min)), min).toBe(true);
+      }
+    }
+  });
+});
+
+function RARITY_RANK(r: string): number {
+  return ['commune', 'peu_commune', 'rare', 'epique', 'legendaire', 'secret'].indexOf(r);
+}

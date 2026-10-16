@@ -8,6 +8,9 @@ import { toCss } from '../gfx/color';
 import { sfx } from '../gfx/sfx';
 import { creatureKey, fitToSize } from '../gfx/textures';
 import { drawPack, pullsBeforePity, type PullResult } from '../meta/gacha';
+import { REWARD_BOOSTER_IDS, REWARD_BOOSTERS, type RewardBoosterId } from '../config/player.config';
+import { rewardBoosters } from '../meta/player';
+import { miniBooster } from './LevelsScene';
 import { save } from '../meta/save';
 import { menuBackdrop } from '../gfx/backdrops';
 import { drawBarFill, panel, UI } from '../gfx/uiKit';
@@ -17,7 +20,7 @@ import { label } from '../ui/text';
 import { addGlint } from '../ui/glint';
 import { CaptureFx, hue, RAINBOW } from '../gfx/captureFx';
 import { RES, setupView, VIEW } from '../ui/view';
-import { boosterAccent, boosterTextures, cardArtRect, cardBackTexture, cardFrontTexture, generateGachaArt, PACK_H, PACK_TEAR, PACK_W } from '../gfx/gachaArt';
+import { boosterAccent, boosterTextures, type PackId, cardArtRect, cardBackTexture, cardFrontTexture, generateGachaArt, PACK_H, PACK_TEAR, PACK_W } from '../gfx/gachaArt';
 
 interface Shown extends PullResult {
   isNew: boolean;
@@ -81,6 +84,9 @@ export class GachaScene extends Phaser.Scene {
   private packShine!: Phaser.GameObjects.Rectangle;
   /** Booster choisi. */
   private booster: GenerationId = 1;
+  /** Booster gagné avec les niveaux de joueur en cours d'ouverture (null : booster acheté). */
+  private reward: RewardBoosterId | null = null;
+  private rewardRows: { id: RewardBoosterId; count: Phaser.GameObjects.Text; btn: Button }[] = [];
   private boosterRows: { g: GenerationId; frame: Phaser.GameObjects.Graphics; pity: Phaser.GameObjects.Text; thumb: Phaser.GameObjects.Image }[] = [];
   private altarTint: Phaser.GameObjects.Image[] = [];
   private glow!: Phaser.GameObjects.Arc;
@@ -142,6 +148,8 @@ export class GachaScene extends Phaser.Scene {
     });
 
     this.buildRatesPanel();
+    this.reward = null;
+    this.buildRewardPanel();
     this.dim = this.add.rectangle(0, 0, width, height, 0x000000, 1).setOrigin(0).setDepth(20).setAlpha(0);
     this.booster = save.data.gacha.booster ?? 1;
     this.boosterRows = [];
@@ -352,8 +360,9 @@ export class GachaScene extends Phaser.Scene {
     if (this.pack?.active) this.pack.destroy();
 
     const g = this.booster;
-    const tex = boosterTextures(this, g);
-    const accent = boosterAccent(g);
+    const style = this.packStyle();
+    const tex = boosterTextures(this, style);
+    const accent = boosterAccent(style);
     const body = this.add.image(0, -PH / 2 + PACK_TEAR * 2, tex.body).setOrigin(0.5, 0);
     body.preFX?.addShine(0.45, 0.25, 5);
     const topImg = this.add.image(0, 0, tex.top).setOrigin(0, 0);
@@ -366,14 +375,62 @@ export class GachaScene extends Phaser.Scene {
     const mascot = this.add.image(0, 8, creatureKey(BOOSTERS[g].mascot));
     fitToSize(mascot, 108);
     const logo = label(this, 0, -PH / 2 + 19 * 2 + 1, 'POKÉMON', 21, '#ffcb05', { stroke: '#2a4fa0', strokeThickness: 6 }).setOrigin(0.5);
-    const sub = label(this, 0, -PH / 2 + 31 * 2, BOOSTERS[g].title.toUpperCase(), 10, toCss(BOOSTERS[g].titleColor), { strokeThickness: 3 }).setOrigin(0.5);
-    const ribbon = label(this, 0, PH / 2 - 17 * 2 + 1, `GÉNÉRATION ${g}`, 12, '#ffffff', { strokeThickness: 3 }).setOrigin(0.5);
+    const R = this.reward ? REWARD_BOOSTERS[this.reward] : null;
+    const sub = label(this, 0, -PH / 2 + 31 * 2, (R ? R.name : BOOSTERS[g].title).toUpperCase(), 10, toCss(R ? 0xffffff : BOOSTERS[g].titleColor), { strokeThickness: 3 }).setOrigin(0.5);
+    if (sub.width > PW - 10) sub.setScale((PW - 10) / sub.width);
+    const ribbonText = R && this.reward !== 'classique' ? `1 ${RARITIES[R.min].label.toUpperCase()} GARANTI` : `GÉNÉRATION ${g}`;
+    const ribbon = label(this, 0, PH / 2 - 17 * 2 + 1, ribbonText, 12, '#ffffff', { strokeThickness: 3 }).setOrigin(0.5);
+    if (ribbon.width > PW - 12) ribbon.setScale((PW - 12) / ribbon.width);
     this.packShine = this.add.rectangle(0, 0, PW - 4, PH - 4, 0xffffff, 1).setAlpha(0).setBlendMode(Phaser.BlendModes.ADD);
     this.crack = this.add.graphics();
     this.pack = this.add.container(PACK_X, PACK_Y, [halo, body, mascot, logo, sub, ribbon, this.packTop, this.packShine, this.crack]).setDepth(25);
     this.glow.setFillStyle(accent);
     for (const img of this.altarTint) img.setTint(BOOSTERS[g].altar);
     this.startIdle();
+  }
+
+  /** Emballage du booster : celui de la génération, ou celui du booster spécial gagné. */
+  private packStyle(): PackId {
+    const special: Partial<Record<RewardBoosterId, PackId>> = { epique: 6, legendaire: 7, secret: 8 };
+    return (this.reward && special[this.reward]) || this.booster;
+  }
+
+  /** Panneau des boosters gagnés avec les niveaux de joueur (sous les taux) : nombre et bouton « Ouvrir ». */
+  private buildRewardPanel(): void {
+    const x = 18;
+    const y = 266;
+    const w = 214;
+    const h = 196;
+    panel(this, x, y, w, h, 'panel');
+    const g = this.add.graphics();
+    g.fillStyle(0x2e9e6a).fillRect(x + 8, y + 8, w - 16, 20);
+    g.fillStyle(0xffffff, 0.3).fillRect(x + 8, y + 8, w - 16, 3);
+    g.fillStyle(0x000000, 0.25).fillRect(x + 8, y + 26, w - 16, 2);
+    label(this, x + w / 2, y + 17, 'BOOSTERS GAGNÉS', 13, '#ffffff').setOrigin(0.5);
+    this.rewardRows = REWARD_BOOSTER_IDS.map((id, i) => {
+      const B = REWARD_BOOSTERS[id];
+      const ry = y + 50 + i * 36;
+      miniBooster(this, x + 20, ry, B.color, 24);
+      label(this, x + 36, ry - 7, B.name.replace('Booster ', ''), 13, toCss(B.color)).setOrigin(0, 0.5);
+      const count = label(this, x + 36, ry + 9, '', 11, UI.textDim).setOrigin(0, 0.5);
+      const btn = new Button(this, x + w - 38, ry, 'Ouvrir', () => this.openReward(id), 64, 28, 'gold');
+      return { id, count, btn };
+    });
+    label(this, x + w / 2, y + h - 14, '5 cartes du booster choisi à droite', 10, UI.textDim).setOrigin(0.5);
+  }
+
+  /** Ouvre un booster gagné : 5 cartes de la génération choisie, la garantie de rareté du booster. */
+  private openReward(id: RewardBoosterId): void {
+    if (this.busy || this.overlay) return;
+    const rb = rewardBoosters();
+    if (rb[id] <= 0) {
+      this.cameras.main.shake(120, 0.004);
+      return;
+    }
+    rb[id] -= 1;
+    this.reward = id;
+    this.buildPack();
+    this.pull(REWARD_BOOSTERS[id].cards, 0, REWARD_BOOSTERS[id].min);
   }
 
   /** Allume le booster d'une couleur (null : éteint). */
@@ -504,11 +561,17 @@ export class GachaScene extends Phaser.Scene {
     this.buttons[0]?.setAlpha(save.data.coins >= x1 ? 1 : 0.45);
     this.buttons[1]?.setAlpha(save.data.coins >= x10 ? 1 : 0.45);
     if (this.boosterRows.length) this.drawBoosterRows();
+    const rb = rewardBoosters();
+    for (const row of this.rewardRows) {
+      const n = rb[row.id];
+      row.count.setText(n ? `${n} à ouvrir` : 'aucun').setColor(n ? '#ffffff' : UI.textDim);
+      row.btn.setAlpha(n ? 1 : 0.4);
+    }
   }
 
-  private pull(count: number, price: number): void {
-    if (this.busy || this.overlay) return;
-    if (!save.spend(price)) {
+  private pull(count: number, price: number, minRarity?: RarityId): void {
+    if (this.busy || (this.overlay && !minRarity)) return;
+    if (price > 0 && !save.spend(price)) {
       this.cameras.main.shake(150, 0.006);
       this.pityText.setText('Pas assez de pièces !').setColor('#ff6b6b');
       this.time.delayedCall(900, () => {
@@ -519,7 +582,7 @@ export class GachaScene extends Phaser.Scene {
     }
     this.busy = true;
     const pool = ROSTER.filter((p) => p.generation === this.booster).map((p) => ({ id: p.id, rarity: p.rarity }));
-    const { results, pity } = drawPack(count, this.pityOf(this.booster), pool);
+    const { results, pity } = drawPack(count, this.pityOf(this.booster), pool, Math.random, minRarity);
     this.setPity(this.booster, pity);
     save.data.gacha.totalPulls += count;
     const shown: Shown[] = results.map((r) => {
@@ -724,7 +787,8 @@ export class GachaScene extends Phaser.Scene {
     this.overlay = o;
     const shade = this.add.rectangle(0, 0, width, height, 0x05040a, 0.84).setOrigin(0).setInteractive();
     o.add(shade);
-    o.add(label(this, width / 2, 36, shown.length > 1 ? 'BOOSTER x10 !' : 'BOOSTER x1 !', 28, '#ffcb05', { stroke: '#2a4fa0', strokeThickness: 7 }).setOrigin(0.5));
+    const title = this.reward ? `${REWARD_BOOSTERS[this.reward].name.toUpperCase()} !` : shown.length > 1 ? 'BOOSTER x10 !' : 'BOOSTER x1 !';
+    o.add(label(this, width / 2, 36, title, 28, '#ffcb05', { stroke: '#2a4fa0', strokeThickness: 7 }).setOrigin(0.5));
 
     const sorted = shown.map((r) => ({ r, tier: RARITY_ORDER.indexOf(r.rarity) })).sort((a, b) => a.tier - b.tier);
     const big = shown.length === 1;
@@ -1112,6 +1176,7 @@ export class GachaScene extends Phaser.Scene {
     this.fading = [];
     this.cameras.main.setZoom(RES);
     // un booster neuf tombe sur le socle
+    this.reward = null;
     this.buildPack();
     this.pack.setY(PACK_Y - 40).setAlpha(0);
     this.idle?.pause();

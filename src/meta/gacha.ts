@@ -35,9 +35,10 @@ export function rollRarity(available: Set<RarityId>, rng: Rng, minRarity: Rarity
  * Tire `count` Pokémon.
  * - Pitié : après `GACHA.pityLegendary - 1` tirages sans Légendaire ni Secret, le suivant est Légendaire.
  * - x10 : si aucun résultat n'atteint `GACHA.tenPullMinRarity`, le dernier est relevé à cette rareté.
+ * - `minRarity` (boosters gagnés avec les niveaux) : pareil, avec cette rareté.
  * Renvoie les résultats et le nouveau compteur de pitié.
  */
-export function drawPack(count: number, pity: number, candidates: Candidate[], rng: Rng = Math.random): { results: PullResult[]; pity: number } {
+export function drawPack(count: number, pity: number, candidates: Candidate[], rng: Rng = Math.random, minRarity?: RarityId): { results: PullResult[]; pity: number } {
   const byRarity = new Map<RarityId, Candidate[]>();
   for (const c of candidates) {
     const list = byRarity.get(c.rarity);
@@ -67,6 +68,13 @@ export function drawPack(count: number, pity: number, candidates: Candidate[], r
 
   if (count >= 10 && !results.some((r) => atLeast(r.rarity, GACHA.tenPullMinRarity))) {
     const rarity = rollRarity(available, rng, GACHA.tenPullMinRarity);
+    const last = results.length - 1;
+    results[last] = { id: pick(rarity).id, rarity, guaranteed: true };
+    if (atLeast(rarity, 'legendaire')) p = 0;
+  }
+  // boosters des niveaux de joueur : au moins une carte de cette rareté (ou mieux)
+  if (minRarity && !results.some((r) => atLeast(r.rarity, minRarity))) {
+    const rarity = available.has(minRarity) || RARITY_ORDER.some((r) => available.has(r) && atLeast(r, minRarity)) ? rollRarity(available, rng, minRarity) : rollRarity(available, rng);
     const last = results.length - 1;
     results[last] = { id: pick(rarity).id, rarity, guaranteed: true };
     if (atLeast(rarity, 'legendaire')) p = 0;

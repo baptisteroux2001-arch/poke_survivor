@@ -56,3 +56,52 @@ export function trainingCost(id: TrainingId, rank: number): number | null {
   const t: TrainingDef = TRAINING[id];
   return rank < t.costs.length ? t.costs[rank] : null;
 }
+
+/**
+ * Prestiges de l'entraînement : quand les 12 améliorations sont toutes au rang max, on peut passer un prestige.
+ * Toutes les améliorations repartent au rang 0, et on gagne pour de bon un bonus passif sur tous les Pokémon.
+ * À chaque prestige, le bonus grandit et les prix de l'entraînement montent.
+ *
+ * Équilibrage : au prestige 10, le bonus permanent vaut la moitié d'un entraînement complet
+ * (par exemple +20 % de dégâts, quand l'entraînement complet en donne +40 %) ; avec l'entraînement
+ * rachetée par-dessus, un Pokémon a donc ×1,5 l'effet de l'entraînement actuel, pas plus.
+ */
+export const TRAINING_PRESTIGE = {
+  max: 10,
+  /** Prix de l'entraînement × (1 + costStep × prestige) : ×1,25 au prestige 1 … ×3,5 au prestige 10. */
+  costStep: 0.25,
+  /** Bonus passif gagné à chaque prestige, par amélioration (le prestige 10 en donne ×10). */
+  perPrestige: {
+    attaque: { damagePct: 0.02 },
+    defense: { defensePct: 0.025 },
+    pv: { maxHpPct: 0.025 },
+    vitesse_attaque: { cooldownPct: 0.015 },
+    vitesse: { moveSpeedPct: 0.015 },
+    critique: { critChance: 0.01 },
+    degats_critiques: { critDamagePct: 0.03 },
+    regeneration: { regen: 0.05 },
+    chance: { luck: 0.25 },
+    experience: { xpGainPct: 0.025 },
+    fortune: { coinGainPct: 0.025 },
+    relance: {},
+  } satisfies Record<TrainingId, Partial<Modifiers>>,
+  /** Relances en plus : une tous les `rerollEvery` prestiges. */
+  rerollEvery: 5,
+};
+
+/** Multiplicateur des prix de l'entraînement au prestige `p`. */
+export function prestigeCostMult(p: number): number {
+  return 1 + TRAINING_PRESTIGE.costStep * Math.max(0, p);
+}
+
+/** Arrondit un prix à un chiffre rond (5 sous 100, 10 sous 1 000, 50 au-dessus). */
+export function roundPrice(n: number): number {
+  const step = n < 100 ? 5 : n < 1000 ? 10 : 50;
+  return Math.round(n / step) * step;
+}
+
+/** Prix du prochain rang au prestige `p` (null au rang max). */
+export function trainingCostAt(id: TrainingId, rank: number, p: number): number | null {
+  const c = trainingCost(id, rank);
+  return c === null ? null : roundPrice(c * prestigeCostMult(p));
+}

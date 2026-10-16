@@ -1,0 +1,77 @@
+import type { RarityId } from './rarities.config';
+
+/**
+ * Niveau de joueur (par compte) : on gagne de l'XP à la fin de chaque partie (Survie ou étape d'Aventure),
+ * même perdue. 100 niveaux par prestige, 10 prestiges : 1 000 niveaux en tout.
+ * Le niveau ne donne aucun bonus en partie : seulement des récompenses (pièces à chaque niveau,
+ * un booster tous les 5 niveaux, des boosters spéciaux aux paliers).
+ */
+export const PLAYER = {
+  levels: 100,
+  prestiges: 10,
+  /** XP pour passer du niveau n au niveau n + 1 : xpBase + xpPerLevel × (n − 1) (40 au niveau 1, 634 au niveau 100). */
+  xpBase: 40,
+  xpPerLevel: 6,
+  /** Pièces gagnées en atteignant le niveau n : (base + perLevel × n) × (1 + perPrestige × prestige). */
+  gold: { base: 100, perLevel: 5, perPrestige: 0.25 },
+  /** Passer un prestige : pièces × prestige atteint. */
+  prestigeGold: 2500,
+  /** Un booster tous les `boosterEvery` niveaux. */
+  boosterEvery: 5,
+  /** XP gagnée en fin de partie. */
+  xp: {
+    /** Survie : par minute survécue (× xpMult de la difficulté). */
+    survivalPerMinute: 30,
+    /** Par Pokémon sauvage vaincu (au plus `killsCap` comptés) et par boss vaincu. */
+    perKill: 0.1,
+    killsCap: 3000,
+    perBoss: 15,
+    /** Aventure : étape gagnée = base + perWorld × (monde − 1) + perStage × (étape − 1), × la région ; boss du milieu ×1,5, boss final ×2. */
+    stageBase: 150,
+    perWorld: 20,
+    perStage: 5,
+    /** Ligue : base + perLevel × (niveau − 1), × la région. */
+    leagueBase: 500,
+    leaguePerLevel: 100,
+    /** Région : × (1 + perRegion × rang de la région) (Kanto ×1 … Unys ×2). */
+    perRegion: 0.25,
+    /** Étape perdue : cette part de l'XP de victoire, au prorata des manches jouées. */
+    lossShare: 0.5,
+  },
+};
+
+/** Boosters gagnés avec les niveaux : 5 cartes, de la génération choisie dans le Booster Shop. */
+export type RewardBoosterId = 'classique' | 'epique' | 'legendaire' | 'secret';
+export const REWARD_BOOSTERS: Record<RewardBoosterId, { name: string; /** Au moins une carte de cette rareté (ou mieux). */ min: RarityId; cards: number; color: number }> = {
+  classique: { name: 'Booster Cadeau', min: 'commune', cards: 5, color: 0x42a5f5 },
+  epique: { name: 'Booster Épique', min: 'epique', cards: 5, color: 0xb44dff },
+  legendaire: { name: 'Booster Légendaire', min: 'legendaire', cards: 5, color: 0xffb300 },
+  secret: { name: 'Booster Secret', min: 'secret', cards: 5, color: 0xff3a6a },
+};
+export const REWARD_BOOSTER_IDS = Object.keys(REWARD_BOOSTERS) as RewardBoosterId[];
+
+/** XP pour passer du niveau `level` au suivant. */
+export function xpToNext(level: number): number {
+  return PLAYER.xpBase + PLAYER.xpPerLevel * (level - 1);
+}
+
+/** XP d'un prestige complet (niveaux 1 à 100). */
+export function xpPerPrestige(): number {
+  let s = 0;
+  for (let l = 1; l < PLAYER.levels; l++) s += xpToNext(l);
+  return s + xpToNext(PLAYER.levels);
+}
+
+function round(n: number): number {
+  const step = n < 500 ? 10 : 50;
+  return Math.round(n / step) * step;
+}
+
+/** Récompense pour avoir atteint le niveau `level` dans le prestige `prestige`. */
+export function levelReward(level: number, prestige: number): { gold: number; booster: RewardBoosterId | null } {
+  const G = PLAYER.gold;
+  const gold = round((G.base + G.perLevel * level) * (1 + G.perPrestige * prestige));
+  let booster: RewardBoosterId | null = null;
+  if (level % PLAYER.boosterEvery === 0) booster = level === 100 ? 'secret' : level === 50 ? 'legendaire' : level % 25 === 0 ? 'epique' : 'classique';
+  return { gold, booster };
+}

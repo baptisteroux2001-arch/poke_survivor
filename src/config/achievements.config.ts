@@ -45,7 +45,7 @@ const cleared = (d: SaveData, key: string): boolean => (d.adventure.cleared[key]
 const minutes = (n: number): string => `${Math.floor(n / 60)} min`;
 
 /** Mode Survie : survivre 5, 10, 15, 20 puis 30 minutes, dans une difficulté. */
-function survie(id: 'facile' | 'moyen' | 'difficile', label: string, color: number, mult: number): AchievementFamily {
+function survie(id: 'facile' | 'moyen' | 'difficile' | 'impossible', label: string, color: number, mult: number): AchievementFamily {
   return {
     id: `survie_${id}`,
     category: 'survie',
@@ -110,6 +110,7 @@ export const ACHIEVEMENTS: AchievementFamily[] = [
   survie('facile', 'Facile', 0x48d058, 1),
   survie('moyen', 'Moyen', 0xf8c828, 1.5),
   survie('difficile', 'Difficile', 0xf04030, 2),
+  survie('impossible', 'Impossible', 0xa040e0, 3),
   // ---------------------------------------------------------------- aventure : un sous-onglet par région, chaque monde (moitié, puis en entier), puis la Ligue
   ...REGION_IDS.flatMap((r, k): AchievementFamily[] => {
     const R = REGIONS[r];

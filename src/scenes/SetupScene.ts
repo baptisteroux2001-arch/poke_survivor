@@ -14,7 +14,7 @@ import { label } from '../ui/text';
 import { setupView, VIEW } from '../ui/view';
 import { onAction } from '../meta/keybinds';
 
-const CARD_W = 270;
+const CARD_W = 214;
 const CARD_H = 222;
 /** Ligne des boutons de région (sous les cartes de difficulté, sans les toucher même agrandies). */
 const REGION_Y = 340;
@@ -51,7 +51,7 @@ export class SetupScene extends Phaser.Scene {
     const pct = (m: number) => (m === 1 ? 'normal' : `×${String(m).replace('.', ',')}`);
     this.cards = DIFFICULTY_IDS.map((id, i) => {
       const d = DIFFICULTIES[id];
-      const x = width / 2 + (i - 1) * (CARD_W + 18);
+      const x = width / 2 + (i - (DIFFICULTY_IDS.length - 1) / 2) * (CARD_W + 12);
       const box = this.add.container(x, 190);
       box.add(panel(this, -CARD_W / 2, -CARD_H / 2, CARD_W, CARD_H, 'panel'));
       const band = this.add.graphics();
@@ -73,9 +73,9 @@ export class SetupScene extends Phaser.Scene {
       ];
       rows.forEach(([k, v], r) => {
         const y = -CARD_H / 2 + 52 + r * 22;
-        box.add(label(this, -CARD_W / 2 + 18, y, k, 13, UI.textDim).setOrigin(0, 0.5));
+        box.add(label(this, -CARD_W / 2 + 14, y, k, 12, UI.textDim).setOrigin(0, 0.5));
         const good = r >= 5 ? false : r === 4 ? v !== 'normal' && Number(v.slice(1).replace(',', '.')) > 1 : v !== 'normal' && Number(v.slice(1).replace(',', '.')) < 1;
-        box.add(label(this, CARD_W / 2 - 18, y, v, 13, r >= 5 ? '#ffcb05' : v === 'normal' ? UI.text : good ? '#69f08a' : '#ff8a80').setOrigin(1, 0.5));
+        box.add(label(this, CARD_W / 2 - 14, y, v, 12, r >= 5 ? '#ffcb05' : v === 'normal' ? UI.text : good ? '#69f08a' : '#ff8a80').setOrigin(1, 0.5));
       });
       const cursor = this.add.graphics();
       cursor.lineStyle(3, UI.ink).strokeRect(-CARD_W / 2 - 5, -CARD_H / 2 - 5, CARD_W + 10, CARD_H + 10);

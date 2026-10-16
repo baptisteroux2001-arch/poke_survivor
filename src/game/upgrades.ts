@@ -185,13 +185,13 @@ const MOD_LABELS: Record<keyof Modifiers, (v: number) => string> = {
   pierceBonus: (v) => `+${v} perforation${v > 1 ? 's' : ''}`,
   moveSpeedPct: (v) => `+${pct(v)} vitesse de déplacement`,
   maxHpPct: (v) => `+${pct(v)} PV max`,
-  regen: (v) => `+${v.toFixed(1).replace('.', ',')} PV / s`,
+  regen: (v) => `+${String(Math.round(v * 100) / 100).replace('.', ',')} PV / s`,
   armor: (v) => `+${String(v).replace('.', ',')} armure`,
   lifesteal: (v) => `+${pct(v)} vol de vie`,
   magnetPct: (v) => `+${pct(v)} rayon de ramassage`,
   xpGainPct: (v) => `+${pct(v)} XP`,
   coinGainPct: (v) => `+${pct(v)} pièces`,
-  luck: (v) => `+${v} chance`,
+  luck: (v) => `+${String(Math.round(v * 100) / 100).replace('.', ',')} chance`,
   dodge: (v) => `+${pct(v)} esquive`,
   projDamagePct: (v) => `+${pct(v)} dégâts des projectiles`,
   doubleCastChance: (v) => `${pct(v)} de double déclenchement`,
@@ -202,9 +202,9 @@ const MOD_LABELS: Record<keyof Modifiers, (v: number) => string> = {
 };
 
 function pct(v: number): string {
-  // une décimale sous 10 % quand il en faut une (0,5 % d'aspiration de l'Aimant Polaire)
+  // une décimale quand il en faut une (0,5 % d'aspiration de l'Aimant Polaire, 12,5 % des prestiges)
   const p = Math.round(v * 1000) / 10;
-  return `${Math.abs(p) < 10 && p % 1 !== 0 ? String(p).replace('.', ',') : Math.round(p)} %`;
+  return `${p % 1 !== 0 ? String(p).replace('.', ',') : p} %`;
 }
 
 /** Texte lisible d'un ensemble de bonus. */

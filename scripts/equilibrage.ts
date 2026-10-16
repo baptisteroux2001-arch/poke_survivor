@@ -30,7 +30,10 @@ import { POKEMON } from '../src/config/pokemon.config';
 import { POKEMON_LEVELS, statsAtLevel } from '../src/config/progression.config';
 import { RARITIES } from '../src/config/rarities.config';
 import { ROSTER, GENERATIONS } from '../src/config/roster';
-import { TRAINING } from '../src/config/training.config';
+import { prestigeCostMult, TRAINING, TRAINING_PRESTIGE } from '../src/config/training.config';
+import { levelReward, PLAYER, REWARD_BOOSTERS, xpPerPrestige, xpToNext as playerXpToNext } from '../src/config/player.config';
+import { adventureXp, survivalXp } from '../src/meta/player';
+import { prestigeModifiers } from '../src/meta/training';
 import { BOSSES, SPAWN } from '../src/config/waves.config';
 import { describeModifiers, itemTotal } from '../src/game/upgrades';
 import { emptyModifiers, xpToNext } from '../src/game/stats';
@@ -211,6 +214,37 @@ const trainingRows = Object.entries(TRAINING).map(([id, t]) => {
   return { id, name: t.name, perRank: t.desc, ranks: costs.length, costs, total: costs.reduce((a, b) => a + b, 0), max: [...max, ...((t as { rerollsPerRank?: number }).rerollsPerRank ? [`+${costs.length} relances`] : [])].join(', ') };
 });
 const trainingTotal = trainingRows.reduce((a, t) => a + t.total, 0);
+// prestiges de l'entraînement : prix d'un entraînement complet et bonus permanent atteint
+const roundPrice = (n: number) => Math.round(n / (n < 100 ? 5 : n < 1000 ? 10 : 50)) * (n < 100 ? 5 : n < 1000 ? 10 : 50);
+let prestigeCum = 0;
+const trainingPrestige = Array.from({ length: TRAINING_PRESTIGE.max + 1 }, (_, p) => {
+  const cost = trainingRows.reduce((a, t) => a + t.costs.reduce((s, c) => s + roundPrice(c * prestigeCostMult(p)), 0), 0);
+  const pm = prestigeModifiers(p);
+  const row = { p, mult: prestigeCostMult(p), cost, cumulative: prestigeCum + cost, bonus: [...describeModifiers(pm.mods), ...(pm.rerolls ? [`+${pm.rerolls} relance${pm.rerolls > 1 ? 's' : ''}`] : [])].join(', ') || '—' };
+  if (p < TRAINING_PRESTIGE.max) prestigeCum += cost;
+  return row;
+});
+// niveaux de joueur : XP, pièces et boosters par prestige
+const playerPrestiges = Array.from({ length: PLAYER.prestiges }, (_, p) => {
+  let gold = 0;
+  const boosters: Record<string, number> = {};
+  for (let l = 2; l <= PLAYER.levels; l++) {
+    const r = levelReward(l, p);
+    gold += r.gold;
+    if (r.booster) boosters[r.booster] = (boosters[r.booster] ?? 0) + 1;
+  }
+  gold += PLAYER.prestigeGold * (p + 1);
+  return { p, xp: xpPerPrestige(), gold, boosters: Object.entries(boosters).map(([k, n]) => `${n} ${REWARD_BOOSTERS[k as keyof typeof REWARD_BOOSTERS].name.replace('Booster ', '')}`).join(', ') };
+});
+const xpExamples = [
+  ...Object.keys(DIFFICULTIES).map((d) => ({ what: `Survie ${DIFFICULTIES[d as keyof typeof DIFFICULTIES].label}, 15 min`, xp: survivalXp(15, d, 2000, 6) })),
+  { what: 'Aventure Kanto 1-1 gagnée', xp: adventureXp({ region: 'kanto', world: 1, stage: 1, league: 0 }, true, 20, 300, 1) },
+  { what: 'Aventure Kanto 8-10 gagnée', xp: adventureXp({ region: 'kanto', world: 8, stage: 10, league: 0 }, true, 20, 600, 2) },
+  { what: 'Aventure Unys 4-5 gagnée', xp: adventureXp({ region: 'unys', world: 4, stage: 5, league: 0 }, true, 20, 600, 2) },
+  { what: 'Ligue d\'Unys, Maître', xp: adventureXp({ region: 'unys', world: 0, stage: 0, league: 5 }, true, 20, 600, 2) },
+  { what: 'Étape perdue à la manche 10', xp: adventureXp({ region: 'kanto', world: 3, stage: 3, league: 0 }, false, 10, 200, 1) },
+];
+const playerLevels = { levels: PLAYER.levels, prestiges: PLAYER.prestiges, xp1: playerXpToNext(1), xp100: playerXpToNext(PLAYER.levels), perPrestige: xpPerPrestige(), prestiges10: playerPrestiges, examples: xpExamples };
 
 // ============================================================ Survie
 
@@ -439,6 +473,8 @@ const DATA = {
   draw: DRAW,
   training: trainingRows,
   trainingTotal,
+  trainingPrestige,
+  playerLevels,
   difficulties: diffRows,
   survival: { coins: ECONOMY.survivalCoins, stepSeconds: STEP_SECONDS, maxSpeed: MAX_SPEED_BONUS, tempo: BOSS_TEMPO, spawn: SPAWN, curve: survivalCurve, bossEvents, bossRanks, coinDrop: ECONOMY.coinDropChance, chest: ECONOMY.chest.dropChance },
   adventure: {

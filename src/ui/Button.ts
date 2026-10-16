@@ -58,6 +58,16 @@ export class Button extends Phaser.GameObjects.Container {
     return this;
   }
 
+  /** Change la couleur du bouton (onglets). */
+  setVariant(variant: ButtonVariant): this {
+    if (variant === this.variant) return this;
+    this.variant = variant;
+    this.state_('');
+    this.text.setColor(variant === 'gold' ? '#3a2600' : '#ffffff');
+    this.text.setStroke(variant === 'gold' ? '#fff3b0' : '#1a0d10', variant === 'gold' ? 0 : 3);
+    return this;
+  }
+
   setLabel(text: string): this {
     this.text.setText(text);
     this.fitText();
