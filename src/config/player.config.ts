@@ -4,7 +4,7 @@ import type { RarityId } from './rarities.config';
  * Niveau de joueur (par compte) : on gagne de l'XP à la fin de chaque partie (Survie ou étape d'Aventure),
  * même perdue. 100 niveaux par prestige, 10 prestiges : 1 000 niveaux en tout.
  * Le niveau ne donne aucun bonus en partie : seulement des récompenses (pièces à chaque niveau,
- * un booster tous les 5 niveaux : Cadeau, Épique au niveau 25 ; à partir du niveau 50, Légendaire aux niveaux
+ * un booster tous les 5 niveaux : Rare, Épique au niveau 25 ; à partir du niveau 50, Légendaire aux niveaux
  * finissant par 0 et Épique à ceux finissant par 5 ; Secret au niveau 100).
  */
 export const PLAYER = {
@@ -41,13 +41,17 @@ export const PLAYER = {
   },
 };
 
-/** Boosters gagnés avec les niveaux : 5 cartes, de la génération choisie dans le Booster Shop. */
+/**
+ * Boosters gagnés avec les niveaux : 5 cartes, de la génération choisie dans le Booster Shop.
+ * La rareté du booster est à la fois garantie (au moins une carte de cette rareté) et le maximum :
+ * pas d'Épique dans un Booster Rare, pas de Légendaire dans un Booster Épique… La pitié du Booster Shop n'y compte pas.
+ */
 export type RewardBoosterId = 'classique' | 'epique' | 'legendaire' | 'secret';
-export const REWARD_BOOSTERS: Record<RewardBoosterId, { name: string; /** Au moins une carte de cette rareté (ou mieux). */ min: RarityId; cards: number; color: number }> = {
-  classique: { name: 'Booster Cadeau', min: 'commune', cards: 5, color: 0x42a5f5 },
-  epique: { name: 'Booster Épique', min: 'epique', cards: 5, color: 0xb44dff },
-  legendaire: { name: 'Booster Légendaire', min: 'legendaire', cards: 5, color: 0xffb300 },
-  secret: { name: 'Booster Secret', min: 'secret', cards: 5, color: 0xff3a6a },
+export const REWARD_BOOSTERS: Record<RewardBoosterId, { name: string; /** Au moins une carte de cette rareté, et aucune au-dessus. */ rarity: RarityId; cards: number; color: number }> = {
+  classique: { name: 'Booster Rare', rarity: 'rare', cards: 5, color: 0x42a5f5 },
+  epique: { name: 'Booster Épique', rarity: 'epique', cards: 5, color: 0xb44dff },
+  legendaire: { name: 'Booster Légendaire', rarity: 'legendaire', cards: 5, color: 0xffb300 },
+  secret: { name: 'Booster Secret', rarity: 'secret', cards: 5, color: 0xff3a6a },
 };
 export const REWARD_BOOSTER_IDS = Object.keys(REWARD_BOOSTERS) as RewardBoosterId[];
 

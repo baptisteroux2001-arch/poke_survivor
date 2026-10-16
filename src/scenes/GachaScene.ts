@@ -7,7 +7,7 @@ import { GENERATIONS, ROSTER, type GenerationId } from '../config/roster';
 import { toCss } from '../gfx/color';
 import { sfx } from '../gfx/sfx';
 import { creatureKey, fitToSize } from '../gfx/textures';
-import { drawPack, pullsBeforePity, type PullResult } from '../meta/gacha';
+import { drawPack, drawRewardPack, pullsBeforePity, type PullResult } from '../meta/gacha';
 import { REWARD_BOOSTER_IDS, REWARD_BOOSTERS, type RewardBoosterId } from '../config/player.config';
 import { rewardBoosters } from '../meta/player';
 import { miniBooster } from './LevelsScene';
@@ -380,7 +380,7 @@ export class GachaScene extends Phaser.Scene {
     const R = this.reward ? REWARD_BOOSTERS[this.reward] : null;
     const sub = label(this, 0, -PH / 2 + 31 * 2, (R ? R.name : BOOSTERS[g].title).toUpperCase(), 10, toCss(R ? 0xffffff : BOOSTERS[g].titleColor), { strokeThickness: 3 }).setOrigin(0.5);
     if (sub.width > PW - 10) sub.setScale((PW - 10) / sub.width);
-    const ribbonText = R && this.reward !== 'classique' ? `1 ${RARITIES[R.min].label.toUpperCase()} GARANTI` : `GÉNÉRATION ${g}`;
+    const ribbonText = R ? `1 ${RARITIES[R.rarity].label.toUpperCase()} GARANTI` : `GÉNÉRATION ${g}`;
     const ribbon = label(this, 0, PH / 2 - 17 * 2 + 1, ribbonText, 12, '#ffffff', { strokeThickness: 3 }).setOrigin(0.5);
     if (ribbon.width > PW - 12) ribbon.setScale((PW - 12) / ribbon.width);
     this.packShine = this.add.rectangle(0, 0, PW - 4, PH - 4, 0xffffff, 1).setAlpha(0).setBlendMode(Phaser.BlendModes.ADD);
@@ -437,7 +437,7 @@ export class GachaScene extends Phaser.Scene {
     rb[id] -= 1;
     this.reward = id;
     this.buildPack();
-    this.pull(REWARD_BOOSTERS[id].cards, 0, REWARD_BOOSTERS[id].min);
+    this.pull(REWARD_BOOSTERS[id].cards, 0, REWARD_BOOSTERS[id].rarity);
   }
 
   /** Allume le booster d'une couleur (null : éteint). */
@@ -576,8 +576,9 @@ export class GachaScene extends Phaser.Scene {
     }
   }
 
-  private pull(count: number, price: number, minRarity?: RarityId): void {
-    if (this.busy || (this.overlay && !minRarity)) return;
+  /** Tire `count` cartes ; `rewardRarity` : booster gagné (cette rareté garantie et jamais dépassée, sans pitié). */
+  private pull(count: number, price: number, rewardRarity?: RarityId): void {
+    if (this.busy || (this.overlay && !rewardRarity)) return;
     if (price > 0 && !save.spend(price)) {
       this.cameras.main.shake(150, 0.006);
       this.pityText.setText('Pas assez de pièces !').setColor('#ff6b6b');
@@ -589,8 +590,13 @@ export class GachaScene extends Phaser.Scene {
     }
     this.busy = true;
     const pool = ROSTER.filter((p) => p.generation === this.booster).map((p) => ({ id: p.id, rarity: p.rarity }));
-    const { results, pity } = drawPack(count, this.pityOf(this.booster), pool, Math.random, minRarity);
-    this.setPity(this.booster, pity);
+    let results: PullResult[];
+    if (rewardRarity) results = drawRewardPack(count, pool, rewardRarity);
+    else {
+      const d = drawPack(count, this.pityOf(this.booster), pool);
+      results = d.results;
+      this.setPity(this.booster, d.pity);
+    }
     save.data.gacha.totalPulls += count;
     const shown: Shown[] = results.map((r) => {
       const isNew = !save.reallyOwned(r.id);

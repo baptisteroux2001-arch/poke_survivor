@@ -82,6 +82,35 @@ export function drawPack(count: number, pity: number, candidates: Candidate[], r
   return { results, pity: p };
 }
 
+/**
+ * Booster gagné (niveaux de joueur, Hardcore) : `count` cartes aux taux normaux, mais jamais au-dessus de `rarity`,
+ * et au moins une carte de `rarity` (la plus haute rareté disponible en dessous, s'il n'y en a pas).
+ * Ne touche pas à la pitié du Booster Shop.
+ */
+export function drawRewardPack(count: number, candidates: Candidate[], rarity: RarityId, rng: Rng = Math.random): PullResult[] {
+  const byRarity = new Map<RarityId, Candidate[]>();
+  for (const c of candidates) {
+    if (!atLeast(rarity, c.rarity)) continue; // au-dessus du maximum du booster
+    const list = byRarity.get(c.rarity);
+    if (list) list.push(c);
+    else byRarity.set(c.rarity, [c]);
+  }
+  const available = new Set(byRarity.keys());
+  if (!available.size) return [];
+  const pick = (r: RarityId) => {
+    const list = byRarity.get(r)!;
+    return list[Math.floor(rng() * list.length)];
+  };
+  const results: PullResult[] = [];
+  for (let i = 0; i < count; i++) {
+    const r = rollRarity(available, rng);
+    results.push({ id: pick(r).id, rarity: r, guaranteed: false });
+  }
+  const top = [...RARITY_ORDER].reverse().find((r) => available.has(r))!;
+  if (!results.some((r) => r.rarity === top)) results[results.length - 1] = { id: pick(top).id, rarity: top, guaranteed: true };
+  return results;
+}
+
 /** Tirages restants avant le Légendaire garanti. */
 export function pullsBeforePity(pity: number): number {
   return Math.max(1, GACHA.pityLegendary - pity);

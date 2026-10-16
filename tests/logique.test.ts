@@ -1119,14 +1119,24 @@ describe('prestiges et niveaux de joueur', () => {
     save.data.rewardBoosters = {};
   });
 
-  it('boosters spéciaux : la rareté garantie est toujours là', () => {
-    const pool = ROSTER.filter((p) => p.generation === 5).map((p) => ({ id: p.id, rarity: p.rarity }));
+  it('boosters gagnés : leur rareté est garantie et jamais dépassée, sans toucher à la pitié', async () => {
+    const { REWARD_BOOSTERS } = await import('../src/config/player.config');
+    const { drawRewardPack } = await import('../src/meta/gacha');
     const rng = seededRng(77);
-    for (let k = 0; k < 200; k++) {
-      for (const min of ['epique', 'legendaire', 'secret'] as const) {
-        const { results } = drawPack(5, 0, pool, rng, min);
-        expect(results).toHaveLength(5);
-        expect(results.some((r) => RARITY_RANK(r.rarity) >= RARITY_RANK(min)), min).toBe(true);
+    for (const gen of [1, 2, 3, 4, 5] as const) {
+      const pool = ROSTER.filter((p) => p.generation === gen).map((p) => ({ id: p.id, rarity: p.rarity }));
+      for (const B of Object.values(REWARD_BOOSTERS)) {
+        let below = 0;
+        for (let k = 0; k < 300; k++) {
+          const results = drawRewardPack(B.cards, pool, B.rarity, rng);
+          expect(results).toHaveLength(5);
+          // au moins une carte de la rareté du booster, aucune au-dessus
+          expect(results.some((r) => r.rarity === B.rarity), `${B.name} G${gen}`).toBe(true);
+          for (const r of results) expect(RARITY_RANK(r.rarity), `${B.name} G${gen}`).toBeLessThanOrEqual(RARITY_RANK(B.rarity));
+          below += results.filter((r) => RARITY_RANK(r.rarity) < RARITY_RANK(B.rarity)).length;
+        }
+        // les autres cartes restent aux taux normaux (surtout des raretés plus basses)
+        expect(below, B.name).toBeGreaterThan(300 * 2);
       }
     }
   });

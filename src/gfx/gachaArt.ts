@@ -679,13 +679,13 @@ export function boosterAccent(gen: PackId): number {
 
 // ================================================================ boosters gagnés (niveaux de joueur)
 
-/** Petit booster en pixel art (22 × 32 gros pixels) pour les listes : Cadeau, Épique, Légendaire, Secret. */
+/** Petit booster en pixel art (22 × 32 gros pixels) pour les listes : Rare, Épique, Légendaire, Secret. */
 export const RPACK_W = 22;
 export const RPACK_H = 32;
 type RewardPack = 'classique' | 'epique' | 'legendaire' | 'secret';
 
 const RPACK_STYLE: Record<RewardPack, { foil: number[]; crimp: number[]; trim: number; gem: number[] }> = {
-  // Cadeau : aluminium bleu ciel, Poké Ball au centre
+  // Rare : aluminium bleu ciel, Poké Ball au centre
   classique: { foil: [0x0a1a3a, 0x123a7a, 0x1e5ac0, 0x3a8ae8, 0x7ab8ff, 0xc8e4ff], crimp: [0x2a3448, 0x6a7890, 0xb8c4d8, 0xf0f4fa], trim: 0xffcb05, gem: [0xe53935, 0xff8a80, 0xf4f4f4] },
   // Épique : violet profond, gemme taillée
   epique: { foil: PACK_STYLES[6].foil.slice(0, 6), crimp: [0x2a1438, 0x6a3a8a, 0xc89ae8, 0xf8eaff], trim: 0xffb8f0, gem: [0x7a2ab8, 0xd08aff, 0xffffff] },
