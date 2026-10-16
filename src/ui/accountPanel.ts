@@ -129,12 +129,12 @@ export function openAccountPanel(scene: Phaser.Scene, name: string, actions: { s
   box.add(label(scene, x0 + 92, lvY + 32, lp.prestige ? `Prestige ${lp.prestige} · ${PRESTIGE_TIERS[lp.prestige].name}` : 'Sans prestige', 12, '#5b6fa6', { strokeThickness: 0 }));
   const xb = scene.add.graphics();
   const need = xpToNext(lp.level);
-  xb.fillStyle(0x10121a).fillRect(x0 + 238, lvY + 15, 164, 14);
-  xb.fillStyle(0x242b3f).fillRect(x0 + 240, lvY + 17, 160, 10);
-  drawBarFill(xb, x0 + 240, lvY + 17, 160, 10, lpMax ? 1 : lp.xp / need, lpMax ? 0xffcb05 : 0x42a5f5);
+  xb.fillStyle(0x10121a).fillRect(x0 + 232, lvY + 15, 164, 14);
+  xb.fillStyle(0x242b3f).fillRect(x0 + 234, lvY + 17, 160, 10);
+  drawBarFill(xb, x0 + 234, lvY + 17, 160, 10, lpMax ? 1 : lp.xp / need, lpMax ? 0xffcb05 : 0x42a5f5);
   box.add(xb);
-  box.add(label(scene, x0 + 320, lvY + 42, lpMax ? 'Tous les niveaux terminés' : `${lp.xp} / ${need} XP`, 11, '#5b6fa6', { strokeThickness: 0 }).setOrigin(0.5));
-  box.add(new Button(scene, x0 + W - 92, lvY + 32, 'Récompenses ▶', () => { close(); scene.scene.start('Levels'); }, 136, 34, 'gold'));
+  box.add(label(scene, x0 + 314, lvY + 42, lpMax ? 'Tous les niveaux terminés' : `${lp.xp} / ${need} XP`, 11, '#5b6fa6', { strokeThickness: 0 }).setOrigin(0.5));
+  box.add(new Button(scene, x0 + W - 106, lvY + 32, 'Récompenses ▶', () => { close(); scene.scene.start('Levels'); }, 128, 34, 'gold'));
 
   // « Rester connecté »
   const remY = y0 + 350;

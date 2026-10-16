@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { music } from '../audio/music';
-import { levelReward, PLAYER, REWARD_BOOSTERS, xpToNext } from '../config/player.config';
+import { levelReward, PLAYER, REWARD_BOOSTERS, xpToNext, type RewardBoosterId } from '../config/player.config';
+import { rewardPackTexture } from '../gfx/gachaArt';
 import { menuBackdrop } from '../gfx/backdrops';
 import { toCss } from '../gfx/color';
 import { PRESTIGE_TIERS } from '../gfx/emblems';
@@ -13,17 +14,10 @@ import { screenHeader } from '../ui/screen';
 import { label } from '../ui/text';
 import { setupView, VIEW } from '../ui/view';
 
-/** Mini booster (récompense) dessiné en vecteur : sachet de la couleur du booster, éclat et liseré. */
-export function miniBooster(scene: Phaser.Scene, x: number, y: number, color: number, h = 22): Phaser.GameObjects.Graphics {
-  const w = Math.round(h * 0.68);
-  const g = scene.add.graphics({ x, y });
-  g.fillStyle(UI.ink).fillRect(-w / 2 - 1, -h / 2 - 1, w + 2, h + 2);
-  g.fillStyle(color).fillRect(-w / 2, -h / 2, w, h);
-  g.fillStyle(0xffffff, 0.35).fillRect(-w / 2, -h / 2, w, 3);
-  g.fillStyle(0x000000, 0.3).fillRect(-w / 2, h / 2 - 3, w, 3);
-  g.fillStyle(0xffffff, 0.85).fillCircle(0, 1, w * 0.22);
-  g.fillStyle(0xffcb05).fillRect(-w / 2 + 2, -h / 2 + 4, w - 4, 2);
-  return g;
+/** Petit booster gagné (pixel art, voir gachaArt), de hauteur `h` à l'écran. */
+export function miniBooster(scene: Phaser.Scene, x: number, y: number, id: RewardBoosterId, h = 22): Phaser.GameObjects.Image {
+  const img = scene.add.image(x, y, rewardPackTexture(scene, id));
+  return img.setScale(h / img.height);
 }
 
 /** Niveau de joueur : emblème du prestige, XP, les 100 récompenses du prestige et les 10 emblèmes. */
@@ -66,9 +60,9 @@ export class LevelsScene extends Phaser.Scene {
     // boosters gagnés pas encore ouverts
     label(this, lx + 20, ly + 372, 'BOOSTERS À OUVRIR (Booster Shop)', 12, '#ffcb05');
     const rb = rewardBoosters();
-    Object.entries(REWARD_BOOSTERS).forEach(([id, B], i) => {
+    Object.entries(REWARD_BOOSTERS).forEach(([id], i) => {
       const x = lx + 44 + i * 64;
-      miniBooster(this, x, ly + 410, B.color, 28);
+      miniBooster(this, x, ly + 408, id as RewardBoosterId, 40);
       label(this, x, ly + 440, `×${rb[id as keyof typeof rb]}`, 14, rb[id as keyof typeof rb] ? '#ffffff' : UI.textDim).setOrigin(0.5);
     });
 
@@ -94,7 +88,7 @@ export class LevelsScene extends Phaser.Scene {
       cell.on('pointerover', () => detail.setText(l === 1 ? 'Niveau 1 : début du prestige' : `Niveau ${l} : +${fmtNum(r.gold)} pièces${r.booster ? ` et un ${REWARD_BOOSTERS[r.booster].name}` : ''}`));
       label(this, x + 5, y + 2, `${l}`, 10, got ? '#2e7d32' : '#8a94a8', { strokeThickness: 0 });
       if (l > 1) {
-        if (r.booster) miniBooster(this, x + cw - 11, y + 12, REWARD_BOOSTERS[r.booster].color, 18);
+        if (r.booster) miniBooster(this, x + cw - 11, y + 12, r.booster, 22);
         else this.add.image(x + cw - 11, y + 12, 'coin').setScale(1.3).setAlpha(got ? 1 : 0.6);
       }
     }

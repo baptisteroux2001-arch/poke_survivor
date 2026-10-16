@@ -10,6 +10,7 @@ import { save } from '../meta/save';
 import { coinsBadge } from '../ui/screen';
 import { currentPlayer, setCurrentPlayer } from '../meta/profiles';
 import { player, playerMaxed } from '../meta/player';
+import { PRESTIGE_TIERS } from '../gfx/emblems';
 import { openAccountPanel } from '../ui/accountPanel';
 import { label } from '../ui/text';
 import { setupView, VIEW } from '../ui/view';
@@ -219,17 +220,19 @@ export class MenuScene extends Phaser.Scene {
   private accountTab(): void {
     const name = currentPlayer();
     if (!name) return;
-    const t = label(this, 44, 29, name, 16, UI.textDark, { strokeThickness: 0 }).setOrigin(0, 0.5);
-    // niveau de joueur à côté du pseudo (l'emblème du prestige remplace la Poké Ball)
+    // pseudo en haut, niveau de joueur et prestige en dessous ; l'emblème du prestige à gauche
     const lp = player();
-    const lv = label(this, 44 + t.width + 8, 29, playerMaxed(lp) ? 'Nv MAX' : `Nv ${lp.level}`, 13, '#3b6fd8', { strokeThickness: 0 }).setOrigin(0, 0.5);
-    const w = Math.max(150, t.width + lv.width + 78);
-    const bg = panel(this, 12, 12, w, 34, 'light').setInteractive({ useHandCursor: true });
-    this.targets.account = new Phaser.Geom.Rectangle(8, 8, w + 8, 42);
+    const t = label(this, 66, 25, name, 17, UI.textDark, { strokeThickness: 0 }).setOrigin(0, 0.5);
+    const tier = PRESTIGE_TIERS[lp.prestige];
+    const lv = label(this, 66, 45, `${playerMaxed(lp) ? 'Niveau MAX' : `Niveau ${lp.level}`}${lp.prestige ? ` · ${tier.name}` : ''}`, 12, '#3b6fd8', { strokeThickness: 0 }).setOrigin(0, 0.5);
+    const w = Math.max(190, Math.max(t.width, lv.width) + 96);
+    const bg = panel(this, 10, 8, w, 50, 'light').setInteractive({ useHandCursor: true });
+    this.targets.account = new Phaser.Geom.Rectangle(6, 4, w + 8, 58);
     this.children.bringToTop(t);
     this.children.bringToTop(lv);
-    this.add.image(29, 29, `emblem_${lp.prestige}`).setScale(0.42);
-    label(this, 12 + w - 16, 28, '▾', 14, '#5b6fa6', { strokeThickness: 0 }).setOrigin(0.5);
+    this.add.circle(37, 33, 22, 0xe9e3cc).setStrokeStyle(2, 0xc9c2a6);
+    this.add.image(37, 33, `emblem_${lp.prestige}`).setScale(0.6);
+    label(this, 10 + w - 18, 33, '▾', 16, '#5b6fa6', { strokeThickness: 0 }).setOrigin(0.5);
     const go = (logout: boolean) => {
       if (logout) {
         save.unload();

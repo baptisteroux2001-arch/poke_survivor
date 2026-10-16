@@ -676,3 +676,109 @@ export function boosterTextures(scene: Phaser.Scene, gen: PackId): { top: string
 export function boosterAccent(gen: PackId): number {
   return [0, 0xff8a3a, 0x8ec0ff, 0x6ee89a, 0xa8b0ff, 0x8ae0ff, 0xd070ff, 0xffd040, 0xff5a8a][gen];
 }
+
+// ================================================================ boosters gagnés (niveaux de joueur)
+
+/** Petit booster en pixel art (22 × 32 gros pixels) pour les listes : Cadeau, Épique, Légendaire, Secret. */
+export const RPACK_W = 22;
+export const RPACK_H = 32;
+type RewardPack = 'classique' | 'epique' | 'legendaire' | 'secret';
+
+const RPACK_STYLE: Record<RewardPack, { foil: number[]; crimp: number[]; trim: number; gem: number[] }> = {
+  // Cadeau : aluminium bleu ciel, Poké Ball au centre
+  classique: { foil: [0x0a1a3a, 0x123a7a, 0x1e5ac0, 0x3a8ae8, 0x7ab8ff, 0xc8e4ff], crimp: [0x2a3448, 0x6a7890, 0xb8c4d8, 0xf0f4fa], trim: 0xffcb05, gem: [0xe53935, 0xff8a80, 0xf4f4f4] },
+  // Épique : violet profond, gemme taillée
+  epique: { foil: PACK_STYLES[6].foil.slice(0, 6), crimp: [0x2a1438, 0x6a3a8a, 0xc89ae8, 0xf8eaff], trim: 0xffb8f0, gem: [0x7a2ab8, 0xd08aff, 0xffffff] },
+  // Légendaire : or, étoile rayonnante
+  legendaire: { foil: PACK_STYLES[7].foil.slice(0, 6), crimp: [0x4a2c08, 0x9a6a1a, 0xe8c060, 0xfff4c8], trim: 0xffffff, gem: [0xc87a08, 0xffe066, 0xffffff] },
+  // Secret : nuit pourpre, étoile arc-en-ciel
+  secret: { foil: [0x10061a, 0x2a0a3a, 0x4a1260, 0x7a1a7a, 0xb83a8a, 0xf07ab0], crimp: [0x2a1030, 0x6a2a6a, 0xd88ab8, 0xfff0f8], trim: 0x8affe0, gem: [0xff4a6a, 0xffe04a, 0xffffff] },
+};
+
+const RAINBOW_PACK = [0xff4a4a, 0xff9a3a, 0xffe04a, 0x4ad86a, 0x4aa8ff, 0xa86aff];
+
+function rpackPixel(id: RewardPack, x: number, y: number): number | null {
+  const st = RPACK_STYLE[id];
+  const W = RPACK_W;
+  const H = RPACK_H;
+  // dents des soudures
+  if ((y === 0 || y === H - 1) && x % 3 === 2) return null;
+  if (x === 0 || x === W - 1 || y === 0 || y === H - 1) return OUT;
+  // soudures : stries métalliques
+  if (y <= 3 || y >= H - 4) {
+    if (y === 4 || y === H - 5) return OUT;
+    return st.crimp[x % 3 === 0 ? 0 : y === 1 || y === H - 2 ? 3 : x % 3 === 1 ? 2 : 1];
+  }
+  if (y === 4 || y === H - 5) return OUT;
+  // liseré intérieur
+  if (x === 1 || x === W - 2) return mix(st.foil[1], st.trim, 0.35);
+  // reflet en biais
+  // reflets en biais : une large bande claire et une fine
+  const u = x - (y - 5) * 0.55;
+  if (u > 11 && u < 13.5) return mix(st.foil[4], 0xffffff, 0.45);
+  if (u > 15 && u < 16) return mix(st.foil[4], 0xffffff, 0.3);
+  // bandeau du bas (étiquette)
+  if (y >= H - 10 && y <= H - 7) {
+    if (y === H - 10 || y === H - 7) return st.trim;
+    return id === 'secret' ? RAINBOW_PACK[Math.floor((x - 2) / 3) % 6] : mix(OUT, st.foil[2], 0.4);
+  }
+  // aluminium : dégradé vertical et halo au centre
+  const d = Math.hypot((x - W / 2 + 0.5) / W, (y - 13) / H);
+  const t = 0.15 + (1 - y / H) * 0.35 + Math.max(0, 0.32 - d) * 1.8;
+  return smoothRamp(st.foil, Math.min(0.99, t), x, y);
+}
+
+/** Emblème au centre du petit booster. */
+function rpackEmblem(put: Put, id: RewardPack): void {
+  const st = RPACK_STYLE[id];
+  const cx = RPACK_W / 2 - 0.5;
+  const cy = 13;
+  const inside = (f: (x: number, y: number) => boolean, color: (x: number, y: number) => number) => {
+    for (let y = 0; y < RPACK_H; y++)
+      for (let x = 0; x < RPACK_W; x++) {
+        if (!f(x, y)) continue;
+        const edge = !f(x - 1, y) || !f(x + 1, y) || !f(x, y - 1) || !f(x, y + 1);
+        put(edge ? OUT : color(x, y), x, y);
+      }
+  };
+  if (id === 'classique') {
+    // Poké Ball
+    const ball = (x: number, y: number) => (x - cx) ** 2 + (y - cy) ** 2 <= 30;
+    inside(ball, (x, y) => (Math.abs(y - cy) < 0.6 ? OUT : y < cy ? (x < cx - 1 && y < cy - 2 ? st.gem[1] : st.gem[0]) : st.gem[2]));
+    inside((x, y) => (x - cx) ** 2 + (y - cy) ** 2 <= 4, () => 0xffffff);
+    return;
+  }
+  if (id === 'epique') {
+    // gemme taillée : losange à facettes
+    const gem = (x: number, y: number) => Math.abs(x - cx) / 5.5 + Math.abs(y - cy) / 7 <= 1;
+    inside(gem, (x, y) => (y < cy - 2 ? st.gem[2] : x < cx ? st.gem[1] : st.gem[0]));
+    return;
+  }
+  // étoile à cinq branches (Légendaire : or ; Secret : arc-en-ciel)
+  const star = (x: number, y: number) => {
+    const dx = x - cx;
+    const dy = y - cy - 0.5;
+    const a = Math.atan2(dy, dx) + Math.PI / 2;
+    return Math.hypot(dx, dy) <= 7.2 * (0.48 + 0.52 * Math.abs(Math.cos(a * 2.5)) ** 2.2);
+  };
+  if (id === 'legendaire') inside(star, (x, y) => (Math.hypot(x - cx, y - cy) < 2.2 ? st.gem[2] : x < cx ? st.gem[1] : st.gem[0]));
+  else inside(star, (x, y) => (Math.hypot(x - cx, y - cy) < 2 ? 0xffffff : RAINBOW_PACK[Math.floor(((Math.atan2(y - cy, x - cx) + Math.PI) / (Math.PI * 2)) * 6) % 6]));
+  // petites étincelles
+  for (const [sx, sy] of [[4, 7], [17, 9], [16, 18]]) {
+    put(0xffffff, sx, sy);
+    put(mix(0xffffff, st.trim, 0.5), sx - 1, sy);
+    put(mix(0xffffff, st.trim, 0.5), sx + 1, sy);
+  }
+}
+
+/** Texture du petit booster gagné `id` (clé `rpack_<id>`). */
+export function rewardPackTexture(scene: Phaser.Scene, id: RewardPack): string {
+  return canvas(scene, `rpack_${id}`, RPACK_W, RPACK_H, (put) => {
+    for (let y = 0; y < RPACK_H; y++)
+      for (let x = 0; x < RPACK_W; x++) {
+        const c = rpackPixel(id, x, y);
+        if (c !== null) put(c, x, y);
+      }
+    rpackEmblem(put, id);
+  });
+}

@@ -2,6 +2,9 @@ import type { SaveData } from '../meta/save';
 import { REGIONS } from './adventure.config';
 import { MAPS, REGION_IDS, type RegionId } from './maps.config';
 import { ROSTER } from './roster';
+import { POKEMON_LEVELS } from './progression.config';
+import { PLAYER } from './player.config';
+import { TRAINING_PRESTIGE } from './training.config';
 
 /**
  * Succès : des familles de missions à paliers (500 Pokémon vaincus, puis 1 000, puis 10 000…).
@@ -44,7 +47,7 @@ export const CATEGORIES: { id: AchievementCategory; label: string; color: number
 const cleared = (d: SaveData, key: string): boolean => (d.adventure.cleared[key] ?? 0) > 0;
 const minutes = (n: number): string => `${Math.floor(n / 60)} min`;
 
-/** Mode Survie : survivre 5, 10, 15, 20 puis 30 minutes, dans une difficulté. */
+/** Mode Survie : survivre 5, 10, 15, 20, 30, 45 puis 60 minutes, dans une difficulté. */
 function survie(id: 'facile' | 'moyen' | 'difficile' | 'impossible', label: string, color: number, mult: number): AchievementFamily {
   return {
     id: `survie_${id}`,
@@ -53,8 +56,8 @@ function survie(id: 'facile' | 'moyen' | 'difficile' | 'impossible', label: stri
     desc: `Survivre {n} en Survie ${label}`,
     icon: { text: label.slice(0, 3).toUpperCase() },
     color,
-    targets: [5, 10, 15, 20, 30].map((m) => m * 60),
-    rewards: [100, 200, 400, 700, 1200].map((r) => Math.round((r * mult) / 50) * 50),
+    targets: [5, 10, 15, 20, 30, 45, 60].map((m) => m * 60),
+    rewards: [100, 200, 400, 700, 1200, 2000, 3500].map((r) => Math.round((r * mult) / 50) * 50),
     progress: (d) => d.stats.survie[id],
     format: minutes,
   };
@@ -69,8 +72,8 @@ export const ACHIEVEMENTS: AchievementFamily[] = [
     desc: 'Vaincre {n} Pokémon sauvages',
     icon: { creature: 'roucool' },
     color: 0xe53935,
-    targets: [500, 1000, 10000, 100000, 500000, 1000000],
-    rewards: [100, 200, 500, 1500, 4000, 10000],
+    targets: [500, 1000, 10000, 100000, 500000, 1000000, 2500000, 5000000],
+    rewards: [100, 200, 500, 1500, 4000, 10000, 20000, 40000],
     progress: (d) => d.stats.kills,
   },
   {
@@ -80,8 +83,8 @@ export const ACHIEVEMENTS: AchievementFamily[] = [
     desc: 'Vaincre {n} boss (champions de la Ligue compris)',
     icon: { creature: 'ronflex' },
     color: 0xff7a1a,
-    targets: [1, 10, 50, 100, 500, 1000],
-    rewards: [100, 250, 500, 1000, 3000, 6000],
+    targets: [1, 10, 50, 100, 500, 1000, 2500, 5000, 10000],
+    rewards: [100, 250, 500, 1000, 3000, 6000, 10000, 20000, 40000],
     progress: (d) => d.stats.bossKills,
   },
   {
@@ -91,8 +94,8 @@ export const ACHIEVEMENTS: AchievementFamily[] = [
     desc: 'Faire évoluer {n} attaques ou objets',
     icon: { text: '★' },
     color: 0xffcb05,
-    targets: [1, 10, 50, 200],
-    rewards: [150, 400, 1000, 3000],
+    targets: [1, 10, 50, 200, 500, 1000, 2500],
+    rewards: [150, 400, 1000, 3000, 6000, 12000, 25000],
     progress: (d) => d.stats.evolutions,
   },
   {
@@ -102,8 +105,8 @@ export const ACHIEVEMENTS: AchievementFamily[] = [
     desc: 'Atteindre le niveau {n} pendant une partie',
     icon: { text: 'Nv' },
     color: 0x42a5f5,
-    targets: [10, 20, 30, 50],
-    rewards: [100, 250, 600, 1500],
+    targets: [10, 20, 30, 50, 75, 100, 150],
+    rewards: [100, 250, 600, 1500, 3000, 6000, 12000],
     progress: (d) => d.stats.bestLevel,
   },
   // ---------------------------------------------------------------- survie
@@ -185,9 +188,20 @@ export const ACHIEVEMENTS: AchievementFamily[] = [
     desc: 'Ouvrir {n} cartes au Booster Shop',
     icon: { creature: 'mew' },
     color: 0xb44dff,
-    targets: [10, 50, 100, 500, 1000],
-    rewards: [100, 300, 600, 2000, 5000],
+    targets: [10, 50, 100, 500, 1000, 2500, 5000, 10000],
+    rewards: [100, 300, 600, 2000, 5000, 10000, 20000, 40000],
     progress: (d) => d.gacha.totalPulls,
+  },
+  {
+    id: 'pokemon_max',
+    category: 'collection',
+    title: 'Éleveur',
+    desc: `Monter {n} Pokémon au niveau ${POKEMON_LEVELS.maxLevel}`,
+    icon: { creature: 'leveinard' },
+    color: 0xf080b0,
+    targets: [1, 5, 10, 25, 50, 100],
+    rewards: [300, 800, 1500, 3000, 6000, 12000],
+    progress: (d) => Object.values(d.owned).filter((o) => o.level >= POKEMON_LEVELS.maxLevel).length,
   },
   // ---------------------------------------------------------------- divers
   {
@@ -197,8 +211,8 @@ export const ACHIEVEMENTS: AchievementFamily[] = [
     desc: 'Jouer {n} parties',
     icon: { text: '▶' },
     color: 0x3b6fd8,
-    targets: [1, 10, 50, 100, 500],
-    rewards: [50, 150, 400, 800, 2000],
+    targets: [1, 10, 50, 100, 500, 1000, 2500],
+    rewards: [50, 150, 400, 800, 2000, 4000, 8000],
     progress: (d) => d.stats.runs,
   },
   {
@@ -208,9 +222,31 @@ export const ACHIEVEMENTS: AchievementFamily[] = [
     desc: 'Gagner {n} pièces au total',
     icon: { tex: 'coin' },
     color: 0xffcb05,
-    targets: [1000, 10000, 100000, 1000000],
-    rewards: [100, 500, 2000, 10000],
+    targets: [1000, 10000, 100000, 1000000, 5000000, 10000000],
+    rewards: [100, 500, 2000, 10000, 30000, 60000],
     progress: (d) => d.stats.coinsEarned,
+  },
+  {
+    id: 'joueur',
+    category: 'divers',
+    title: 'Dresseur confirmé',
+    desc: 'Atteindre le niveau de joueur {n} (prestiges compris)',
+    icon: { tex: 'emblem_3' },
+    color: 0x3a6ad8,
+    targets: [10, 25, 50, 100, 200, 300, 500, 750, 1000],
+    rewards: [200, 500, 1000, 2500, 5000, 7500, 12000, 20000, 40000],
+    progress: (d) => (d.player ? Math.min(PLAYER.levels * PLAYER.prestiges, d.player.prestige * PLAYER.levels + d.player.level) : 1),
+  },
+  {
+    id: 'prestige_entrainement',
+    category: 'divers',
+    title: 'Maître entraîneur',
+    desc: "Passer le prestige {n} de l'entraînement",
+    icon: { tex: 'medal_3' },
+    color: 0xe0702a,
+    targets: Array.from({ length: TRAINING_PRESTIGE.max }, (_, i) => i + 1),
+    rewards: [2000, 3000, 4000, 5000, 6500, 8000, 10000, 12500, 15000, 20000],
+    progress: (d) => d.trainingPrestige ?? 0,
   },
 ];
 

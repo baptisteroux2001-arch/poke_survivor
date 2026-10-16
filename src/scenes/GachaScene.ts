@@ -395,12 +395,12 @@ export class GachaScene extends Phaser.Scene {
     return (this.reward && special[this.reward]) || this.booster;
   }
 
-  /** Panneau des boosters gagnés avec les niveaux de joueur (sous les taux) : nombre et bouton « Ouvrir ». */
+  /** Panneau des boosters gagnés avec les niveaux de joueur (sous les taux) : une fiche par booster, nombre et « Ouvrir ». */
   private buildRewardPanel(): void {
     const x = 18;
     const y = 266;
     const w = 214;
-    const h = 196;
+    const h = 208;
     panel(this, x, y, w, h, 'panel');
     const g = this.add.graphics();
     g.fillStyle(0x2e9e6a).fillRect(x + 8, y + 8, w - 16, 20);
@@ -409,14 +409,19 @@ export class GachaScene extends Phaser.Scene {
     label(this, x + w / 2, y + 17, 'BOOSTERS GAGNÉS', 13, '#ffffff').setOrigin(0.5);
     this.rewardRows = REWARD_BOOSTER_IDS.map((id, i) => {
       const B = REWARD_BOOSTERS[id];
-      const ry = y + 50 + i * 36;
-      miniBooster(this, x + 20, ry, B.color, 24);
-      label(this, x + 36, ry - 7, B.name.replace('Booster ', ''), 13, toCss(B.color)).setOrigin(0, 0.5);
-      const count = label(this, x + 36, ry + 9, '', 11, UI.textDim).setOrigin(0, 0.5);
-      const btn = new Button(this, x + w - 38, ry, 'Ouvrir', () => this.openReward(id), 64, 28, 'gold');
+      const ry = y + 54 + i * 38;
+      // fiche : fond sombre, liseré de la couleur du booster
+      const card = this.add.graphics();
+      card.fillStyle(UI.ink).fillRoundedRect(x + 8, ry - 17, w - 16, 34, 6);
+      card.fillStyle(0x1c2236).fillRoundedRect(x + 9, ry - 16, w - 18, 32, 5);
+      card.fillStyle(B.color, 0.9).fillRect(x + 10, ry - 15, 3, 30);
+      miniBooster(this, x + 30, ry, id, 30);
+      label(this, x + 46, ry - 7, B.name.replace('Booster ', ''), 13, toCss(B.color)).setOrigin(0, 0.5);
+      const count = label(this, x + 46, ry + 8, '', 11, UI.textDim).setOrigin(0, 0.5);
+      const btn = new Button(this, x + w - 40, ry, 'Ouvrir', () => this.openReward(id), 60, 26, 'gold');
       return { id, count, btn };
     });
-    label(this, x + w / 2, y + h - 14, '5 cartes du booster choisi à droite', 10, UI.textDim).setOrigin(0.5);
+    label(this, x + w / 2, y + h - 12, '5 cartes du booster choisi à droite', 10, UI.textDim).setOrigin(0.5);
   }
 
   /** Ouvre un booster gagné : 5 cartes de la génération choisie, la garantie de rareté du booster. */
