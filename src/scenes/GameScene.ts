@@ -97,6 +97,15 @@ export interface RunResult {
   coins: number;
   /** XP de joueur gagnée (niveaux, récompenses). */
   playerXp?: XpGain;
+  /** XP gagnée par le Pokémon joué (la même que l'XP de joueur), niveaux avant et après. */
+  pokemonXp?: PokemonXpGain;
+}
+
+export interface PokemonXpGain {
+  id: string;
+  gained: number;
+  before: { level: number; xp: number };
+  after: { level: number; xp: number };
 }
 
 export class GameScene extends Phaser.Scene {
@@ -1336,7 +1345,11 @@ export class GameScene extends Phaser.Scene {
     // XP de joueur : toujours gagnée, même en cas de défaite ou d'abandon
     const xp = a ? adventureXp(a, this.won, this.round, this.kills, this.bossKills) : survivalXp(this.elapsedMs / 60000, this.difficultyId, this.kills, this.bossKills);
     const playerXp = addPlayerXp(xp);
-    this.finalResult = { mode: this.mode, replay, adventure, creatureId: this.player.creatureId, mapId: this.mapId, difficulty: this.difficultyId, timeMs: this.elapsedMs, level: this.level, kills: this.kills, coins: Math.floor(this.coins), playerXp };
+    // le Pokémon joué gagne la même XP (pas un Pokémon prêté par l'option debug)
+    const id = this.player.creatureId;
+    const pk = save.reallyOwned(id) ? save.addPokemonXp(id, playerXp.gained) : null;
+    const pokemonXp = pk ? { id, gained: playerXp.gained, ...pk } : undefined;
+    this.finalResult = { mode: this.mode, replay, adventure, creatureId: id, mapId: this.mapId, difficulty: this.difficultyId, timeMs: this.elapsedMs, level: this.level, kills: this.kills, coins: Math.floor(this.coins), playerXp, pokemonXp };
     return this.finalResult;
   }
 

@@ -39,7 +39,7 @@ export class GameOverScene extends Phaser.Scene {
     plat.fillStyle(0x3a7d45).fillEllipse(width / 2, 188, 140, 26);
     const img = this.add.image(width / 2, 172, creatureKey(id)).setAngle(90).setAlpha(0.9);
     fitToSize(img, 72);
-    panel(this, width / 2 - 220, 222, 440, 158, 'light');
+    panel(this, width / 2 - 220, 222, 440, 138, 'light');
 
     const s = Math.floor(result.timeMs / 1000);
     const map = getMap(result.mapId);
@@ -54,11 +54,11 @@ export class GameOverScene extends Phaser.Scene {
     ];
     lines.forEach((l, i) => {
       const [k, v] = l.split(' : ');
-      label(this, width / 2 - 196, 240 + i * 33, k, 18, UI.textDark, { strokeThickness: 0 });
-      label(this, width / 2 + 196, 240 + i * 33, v, 18, i === 0 ? '#b07800' : UI.textDark, { strokeThickness: 0 }).setOrigin(1, 0);
+      label(this, width / 2 - 196, 236 + i * 29, k, 18, UI.textDark, { strokeThickness: 0 });
+      label(this, width / 2 + 196, 236 + i * 29, v, 18, i === 0 ? '#b07800' : UI.textDark, { strokeThickness: 0 }).setOrigin(1, 0);
     });
 
-    xpSummary(this, width / 2 - 220, 388, 440, result.playerXp);
+    xpSummary(this, width / 2 - 220, 366, 440, result.playerXp, result.pokemonXp);
 
     const replay = () => this.scene.start('Game', result.replay);
     new Button(this, width / 2 - 135, height - 42, adv ? '▶ Réessayer' : '▶ Rejouer', replay, 240, 46, 'red');

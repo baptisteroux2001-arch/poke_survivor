@@ -1,7 +1,8 @@
 import type { RegionId } from '../config/maps.config';
 import { STARTERS } from '../config/quiz.config';
 import { DIFFICULTIES, type DifficultyId } from '../config/difficulty.config';
-import { ROSTER } from '../config/roster';
+import { ROSTER, getRosterEntry } from '../config/roster';
+import { POKEMON_LEVELS, gainPokemonXp, migrateOldLevel } from '../config/progression.config';
 
 /**
  * Sauvegarde dans le navigateur : une par compte (`poke-survivor-save:<pseudo>`, voir meta/profiles).
@@ -26,9 +27,31 @@ export interface PlayStats {
 
 export const freshStats = (): PlayStats => ({ kills: 0, bossKills: 0, runs: 0, evolutions: 0, bestLevel: 0, coinsEarned: 0, survie: { facile: 0, moyen: 0, difficile: 0, impossible: 0 } });
 
+/** Un Pokémon obtenu : niveau (1 à 100), XP dans le niveau, Super Bonbons en réserve (gagnés avec ses doublons). */
 export interface OwnedPokemon {
   level: number;
-  fragments: number;
+  xp: number;
+  candies: number;
+}
+
+const newOwned = (): OwnedPokemon => ({ level: 1, xp: 0, candies: 0 });
+
+/**
+ * Passage des niveaux 1-10 (payés avec des fragments) aux niveaux 1-100 (XP et Super Bonbons) :
+ * niveau N → 1 + 11 × (N − 1) (le niveau 10 devient le 100), fragments → bonbons de même valeur en doublons.
+ */
+function migrateOwned(owned: Record<string, unknown>): Record<string, OwnedPokemon> {
+  const out: Record<string, OwnedPokemon> = {};
+  for (const [id, raw] of Object.entries(owned)) {
+    const o = (raw ?? {}) as { level?: number; fragments?: number; xp?: number; candies?: number };
+    const rarity = getRosterEntry(id)?.rarity ?? 'commune';
+    out[id] = {
+      level: migrateOldLevel(o.level ?? 1),
+      xp: 0,
+      candies: Math.round(((o.fragments ?? 0) / 5) * POKEMON_LEVELS.candiesPerDuplicate[rarity]),
+    };
+  }
+  return out;
 }
 
 export interface SaveData {
@@ -59,6 +82,8 @@ export interface SaveData {
   debugSinnoh?: boolean;
   /** Partie chargée par la V1 (voir `resetForV1`). */
   v1?: boolean;
+  /** Niveaux des Pokémon déjà passés de 10 à 100 (voir `migrateOwned`). */
+  levels100?: boolean;
   /** Visite guidée de l'écran titre : `false` = à montrer (nouveau compte), vrai = vue ou passée. */
   tutorialDone?: boolean;
   stats: PlayStats;
@@ -107,7 +132,8 @@ function freshSave(): SaveData {
   return {
     version: VERSION,
     coins: 0,
-    owned: gift ? { [gift.id]: { level: 1, fragments: 0 } } : {},
+    owned: gift ? { [gift.id]: newOwned() } : {},
+    levels100: true,
     selected: gift?.id ?? null,
     training: {},
     adventure: { cleared: {} },
@@ -173,6 +199,8 @@ class SaveManager {
           achievements: { claimed: { ...(parsed.achievements?.claimed ?? {}) }, notified: { ...(parsed.achievements?.notified ?? {}) } },
           training: { ...(parsed.training ?? {}) },
           adventure: { cleared: { ...(parsed.adventure?.cleared ?? {}) }, revealed: parsed.adventure?.revealed ? [...parsed.adventure.revealed] : undefined },
+          // marque de la sauvegarde lue (pas celle d'une partie neuve) : une ancienne partie est encore à convertir
+          levels100: parsed.levels100,
           version: VERSION,
         };
       }
@@ -187,6 +215,15 @@ class SaveManager {
     }
     if (!(this.data.settings.difficulty in DIFFICULTIES)) this.data.settings.difficulty = 'facile';
     this.data.v1 = true;
+    if (!this.data.levels100) {
+      this.data.owned = migrateOwned(this.data.owned);
+      this.data.levels100 = true;
+    }
+    for (const o of Object.values(this.data.owned)) {
+      o.xp ??= 0;
+      o.candies ??= 0;
+      this.refundAtMax(o);
+    }
     // Pokémon retirés de la config : on les ignore
     if (this.data.selected && !ROSTER.some((p) => p.id === this.data.selected)) this.data.selected = null;
     this.data.selected ??= Object.keys(this.data.owned).find((id) => ROSTER.some((p) => p.id === id)) ?? ROSTER[0]?.id ?? null;
@@ -213,7 +250,7 @@ class SaveManager {
   }
 
   owned(id: string): OwnedPokemon | null {
-    return this.data.owned[id] ?? (this.data.settings.debugUnlockAll ? { level: 1, fragments: 0 } : null);
+    return this.data.owned[id] ?? (this.data.settings.debugUnlockAll ? newOwned() : null);
   }
 
   /** Pièces gagnées en jouant (comptées dans les statistiques). */
@@ -231,29 +268,66 @@ class SaveManager {
     return true;
   }
 
-  /** Ajoute un Pokémon tiré : nouveau, ou doublon converti en fragments. Renvoie les fragments gagnés (0 si nouveau). */
-  grant(id: string, duplicateFragments: number): number {
+  /**
+   * Ajoute un Pokémon tiré : nouveau, ou doublon converti en Super Bonbons (en pièces s'il est déjà au niveau max).
+   * Renvoie ce que le doublon a rapporté (rien si le Pokémon est nouveau).
+   */
+  grant(id: string): { candies: number; coins: number } {
     const o = this.data.owned[id];
-    if (o) {
-      o.fragments += duplicateFragments;
-      return duplicateFragments;
+    if (!o) {
+      this.data.owned[id] = newOwned();
+      return { candies: 0, coins: 0 };
     }
-    this.data.owned[id] = { level: 1, fragments: 0 };
-    return 0;
+    const candies = POKEMON_LEVELS.candiesPerDuplicate[getRosterEntry(id)?.rarity ?? 'commune'];
+    if (o.level >= POKEMON_LEVELS.maxLevel) {
+      const coins = candies * POKEMON_LEVELS.coinsPerCandyAtMax;
+      this.data.coins += coins;
+      return { candies: 0, coins };
+    }
+    o.candies += candies;
+    return { candies, coins: 0 };
+  }
+
+  /** XP gagnée par un Pokémon (fin de partie, Super Bonbons). Renvoie le niveau avant et après. */
+  addPokemonXp(id: string, amount: number): { before: { level: number; xp: number }; after: { level: number; xp: number } } | null {
+    const o = this.data.owned[id];
+    if (!o) return null;
+    const before = { level: o.level, xp: o.xp };
+    const after = gainPokemonXp(o.level, o.xp, amount);
+    o.level = after.level;
+    o.xp = after.xp;
+    this.refundAtMax(o);
+    this.write();
+    return { before, after };
   }
 
   /**
-   * Monte un Pokémon d'un niveau en payant ses fragments (et des pièces si configuré).
-   * Renvoie false si ce n'est pas possible.
+   * Donne les Super Bonbons d'un Pokémon (tous, ou `count`), sans dépasser le niveau max : ceux qui ne servent pas
+   * restent en réserve. Renvoie le nombre de bonbons utilisés et les niveaux gagnés.
    */
-  levelUp(id: string, cost: { fragments: number; coins: number } | null): boolean {
+  feedCandies(id: string, count?: number): { used: number; levels: number } {
     const o = this.data.owned[id];
-    if (!o || !cost || o.fragments < cost.fragments || this.data.coins < cost.coins) return false;
-    o.fragments -= cost.fragments;
-    this.data.coins -= cost.coins;
-    o.level += 1;
-    this.write();
-    return true;
+    if (!o) return { used: 0, levels: 0 };
+    const start = o.level;
+    let used = 0;
+    const max = Math.min(o.candies, count ?? o.candies);
+    while (used < max && o.level < POKEMON_LEVELS.maxLevel) {
+      const r = gainPokemonXp(o.level, o.xp, POKEMON_LEVELS.candyXp);
+      o.level = r.level;
+      o.xp = r.xp;
+      used++;
+    }
+    o.candies -= used;
+    this.refundAtMax(o);
+    if (used) this.write();
+    return { used, levels: o.level - start };
+  }
+
+  /** Pokémon au niveau max : ses Super Bonbons qui restent deviennent des pièces (ils ne servent plus). */
+  private refundAtMax(o: OwnedPokemon): void {
+    if (o.level < POKEMON_LEVELS.maxLevel || o.candies <= 0) return;
+    this.data.coins += o.candies * POKEMON_LEVELS.coinsPerCandyAtMax;
+    o.candies = 0;
   }
 
   /** Vraiment obtenu (sans tenir compte de l'option debug). */

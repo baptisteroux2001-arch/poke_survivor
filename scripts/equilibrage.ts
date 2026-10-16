@@ -28,7 +28,7 @@ import { GACHA, RARITY_ORDER } from '../src/config/gacha.config';
 import { GAME } from '../src/config/game.config';
 import { ARENAS, MAPS, REGION_IDS, REGION_MAPS, type RegionId } from '../src/config/maps.config';
 import { POKEMON } from '../src/config/pokemon.config';
-import { POKEMON_LEVELS, statsAtLevel } from '../src/config/progression.config';
+import { POKEMON_LEVELS, gainPokemonXp, pokemonXpTo, statsAtLevel } from '../src/config/progression.config';
 import { RARITIES } from '../src/config/rarities.config';
 import { ROSTER, GENERATIONS } from '../src/config/roster';
 import { prestigeCostMult, TRAINING, TRAINING_PRESTIGE } from '../src/config/training.config';
@@ -97,7 +97,7 @@ const outliers = ROSTER.map((p) => {
   .sort((a, b) => Math.abs(b.dev) - Math.abs(a.dev))
   .slice(0, 16);
 
-const levelGain = { ...POKEMON_LEVELS.perLevel };
+const levelGain = { ...POKEMON_LEVELS.atMax };
 const secretTop = ROSTER.filter((p) => p.rarity === 'secret')
   .map((p) => {
     const s10 = statsAtLevel(p.stats, POKEMON_LEVELS.maxLevel);
@@ -247,6 +247,19 @@ const xpExamples = [
   { what: 'Ligue d\'Unys Hardcore, Maître', xp: adventureXp({ region: 'unys', world: 0, stage: 0, league: 5, hard: true }, true, 20, 600, 2) },
   { what: 'Étape perdue à la manche 10', xp: adventureXp({ region: 'kanto', world: 3, stage: 3, league: 0 }, false, 10, 200, 1) },
 ];
+// niveaux des Pokémon : XP cumulée, parties pour y arriver (sans bonbons), Super Bonbons par rareté
+const runXp = {
+  kanto: adventureXp({ region: 'kanto', world: 4, stage: 5, league: 0 }, true, 20, 500, 2),
+  unys: adventureXp({ region: 'unys', world: 4, stage: 5, league: 0 }, true, 20, 600, 2),
+  hard: adventureXp({ region: 'unys', world: 4, stage: 5, league: 0, hard: true }, true, 20, 600, 2),
+};
+const pokemonCurve = [10, 25, 50, 75, 100].map((l) => ({ level: l, xp: pokemonXpTo(l), kanto: Math.ceil(pokemonXpTo(l) / runXp.kanto), unys: Math.ceil(pokemonXpTo(l) / runXp.unys), hard: Math.ceil(pokemonXpTo(l) / runXp.hard) }));
+const OLD_DUPLICATES: Record<string, number> = { commune: 34, peu_commune: 26, rare: 16, epique: 9, legendaire: 8, secret: 5 };
+const candyRows = RARITY_ORDER.map((r) => {
+  const per = POKEMON_LEVELS.candiesPerDuplicate[r];
+  const xp = per * POKEMON_LEVELS.candyXp;
+  return { id: r, label: RARITIES[r].label, candies: per, xp, oldDups: OLD_DUPLICATES[r], reach: gainPokemonXp(1, 0, xp * OLD_DUPLICATES[r]).level, share: (xp * OLD_DUPLICATES[r]) / pokemonXpTo(POKEMON_LEVELS.maxLevel) };
+});
 const playerLevels = { levels: PLAYER.levels, prestiges: PLAYER.prestiges, xp1: playerXpToNext(1), xp100: playerXpToNext(PLAYER.levels), perPrestige: xpPerPrestige(), prestiges10: playerPrestiges, examples: xpExamples };
 
 // ============================================================ Survie
@@ -478,9 +491,9 @@ const DATA = {
   rarity: rarityRows,
   byGen,
   outliers,
-  levels: { max: POKEMON_LEVELS.maxLevel, perLevel: levelGain, costs: POKEMON_LEVELS.costs },
+  levels: { max: POKEMON_LEVELS.maxLevel, atMax: levelGain, candyXp: POKEMON_LEVELS.candyXp, curve: pokemonCurve, candies: candyRows },
   secrets: secretTop,
-  gacha: { rates: GACHA.rates, pity: GACHA.pityLegendary, tenMin: RARITIES[GACHA.tenPullMinRarity].label, price: ECONOMY.pullPrice, fragments: GACHA.duplicateFragments.commune },
+  gacha: { rates: GACHA.rates, pity: GACHA.pityLegendary, tenMin: RARITIES[GACHA.tenPullMinRarity].label, price: ECONOMY.pullPrice, candies: POKEMON_LEVELS.candiesPerDuplicate },
   formulas: { ...GAME.formulas, maxAttacks: GAME.maxAttacks, maxItems: GAME.maxItems, invulnMs: GAME.player.invulnMs, magnet: GAME.player.baseMagnet, xp: GAME.xp },
   xpTable: [5, 10, 15, 20, 30, 40, 50].map((l) => ({ level: l, next: xpToNext(l), total: Array.from({ length: l - 1 }, (_, i) => xpToNext(i + 1)).reduce((a, b) => a + b, 0) })),
   attacks: attackRows,

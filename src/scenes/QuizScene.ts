@@ -219,7 +219,7 @@ export class QuizScene extends Phaser.Scene {
 
   private confirm(id: PokemonId): void {
     this.input.keyboard!.removeAllListeners();
-    save.data.owned = { [id]: { level: 1, fragments: 0 } };
+    save.data.owned = { [id]: { level: 1, xp: 0, candies: 0 } };
     save.data.selected = id;
     save.data.starterChosen = true;
     save.data.tutorialDone = false;

@@ -238,9 +238,21 @@ export const ACHIEVEMENTS: AchievementFamily[] = [
     desc: `Monter {n} Pokémon au niveau ${POKEMON_LEVELS.maxLevel}`,
     icon: { creature: 'leveinard' },
     color: 0xf080b0,
-    targets: [1, 5, 10, 25, 50, 100],
-    rewards: [300, 800, 1500, 3000, 6000, 12000],
+    // 1 Pokémon au niveau 100 ≈ 100 000 XP : en jouant et avec ses Super Bonbons
+    targets: [1, 3, 5, 10, 20, 30],
+    rewards: [1000, 2000, 3500, 6000, 10000, 15000],
     progress: (d) => Object.values(d.owned).filter((o) => o.level >= POKEMON_LEVELS.maxLevel).length,
+  },
+  {
+    id: 'pokemon_niveau',
+    category: 'collection',
+    title: 'Partenaire',
+    desc: 'Monter un Pokémon au niveau {n}',
+    icon: { creature: 'pikachu' },
+    color: 0x69c06a,
+    targets: [10, 25, 50, 75, 100],
+    rewards: [150, 400, 800, 1500, 2500],
+    progress: (d) => Math.max(0, ...Object.values(d.owned).map((o) => o.level)),
   },
   // ---------------------------------------------------------------- divers
   {

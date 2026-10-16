@@ -24,7 +24,9 @@ import { boosterAccent, boosterTextures, type PackId, cardArtRect, cardBackTextu
 
 interface Shown extends PullResult {
   isNew: boolean;
-  fragments: number;
+  /** Doublon : Super Bonbons gagnés (ou pièces, si le Pokémon est déjà au niveau max). */
+  candies: number;
+  coins: number;
 }
 
 /** Une carte de résultat : dos, face, et une couche « sous la carte » pour les rayons et halos. */
@@ -170,7 +172,7 @@ export class GachaScene extends Phaser.Scene {
       new Button(this, width / 2 + 128, 428, `Ouvrir x10 · ${x10}`, () => this.pull(10, x10), 236, 52, 'gold').withIcon('coin', 2.5),
     ];
     label(this, width / 2 + 128, 468, `1 ${RARITIES[GACHA.tenPullMinRarity].label} garanti`, 12, toCss(RARITIES[GACHA.tenPullMinRarity].color)).setOrigin(0.5);
-    label(this, width / 2, height - 22, 'Un Pokémon déjà obtenu donne des fragments, pour le monter de niveau dans le Pokédex.', 12, '#a89cd0').setOrigin(0.5);
+    label(this, width / 2, height - 22, 'Un Pokémon déjà obtenu donne des Super Bonbons, pour le faire monter de niveau dans le Pokédex.', 12, '#a89cd0').setOrigin(0.5);
     this.skipButton = new Button(this, width - 84, height - 30, 'Passer ▶▶', () => this.skip(), 140, 38, 'dark').setDepth(300).setVisible(false);
     this.input.keyboard!.on('keydown-SPACE', () => this.busy && this.skip());
     this.input.keyboard!.on('keydown-LEFT', () => this.selectBooster(Math.max(1, this.booster - 1) as GenerationId));
@@ -592,8 +594,8 @@ export class GachaScene extends Phaser.Scene {
     save.data.gacha.totalPulls += count;
     const shown: Shown[] = results.map((r) => {
       const isNew = !save.reallyOwned(r.id);
-      const fragments = save.grant(r.id, GACHA.duplicateFragments[r.rarity]);
-      return { ...r, isNew, fragments };
+      const { candies, coins } = save.grant(r.id);
+      return { ...r, isNew, candies, coins };
     });
     save.write();
     this.refresh();
@@ -874,7 +876,7 @@ export class GachaScene extends Phaser.Scene {
     front.add(img);
     front.add(label(this, 0, h * 0.24, p.name, big ? 22 : 15).setOrigin(0.5));
     front.add(label(this, 0, h * 0.24 + (big ? 26 : 19), rr.label.toUpperCase(), big ? 13 : 11, toCss(rr.color)).setOrigin(0.5));
-    const tag = r.isNew ? 'NOUVEAU !' : `+${r.fragments} fragments`;
+    const tag = r.isNew ? 'NOUVEAU !' : r.coins ? `Max : +${r.coins} pièces` : `+${r.candies} ${big ? 'Super Bonbons' : 'bonbons'}`;
     front.add(label(this, 0, h / 2 - (big ? 22 : 16), tag, big ? 15 : 12, r.isNew ? '#69f08a' : '#c9d3ea').setOrigin(0.5));
     if (r.guaranteed) front.add(label(this, w / 2 - 10, -h / 2 + 10, 'garanti', 10, '#ffd54f').setOrigin(1, 0));
     slot.add([under, back, front]);

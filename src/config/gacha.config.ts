@@ -15,18 +15,7 @@ export const GACHA = {
   tenPullMinRarity: 'rare' as RarityId,
   /** Pitié : un Légendaire est garanti au bout de ce nombre de tirages sans Légendaire (ni Secret). */
   pityLegendary: 60,
-  /**
-   * Fragments gagnés quand on retire un Pokémon déjà obtenu (ils servent à le monter de niveau).
-   * Les coûts de niveau, plus bas pour les raretés élevées, sont dans progression.config.ts.
-   */
-  duplicateFragments: {
-    commune: 5,
-    peu_commune: 5,
-    rare: 5,
-    epique: 5,
-    legendaire: 5,
-    secret: 5,
-  } satisfies Record<RarityId, number>,
+  // doublons : Super Bonbons du Pokémon (voir progression.config.ts)
 };
 
 /** Ordre des raretés, de la plus commune à la plus rare. */

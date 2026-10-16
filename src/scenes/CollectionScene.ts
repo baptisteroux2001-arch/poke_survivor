@@ -9,7 +9,8 @@ import { creatureKey, fitToSize } from '../gfx/textures';
 import { attackIcon } from '../game/upgrades';
 import { save } from '../meta/save';
 import { sfx } from '../gfx/sfx';
-import { POKEMON_LEVELS, levelUpCost, statsAtLevel } from '../config/progression.config';
+import { POKEMON_LEVELS, gainPokemonXp, pokemonXpToNext, statsAtLevel } from '../config/progression.config';
+import { fmtNum } from '../config/achievements.config';
 import { menuBackdrop } from '../gfx/backdrops';
 import { drawBarFill, panel, SLICE, UI } from '../gfx/uiKit';
 import { Button } from '../ui/Button';
@@ -71,7 +72,7 @@ export class CollectionScene extends Phaser.Scene {
     this.counter = label(this, 232, 27, '', 12, UI.text).setOrigin(0, 0.5);
     this.filterButton = new Button(this, PANEL_X - 75, 27, '▼ Filtres', () => this.toggleFilterPanel(), 120, 36, 'blue');
     this.filterSummary = label(this, PANEL_X - 152, 27, '', 12, UI.textDim).setOrigin(1, 0.5).setVisible(false);
-    // monte d'un coup tous les Pokémon qui ont assez de fragments
+    // donne d'un coup leurs Super Bonbons à tous les Pokémon qui en ont
     // un peu plus étroit que les autres pour laisser la place au compteur « Obtenus … »
     this.upgradeAllButton = new Button(this, PANEL_X - 222, 27, '▲ Tout améliorer', () => this.upgradeAll(), 160, 36, 'gold');
     // au-dessus des vignettes de la grille : celles qui défilent sous le bandeau (masquées) restent cliquables
@@ -250,43 +251,31 @@ export class CollectionScene extends Phaser.Scene {
     });
   }
 
-  /** Niveaux que l'on peut gagner tout de suite avec les fragments (et pièces) en stock. */
+  /** Pokémon qui ont des Super Bonbons à manger (et pas encore au niveau max). */
   private pendingLevels(): number {
-    let n = 0;
-    let coins = save.data.coins;
-    for (const p of ROSTER) {
+    return ROSTER.filter((p) => {
       const o = save.data.owned[p.id];
-      if (!o || !save.reallyOwned(p.id)) continue;
-      let level = o.level;
-      let frags = o.fragments;
-      for (let cost = levelUpCost(level, p.rarity); cost && frags >= cost.fragments && coins >= cost.coins; cost = levelUpCost(level, p.rarity)) {
-        frags -= cost.fragments;
-        coins -= cost.coins;
-        level++;
-        n++;
-      }
-    }
-    return n;
+      return o && o.candies > 0 && o.level < POKEMON_LEVELS.maxLevel;
+    }).length;
   }
 
-  /** « Tout améliorer » : chaque Pokémon monte d'autant de niveaux que ses fragments le permettent. */
+  /** « Tout améliorer » : chaque Pokémon mange ses Super Bonbons (sans dépasser le niveau max). */
   private upgradeAll(): void {
     let levels = 0;
     let pokemon = 0;
     for (const p of ROSTER) {
       if (!save.reallyOwned(p.id)) continue;
-      let up = 0;
-      for (let o = save.data.owned[p.id]; o && save.levelUp(p.id, levelUpCost(o.level, p.rarity)); ) up++;
-      if (up) {
-        levels += up;
+      const r = save.feedCandies(p.id);
+      if (r.used) {
+        levels += r.levels;
         pokemon++;
       }
     }
     const b = this.upgradeAllButton;
-    const msg = levels ? `+${levels} niveau${levels > 1 ? 'x' : ''} (${pokemon} Pokémon)` : 'Rien à améliorer pour l’instant';
-    const t = label(this, b.x, b.y + 30, msg, 13, levels ? '#69f08a' : '#c9d3ea', { stroke: '#10121a', strokeThickness: 3 }).setOrigin(0.5).setDepth(50);
+    const msg = pokemon ? `+${levels} niveau${levels > 1 ? 'x' : ''} (${pokemon} Pokémon)` : 'Aucun Super Bonbon à donner';
+    const t = label(this, b.x, b.y + 30, msg, 13, pokemon ? '#69f08a' : '#c9d3ea', { stroke: '#10121a', strokeThickness: 3 }).setOrigin(0.5).setDepth(50);
     this.tweens.add({ targets: t, y: t.y + 14, alpha: 0, delay: 900, duration: 500, onComplete: () => t.destroy() });
-    if (levels) {
+    if (pokemon) {
       sfx.levelUp();
       this.levelParticles.setParticleTint(0xffd54f);
       this.levelParticles.explode(40, b.x, b.y);
@@ -357,9 +346,8 @@ export class CollectionScene extends Phaser.Scene {
       g.fillStyle(max ? 0xb07800 : 0x1d2233).fillRect(bx - 24, by - 5, 22, 10);
       c.add(g);
       c.add(label(this, bx - 13, by, max ? 'MAX' : `Nv.${o.level}`, 9, max ? '#fff3b0' : '#ffd54f', { strokeThickness: 0 }).setOrigin(0.5));
-      // flèche verte quand le Pokémon peut monter de niveau
-      const cost = levelUpCost(o.level, p.rarity);
-      if (cost && save.reallyOwned(p.id) && o.fragments >= cost.fragments) {
+      // flèche verte quand le Pokémon a des Super Bonbons à manger
+      if (!max && save.reallyOwned(p.id) && o.candies > 0) {
         const up = label(this, CELL_W - 14, 3, '▲', 12, '#69f08a').setOrigin(0.5, 0);
         c.add(up);
         this.tweens.add({ targets: up, y: -1, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
@@ -472,16 +460,16 @@ export class CollectionScene extends Phaser.Scene {
     else if (icon.texture) D.add(this.add.image(26, y + 12, icon.texture).setScale(2.5).setTint(icon.color));
     if (icon.glyph) D.add(label(this, 26, y + 12, icon.glyph, 16, toCss(icon.color)).setOrigin(0.5));
     D.add(label(this, 48, y - 2, atk.name, 14, toCss(TYPES[atk.type].color)));
-    D.add(label(this, 48, y + 15, atk.description, 10, '#f4e2e2', { wordWrap: { width: w - 58 }, strokeThickness: 2 }));
-    y += 42;
+    const desc = label(this, 48, y + 15, atk.description, 10, '#f4e2e2', { wordWrap: { width: w - 58 }, strokeThickness: 2 });
+    D.add(desc);
+    y += Math.max(42, desc.height + 20);
 
-    // Niveau et fragments
+    // Niveau, XP et Super Bonbons
     if (!o) {
       D.add(label(this, 12, y, 'Non obtenu : à trouver au Booster Shop', 12, '#f0c8cc'));
       return;
     }
-    const cost = levelUpCost(o.level, p.rarity);
-    const maxed = !cost;
+    const maxed = o.level >= POKEMON_LEVELS.maxLevel;
     // Emblème de niveau : anneau doré, numéro au centre
     const ex = 34;
     const ey = y + 24;
@@ -494,54 +482,32 @@ export class CollectionScene extends Phaser.Scene {
     eg.lineStyle(2, 0xfff3b0, 0.8).strokeCircle(0, 0, 18);
     emblem.add(eg);
     emblem.add(label(this, 0, -9, 'NV', 9, '#ffe9a0', { strokeThickness: 2 }).setOrigin(0.5));
-    emblem.add(label(this, 0, 4, String(o.level), 20, '#ffffff').setOrigin(0.5));
+    emblem.add(label(this, 0, 4, String(o.level), o.level >= 100 ? 16 : 20, '#ffffff').setOrigin(0.5));
     D.add(emblem);
 
-    // Titre et losanges de progression (un par niveau)
-    D.add(label(this, 66, y + 2, maxed ? 'NIVEAU MAX' : 'NIVEAU', 13, '#ffd54f'));
-    D.add(label(this, w - 10, y + 2, `${o.level} / ${POKEMON_LEVELS.maxLevel}`, 13, '#c9d3ea').setOrigin(1, 0));
-    const pips = this.add.graphics();
-    const step = (w - 76) / POKEMON_LEVELS.maxLevel;
-    for (let k = 0; k < POKEMON_LEVELS.maxLevel; k++) {
-      const px = 72 + k * step + step / 2 - 4;
-      const py = y + 30;
-      const pts = [
-        { x: px, y: py - 6 },
-        { x: px + 5, y: py },
-        { x: px, y: py + 6 },
-        { x: px - 5, y: py },
-      ];
-      if (k < o.level) {
-        pips.fillStyle(maxed ? 0xffc21a : 0xffd54f).fillPoints(pts, true);
-        pips.fillStyle(0xffffff, 0.7).fillRect(px - 1, py - 3, 2, 2);
-      } else {
-        pips.fillStyle(0x3a0c10).fillPoints(pts, true);
-        pips.lineStyle(1, 0x9a4a50).strokePoints(pts, true);
-      }
+    // à droite de l'emblème : titre, barre d'XP du niveau, Super Bonbons en réserve
+    const cx0 = 66;
+    D.add(label(this, cx0, y, maxed ? 'NIVEAU MAX' : 'NIVEAU', 13, '#ffd54f'));
+    D.add(label(this, w - 10, y, `${o.level} / ${POKEMON_LEVELS.maxLevel}`, 13, '#c9d3ea').setOrigin(1, 0));
+    const need = pokemonXpToNext(o.level);
+    const xb = this.add.graphics();
+    const xbw = w - cx0 - 10;
+    xb.fillStyle(UI.ink).fillRect(cx0 - 2, y + 17, xbw + 4, 16);
+    xb.fillStyle(0x242b3f).fillRect(cx0, y + 19, xbw, 12);
+    drawBarFill(xb, cx0, y + 19, xbw, 12, maxed ? 1 : o.xp / need, maxed ? 0xd4a017 : 0x42a5f5);
+    D.add(xb);
+    D.add(label(this, cx0 + xbw / 2, y + 25, maxed ? 'Niveau maximum !' : `${fmtNum(o.xp)} / ${fmtNum(need)} XP (en jouant)`, 10, '#ffffff', { strokeThickness: 2 }).setOrigin(0.5));
+    const candy = this.add.graphics();
+    drawCandy(candy, cx0 + 12, y + 45);
+    D.add(candy);
+    const candyXp = o.candies * POKEMON_LEVELS.candyXp;
+    const target = gainPokemonXp(o.level, o.xp, candyXp).level;
+    if (maxed) D.add(label(this, cx0 + 28, y + 38, 'Doublons : des pièces', 11, '#c9a8ac', { strokeThickness: 2 }));
+    else {
+      D.add(label(this, cx0 + 28, y + 38, `${o.candies} Super Bonbon${o.candies > 1 ? 's' : ''}`, 12, '#ffffff'));
+      D.add(label(this, w - 10, y + 39, o.candies ? `→ Nv. ${target}` : `${POKEMON_LEVELS.candyXp} XP chacun`, 11, o.candies ? '#69f08a' : '#c9a8ac', { strokeThickness: 2 }).setOrigin(1, 0));
     }
-    D.add(pips);
     y += 56;
-
-    // Barre de fragments avec un petit cristal
-    const crystal = this.add.graphics();
-    crystal.fillStyle(0xb388ff).fillPoints([{ x: 14, y: y }, { x: 20, y: y + 6 }, { x: 14, y: y + 16 }, { x: 8, y: y + 6 }], true);
-    crystal.fillStyle(0xe1d5ff).fillPoints([{ x: 14, y: y + 1 }, { x: 17, y: y + 6 }, { x: 14, y: y + 6 }], true);
-    D.add(crystal);
-    const bx0 = 28;
-    const bwid = w - bx0 - 10;
-    const bar = this.add.graphics();
-    bar.fillStyle(UI.ink).fillRect(bx0 - 2, y - 1, bwid + 4, 18);
-    bar.fillStyle(0x242b3f).fillRect(bx0, y + 1, bwid, 14);
-    if (cost) {
-      const ratio = Math.min(1, o.fragments / cost.fragments);
-      drawBarFill(bar, bx0, y + 1, bwid, 14, ratio, ratio >= 1 ? 0x43c463 : 0x7e57c2);
-    } else {
-      drawBarFill(bar, bx0, y + 1, bwid, 14, 1, 0xd4a017);
-    }
-    D.add(bar);
-    const fragText = cost ? `${o.fragments} / ${cost.fragments} fragments` : `${o.fragments} fragments`;
-    D.add(label(this, bx0 + bwid / 2, y + 8, fragText, 11, '#ffffff', { strokeThickness: 2 }).setOrigin(0.5));
-    y += 22;
 
     if (this.justLeveled === p.id) {
       this.justLeveled = null;
@@ -553,22 +519,41 @@ export class CollectionScene extends Phaser.Scene {
     }
 
     const bw = (w - 30) / 2;
-    const canLevel = !!cost && o.fragments >= cost.fragments && save.data.coins >= cost.coins && save.reallyOwned(p.id);
-    if (cost) {
-      const up = new Button(this, 10 + bw / 2, h - 24, `▲ Niveau ${o.level + 1}`, () => {
-        if (!save.levelUp(p.id, cost)) return;
-        this.justLeveled = p.id;
+    const canFeed = !maxed && o.candies > 0 && save.reallyOwned(p.id);
+    if (!maxed) {
+      const up = new Button(this, 10 + bw / 2, h - 24, '▲ Donner les bonbons', () => {
+        const r = save.feedCandies(p.id);
+        if (!r.used) {
+          sfx.pick();
+          return;
+        }
+        if (r.levels) this.justLeveled = p.id;
+        else sfx.pick();
         this.refresh();
-      }, bw, 36, canLevel ? 'gold' : 'dark');
-      up.setAlpha(canLevel ? 1 : 0.7);
+      }, bw, 36, canFeed ? 'gold' : 'dark');
+      up.setAlpha(canFeed ? 1 : 0.7);
       D.add(up);
     }
     const isSel = save.data.selected === p.id;
-    const play = new Button(this, cost ? w - 10 - bw / 2 : w / 2, h - 24, isSel ? '✓ Choisi' : 'Jouer avec', () => {
+    const play = new Button(this, !maxed ? w - 10 - bw / 2 : w / 2, h - 24, isSel ? '✓ Choisi' : 'Jouer avec', () => {
       save.data.selected = p.id;
       save.write();
       this.refresh();
-    }, cost ? bw : w - 30, 36, isSel ? 'dark' : 'blue');
+    }, !maxed ? bw : w - 30, 36, isSel ? 'dark' : 'blue');
     D.add(play);
   }
+}
+
+/** Super Bonbon (pixel art) : bonbon bleu emballé, centré en (x, y). */
+function drawCandy(g: Phaser.GameObjects.Graphics, x: number, y: number): void {
+  // papillotes
+  g.fillStyle(UI.ink).fillTriangle(x - 13, y - 7, x - 13, y + 7, x - 4, y);
+  g.fillStyle(UI.ink).fillTriangle(x + 13, y - 7, x + 13, y + 7, x + 4, y);
+  g.fillStyle(0xb8d0ff).fillTriangle(x - 12, y - 5, x - 12, y + 5, x - 5, y);
+  g.fillStyle(0xb8d0ff).fillTriangle(x + 12, y - 5, x + 12, y + 5, x + 5, y);
+  // bonbon
+  g.fillStyle(UI.ink).fillCircle(x, y, 7);
+  g.fillStyle(0x4a78e0).fillCircle(x, y, 6);
+  g.fillStyle(0x7aa4ff).fillCircle(x - 1, y - 1, 4);
+  g.fillStyle(0xffffff, 0.9).fillRect(x - 3, y - 4, 2, 2);
 }

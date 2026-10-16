@@ -68,14 +68,14 @@ export function tutorialSteps(partner: string, keys: TutorialKeys): TutorialStep
     },
     {
       title: 'Booster Shop',
-      text: `Le Booster Shop : choisis un booster, Génération 1 (Kanto), 2 (Johto), 3 (Hoenn), 4 (Sinnoh) ou 5 (Unys), et ouvre-le avec tes pièces pour obtenir de nouveaux Pokémon ! ${ECONOMY.pullPrice.x1} pièces la carte, ou ${fmt(ECONOMY.pullPrice.x10)} pour 10 cartes (avec au moins un ${RARITIES[GACHA.tenPullMinRarity].label}). Dans chaque booster, un Légendaire est garanti au bout de ${GACHA.pityLegendary} cartes. Si tu retombes sur un Pokémon que tu as déjà, tu gagnes des fragments.`,
+      text: `Le Booster Shop : choisis un booster, Génération 1 (Kanto), 2 (Johto), 3 (Hoenn), 4 (Sinnoh) ou 5 (Unys), et ouvre-le avec tes pièces pour obtenir de nouveaux Pokémon ! ${ECONOMY.pullPrice.x1} pièces la carte, ou ${fmt(ECONOMY.pullPrice.x10)} pour 10 cartes (avec au moins un ${RARITIES[GACHA.tenPullMinRarity].label}). Dans chaque booster, un Légendaire est garanti au bout de ${GACHA.pityLegendary} cartes. Si tu retombes sur un Pokémon que tu as déjà, il te donne des Super Bonbons pour le faire monter de niveau.`,
       target: 'entry:Gacha',
       box: 'left',
       chips: RARITY_ORDER.map((r) => ({ text: RARITIES[r].label, color: RARITIES[r].color })),
     },
     {
       title: 'Pokédex',
-      text: "Tous les Pokémon du jeu, et ceux que tu possèdes. C'est ici que tu choisis avec qui tu pars en partie : chacun a ses types et son attaque signature. Les fragments servent à monter un Pokémon de niveau pour le rendre plus fort.",
+      text: "Tous les Pokémon du jeu, et ceux que tu possèdes. C'est ici que tu choisis avec qui tu pars en partie : chacun a ses types et son attaque signature. Chaque Pokémon gagne de l'XP quand tu joues avec lui, jusqu'au niveau 100 ; donne-lui ses Super Bonbons (gagnés avec ses doublons) pour qu'il monte plus vite.",
       target: 'entry:Collection',
       box: 'left',
     },

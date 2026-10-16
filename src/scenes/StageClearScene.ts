@@ -55,7 +55,7 @@ export class StageClearScene extends Phaser.Scene {
     fitToSize(img, 96);
     this.tweens.add({ targets: img, y: 236, duration: 300, yoyo: true, repeat: -1, ease: 'Quad.easeOut' });
     label(this, 220, 278, getRosterEntry(result.creatureId)?.name ?? '', 15, '#ffffff').setOrigin(0.5);
-    xpSummary(this, 40, 300, 340, result.playerXp);
+    xpSummary(this, 40, 300, 340, result.playerXp, result.pokemonXp);
 
     // rayons derrière le badge gagné (sous le panneau)
     if (adv.badge) fx.rays(width / 2, 410, [WORLDS[adv.world - 1].badge.color, 0xffffff], { count: 14, radius: 150, alpha: 0.35, spin: 9000, depth: 0 });

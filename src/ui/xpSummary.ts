@@ -5,19 +5,25 @@ import { PRESTIGE_TIERS } from '../gfx/emblems';
 import { sfx } from '../gfx/sfx';
 import { drawBarFill, panel, UI } from '../gfx/uiKit';
 import type { XpGain } from '../meta/player';
+import { POKEMON_LEVELS, pokemonXpToNext } from '../config/progression.config';
+import { getRosterEntry } from '../config/roster';
+import { creatureKey, fitToSize } from '../gfx/textures';
+import type { PokemonXpGain } from '../scenes/GameScene';
 import { label } from './text';
 
 /**
  * Bandeau de fin de partie : XP de joueur gagnée, barre qui se remplit (niveau par niveau),
  * puis les récompenses des niveaux passés (pièces, boosters, prestige).
+ * Avec `pokemon` : une 2e ligne pour l'XP du Pokémon joué (ses niveaux gagnés).
  */
-export function xpSummary(scene: Phaser.Scene, x: number, y: number, w: number, gain: XpGain | undefined): void {
+export function xpSummary(scene: Phaser.Scene, x: number, y: number, w: number, gain: XpGain | undefined, pokemon?: PokemonXpGain): void {
   if (!gain) return;
-  const h = 58;
+  const h = pokemon ? 88 : 58;
   const c = scene.add.container(x, y).setDepth(5);
   c.add(panel(scene, 0, 0, w, h, 'panel'));
+  if (pokemon) pokemonRow(scene, c, w, pokemon);
   const a = gain.after;
-  const emblem = scene.add.image(28, h / 2, `emblem_${gain.before.prestige}`).setScale(0.5);
+  const emblem = scene.add.image(28, 29, `emblem_${gain.before.prestige}`).setScale(0.5);
   c.add(emblem);
   const title = label(scene, 52, 9, `+${fmtNum(gain.gained)} XP de joueur`, 14, '#8ad0ff');
   c.add(title);
@@ -80,4 +86,43 @@ export function xpSummary(scene: Phaser.Scene, x: number, y: number, w: number, 
     if (prestige) title.setText(`Nouveau prestige : ${PRESTIGE_TIERS[prestige.prestige].name} !`).setColor('#ffcb05');
   };
   scene.time.delayedCall(700, next);
+}
+
+/** Ligne du Pokémon joué : son portrait, son nom et ses niveaux, l'XP gagnée, une barre d'XP qui se remplit. */
+function pokemonRow(scene: Phaser.Scene, c: Phaser.GameObjects.Container, w: number, pk: PokemonXpGain): void {
+  const y = 54;
+  const g = scene.add.graphics();
+  g.fillStyle(0xffffff, 0.12).fillRect(10, y - 6, w - 20, 1);
+  c.add(g);
+  const img = scene.add.image(28, y + 14, creatureKey(pk.id));
+  fitToSize(img, 26);
+  c.add(img);
+  const name = getRosterEntry(pk.id)?.name ?? '';
+  const up = pk.after.level > pk.before.level;
+  const maxed = pk.after.level >= POKEMON_LEVELS.maxLevel;
+  const t = label(scene, 52, y, `${name} · Nv. ${pk.before.level}`, 12, UI.text);
+  c.add(t);
+  c.add(label(scene, w - 12, y + 1, `+${fmtNum(pk.gained)} XP`, 12, '#9fe89a').setOrigin(1, 0));
+  const bx = 52;
+  const bw = w - 64;
+  const bar = scene.add.graphics();
+  c.add(bar);
+  const paint = (ratio: number) => {
+    bar.clear();
+    bar.fillStyle(UI.ink).fillRect(bx - 2, y + 18, bw + 4, 10);
+    bar.fillStyle(0x242b3f).fillRect(bx, y + 20, bw, 6);
+    drawBarFill(bar, bx, y + 20, bw, 6, Math.max(0, Math.min(1, ratio)), maxed ? UI.gold : 0x69c06a);
+  };
+  const ratio = (l: number, xp: number) => (l >= POKEMON_LEVELS.maxLevel ? 1 : xp / pokemonXpToNext(l));
+  paint(ratio(pk.before.level, pk.before.xp));
+  const end = ratio(pk.after.level, pk.after.xp);
+  scene.time.delayedCall(900, () => {
+    const from = up ? 0 : ratio(pk.before.level, pk.before.xp);
+    if (up) {
+      t.setText(`${name} · Nv. ${pk.before.level} → ${pk.after.level}${maxed ? ' (MAX)' : ''} !`).setColor('#ffcb05');
+      scene.tweens.add({ targets: t, scale: 1.1, duration: 140, yoyo: true });
+      sfx.pick();
+    }
+    scene.tweens.addCounter({ from: 0, to: 1, duration: 450, onUpdate: (tw) => paint(from + (end - from) * (tw.getValue() ?? 0)) });
+  });
 }

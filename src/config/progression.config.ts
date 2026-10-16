@@ -2,42 +2,66 @@ import type { PokemonStats } from './pokemon.config';
 import type { RarityId } from './rarities.config';
 
 /**
- * Niveaux des Pokémon (1 à maxLevel), payés avec les fragments du Pokémon
- * (gagnés dans les tirages, à chaque doublon).
+ * Niveaux des Pokémon (1 à 100), comme dans les jeux :
+ * - le Pokémon joué gagne de l'XP à chaque partie (la même que l'XP de joueur, voir meta/player) ;
+ * - un doublon tiré au Booster Shop donne des Super Bonbons de CE Pokémon : chacun vaut `candyXp` XP.
+ *   Une quantité fixe d'XP (pas un niveau entier) : très efficace au début, beaucoup moins vers le niveau 100.
+ *   Les Pokémon rares sortent moins souvent : leurs doublons donnent plus de bonbons. Avec autant de doublons
+ *   qu'il en fallait pour finir l'ancien niveau 10 (Commune 34 … Secret 5), les bonbons font environ la moitié
+ *   du chemin jusqu'au niveau 100 ; le reste se gagne en jouant.
+ *
+ * Puissance : le niveau 100 donne le même bonus qu'avant (+54 % PV et Attaque, +45 % Défense, +13,5 % Vitesse),
+ * réparti également sur les 99 niveaux. La rareté garde donc tout son poids (un Secret niveau 1 frappe plus fort
+ * qu'une Commune niveau 100).
  */
 export const POKEMON_LEVELS = {
-  maxLevel: 10,
-  /**
-   * Fragments pour passer du niveau N au N+1 (costs[0] = niveau 1 → 2), selon la rareté.
-   * Chaque doublon donne 5 fragments (GACHA.duplicateFragments). Les Pokémon rares sortent
-   * moins souvent : il leur faut moins de fragments. Le coût augmente petit à petit.
-   * Doublons nécessaires du niveau 1 au niveau 10 : Commune 34, Peu commune 26, Rare 16,
-   * Épique 9, Légendaire 8, Secret 5.
-   */
-  costs: {
-    commune: [10, 10, 15, 15, 20, 20, 25, 25, 30],
-    peu_commune: [5, 10, 10, 10, 15, 15, 20, 20, 25],
-    rare: [5, 5, 5, 10, 10, 10, 10, 10, 15],
-    epique: [3, 3, 4, 4, 5, 5, 6, 7, 8],
-    legendaire: [2, 3, 3, 4, 4, 5, 5, 6, 8],
-    secret: [1, 2, 2, 2, 3, 3, 3, 4, 5],
-  } satisfies Record<RarityId, number[]>,
-  /** Pièces à payer en plus à chaque niveau (0 = fragments seulement). */
-  coinCosts: [0, 0, 0, 0, 0, 0, 0, 0, 0],
-  /** Bonus de stats par niveau au-dessus du 1 (0.06 = +6 % par niveau). */
-  perLevel: { hp: 0.06, attack: 0.06, defense: 0.05, speed: 0.015, luck: 0 } satisfies Record<keyof PokemonStats, number>,
+  maxLevel: 100,
+  /** XP pour passer du niveau N au N+1 : base + perLevel × (N − 1) (40 au niveau 1, 2 000 au niveau 99 ; ≈ 101 000 en tout). */
+  xp: { base: 40, perLevel: 20 },
+  /** Bonus de stats au niveau max (0.54 = +54 %), réparti également du niveau 1 au niveau max. */
+  atMax: { hp: 0.54, attack: 0.54, defense: 0.45, speed: 0.135, luck: 0 } satisfies Record<keyof PokemonStats, number>,
+  /** XP donnée par un Super Bonbon. */
+  candyXp: 500,
+  /** Super Bonbons gagnés à chaque doublon, selon la rareté. */
+  candiesPerDuplicate: { commune: 3, peu_commune: 4, rare: 6, epique: 11, legendaire: 13, secret: 20 } satisfies Record<RarityId, number>,
+  /** Pokémon déjà au niveau max : le doublon rapporte des pièces à la place (par bonbon). */
+  coinsPerCandyAtMax: 10,
 };
 
-/** Fragments (et pièces) pour passer au niveau suivant (null au niveau max). */
-export function levelUpCost(level: number, rarity: RarityId): { fragments: number; coins: number } | null {
-  if (level >= POKEMON_LEVELS.maxLevel) return null;
-  return { fragments: POKEMON_LEVELS.costs[rarity][level - 1] ?? 999, coins: POKEMON_LEVELS.coinCosts[level - 1] ?? 0 };
+/** XP pour passer du niveau `level` au suivant (0 au niveau max). */
+export function pokemonXpToNext(level: number): number {
+  if (level >= POKEMON_LEVELS.maxLevel) return 0;
+  const X = POKEMON_LEVELS.xp;
+  return X.base + X.perLevel * (Math.max(1, level) - 1);
+}
+
+/** XP totale pour aller du niveau 1 au niveau `level`. */
+export function pokemonXpTo(level: number): number {
+  let t = 0;
+  for (let l = 1; l < Math.min(level, POKEMON_LEVELS.maxLevel); l++) t += pokemonXpToNext(l);
+  return t;
+}
+
+/** Ajoute de l'XP à un Pokémon (niveau, XP dans le niveau) : nouveau niveau et XP restante (0 au niveau max). */
+export function gainPokemonXp(level: number, xp: number, amount: number): { level: number; xp: number } {
+  let l = Math.max(1, Math.min(level, POKEMON_LEVELS.maxLevel));
+  let x = Math.max(0, xp) + Math.max(0, Math.round(amount));
+  while (l < POKEMON_LEVELS.maxLevel && x >= pokemonXpToNext(l)) {
+    x -= pokemonXpToNext(l);
+    l++;
+  }
+  return { level: l, xp: l >= POKEMON_LEVELS.maxLevel ? 0 : x };
+}
+
+/** Ancien niveau (1 à 10, avant le passage à 100 niveaux) → nouveau niveau (10 → 100). */
+export function migrateOldLevel(old: number): number {
+  return Math.min(POKEMON_LEVELS.maxLevel, 1 + 11 * (Math.max(1, Math.min(10, Math.round(old))) - 1));
 }
 
 /** Stats d'un Pokémon à un niveau donné. */
 export function statsAtLevel(stats: PokemonStats, level: number): PokemonStats {
-  const k = Math.max(0, level - 1);
-  const p = POKEMON_LEVELS.perLevel;
+  const k = Math.max(0, Math.min(level, POKEMON_LEVELS.maxLevel) - 1) / (POKEMON_LEVELS.maxLevel - 1);
+  const p = POKEMON_LEVELS.atMax;
   const r1 = (v: number) => Math.round(v * 10) / 10;
   return {
     hp: Math.round(stats.hp * (1 + p.hp * k)),

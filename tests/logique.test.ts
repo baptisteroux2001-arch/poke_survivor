@@ -19,7 +19,7 @@ import { seededRng } from '../src/utils/random';
 import { existsSync } from 'node:fs';
 import { GACHA } from '../src/config/gacha.config';
 import { drawPack } from '../src/meta/gacha';
-import { POKEMON_LEVELS, levelUpCost, statsAtLevel } from '../src/config/progression.config';
+import { POKEMON_LEVELS, gainPokemonXp, migrateOldLevel, pokemonXpTo, pokemonXpToNext, statsAtLevel } from '../src/config/progression.config';
 import { TRAINING, trainingCost } from '../src/config/training.config';
 import { trainingModifiers } from '../src/meta/training';
 
@@ -476,27 +476,70 @@ describe('gacha', () => {
 });
 
 describe('niveaux des Pokémon', () => {
-  it('10 niveaux, coûts croissants, moins chers pour les raretés élevées', () => {
-    expect(POKEMON_LEVELS.maxLevel).toBe(10);
-    const total = (r: keyof typeof POKEMON_LEVELS.costs) => POKEMON_LEVELS.costs[r].reduce((a, b) => a + b, 0);
-    for (const [r, costs] of Object.entries(POKEMON_LEVELS.costs)) {
-      expect(costs, r).toHaveLength(9);
-      for (let l = 1; l < 9; l++) expect(costs[l], r).toBeGreaterThanOrEqual(costs[l - 1]);
-    }
-    expect(total('commune')).toBeGreaterThan(total('peu_commune'));
-    expect(total('peu_commune')).toBeGreaterThan(total('rare'));
-    expect(total('rare')).toBeGreaterThan(total('epique'));
-    expect(total('epique')).toBeGreaterThan(total('secret'));
-    expect(levelUpCost(10, 'commune')).toBeNull();
-    expect(levelUpCost(1, 'commune')!.fragments).toBe(POKEMON_LEVELS.costs.commune[0]);
+  it('100 niveaux gagnés à l’XP, courbe croissante, environ 100 000 XP en tout', () => {
+    expect(POKEMON_LEVELS.maxLevel).toBe(100);
+    for (let l = 2; l < 100; l++) expect(pokemonXpToNext(l)).toBeGreaterThan(pokemonXpToNext(l - 1));
+    expect(pokemonXpToNext(100)).toBe(0);
+    expect(pokemonXpTo(100)).toBeGreaterThan(80000);
+    expect(pokemonXpTo(100)).toBeLessThan(130000);
+    // gain d'XP : plusieurs niveaux d'un coup, jamais au-delà de 100
+    expect(gainPokemonXp(1, 0, pokemonXpToNext(1))).toEqual({ level: 2, xp: 0 });
+    expect(gainPokemonXp(1, 0, pokemonXpTo(10) + 5)).toEqual({ level: 10, xp: 5 });
+    expect(gainPokemonXp(99, 0, 1e9)).toEqual({ level: 100, xp: 0 });
   });
 
-  it('chaque niveau augmente les stats', () => {
+  it('niveau 100 : le bonus de l’ancien niveau 10 (+54 %), la rareté garde son poids', () => {
     const s1 = statsAtLevel(POKEMON.pikachu.stats, 1);
-    const s10 = statsAtLevel(POKEMON.pikachu.stats, 10);
+    const s100 = statsAtLevel(POKEMON.pikachu.stats, 100);
     expect(s1).toEqual(POKEMON.pikachu.stats);
-    expect(s10.hp).toBeGreaterThan(s1.hp);
-    expect(s10.attack).toBeGreaterThan(s1.attack);
+    expect(s100.attack / s1.attack).toBeCloseTo(1.54, 1);
+    expect(s100.hp / s1.hp).toBeCloseTo(1.54, 1);
+    for (let l = 2; l <= 100; l++) expect(statsAtLevel(POKEMON.pikachu.stats, l).hp).toBeGreaterThanOrEqual(statsAtLevel(POKEMON.pikachu.stats, l - 1).hp);
+    // moyenne d'Attaque : un Secret niveau 1 au-dessus d'une Commune niveau 100
+    const avg = (r: string) => {
+      const l = ROSTER.filter((p) => p.rarity === r).map((p) => POKEMON[p.id as keyof typeof POKEMON].stats.attack);
+      return l.reduce((a, b) => a + b, 0) / l.length;
+    };
+    expect(avg('secret')).toBeGreaterThan(avg('commune') * 1.54);
+    // anciens niveaux : le 10 devient le 100
+    expect(migrateOldLevel(1)).toBe(1);
+    expect(migrateOldLevel(10)).toBe(100);
+  });
+
+  it('Super Bonbons : liés au Pokémon, XP fixe, environ la moitié du chemin avec les doublons de l’ancien niveau 10', () => {
+    const oldDuplicates = { commune: 34, peu_commune: 26, rare: 16, epique: 9, legendaire: 8, secret: 5 } as const;
+    for (const [r, n] of Object.entries(oldDuplicates)) {
+      const xp = n * POKEMON_LEVELS.candiesPerDuplicate[r as keyof typeof oldDuplicates] * POKEMON_LEVELS.candyXp;
+      expect(xp / pokemonXpTo(100), r).toBeGreaterThan(0.4);
+      expect(xp / pokemonXpTo(100), r).toBeLessThan(0.6);
+    }
+    const owned = save.data.owned;
+    save.data.owned = {};
+    const coins = save.data.coins;
+    expect(save.grant('pikachu')).toEqual({ candies: 0, coins: 0 });
+    const c = POKEMON_LEVELS.candiesPerDuplicate[ROSTER.find((p) => p.id === 'pikachu')!.rarity];
+    expect(save.grant('pikachu')).toEqual({ candies: c, coins: 0 });
+    expect(save.data.owned.pikachu.candies).toBe(c);
+    const fed = save.feedCandies('pikachu');
+    expect(fed.used).toBe(c);
+    expect(save.data.owned.pikachu.level).toBe(gainPokemonXp(1, 0, c * POKEMON_LEVELS.candyXp).level);
+    // XP de combat
+    const before = save.data.owned.pikachu.level;
+    save.addPokemonXp('pikachu', 20000);
+    expect(save.data.owned.pikachu.level).toBeGreaterThan(before);
+    // au niveau max : les bonbons restent en réserve, les doublons rapportent des pièces
+    save.addPokemonXp('pikachu', 1e9);
+    expect(save.data.owned.pikachu.level).toBe(100);
+    const atMax = save.data.coins;
+    save.data.owned.pikachu.candies = 3;
+    expect(save.feedCandies('pikachu').used).toBe(0);
+    // bonbons qui restent au niveau max : changés en pièces
+    expect(save.data.owned.pikachu.candies).toBe(0);
+    expect(save.data.coins).toBe(atMax + 3 * POKEMON_LEVELS.coinsPerCandyAtMax);
+    expect(save.grant('pikachu')).toEqual({ candies: 0, coins: c * POKEMON_LEVELS.coinsPerCandyAtMax });
+    expect(save.data.coins).toBe(atMax + (3 + c) * POKEMON_LEVELS.coinsPerCandyAtMax);
+    save.data.owned = owned;
+    save.data.coins = coins;
   });
 });
 
@@ -844,6 +887,18 @@ describe('V1', () => {
     expect(save.data.coins).toBe(50000);
     // le réglage « Tout débloquer » des Paramètres est gardé tel quel
     expect(save.data.settings.debugUnlockAll).toBe(true);
+    // niveaux 1-10 passés à 1-100 une seule fois : Mew niveau 10 devient niveau 100
+    expect(save.data.owned.mew).toEqual({ level: 100, xp: 0, candies: 0 });
+    expect(save.data.levels100).toBe(true);
+    save.data.owned.mew.level = 7;
+    save.write();
+    save.load('poke-survivor-save:ami');
+    expect(save.data.owned.mew.level).toBe(7);
+    // fragments en réserve : convertis en Super Bonbons (10 fragments = 2 doublons)
+    store.set('poke-survivor-save:vieux', JSON.stringify({ v1: true, owned: { pikachu: { level: 3, fragments: 10 } }, selected: 'pikachu', starterChosen: true }));
+    save.load('poke-survivor-save:vieux');
+    const r = ROSTER.find((p) => p.id === 'pikachu')!.rarity;
+    expect(save.data.owned.pikachu).toEqual({ level: 23, xp: 0, candies: 2 * POKEMON_LEVELS.candiesPerDuplicate[r] });
     save.unload();
   });
 });

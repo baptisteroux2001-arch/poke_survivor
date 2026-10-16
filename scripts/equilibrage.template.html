@@ -126,7 +126,7 @@ details summary:focus-visible { outline: 2px solid var(--accent); outline-offset
 
   <section id="pokemon">
     <h2>Pokémon jouables</h2>
-    <p>Stats moyennes par rareté (niveau 1). « Multiplicateur » = Attaque moyenne de la rareté ÷ celle des communes. Chaque niveau du Pokédex ajoute <span id="perlevel">—</span>, jusqu'au niveau <span id="maxlevel">—</span>.</p>
+    <p>Stats moyennes par rareté (niveau 1). « Multiplicateur » = Attaque moyenne de la rareté ÷ celle des communes. Les niveaux (1 à <span id="maxlevel">—</span>) donnent jusqu'à <span id="perlevel">—</span> au niveau max, réparti également : la rareté garde son poids.</p>
     <div class="table-wrap"><table id="t-rarity"></table></div>
     <div class="grid2">
       <div class="card"><h3>Par génération</h3><div class="table-wrap"><table id="t-gen"></table></div></div>
@@ -135,7 +135,10 @@ details summary:focus-visible { outline: 2px solid var(--accent); outline-offset
     <h3>Pokémon secrets (niveau 1 et niveau max)</h3>
     <div class="table-wrap"><table id="t-secrets"></table></div>
     <details><summary>Pokémon qui s'écartent le plus de la moyenne de leur rareté (Attaque ±25 % ou plus)</summary><div class="table-wrap" style="margin-top:8px"><table id="t-outliers"></table></div></details>
-    <details><summary>Fragments par niveau, selon la rareté</summary><div class="table-wrap" style="margin-top:8px"><table id="t-levelcosts"></table></div></details>
+    <h3>Niveaux : XP de combat et Super Bonbons</h3>
+    <p id="levels-intro"></p>
+    <div class="table-wrap"><table id="t-pkcurve"></table></div>
+    <div class="table-wrap"><table id="t-candies"></table></div>
   </section>
 
   <section id="attaques">
@@ -272,15 +275,17 @@ tiles('tiles', [[C.pokemon, 'Pokémon'], [C.attacks - C.evolutions, 'attaques (+
   for (const a of [...D.alerts].sort((p, q) => order[p.level] - order[q.level])) { const li = el('li', {}, ul); el('span', { cls: `chip c-${a.level}`, text: VERDICT[a.level] }, li); el('span', { cls: 'area', text: a.area }, li); el('span', { text: a.text }, li); } }
 
 // ---- Pokémon
-const PL = D.levels.perLevel;
+const PL = D.levels.atMax;
 $('perlevel').textContent = `+${pct(PL.hp)} PV, +${pct(PL.attack)} Attaque, +${pct(PL.defense)} Défense, +${pct(PL.speed)} Vitesse`;
 $('maxlevel').textContent = D.levels.max;
 table('t-rarity', [['Rareté', (r) => ({ text: r.label, cls: 'b' })], ['Nombre', (r) => r.n, 1], ['Taux booster', (r) => `${fr(r.rate, 1)} %`, 1], ['Multiplicateur', (r) => x(r.mult), 1], ['PV', (r) => fr(r.hp), 1], ['Attaque', (r) => fr(r.attack, 1), 1], ['Défense', (r) => fr(r.defense, 1), 1], ['Vitesse', (r) => fr(r.speed), 1], ['Chance', (r) => fr(r.luck), 1]], D.rarity);
 table('t-gen', [['Génération', (g) => ({ text: g.label, cls: 'b' })], ['Pokémon', (g) => g.n, 1], ['Légend.', (g) => g.legendaire, 1], ['Secrets', (g) => g.secret, 1], ['Attaque moy.', (g) => fr(g.attack, 1), 1], ['PV moy.', (g) => g.hp, 1]], D.byGen);
-kv('kv-gacha', [['Prix', `${D.gacha.price.x1} pièces (x10 : ${D.gacha.price.x10})`], ['Légendaire garanti', `au ${D.gacha.pity}e tirage sans Légendaire`], ['Tirage x10', `au moins 1 ${D.gacha.tenMin}`], ['Doublon', `+${D.gacha.fragments} fragments`], ...Object.entries(D.gacha.rates).map(([k, v]) => [D.rarity.find((r) => r.id === k).label, `${fr(v, 1)} %`])]);
+kv('kv-gacha', [['Prix', `${D.gacha.price.x1} pièces (x10 : ${D.gacha.price.x10})`], ['Légendaire garanti', `au ${D.gacha.pity}e tirage sans Légendaire`], ['Tirage x10', `au moins 1 ${D.gacha.tenMin}`], ['Doublon', `Super Bonbons : ${D.gacha.candies.commune} (Commune) à ${D.gacha.candies.secret} (Secret)`], ...Object.entries(D.gacha.rates).map(([k, v]) => [D.rarity.find((r) => r.id === k).label, `${fr(v, 1)} %`])]);
 table('t-secrets', [['Secret', (s) => ({ text: s.name, cls: 'b' })], ['PV', (s) => s.hp, 1], ['Attaque', (s) => fr(s.attack, 1), 1], ['Défense', (s) => fr(s.defense, 1), 1], ['Vitesse', (s) => s.speed, 1], ['Chance', (s) => s.luck, 1], [`PV niv. ${D.levels.max}`, (s) => s.hp10, 1], [`Attaque niv. ${D.levels.max}`, (s) => fr(s.attack10, 1), 1], ['Attaque de départ', (s) => s.signature]], D.secrets);
 table('t-outliers', [['Pokémon', (o) => ({ text: o.name, cls: 'b' })], ['Rareté', (o) => o.rarity], ['Attaque', (o) => fr(o.attack, 1), 1], ['PV', (o) => o.hp, 1], ['Écart', (o) => `${o.dev > 0 ? '+' : ''}${Math.round(o.dev * 100)} %`, 1]], D.outliers);
-table('t-levelcosts', [['Rareté', (r) => ({ text: r.label, cls: 'b' })], ...D.levels.costs.commune.map((_, i) => [`${i + 1}→${i + 2}`, (r) => D.levels.costs[r.id][i], 1]), ['Total', (r) => D.levels.costs[r.id].reduce((a, b) => a + b, 0), 1]], D.rarity);
+$('levels-intro').textContent = `Le Pokémon joué gagne la même XP que le joueur à chaque partie. Un doublon donne des Super Bonbons de CE Pokémon (${fr(D.levels.candyXp)} XP chacun) : très efficaces au début, beaucoup moins vers le niveau ${D.levels.max}. Parties comptées sans bonbons, pour une étape 4-5 gagnée.`;
+table('t-pkcurve', [['Niveau', (r) => ({ text: `Niv. ${r.level}`, cls: 'b' })], ['XP cumulée', (r) => fr(r.xp), 1], ['Parties à Kanto', (r) => fr(r.kanto), 1], ['à Unys', (r) => fr(r.unys), 1], ['en Hardcore', (r) => fr(r.hard), 1]], D.levels.curve);
+table('t-candies', [['Rareté', (r) => ({ text: r.label, cls: 'b' })], ['Bonbons / doublon', (r) => r.candies, 1], ['XP / doublon', (r) => fr(r.xp), 1], ['Doublons (ancien niv. 10)', (r) => r.oldDups, 1], ['Niveau atteint', (r) => `Niv. ${r.reach}`, 1], ['Part du chemin', (r) => `${Math.round(r.share * 100)} %`, 1]], D.levels.candies);
 
 // ---- attaques
 $('med-base').textContent = `${D.medians.base} dégâts/s`; $('med-evo').textContent = `${D.medians.evo} dégâts/s`;
