@@ -192,7 +192,7 @@ export const MAPS = {
     bosses: ['leviator', 'tortank'],
   },
   centrale: {
-    name: 'Centrale de la Route 10',
+    name: 'Centrale Électrique',
     weight: 1,
     color: 0xffd54f,
     // sol métallique gris-bleu foncé : les Pokémon Électrik (jaunes) ressortent nettement

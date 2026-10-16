@@ -259,13 +259,102 @@ class Decor {
     this.disc(0xb0a8b4, x, y - h - 12, 2.6);
   }
 
-  hauntedTower(x: number, y: number): void {
-    this.rect(0x5a4a7a, x - 4, y - 20, 8, 20);
-    this.rect(0x46385e, x + 2, y - 20, 2, 20);
-    for (let j = 0; j < 7; j++) for (let i = -5 + Math.floor(j * 0.7); i <= 5 - Math.floor(j * 0.7); i++) this.put(i < 0 ? 0x7a52a8 : 0x5a3a86, x + i, y - 21 - j);
-    this.put(0xc8a8ff, x, y - 29);
-    for (const wy of [16, 10, 4]) this.rect(0xffe066, x - 1, y - wy - 2, 2, 2);
-    this.rect(0x2a2038, x - 1, y - 3, 3, 3);
+  /** Tour Pokémon de Lavanville : large tour de pierre à étages, avant-toits violets, flèche au sommet (taille × s). */
+  hauntedTower(x: number, y: number, s = 1): void {
+    const floors = 4;
+    const fh = Math.round(7 * s);
+    let top = y;
+    for (let f = 0; f < floors; f++) {
+      const half = Math.round((9 - f * 1.6) * s);
+      const y0 = top - fh;
+      // mur de l'étage : clair à gauche, ombré à droite
+      for (let j = 0; j < fh; j++)
+        for (let i = -half; i <= half; i++) this.put(i < -half + 2 ? 0x8a7aa8 : i > half - 3 ? 0x4a3e62 : 0x6a5a8a, x + i, y0 + j);
+      // fenêtres éclairées
+      const n = f === 0 ? 2 : 1;
+      for (let k = -n; k <= n; k++) if (k !== 0 || f > 0) this.rect(f % 2 ? 0xc8a8ff : 0xffe066, x + k * Math.round(3 * s) - (k === 0 ? 0 : 0), y0 + Math.round(2 * s), 1, Math.max(2, Math.round(2 * s)));
+      // avant-toit violet qui déborde
+      this.rect(0x2a2038, x - half - 2, y0 - 1, half * 2 + 5, 1);
+      this.rect(0x7a52a8, x - half - 2, y0 - 2, half * 2 + 5, 1);
+      this.rect(0xa880d8, x - half - 2, y0 - 2, half + 2, 1);
+      top = y0 - 2;
+    }
+    // toit pointu et flèche
+    for (let j = 0; j < Math.round(6 * s); j++) {
+      const half = Math.max(0, Math.round(((Math.round(6 * s) - j) / Math.round(6 * s)) * 4 * s));
+      for (let i = -half; i <= half; i++) this.put(i < 0 ? 0x7a52a8 : 0x5a3a86, x + i, top - j);
+    }
+    const spire = top - Math.round(6 * s);
+    this.rect(0x3a2a50, x, spire - 4, 1, 4);
+    this.put(0xc8a8ff, x, spire - 5);
+    // porte
+    this.rect(0x2a2038, x - 1, y - 4, 3, 4);
+    this.rect(0x4a3e62, x - 2, y - 5, 5, 1);
+  }
+
+  /**
+   * Grande montagne aux sommets découpés (Mont Sélénite, Route Victoire) : un profil de crêtes
+   * (sommet principal et deux sommets secondaires), versants éclairés à gauche, ombrés à droite,
+   * ravines et éboulis. pal : clair, moyen, ombre, contour.
+   */
+  bigMountain(x: number, y: number, w: number, h: number, pal = [0xc8c0d4, 0x9a92ac, 0x6a6280, 0x3e3850]): void {
+    const peaks: [number, number, number][] = [[0, h, w * 1.05], [-w * 0.5, h * 0.74, w * 0.7], [w * 0.55, h * 0.64, w * 0.62]];
+    const W = Math.ceil(w * 1.25);
+    const H = (i: number) => {
+      let best = 0;
+      for (const [c, ph, pw] of peaks) {
+        const u = Math.abs(i - c) / pw;
+        if (u < 1) best = Math.max(best, ph * (1 - u) ** 1.35);
+      }
+      // crête dentelée
+      return best > 0 ? best + Math.sin(i * 1.9) * 0.9 + Math.sin(i * 0.7 + 1) * 0.6 : 0;
+    };
+    for (let i = -W; i <= W; i++) {
+      const top = Math.round(H(i));
+      if (top <= 0) continue;
+      const slope = H(i + 1) - H(i - 1);
+      for (let j = 0; j < top; j++) {
+        const py = y - j;
+        const depth = j / top; // 0 au pied, 1 au sommet
+        let c = slope > 0.6 ? pal[0] : slope < -0.6 ? pal[2] : pal[1];
+        if (slope > 0.6 && depth < 0.35) c = pal[1];
+        // ravines : traits sombres qui descendent des crêtes
+        if (Math.abs(((i * 7 + 3) % 11) - 5) < 0.6 && depth > 0.2 && depth < 0.85) c = pal[2];
+        // reflet le long des arêtes, éboulis au pied
+        if (j === top - 1) c = slope < -0.6 ? pal[1] : pal[0];
+        if (depth < 0.12 && (i + j) % 3 === 0) c = pal[2];
+        this.put(c, x + i, py);
+      }
+      this.put(pal[3], x + i, y - top);
+    }
+  }
+
+  /** Rocher rond qu'on pousse avec Force (Route Victoire). */
+  boulder(x: number, y: number, r = 3): void {
+    this.disc(0x3a3430, x, y - r, r + 0.6, 0.9);
+    this.disc(0x8a8070, x - 0.3, y - r - 0.3, r, 0.88);
+    this.disc(0xb8ae9c, x - r * 0.35, y - r * 1.3, r * 0.4, 0.8);
+    this.put(0x5a5248, x + Math.round(r * 0.4), y - Math.round(r * 0.6));
+  }
+
+  /** Porte de la Route Victoire : arche de pierre, médaille de badge au sommet, torches. */
+  victoryGate(x: number, y: number): void {
+    for (const sx of [-7, 5]) {
+      this.rect(0x3e3850, x + sx - 1, y - 13, 5, 13);
+      this.rect(0xb0a898, x + sx, y - 12, 3, 12);
+      this.rect(0xe0d8c8, x + sx, y - 12, 1, 12);
+      // torche
+      this.rect(0x5a3a1e, x + sx + 1, y - 17, 1, 3);
+      this.put(0xff8a2a, x + sx + 1, y - 18);
+      this.put(0xffe066, x + sx + 1, y - 19);
+    }
+    this.rect(0x3e3850, x - 9, y - 16, 19, 4);
+    this.rect(0xb0a898, x - 8, y - 15, 17, 2);
+    this.rect(0xe0d8c8, x - 8, y - 15, 17, 1);
+    this.rect(0x0e0a10, x - 3, y - 11, 7, 11);
+    this.disc(0x8a6a10, x + 0.5, y - 17, 2.6);
+    this.disc(0xffcb05, x + 0.5, y - 17.3, 2);
+    this.put(0xffffff, x, y - 18);
   }
 
   grave(x: number, y: number): void {
@@ -932,11 +1021,10 @@ const BIOMES: Record<MapId, Biome> = {
       }
     },
     decor: (d) => {
-      d.mountain(40, 42, 11, 17);
-      d.mountain(58, 40, 9, 14);
-      d.mountain(26, 48, 6, 9, false);
-      d.cave(42, 46);
-      d.moonStone(64, 52);
+      d.bigMountain(48, 50, 24, 36, [0xa89cc4, 0x7a7098, 0x524a6e, 0x2a2440]);
+      d.moonStone(44, 34);
+      d.moonStone(66, 54);
+      d.moonStone(28, 54);
       d.moonStone(34, 56);
       d.rock(70, 52, 3);
       d.rock(76, 46, 2);
@@ -980,7 +1068,7 @@ const BIOMES: Record<MapId, Biome> = {
       }
     },
     decor: (d) => {
-      d.hauntedTower(50, 42);
+      d.hauntedTower(48, 46, 1.15);
       d.grave(26, 48);
       d.grave(33, 53);
       d.grave(66, 52);
@@ -990,25 +1078,31 @@ const BIOMES: Record<MapId, Biome> = {
     },
   },
   antre: {
-    ground: [0x4e7a7e, 0x3e6468, 0x2e4e52],
-    rim: 0x7aaeb0,
-    cliff: [0x2e4448, 0x223438, 0x162426],
+    ground: [0xa89a80, 0x8a7c64, 0x6e624e],
+    rim: 0xd0c4a8,
+    cliff: [0x5e5242, 0x463c30, 0x30281e],
     seed: 83,
-    floor: (put, on, rng) => {
-      for (let k = 0; k < 24; k++) {
-        const x = Math.floor(rng() * 96);
-        const y = Math.floor(rng() * 76);
-        if (on(x, y)) put(0x6ac8c8, x, y);
+    floor: (put, on) => {
+      // chemin de pierre qui monte jusqu'à la porte, en lacets
+      for (let t = 0; t < 1; t += 0.008) {
+        const x = Math.round(48 + Math.sin(t * Math.PI * 3) * 16 * (1 - t));
+        const y = Math.round(62 - t * 16);
+        for (const dx of [0, 1, 2]) if (on(x + dx, y)) put((x + y) % 4 ? 0xd0c4a8 : 0xb8ac90, x + dx, y);
       }
     },
     decor: (d) => {
-      d.cave(48, 42);
-      d.crystal(30, 50, 9);
-      d.crystal(34, 52, 6);
-      d.crystal(68, 50, 10);
-      d.crystal(73, 53, 6);
-      d.crystal(58, 40, 7, [0x6a2a9a, 0xa860e0, 0xe8c8ff]);
-      d.rock(24, 44, 2, [0x223438, 0x3e5a5e, 0x6a9094]);
+      const rock = [0xc0b49c, 0x9a8c74, 0x6a5e4c, 0x3a3228];
+      d.bigMountain(48, 44, 20, 26, rock);
+      d.victoryGate(48, 46);
+      d.boulder(24, 50, 3);
+      d.boulder(72, 52, 3.5);
+      d.boulder(66, 58, 2.5);
+      d.boulder(30, 58, 2.5);
+      // fanions de la Ligue sur l'épaule de la montagne
+      for (const fx of [36, 62]) {
+        d.rect(0x3a2a10, fx, 30, 1, 6);
+        d.rect(0x7e57c2, fx + 1, 30, 3, 2);
+      }
     },
   },
   // ------------------------------------------------------------------ Johto
@@ -2222,7 +2316,6 @@ interface WorldStyle {
 
 const DARK_ROCK = [0x2a1e1c, 0x4a3a34, 0x6a5248];
 const SAND_ROCK = [0x8a6a4a, 0xb08a5a, 0xd8b080];
-const TEAL_ROCK = [0x223438, 0x3e5a5e, 0x6a9094];
 
 const WORLD_STYLES: Record<MapId, WorldStyle> = {
   prairie: {
@@ -2300,10 +2393,7 @@ const WORLD_STYLES: Record<MapId, WorldStyle> = {
       [1, (d, x, y) => d.moonStone(x, y)],
     ],
     landmarks: [
-      [16, (d, x, y) => {
-        d.mountain(x, y, 16, 24);
-        d.cave(x, y + 2);
-      }],
+      [24, (d, x, y) => d.bigMountain(x, y, 26, 42, [0xa89cc4, 0x7a7098, 0x524a6e, 0x2a2440])],
       [14, (d, x, y) => d.mountain(x, y, 12, 18)],
     ],
   },
@@ -2333,16 +2423,23 @@ const WORLD_STYLES: Record<MapId, WorldStyle> = {
       [4, (d, x, y) => d.grave(x, y)],
       [3, (d, x, y) => d.pine(x, y, 9, [0x2a2038, 0x3a2e4e, 0x524468])],
     ],
-    landmarks: [[12, (d, x, y) => d.hauntedTower(x, y)]],
+    landmarks: [[16, (d, x, y) => d.hauntedTower(x, y, 1.4)]],
   },
   antre: {
-    road: [0x9ac8c8, 0x7aa8a8, 0x223438],
-    specks: [0x6ac8c8, 0x2e4e52, 0x5a8a8e],
+    road: [0xd0c4a8, 0xb8ac90, 0x3a3228],
+    specks: [0x6e624e, 0xd0c4a8, 0x8a7c64],
     decor: [
-      [4, (d, x, y, r) => d.crystal(x, y, 5 + Math.floor(r() * 6), r() < 0.25 ? [0x6a2a9a, 0xa860e0, 0xe8c8ff] : undefined)],
-      [2, (d, x, y) => d.rock(x, y, 3, TEAL_ROCK)],
+      [4, (d, x, y, r) => d.boulder(x, y, 2.5 + r() * 1.5)],
+      [2, (d, x, y, r) => d.mountain(x, y, 6 + Math.floor(r() * 4), 9 + Math.floor(r() * 5), false, [0xb0a488, 0x7e7260, 0, 0])],
+      [1, (d, x, y) => d.rock(x, y, 2, [0x3a3228, 0x6a5e4c, 0xc0b49c])],
     ],
-    landmarks: [[14, (d, x, y) => d.cave(x, y)]],
+    landmarks: [
+      [22, (d, x, y) => {
+        d.bigMountain(x, y - 2, 22, 32, [0xc0b49c, 0x9a8c74, 0x6a5e4c, 0x3a3228]);
+        d.victoryGate(x, y);
+      }],
+      [12, (d, x, y) => d.bigMountain(x, y, 12, 18, [0xc0b49c, 0x9a8c74, 0x6a5e4c, 0x3a3228])],
+    ],
   },
   // ------------------------------------------------------------------ Johto
   bois_chenes: {
