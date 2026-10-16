@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { music } from '../audio/music';
-import { prestigeCostMult, TRAINING, TRAINING_PRESTIGE, type TrainingDef, type TrainingId } from '../config/training.config';
+import { prestigeCostMult, prestigeRerolls, TRAINING, TRAINING_PRESTIGE, type TrainingDef, type TrainingId } from '../config/training.config';
 import { menuBackdrop } from '../gfx/backdrops';
 import { toCss } from '../gfx/color';
 import { PRESTIGE_TIERS } from '../gfx/emblems';
@@ -29,7 +29,7 @@ const mult = (m: number) => `×${String(Math.round(m * 100) / 100).replace('.', 
 function prestigeBonusText(id: TrainingId, p: number): string {
   if (p <= 0) return '—';
   if (id === 'relance') {
-    const n = Math.floor(p / TRAINING_PRESTIGE.rerollEvery);
+    const n = prestigeRerolls(p);
     return n ? `+${n} relance${n > 1 ? 's' : ''}` : '—';
   }
   const m = addModifiers(emptyModifiers(), TRAINING_PRESTIGE.perPrestige[id], p);

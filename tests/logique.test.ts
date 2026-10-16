@@ -977,12 +977,13 @@ describe('prestiges et niveaux de joueur', () => {
     expect(T.trainingPrestige()).toBe(1);
     expect(save.data.training).toEqual({});
     // bonus permanent appliqué en partie, même sans aucune amélioration achetée
-    expect(T.allTrainingModifiers().mods.damagePct).toBeCloseTo(0.02);
-    // au prestige 10 : la moitié d'un entraînement complet, pas plus
+    expect(T.allTrainingModifiers().mods.damagePct).toBeCloseTo(fullDamage / 10);
+    // au prestige 10 : exactement un entraînement complet, dans chaque catégorie
+    const full = T.trainingModifiers(Object.fromEntries(Object.keys(TRAINING).map((id) => [id, TRAINING[id as keyof typeof TRAINING].costs.length])));
     const p10 = T.prestigeModifiers(TRAINING_PRESTIGE.max);
-    expect(p10.mods.damagePct).toBeCloseTo(fullDamage / 2);
-    expect(p10.mods.maxHpPct).toBeLessThanOrEqual(0.25 + 1e-9);
-    expect(p10.rerolls).toBe(2);
+    for (const [k, v] of Object.entries(full.mods)) expect(p10.mods[k as keyof typeof p10.mods], k).toBeCloseTo(v as number);
+    expect(p10.rerolls).toBe(full.rerolls);
+    expect(T.prestigeModifiers(5).mods.maxHpPct).toBeCloseTo(full.mods.maxHpPct / 2);
     // prix : montent à chaque prestige, chiffres ronds
     for (let p = 0; p < TRAINING_PRESTIGE.max; p++) expect(trainingCostAt('attaque', 9, p + 1)!).toBeGreaterThan(trainingCostAt('attaque', 9, p)!);
     for (let p = 0; p <= TRAINING_PRESTIGE.max; p++) expect(trainingCostAt('attaque', 3, p)! % 10).toBe(0);

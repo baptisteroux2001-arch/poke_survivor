@@ -1,4 +1,4 @@
-import { TRAINING, TRAINING_PRESTIGE, trainingCostAt, type TrainingDef, type TrainingId } from '../config/training.config';
+import { prestigeRerolls, TRAINING, TRAINING_PRESTIGE, trainingCostAt, type TrainingDef, type TrainingId } from '../config/training.config';
 import { addModifiers, emptyModifiers, type Modifiers } from '../game/stats';
 import { save } from './save';
 
@@ -48,7 +48,7 @@ export function prestigeTraining(): boolean {
 export function prestigeModifiers(p: number = trainingPrestige()): { mods: Modifiers; rerolls: number } {
   const mods = emptyModifiers();
   for (const id of Object.keys(TRAINING) as TrainingId[]) addModifiers(mods, TRAINING_PRESTIGE.perPrestige[id], p);
-  return { mods, rerolls: Math.floor(p / TRAINING_PRESTIGE.rerollEvery) };
+  return { mods, rerolls: prestigeRerolls(p) };
 }
 
 /** Bonus des améliorations achetées (sans les prestiges). */

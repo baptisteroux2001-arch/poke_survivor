@@ -62,32 +62,28 @@ export function trainingCost(id: TrainingId, rank: number): number | null {
  * Toutes les améliorations repartent au rang 0, et on gagne pour de bon un bonus passif sur tous les Pokémon.
  * À chaque prestige, le bonus grandit et les prix de l'entraînement montent.
  *
- * Équilibrage : au prestige 10, le bonus permanent vaut la moitié d'un entraînement complet
- * (par exemple +20 % de dégâts, quand l'entraînement complet en donne +40 %) ; avec l'entraînement
- * rachetée par-dessus, un Pokémon a donc ×1,5 l'effet de l'entraînement actuel, pas plus.
+ * Équilibrage : chaque prestige donne 1/10 d'un entraînement complet, dans chaque catégorie. Au prestige 10,
+ * le bonus permanent vaut donc un entraînement complet (par exemple +40 % de dégâts) ; avec l'entraînement
+ * racheté par-dessus, un Pokémon a ×2 l'effet de l'entraînement, pas plus.
  */
 export const TRAINING_PRESTIGE = {
   max: 10,
   /** Prix de l'entraînement × (1 + costStep × prestige) : ×1,25 au prestige 1 … ×3,5 au prestige 10. */
   costStep: 0.25,
-  /** Bonus passif gagné à chaque prestige, par amélioration (le prestige 10 en donne ×10). */
-  perPrestige: {
-    attaque: { damagePct: 0.02 },
-    defense: { defensePct: 0.025 },
-    pv: { maxHpPct: 0.025 },
-    vitesse_attaque: { cooldownPct: 0.015 },
-    vitesse: { moveSpeedPct: 0.015 },
-    critique: { critChance: 0.01 },
-    degats_critiques: { critDamagePct: 0.03 },
-    regeneration: { regen: 0.05 },
-    chance: { luck: 0.25 },
-    experience: { xpGainPct: 0.025 },
-    fortune: { coinGainPct: 0.025 },
-    relance: {},
-  } satisfies Record<TrainingId, Partial<Modifiers>>,
-  /** Relances en plus : une tous les `rerollEvery` prestiges. */
-  rerollEvery: 5,
+  /** Bonus passif gagné à chaque prestige, par amélioration : (bonus du rang max) / max. */
+  perPrestige: Object.fromEntries(
+    (Object.keys(TRAINING) as TrainingId[]).map((id) => {
+      const t: TrainingDef = TRAINING[id];
+      return [id, Object.fromEntries(Object.entries(t.perRank).map(([k, v]) => [k, ((v as number) * t.costs.length) / 10]))];
+    }),
+  ) as Record<TrainingId, Partial<Modifiers>>,
 };
+
+/** Relances en plus au prestige `p` : celles de la Relance au max (3) au prestige 10, une tous les 3 ou 4 prestiges. */
+export function prestigeRerolls(p: number): number {
+  const t: TrainingDef = TRAINING.relance;
+  return Math.floor(((t.rerollsPerRank ?? 0) * t.costs.length * Math.max(0, Math.min(p, TRAINING_PRESTIGE.max))) / TRAINING_PRESTIGE.max);
+}
 
 /** Multiplicateur des prix de l'entraînement au prestige `p`. */
 export function prestigeCostMult(p: number): number {
