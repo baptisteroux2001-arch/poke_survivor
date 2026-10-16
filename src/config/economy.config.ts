@@ -12,6 +12,14 @@ export const ECONOMY = {
   /** Chaque point de Trèfle ajoute ce bonus à la chance de pièce. */
   coinDropChancePerLuck: 0.015,
 
+  /**
+   * Survie : les Pokémon vaincus deviennent très nombreux (des dizaines de milliers en 15 min), donc les
+   * pièces lâchées suivent un débit par minute au lieu du nombre d'ennemis : perMinute + perMinuteGrowth × minute
+   * (au plus `stock` pièces en réserve), puis × le multiplicateur de pièces de la difficulté.
+   * Facile, 15 min : environ 400 pièces + celles des boss.
+   */
+  survivalCoins: { perMinute: 12, perMinuteGrowth: 2, stock: 20 },
+
   /** Coffres lâchés de temps en temps par les Pokémon sauvages (toujours par les mini-boss et boss). */
   chest: {
     dropChance: 0.0035,

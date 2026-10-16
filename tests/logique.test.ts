@@ -283,6 +283,17 @@ describe('mode Survie', () => {
       expect(moyen[k]).toBeLessThan(difficile[k]);
     }
   });
+  it('Survie : les pièces suivent un débit par minute, et la difficulté pèse lourd', async () => {
+    const { ECONOMY } = await import('../src/config/economy.config');
+    const SC = ECONOMY.survivalCoins;
+    const at = (m: number) => SC.perMinute * m + (SC.perMinuteGrowth * m * m) / 2;
+    // Facile, 15 min : quelques centaines de pièces (avant : des milliers)
+    expect(at(15)).toBeGreaterThan(200);
+    expect(at(15)).toBeLessThan(700);
+    const { facile, moyen, difficile } = DIFFICULTIES;
+    expect(moyen.coinMult).toBeGreaterThanOrEqual(facile.coinMult * 2);
+    expect(difficile.coinMult).toBeGreaterThanOrEqual(facile.coinMult * 3);
+  });
   it('le multiplicateur de difficulté monte toutes les 30 secondes, sans limite', () => {
     const { facile, moyen, difficile } = DIFFICULTIES;
     expect(STEP_SECONDS).toBe(30);

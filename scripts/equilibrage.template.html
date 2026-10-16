@@ -168,6 +168,7 @@ details summary:focus-visible { outline: 2px solid var(--accent); outline-offset
     <div class="table-wrap"><table id="t-diff"></table></div>
     <div class="card">
       <h3>Force des Pokémon sauvages selon le temps (PV × difficulté)</h3>
+      <p class="small muted" id="survival-coins">—</p>
       <div class="legend" id="leg-survival"></div>
       <div class="chart" id="c-survival"></div>
       <details><summary>Voir en tableau (PV, dégâts, vitesse, apparitions)</summary><div class="table-wrap" style="margin-top:8px"><table id="t-survival"></table></div></details>
@@ -292,8 +293,9 @@ table('t-training', [['Amélioration', (t) => ({ text: t.name, cls: 'b', sub: t.
 
 // ---- Survie
 const S = D.survival;
+$('survival-coins').textContent = `Pièces : ${S.coins.perMinute} + ${S.coins.perMinuteGrowth} × minute par minute (réserve max ${S.coins.stock}), plus celles des boss, × la difficulté. Le tableau donne le total gagné depuis le début, avant objets et entraînement.`;
 table('t-diff', [['Difficulté', (d) => ({ text: d.label, cls: 'b' })], ['PV sauvages', (d) => x(d.hpMult), 1], ['Dégâts sauvages', (d) => x(d.damageMult), 1], ['PV boss', (d) => x(d.bossHpMult), 1], ['Dégâts boss', (d) => x(d.bossDamageMult), 1], ['Pièces', (d) => x(d.coinMult), 1], [`+ / ${S.stepSeconds} s`, (d) => `+${pct(d.stepBonus)}`, 1], [`Vitesse / ${S.stepSeconds} s`, (d) => `+${pct(d.speedPerStep)} (max +${pct(S.maxSpeed)})`, 1], ['Boss à chaque retour', (d) => x(d.bossGrowth), 1]], D.difficulties);
-table('t-survival', [['Temps', (r) => `${fr(r.min, 1)} min`, 1], ...D.difficulties.flatMap((d) => [[`PV ${d.label}`, (r) => x(r[`${d.id}_hp`]), 1], [`Vitesse ${d.label}`, (r) => x(r[`${d.id}_speed`]), 1]]), ['Apparition (ms)', (r) => r.interval, 1], ['Taille des groupes', (r) => fr(r.group, 1), 1]], S.curve);
+table('t-survival', [['Temps', (r) => `${fr(r.min, 1)} min`, 1], ...D.difficulties.flatMap((d) => [[`PV ${d.label}`, (r) => x(r[`${d.id}_hp`]), 1], [`Vitesse ${d.label}`, (r) => x(r[`${d.id}_speed`]), 1], [`Pièces ${d.label}`, (r) => fr(r[`${d.id}_coins`]), 1]]), ['Apparition (ms)', (r) => r.interval, 1], ['Taille des groupes', (r) => fr(r.group, 1), 1]], S.curve);
 table('t-bossranks', [['Rang', (b) => ({ text: b.id === 'boss' ? 'Boss' : 'Mini-boss', cls: 'b' })], ['Toutes les', (b) => `${fr(b.every, 1)} min`, 1], ['PV', (b) => fr(b.hp), 1], ['Dégâts', (b) => b.damage, 1], ['Taille', (b) => x(b.size), 1], ['Vitesse', (b) => x(b.speed), 1], ['Charge (ms)', (b) => b.melee, 1], ['Zones (ms)', (b) => b.zone, 1], ['Onde (ms)', (b) => b.nova || '—', 1], ['Pièces', (b) => b.coins, 1]], S.bossRanks);
 table('t-bossevents', [['Arrivée', (e) => `${fr(e.t, 1)} min`, 1], ['Boss', (e) => ({ text: `${e.rank} n°${e.n}`, cls: 'b' })], ['Vitesse', (e) => x(e.speed), 1], ['Cadence d\'attaque', (e) => x(e.attack), 1], ...D.difficulties.map((d) => [`PV ${d.label}`, (e) => fr(e[`${d.id}_hp`]), 1]), ...D.difficulties.map((d) => [`Dégâts ${d.label}`, (e) => fr(e[`${d.id}_dmg`]), 1])], S.bossEvents);
 

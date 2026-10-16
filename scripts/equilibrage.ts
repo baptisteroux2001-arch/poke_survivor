@@ -226,6 +226,16 @@ const survivalCurve = survivalTimes.map((m) => ({
     ]),
   ),
   interval: Math.round(Math.max(SPAWN.minInterval, SPAWN.startInterval * Math.pow(SPAWN.intervalFactorPerMinute, m))),
+  // pièces gagnées depuis le début (débit des Pokémon + pièces des boss), avant objets et entraînement
+  ...Object.fromEntries(
+    Object.entries(DIFFICULTIES).map(([id, d]) => {
+      const SC = ECONOMY.survivalCoins;
+      const flow = SC.perMinute * m + (SC.perMinuteGrowth * m * m) / 2;
+      let bossCoins = 0;
+      for (let t = BOSSES.mini.everyMinutes; t <= m + 1e-6; t += BOSSES.mini.everyMinutes) bossCoins += Math.abs(t % BOSSES.boss.everyMinutes) < 1e-6 ? BOSSES.boss.coins : BOSSES.mini.coins;
+      return [`${id}_coins`, Math.round((flow + bossCoins) * d.coinMult)];
+    }),
+  ),
   group: r1(SPAWN.groupStart + SPAWN.groupPerMinute * m),
 }));
 const bossEvents: { t: number; rank: string; n: number; speed: number; attack: number; [k: string]: number | string }[] = [];
@@ -419,7 +429,7 @@ const DATA = {
   training: trainingRows,
   trainingTotal,
   difficulties: diffRows,
-  survival: { stepSeconds: STEP_SECONDS, maxSpeed: MAX_SPEED_BONUS, tempo: BOSS_TEMPO, spawn: SPAWN, curve: survivalCurve, bossEvents, bossRanks, coinDrop: ECONOMY.coinDropChance, chest: ECONOMY.chest.dropChance },
+  survival: { coins: ECONOMY.survivalCoins, stepSeconds: STEP_SECONDS, maxSpeed: MAX_SPEED_BONUS, tempo: BOSS_TEMPO, spawn: SPAWN, curve: survivalCurve, bossEvents, bossRanks, coinDrop: ECONOMY.coinDropChance, chest: ECONOMY.chest.dropChance },
   adventure: {
     rules: {
       rounds: ADVENTURE.rounds,

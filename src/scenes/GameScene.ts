@@ -160,6 +160,8 @@ export class GameScene extends Phaser.Scene {
   private healShown = 0;
   private healTimer = 0;
   private coinsBanked = false;
+  /** Survie : pièces que les Pokémon vaincus peuvent encore lâcher (débit par minute, voir ECONOMY.survivalCoins). */
+  private coinBudget = 0;
 
   constructor() {
     super('Game');
@@ -251,6 +253,7 @@ export class GameScene extends Phaser.Scene {
     this.healShown = 0;
     this.healTimer = 0;
     this.coinsBanked = false;
+    this.coinBudget = 0;
     this.zones = [];
     this.runBonuses = {};
 
@@ -321,6 +324,10 @@ export class GameScene extends Phaser.Scene {
     if (this.dead) return;
     const dt = Math.min(delta, 50) / 1000;
     this.elapsedMs += delta;
+    if (!this.adventure) {
+      const SC = ECONOMY.survivalCoins;
+      this.coinBudget = Math.min(SC.stock, this.coinBudget + ((SC.perMinute + SC.perMinuteGrowth * (this.elapsedMs / 60000)) * delta) / 60000);
+    }
     this.fxBelow.clear();
     this.fxAbove.clear();
 
@@ -1015,9 +1022,15 @@ export class GameScene extends Phaser.Scene {
     this.effects.burst(x, y - 8, 0xffd54f, 26);
     this.effects.ring(x, y, 0xffe066, 60, false);
     sfx.chest();
-    const reward = weightedPick(Object.entries(C.rewards), ([, w]) => w)?.[0] ?? 'coins';
+    let reward = weightedPick(Object.entries(C.rewards), ([, w]) => w)?.[0] ?? 'coins';
+    // Survie : les pièces d'un coffre viennent du même débit que celles des Pokémon ; s'il est vide, de l'XP
+    let n = Phaser.Math.Between(C.coins.min, C.coins.max) + Math.round(this.player.stats.luck * 0.5);
+    if (reward === 'coins' && !this.adventure) {
+      n = Math.min(n, Math.floor(this.coinBudget));
+      this.coinBudget -= n;
+      if (n <= 0) reward = 'xp';
+    }
     if (reward === 'coins') {
-      const n = Phaser.Math.Between(C.coins.min, C.coins.max) + Math.round(this.player.stats.luck * 0.5);
       for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2;
         const coin = this.spawnPickup('coin', x + Math.cos(a) * 10, y + Math.sin(a) * 10, ECONOMY.coinValue);
@@ -1215,7 +1228,11 @@ export class GameScene extends Phaser.Scene {
     this.effects.burst(e.x, e.y, TYPES[e.types[0]].color, 10);
     this.dropGem(e.x, e.y, e.xp);
     const coinChance = ECONOMY.coinDropChance + p.stats.luck * ECONOMY.coinDropChancePerLuck;
-    if (Math.random() < coinChance) this.spawnPickup('coin', e.x + 6, e.y, ECONOMY.coinValue);
+    // Survie : seulement tant qu'il reste des pièces dans le débit de la minute
+    if (Math.random() < coinChance && (this.adventure || this.coinBudget >= 1)) {
+      if (!this.adventure) this.coinBudget -= 1;
+      this.spawnPickup('coin', e.x + 6, e.y, ECONOMY.coinValue);
+    }
     const C = ECONOMY.chest;
     if (Math.random() < C.dropChance + p.stats.luck * C.dropChancePerLuck && this.chestsOnMap() < C.maxOnMap) this.dropChest(e.x, e.y);
     e.kill();

@@ -42,8 +42,8 @@ export const BOSS_TEMPO = { speedPerReturn: 0.06, maxSpeed: 0.3, attackPerReturn
 
 export const DIFFICULTIES = {
   facile: { label: 'Facile', color: 0x48d058, hpMult: 1, damageMult: 1, bossHpMult: 1, bossDamageMult: 1, coinMult: 1, stepBonus: 0.1, bossGrowth: 1.5, speedPerStep: 0.015 },
-  moyen: { label: 'Moyen', color: 0xf8c828, hpMult: 1.4, damageMult: 1.3, bossHpMult: 1.5, bossDamageMult: 1.3, coinMult: 1.25, stepBonus: 0.2, bossGrowth: 2, speedPerStep: 0.02 },
-  difficile: { label: 'Difficile', color: 0xf04030, hpMult: 2, damageMult: 1.7, bossHpMult: 2.3, bossDamageMult: 1.8, coinMult: 1.6, stepBonus: 0.3, bossGrowth: 2.5, speedPerStep: 0.025 },
+  moyen: { label: 'Moyen', color: 0xf8c828, hpMult: 1.4, damageMult: 1.3, bossHpMult: 1.5, bossDamageMult: 1.3, coinMult: 2, stepBonus: 0.2, bossGrowth: 2, speedPerStep: 0.02 },
+  difficile: { label: 'Difficile', color: 0xf04030, hpMult: 2, damageMult: 1.7, bossHpMult: 2.3, bossDamageMult: 1.8, coinMult: 3.5, stepBonus: 0.3, bossGrowth: 2.5, speedPerStep: 0.025 },
 } as const satisfies Record<string, DifficultyDef>;
 
 export type DifficultyId = keyof typeof DIFFICULTIES;
