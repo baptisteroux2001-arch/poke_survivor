@@ -17,6 +17,7 @@ import {
   leagueReward,
   stageBosses,
   stageIndex,
+  HARDCORE,
   stageReward,
 } from '../src/config/adventure.config';
 import { ATTACKS, BONUSES, DEFAULT_STATS, DRAW, EVOLUTIONS, ITEMS, ITEM_STARS, STATUS, type AttackId, type ItemId } from '../src/config/augments.config';
@@ -242,6 +243,8 @@ const xpExamples = [
   { what: 'Aventure Kanto 8-10 gagnée', xp: adventureXp({ region: 'kanto', world: 8, stage: 10, league: 0 }, true, 20, 600, 2) },
   { what: 'Aventure Unys 4-5 gagnée', xp: adventureXp({ region: 'unys', world: 4, stage: 5, league: 0 }, true, 20, 600, 2) },
   { what: 'Ligue d\'Unys, Maître', xp: adventureXp({ region: 'unys', world: 0, stage: 0, league: 5 }, true, 20, 600, 2) },
+  { what: 'Aventure Kanto Hardcore 1-1 gagnée', xp: adventureXp({ region: 'kanto', world: 1, stage: 1, league: 0, hard: true }, true, 20, 300, 1) },
+  { what: 'Ligue d\'Unys Hardcore, Maître', xp: adventureXp({ region: 'unys', world: 0, stage: 0, league: 5, hard: true }, true, 20, 600, 2) },
   { what: 'Étape perdue à la manche 10', xp: adventureXp({ region: 'kanto', world: 3, stage: 3, league: 0 }, false, 10, 200, 1) },
 ];
 const playerLevels = { levels: PLAYER.levels, prestiges: PLAYER.prestiges, xp1: playerXpToNext(1), xp100: playerXpToNext(PLAYER.levels), perPrestige: xpPerPrestige(), prestiges10: playerPrestiges, examples: xpExamples };
@@ -340,21 +343,22 @@ const regionWild = REGION_IDS.map((r) => {
 const adventureCurve: { region: string; label: string; g: number; hp: number; dmg: number; speed: number; league: boolean }[] = [];
 const worldRows: Record<string, unknown>[] = [];
 const leagueRows: Record<string, unknown>[] = [];
-const regionRows = REGION_IDS.map((r) => {
-  const R = REGIONS[r];
+// Normal, puis Hardcore (mêmes régions, index décalé de HARDCORE.offset, pièces × HARDCORE.rewardMult)
+const regionRows = ([false, true] as const).flatMap((hard) => REGION_IDS.map((r) => {
+  const R = { ...REGIONS[r], name: hard ? `${REGIONS[r].name} HC` : REGIONS[r].name };
   let stageCoins = 0;
   R.worlds.forEach((W, i) => {
     const w = i + 1;
     let coins = 0;
     for (let s = 1; s <= ADVENTURE.stagesPerWorld; s++) {
-      const g = stageIndex(w, s, r);
+      const g = stageIndex(w, s, r, hard);
       const m = adventureMult(g);
-      coins += stageReward(w, s, true, r);
+      coins += stageReward(w, s, true, r, hard);
       adventureCurve.push({ region: R.name, label: `${R.name} ${w}-${s}`, g, hp: r2(m.hp), dmg: r2(m.damage), speed: r2(m.speed), league: false });
     }
     stageCoins += coins;
-    const g1 = stageIndex(w, 1, r);
-    const g10 = stageIndex(w, ADVENTURE.finalStage, r);
+    const g1 = stageIndex(w, 1, r, hard);
+    const g10 = stageIndex(w, ADVENTURE.finalStage, r, hard);
     const mini = stageBosses(w, ADVENTURE.miniStage, r);
     const fin = stageBosses(w, ADVENTURE.finalStage, r);
     const map = mapsAll[W.map] as unknown as { name: string; pool: { enemy: EnemyId; weight: number }[] };
@@ -366,7 +370,7 @@ const regionRows = REGION_IDS.map((r) => {
       hp: `×${r2(adventureMult(g1).hp)} → ×${r2(adventureMult(g10).hp)}`,
       speed: `×${r2(adventureMult(g10).speed)}`,
       wildHp: poolStats(map.pool).hp,
-      mini: `${name(mini.boss)} (${Math.round(ADVENTURE.bosses.mini.hp * adventureMult(stageIndex(w, 5, r)).hp)} PV)`,
+      mini: `${name(mini.boss)} (${Math.round(ADVENTURE.bosses.mini.hp * adventureMult(stageIndex(w, 5, r, hard)).hp)} PV)`,
       final: `${name(fin.boss)} (${Math.round(ADVENTURE.bosses.boss.hp * adventureMult(g10).hp)} PV)`,
       coins,
       badge: W.badge.name,
@@ -375,9 +379,9 @@ const regionRows = REGION_IDS.map((r) => {
   let leagueCoins = 0;
   R.league.forEach((L, i) => {
     const l = i + 1;
-    const g = leagueIndex(l, r);
+    const g = leagueIndex(l, r, hard);
     const m = adventureMult(g);
-    leagueCoins += leagueReward(l, true, r);
+    leagueCoins += leagueReward(l, true, r, hard);
     adventureCurve.push({ region: R.name, label: `${R.name} Ligue ${l}`, g, hp: r2(m.hp), dmg: r2(m.damage), speed: r2(m.speed), league: true });
     leagueRows.push({
       region: R.name,
@@ -390,11 +394,21 @@ const regionRows = REGION_IDS.map((r) => {
       championHp: Math.round(ADVENTURE.bosses.champion.hp * m.hp),
       championDmg: Math.round(ADVENTURE.bosses.champion.damage * m.damage),
       bossAttack: `×${r2(m.bossAttack)}`,
-      reward: leagueReward(l, true, r),
+      reward: leagueReward(l, true, r, hard),
     });
   });
-  return { id: r, name: R.name, offset: R.offset, rewardMult: R.rewardMult, worlds: R.worlds.length, stageCoins, leagueCoins, firstG: stageIndex(1, 1, r), lastG: leagueIndex(R.league.length, r) };
-});
+  return {
+    id: hard ? `${r}_hc` : r,
+    name: R.name,
+    offset: R.offset + (hard ? HARDCORE.offset : 0),
+    rewardMult: hard ? HARDCORE.rewardMult[r] : R.rewardMult,
+    worlds: R.worlds.length,
+    stageCoins,
+    leagueCoins,
+    firstG: stageIndex(1, 1, r, hard),
+    lastG: leagueIndex(R.league.length, r, hard),
+  };
+}));
 
 // ============================================================ économie
 
@@ -426,13 +440,18 @@ for (const d of diffRows) {
   const growth = Math.pow(d.bossGrowth, last.n - 1);
   if (growth >= 20) alerts.push({ level: 'fort', area: 'Survie', text: `${d.label} : le ${last.rank.toLowerCase()} de ${last.t} min a ${Math.round(growth)}× les PV du premier (×${d.bossGrowth} à chaque retour).` });
 }
-REGION_IDS.forEach((r, i) => {
+regionRows.forEach((_, i) => {
   if (!i) return;
   const prev = regionRows[i - 1];
   const cur = regionRows[i];
   const drop = adventureMult(prev.lastG).hp / adventureMult(cur.firstG).hp;
   if (drop > 1.5) alerts.push({ level: 'fort', area: 'Aventure', text: `${cur.name} commence ${fn(drop)}× plus facile que la fin de la Ligue de ${prev.name} (PV ×${fn(adventureMult(cur.firstG).hp)} contre ×${fn(adventureMult(prev.lastG).hp)}).` });
 });
+{
+  const k = regionRows.find((r) => r.id === 'kanto_hc')!;
+  const u = regionRows.find((r) => r.id === 'unys_hc')!;
+  alerts.push({ level: 'info', area: 'Aventure', text: `Mode Hardcore (après le Maître d'Unys) : index +${HARDCORE.offset}, de ${k.firstG} (PV ×${fn(adventureMult(k.firstG).hp)}, dégâts ×${fn(adventureMult(k.firstG).damage)}) à ${u.lastG} (PV ×${fn(adventureMult(u.lastG).hp)}, dégâts ×${fn(adventureMult(u.lastG).damage)}) ; pièces ×${HARDCORE.rewardMult.kanto} à ×${HARDCORE.rewardMult.unys}.` });
+}
 alerts.push({ level: 'info', area: 'Économie', text: `Entraînement complet : ${trainingTotal.toLocaleString('fr-FR')} pièces, soit ${Math.round((trainingTotal / income) * 100)} % de ce que rapportent l'Aventure et les succès (${income.toLocaleString('fr-FR')} pièces, hors Survie).` });
 for (const o of outliers.slice(0, 4)) alerts.push({ level: 'info', area: 'Pokémon', text: `${o.name} (${o.rarity}) : Attaque ${fn(o.attack)}, ${o.dev > 0 ? '+' : ''}${Math.round(o.dev * 100)} % par rapport à la moyenne de sa rareté.` });
 {

@@ -100,8 +100,9 @@ export class HudScene extends Phaser.Scene {
     if (adv) {
       // Aventure : la manche à la place du temps, l'étape à la place du multiplicateur
       this.timer.setFontSize(17).setY(24);
-      const wc = adv.league ? 0xd050ff : getMap(REGIONS[adv.region].worlds[adv.world - 1].map).color;
-      this.multText.setText(adv.label).setColor(toCss(wc));
+      const wc = adv.hard ? 0xff4a5a : adv.league ? 0xd050ff : getMap(REGIONS[adv.region].worlds[adv.world - 1].map).color;
+      this.multText.setText(adv.hard ? `HC ${adv.label}` : adv.label).setColor(toCss(wc));
+      if (adv.hard) this.multText.setFontSize(12);
     }
     panel(this, width - 156, 6, 150, 44, 'panel');
     label(this, width - 140, 27, '☠', 16, '#ff9a9a').setOrigin(0.5);

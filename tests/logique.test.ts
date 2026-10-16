@@ -1065,3 +1065,91 @@ describe('prestiges et niveaux de joueur', () => {
 function RARITY_RANK(r: string): number {
   return ['commune', 'peu_commune', 'rare', 'epique', 'legendaire', 'secret'].indexOf(r);
 }
+
+describe('Aventure Hardcore', () => {
+  it('s’ouvre avec le Maître d’Unys, garde sa propre progression et démarre plus fort', async () => {
+    const C = await import('../src/config/adventure.config');
+    const A = await import('../src/meta/adventure');
+    const { REGION_IDS } = await import('../src/config/maps.config');
+    const { adventureXp, rewardBoosters } = await import('../src/meta/player');
+    save.data.settings.debugUnlockAll = false;
+    save.data.settings.adventureMode = 'hardcore';
+    save.data.adventure = { cleared: {}, revealed: [] };
+    save.data.rewardBoosters = {};
+    // pas encore débloqué : le mode reste Normal
+    expect(A.isHardcoreUnlocked()).toBe(false);
+    expect(A.adventureMode()).toBe('normal');
+    expect(A.isRegionUnlocked('kanto', 'hardcore')).toBe(false);
+    expect(A.isStageUnlocked(1, 1, 'kanto', 'hardcore')).toBe(false);
+    save.data.adventure.cleared[`UL-${C.REGIONS.unys.league.length}`] = 1;
+    expect(A.isHardcoreUnlocked()).toBe(true);
+    expect(A.adventureMode()).toBe('hardcore');
+    expect(A.pendingReveal(A.worldReveal(1, 'kanto', 'hardcore'))).toBe(true);
+    expect(A.worldReveal(1, 'kanto', 'hardcore')).toBe('XW1');
+    // Kanto Hardcore : clés à part (le Normal n'est pas touché, et inversement)
+    expect(A.isStageUnlocked(1, 1)).toBe(true);
+    expect(A.isStageUnlocked(1, 2)).toBe(false);
+    save.data.adventure.cleared['1-1'] = 1;
+    expect(A.isStageUnlocked(1, 2)).toBe(false);
+    const first = A.recordStageClear(1, 1);
+    expect(save.data.adventure.cleared['X1-1']).toBe(1);
+    expect(first.reward).toBe(C.stageReward(1, 1, true, 'kanto', true));
+    expect(first.reward).toBeGreaterThan(C.stageReward(1, 1, true, 'unys'));
+    expect(first.booster).toBeNull();
+    expect(A.isStageUnlocked(1, 2)).toBe(true);
+    // boss de fin de monde : badge Hardcore + booster Épique, une seule fois
+    for (let st = 2; st <= 9; st++) A.recordStageClear(1, st);
+    const fin = A.recordStageClear(1, 10);
+    expect(fin.badge).toBe(true);
+    expect(fin.booster).toBe('epique');
+    expect(A.recordStageClear(1, 10).booster).toBeNull();
+    expect(rewardBoosters().epique).toBe(1);
+    expect(A.badges('kanto', 'hardcore')).toEqual([1]);
+    expect(A.badges('kanto', 'normal')).toEqual([]);
+    // Ligue Hardcore : Conseils 4 = Légendaire, Maître = Secret, puis Johto Hardcore s'ouvre
+    for (let w = 2; w <= 8; w++) save.data.adventure.cleared[`X${w}-10`] = 1;
+    expect(A.isLeagueUnlocked('kanto', 'hardcore')).toBe(true);
+    expect(A.isLeagueUnlocked('kanto', 'normal')).toBe(false);
+    expect(A.recordLeagueClear(1).booster).toBe('legendaire');
+    for (let l = 2; l <= 4; l++) A.recordLeagueClear(l);
+    expect(A.isRegionUnlocked('johto', 'hardcore')).toBe(false);
+    expect(A.recordLeagueClear(5).booster).toBe('secret');
+    expect(A.isRegionUnlocked('johto', 'hardcore')).toBe(true);
+    expect(A.isRegionUnlocked('johto', 'normal')).toBe(false);
+    expect(rewardBoosters()).toMatchObject({ epique: 1, legendaire: 4, secret: 1 });
+    // même croissance d'étape en étape, base plus haute ; Kanto Hardcore ne repart pas trop bas après Unys
+    for (const r of REGION_IDS) {
+      expect(C.stageIndex(3, 4, r, true) - C.stageIndex(3, 4, r)).toBe(C.HARDCORE.offset);
+      expect(C.leagueIndex(5, r, true) - C.leagueIndex(5, r)).toBe(C.HARDCORE.offset);
+      for (let w = 1; w <= 8; w++) for (let st = 1; st <= 10; st++) expect(C.stageReward(w, st, true, r, true) % 10).toBe(0);
+    }
+    const unysEnd = C.adventureMult(C.leagueIndex(5, 'unys')).hp;
+    const hardStart = C.adventureMult(C.stageIndex(1, 1, 'kanto', true)).hp;
+    expect(hardStart).toBeGreaterThan(C.adventureMult(C.stageIndex(1, 1, 'unys')).hp);
+    expect(unysEnd / hardStart).toBeLessThan(1.5);
+    // XP de joueur : plus qu'en Normal
+    const a = { region: 'kanto' as const, world: 1, stage: 1, league: 0 };
+    expect(adventureXp({ ...a, hard: true }, true, 20, 0, 0)).toBeGreaterThan(adventureXp({ ...a, region: 'unys' }, true, 20, 0, 0));
+    // reveal : les clés Hardcore se lisent avec leur région
+    A.markRevealed(A.leagueReveal('johto', 'hardcore'));
+    expect(save.data.adventure.revealed).toContain('XJL1');
+    save.data.settings.adventureMode = 'normal';
+    save.data.adventure = { cleared: {} };
+    save.data.rewardBoosters = {};
+  });
+
+  it('les succès Hardcore suivent les clés « X »', async () => {
+    const { ACHIEVEMENTS } = await import('../src/config/achievements.config');
+    const fams = ACHIEVEMENTS.filter((f) => f.region === 'hardcore');
+    expect(fams).toHaveLength(6);
+    const d = structuredClone(save.data);
+    d.adventure = { cleared: { 'X1-10': 1, 'X2-10': 1, 'XL-1': 1, 'XJ1-10': 1, '3-10': 1 } };
+    expect(fams.find((f) => f.id === 'hardcore_kanto')!.progress(d)).toBe(3);
+    expect(fams.find((f) => f.id === 'hardcore_johto')!.progress(d)).toBe(1);
+    expect(fams.find((f) => f.id === 'hardcore_badges')!.progress(d)).toBe(3);
+    for (const f of fams) {
+      expect(f.targets.length).toBe(f.rewards.length);
+      if (f.tierDesc) expect(f.tierDesc.length).toBe(f.targets.length);
+    }
+  });
+});

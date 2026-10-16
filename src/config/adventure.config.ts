@@ -1,5 +1,6 @@
 import type { EnemyId } from './enemies.config';
 import type { ArenaId, MapId, RegionId } from './maps.config';
+import type { RewardBoosterId } from './player.config';
 
 /**
  * Mode Aventure : 8 mondes de 10 étapes (1-1 … 8-10), puis la Ligue (5 niveaux).
@@ -504,17 +505,40 @@ export const REGIONS: Record<RegionId, RegionDef> = {
   unys: { name: 'Unys', generation: 5, color: 0x4a5a78, sea: [0x2a6a98, 0x3a7aa8, 0x205e8a], worlds: UNYS_WORLDS, league: UNYS_LEAGUE, prefix: 'U', offset: 210, rewardMult: 3 },
 };
 
+/** Modes de l'Aventure : Normal, puis Hardcore (les 5 régions à refaire, ennemis plus forts dès le départ). */
+export type AdventureMode = 'normal' | 'hardcore';
+
+/**
+ * Mode Hardcore : débloqué en devenant Maître de la Ligue d'Unys. Mêmes régions, mêmes mondes et mêmes boss,
+ * avec leur propre progression (badges et trophées Hardcore) :
+ * - l'index de difficulté de chaque étape est décalé de `offset` (même croissance d'étape en étape, base plus haute) :
+ *   Kanto Hardcore commence un peu sous la fin de la Ligue d'Unys, et Unys Hardcore finit à +530 (Kanto Hardcore 1-1 est un peu plus dur qu'Unys 1-1) ;
+ * - les pièces sont × `rewardMult` (à la place du multiplicateur de la région), l'XP de joueur compte 5 rangs de région en plus ;
+ * - chaque 1re victoire d'un boss de fin de monde, d'un Conseil 4 et du Maître donne un booster.
+ */
+export const HARDCORE = {
+  name: 'Hardcore',
+  color: 0xd8283a,
+  offset: 220,
+  rewardMult: { kanto: 3.5, johto: 4, hoenn: 4.5, sinnoh: 5, unys: 5.5 } as Record<RegionId, number>,
+  xpRegionShift: 5,
+  boosters: { badge: 'epique', conseil: 'legendaire', master: 'secret' } as Record<'badge' | 'conseil' | 'master', RewardBoosterId>,
+};
+
+const hardOffset = (hard: boolean): number => (hard ? HARDCORE.offset : 0);
+const rewardMult = (region: RegionId, hard: boolean): number => (hard ? HARDCORE.rewardMult[region] : REGIONS[region].rewardMult);
+
 /** Tous les mondes des 5 régions (badges, cartes). */
 export const ALL_WORLDS: WorldDef[] = [...WORLDS, ...JOHTO_WORLDS, ...HOENN_WORLDS, ...SINNOH_WORLDS, ...UNYS_WORLDS];
 
 /** Index global de difficulté d'un niveau de Ligue. */
-export function leagueIndex(level: number, region: RegionId = 'kanto'): number {
-  return REGIONS[region].offset + LEAGUE.firstStage + (level - 1) * LEAGUE.stepPerLevel;
+export function leagueIndex(level: number, region: RegionId = 'kanto', hard = false): number {
+  return hardOffset(hard) + REGIONS[region].offset + LEAGUE.firstStage + (level - 1) * LEAGUE.stepPerLevel;
 }
 
 /** Index global de difficulté d'une étape (monde 1-8, étape 1-10). */
-export function stageIndex(world: number, stage: number, region: RegionId = 'kanto'): number {
-  return REGIONS[region].offset + (world - 1) * ADVENTURE.stagesPerWorld + (stage - 1);
+export function stageIndex(world: number, stage: number, region: RegionId = 'kanto', hard = false): number {
+  return hardOffset(hard) + REGIONS[region].offset + (world - 1) * ADVENTURE.stagesPerWorld + (stage - 1);
 }
 
 /** Nombre de Pokémon sauvages d'une manche (0 à la dernière : seulement le boss). */
@@ -541,16 +565,22 @@ export function roundReward(n: number): number {
   return Math.max(step, Math.round(n / step) * step);
 }
 
+/** Booster gagné à la 1re victoire en Hardcore : boss de fin de monde, Conseil 4, Maître (rien ailleurs, ni en Normal). */
+export function hardcoreBooster(stage: number, league: number, region: RegionId = 'kanto'): RewardBoosterId | null {
+  if (league) return league === REGIONS[region].league.length ? HARDCORE.boosters.master : HARDCORE.boosters.conseil;
+  return stage === ADVENTURE.finalStage ? HARDCORE.boosters.badge : null;
+}
+
 /** Pièces gagnées pour une étape (1re victoire ou partie rejouée), toujours un chiffre rond. */
-export function stageReward(world: number, stage: number, firstClear: boolean, region: RegionId = 'kanto'): number {
+export function stageReward(world: number, stage: number, firstClear: boolean, region: RegionId = 'kanto', hard = false): number {
   const R = ADVENTURE.rewards;
-  let coins = (R.base + R.perWorld * (world - 1) + R.perStage * (stage - 1)) * REGIONS[region].rewardMult;
+  let coins = (R.base + R.perWorld * (world - 1) + R.perStage * (stage - 1)) * rewardMult(region, hard);
   if (stage === ADVENTURE.miniStage) coins *= R.miniMult;
   if (stage === ADVENTURE.finalStage) coins *= R.finalMult;
   return roundReward(firstClear ? coins : coins * R.replayMult);
 }
 
-export function leagueReward(level: number, firstClear: boolean, region: RegionId = 'kanto'): number {
-  const r = (REGIONS[region].league[level - 1]?.reward ?? 0) * REGIONS[region].rewardMult;
+export function leagueReward(level: number, firstClear: boolean, region: RegionId = 'kanto', hard = false): number {
+  const r = (REGIONS[region].league[level - 1]?.reward ?? 0) * rewardMult(region, hard);
   return roundReward(firstClear ? r : r * ADVENTURE.rewards.replayMult);
 }

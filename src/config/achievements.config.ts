@@ -1,5 +1,5 @@
 import type { SaveData } from '../meta/save';
-import { REGIONS } from './adventure.config';
+import { ADVENTURE, HARDCORE, REGIONS } from './adventure.config';
 import { MAPS, REGION_IDS, type RegionId } from './maps.config';
 import { ROSTER } from './roster';
 import { POKEMON_LEVELS } from './progression.config';
@@ -16,8 +16,8 @@ export type AchievementCategory = 'combat' | 'survie' | 'aventure' | 'collection
 export interface AchievementFamily {
   id: string;
   category: AchievementCategory;
-  /** Aventure : région (sous-onglet de l'écran Succès). */
-  region?: RegionId;
+  /** Aventure : région (sous-onglet de l'écran Succès), ou le sous-onglet du mode Hardcore. */
+  region?: RegionId | 'hardcore';
   /** Nom (le numéro du palier est ajouté : « Chasseur III »). */
   title: string;
   /** Description d'un palier, `{n}` = objectif. */
@@ -154,6 +154,45 @@ export const ACHIEVEMENTS: AchievementFamily[] = [
       },
     ];
   }),
+  // ---------------------------------------------------------------- aventure Hardcore : une famille par région (badges, puis la Ligue), et le total des badges
+  ...REGION_IDS.map((r, k): AchievementFamily => {
+    const R = REGIONS[r];
+    const p = `X${R.prefix}`;
+    const m = [1, 1.25, 1.5, 1.75, 2][k];
+    const n = R.worlds.length;
+    return {
+      id: `hardcore_${r}`,
+      category: 'aventure',
+      region: 'hardcore',
+      title: `${R.name} ${HARDCORE.name}`,
+      desc: '',
+      tierDesc: [
+        ...[2, 4, 6, n].map((b) => `Gagner ${b === n ? `les ${n}` : b} badges ${HARDCORE.name} de ${R.name}`),
+        `Vaincre 2 Conseils 4 ${HARDCORE.name} de ${R.name}`,
+        `Vaincre les 4 Conseils 4 ${HARDCORE.name} de ${R.name}`,
+        `Devenir Maître de la Ligue ${HARDCORE.name} de ${R.name}`,
+      ],
+      icon: { tex: `badge_${R.worlds[n - 1].badge.shape}` },
+      color: HARDCORE.color,
+      // badges, puis niveaux de la Ligue (débloqués avec les 8 badges)
+      targets: [2, 4, 6, 8, 10, 12, 13],
+      rewards: [800, 1200, 1600, 2500, 3000, 4000, 8000].map((x) => Math.round((x * m) / 50) * 50),
+      progress: (d) =>
+        R.worlds.filter((_, i) => cleared(d, `${p}${i + 1}-${ADVENTURE.finalStage}`)).length + R.league.filter((_, i) => cleared(d, `${p}L-${i + 1}`)).length,
+    };
+  }),
+  {
+    id: 'hardcore_badges',
+    category: 'aventure',
+    region: 'hardcore',
+    title: `Légende ${HARDCORE.name}`,
+    desc: `Gagner {n} badges ${HARDCORE.name}, toutes régions comprises`,
+    icon: { tex: 'trophy_5' },
+    color: 0x8a1020,
+    targets: [8, 16, 24, 32, 40],
+    rewards: [5000, 8000, 12000, 16000, 25000],
+    progress: (d) => REGION_IDS.reduce((t, r) => t + REGIONS[r].worlds.filter((_, i) => cleared(d, `X${REGIONS[r].prefix}${i + 1}-${ADVENTURE.finalStage}`)).length, 0),
+  },
   // ---------------------------------------------------------------- collection
   {
     id: 'pokedex',

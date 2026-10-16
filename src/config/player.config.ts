@@ -34,7 +34,7 @@ export const PLAYER = {
     /** Ligue : base + perLevel × (niveau − 1), × la région. */
     leagueBase: 500,
     leaguePerLevel: 100,
-    /** Région : × (1 + perRegion × rang de la région) (Kanto ×1 … Unys ×2). */
+    /** Région : × (1 + perRegion × rang de la région) (Kanto ×1 … Unys ×2 ; en Hardcore, 5 rangs de plus : Kanto ×2,25 … Unys ×3,25). */
     perRegion: 0.25,
     /** Étape perdue : cette part de l'XP de victoire, au prorata des manches jouées. */
     lossShare: 0.5,

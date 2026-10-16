@@ -48,7 +48,7 @@ export function tutorialSteps(partner: string, keys: TutorialKeys): TutorialStep
     },
     {
       title: 'Aventure',
-      text: `${WORLDS.length} mondes à explorer, chacun avec ${ADVENTURE.stagesPerWorld} étapes. Chaque étape a ses boss, et à l'étape ${ADVENTURE.finalStage}, le boss final du monde t'attend dans son arène : bats-le pour gagner son badge et découvrir le monde suivant. Avec les ${WORLDS.length} badges, la Ligue Pokémon t'attend : les 4 membres du Conseil, puis le Maître ! Deviens Maître de la Ligue de Kanto pour ouvrir Johto, puis Hoenn, Sinnoh et Unys, chacune avec ses 8 mondes et ses Pokémon.`,
+      text: `${WORLDS.length} mondes à explorer, chacun avec ${ADVENTURE.stagesPerWorld} étapes. Chaque étape a ses boss, et à l'étape ${ADVENTURE.finalStage}, le boss final du monde t'attend dans son arène : bats-le pour gagner son badge et découvrir le monde suivant. Avec les ${WORLDS.length} badges, la Ligue Pokémon t'attend : les 4 membres du Conseil, puis le Maître ! Deviens Maître de la Ligue de Kanto pour ouvrir Johto, puis Hoenn, Sinnoh et Unys, chacune avec ses 8 mondes et ses Pokémon. Après Unys : le mode Hardcore, les 5 régions à refaire face à des ennemis bien plus forts !`,
       target: 'entry:Adventure',
       box: 'left',
       chips: WORLDS.map((w) => ({ text: MAPS[w.map].name, color: MAPS[w.map].color })),

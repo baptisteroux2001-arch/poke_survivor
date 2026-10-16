@@ -17,6 +17,7 @@ import { ADVENTURE, REGIONS, adventureMult, leagueIndex, stageBosses, stageIndex
 import { bossKit } from '../config/bossKits.config';
 import { recordLeagueClear, recordStageClear } from '../meta/adventure';
 import { addPlayerXp, adventureXp, survivalXp, type XpGain } from '../meta/player';
+import type { RewardBoosterId } from '../config/player.config';
 import { weightedPick } from '../utils/random';
 import { EnemyShot } from '../game/EnemyShot';
 import { outlinedTexture } from '../gfx/outline';
@@ -60,6 +61,8 @@ export interface GameStart {
   league?: number;
   /** Aventure : région. Survie : région des cartes tirées au hasard (« melange » : les 3). */
   region?: RegionId | 'melange';
+  /** Aventure : mode Hardcore. */
+  hard?: boolean;
 }
 
 /** Étape d'Aventure en cours. */
@@ -69,6 +72,8 @@ export interface AdventureInfo {
   stage: number;
   /** 0 hors Ligue, sinon niveau 1-5. */
   league: number;
+  /** Mode Hardcore (progression à part, ennemis plus forts). */
+  hard: boolean;
   /** Index global de difficulté. */
   g: number;
   /** « 1-3 » ou « L2 ». */
@@ -85,7 +90,7 @@ export interface RunResult {
   /** Pour « Rejouer » / « Réessayer ». */
   replay: GameStart;
   /** Aventure : étape jouée, victoire, récompense, badge. */
-  adventure?: AdventureInfo & { won: boolean; firstClear: boolean; reward: number; badge: boolean; round: number };
+  adventure?: AdventureInfo & { won: boolean; firstClear: boolean; reward: number; badge: boolean; round: number; booster?: RewardBoosterId | null };
   timeMs: number;
   level: number;
   kills: number;
@@ -201,17 +206,18 @@ export class GameScene extends Phaser.Scene {
       const region: RegionId = data?.region && data.region !== 'melange' ? data.region : 'kanto';
       const R = REGIONS[region];
       const pre = R.prefix;
+      const hard = !!data?.hard;
       if (league) {
         const L = R.league[league - 1];
         this.mapId = L.map;
-        this.adventure = { region, world: 0, stage: 0, league, g: leagueIndex(league, region), label: `${pre}L${league}`, title: L.title };
+        this.adventure = { region, world: 0, stage: 0, league, hard, g: leagueIndex(league, region, hard), label: `${pre}L${league}`, title: L.title };
         extraBosses.push(L.guard, L.champion);
       } else {
         const world = data?.world ?? 1;
         const stage = data?.stage ?? 1;
         const W = R.worlds[world - 1];
         this.mapId = W.map;
-        this.adventure = { region, world, stage, league: 0, g: stageIndex(world, stage, region), label: `${pre}${world}-${stage}`, title: `Étape ${world}-${stage}` };
+        this.adventure = { region, world, stage, league: 0, hard, g: stageIndex(world, stage, region, hard), label: `${pre}${world}-${stage}`, title: `Étape ${world}-${stage}` };
         extraBosses.push(...W.bosses.flat().filter((id): id is EnemyId => !!id), W.mini, W.final);
       }
       this.difficultyId = 'facile';
@@ -1322,7 +1328,8 @@ export class GameScene extends Phaser.Scene {
     const a = this.adventure;
     let adventure: RunResult['adventure'];
     if (a) {
-      const clear = this.won ? (a.league ? recordLeagueClear(a.league, a.region) : recordStageClear(a.world, a.stage, a.region)) : { firstClear: false, reward: 0, badge: false };
+      const mode = a.hard ? 'hardcore' : 'normal';
+      const clear = this.won ? (a.league ? recordLeagueClear(a.league, a.region, mode) : recordStageClear(a.world, a.stage, a.region, mode)) : { firstClear: false, reward: 0, badge: false };
       adventure = { ...a, won: this.won, round: this.round, ...clear };
     }
     const replay: GameStart = this.mode === 'adventure' ? this.startData : { difficulty: this.difficultyId, map: this.startData.map, region: this.startData.region };

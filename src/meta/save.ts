@@ -93,6 +93,8 @@ export interface SaveData {
     difficulty: DifficultyId;
     /** Dernière région vue dans l'Aventure. */
     adventureRegion?: RegionId;
+    /** Mode de l'Aventure choisi (Hardcore : une fois débloqué). */
+    adventureMode?: 'normal' | 'hardcore';
     /** Région choisie pour le mode Survie (« melange » : les cartes de toutes les régions). */
     survivalRegion?: RegionId | 'melange';
   };

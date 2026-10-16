@@ -1,7 +1,7 @@
 import { getDifficulty } from '../config/difficulty.config';
 import { REGION_IDS, type RegionId } from '../config/maps.config';
 import { levelReward, PLAYER, REWARD_BOOSTER_IDS, xpToNext, type RewardBoosterId } from '../config/player.config';
-import { ADVENTURE } from '../config/adventure.config';
+import { ADVENTURE, HARDCORE } from '../config/adventure.config';
 import { save } from './save';
 
 export interface PlayerProgress {
@@ -95,9 +95,9 @@ export function survivalXp(minutes: number, difficulty: string, kills: number, b
 }
 
 /** XP d'une étape (ou d'un niveau de Ligue) d'Aventure : victoire, ou part de l'XP selon les manches jouées. */
-export function adventureXp(a: { region: RegionId; world: number; stage: number; league: number }, won: boolean, round: number, kills: number, bossKills: number): number {
+export function adventureXp(a: { region: RegionId; world: number; stage: number; league: number; hard?: boolean }, won: boolean, round: number, kills: number, bossKills: number): number {
   const X = PLAYER.xp;
-  const reg = 1 + X.perRegion * Math.max(0, REGION_IDS.indexOf(a.region));
+  const reg = 1 + X.perRegion * (Math.max(0, REGION_IDS.indexOf(a.region)) + (a.hard ? HARDCORE.xpRegionShift : 0));
   let win: number;
   if (a.league) win = (X.leagueBase + X.leaguePerLevel * (a.league - 1)) * reg;
   else {

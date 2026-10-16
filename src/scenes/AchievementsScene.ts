@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { REGIONS } from '../config/adventure.config';
+import { HARDCORE, REGIONS } from '../config/adventure.config';
 import { REGION_IDS, type RegionId } from '../config/maps.config';
 import { music } from '../audio/music';
 import { ACHIEVEMENTS, CATEGORIES, fmtNum, type AchievementCategory, type AchievementFamily } from '../config/achievements.config';
@@ -27,7 +27,7 @@ const ADV_ROW_H = 40;
 export class AchievementsScene extends Phaser.Scene {
   private category: AchievementCategory = 'combat';
   /** Aventure : région affichée (sous-onglets Kanto, Johto, Hoenn). */
-  private region: RegionId = 'kanto';
+  private region: RegionId | 'hardcore' = 'kanto';
   private list!: Phaser.GameObjects.Container;
   private tabs!: Phaser.GameObjects.Container;
   private footer!: Phaser.GameObjects.Container;
@@ -53,7 +53,7 @@ export class AchievementsScene extends Phaser.Scene {
     this.footer = this.add.container(0, 0);
     // première catégorie avec quelque chose à récupérer
     this.category = CATEGORIES.find((c) => ACHIEVEMENTS.some((f) => f.category === c.id && pendingTiers(f) > 0))?.id ?? 'combat';
-    this.region = REGION_IDS.find((r) => ACHIEVEMENTS.some((f) => f.region === r && pendingTiers(f) > 0)) ?? 'kanto';
+    this.region = ([...REGION_IDS, 'hardcore'] as const).find((r) => ACHIEVEMENTS.some((f) => f.region === r && pendingTiers(f) > 0)) ?? 'kanto';
     this.refresh();
   }
 
@@ -93,24 +93,24 @@ export class AchievementsScene extends Phaser.Scene {
       ACHIEVEMENTS.filter((f) => f.category === this.category).forEach((f, i) => this.row(f, LIST_Y + 4 + i * ROW_H));
       return;
     }
-    // Aventure : sous-onglets des régions, puis les 8 mondes et la Ligue de la région choisie
-    REGION_IDS.forEach((r, i) => {
-      const x = LIST_X + 70 + i * 146;
+    // Aventure : sous-onglets des régions (puis le Hardcore), avec les 8 mondes et la Ligue de la région choisie
+    ([...REGION_IDS, 'hardcore'] as const).forEach((r, i) => {
+      const x = LIST_X + 61 + i * 122;
       const on = r === this.region;
-      const b = new Button(this, x, LIST_Y + 16, REGIONS[r].name, () => {
+      const b = new Button(this, x, LIST_Y + 16, r === 'hardcore' ? HARDCORE.name : REGIONS[r].name, () => {
         if (this.region === r) return;
         sfx.pick();
         this.region = r;
         this.refresh();
-      }, 136, 30, on ? 'gold' : 'dark');
+      }, 114, 30, on ? (r === 'hardcore' ? 'red' : 'gold') : 'dark');
       this.list.add(b);
       const n = ACHIEVEMENTS.filter((f) => f.region === r).reduce((k, f) => k + pendingTiers(f), 0);
       if (n > 0) {
         const g = this.add.graphics();
-        g.fillStyle(UI.ink).fillCircle(x + 62, LIST_Y + 4, 10);
-        g.fillStyle(0xe53935).fillCircle(x + 62, LIST_Y + 4, 8);
+        g.fillStyle(UI.ink).fillCircle(x + 52, LIST_Y + 4, 10);
+        g.fillStyle(0xe53935).fillCircle(x + 52, LIST_Y + 4, 8);
         this.list.add(g);
-        this.list.add(label(this, x + 62, LIST_Y + 3, `${n}`, 11, '#ffffff', { strokeThickness: 2 }).setOrigin(0.5));
+        this.list.add(label(this, x + 52, LIST_Y + 3, `${n}`, 11, '#ffffff', { strokeThickness: 2 }).setOrigin(0.5));
       }
     });
     const line = this.add.graphics();

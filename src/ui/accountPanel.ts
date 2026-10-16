@@ -6,7 +6,7 @@ import { RARITIES } from '../config/rarities.config';
 import { sfx } from '../gfx/sfx';
 import { creatureKey, fitToSize } from '../gfx/textures';
 import { panel, UI } from '../gfx/uiKit';
-import { badges, trophies } from '../meta/adventure';
+import { badges, isHardcoreUnlocked, trophies } from '../meta/adventure';
 import { player, playerMaxed } from '../meta/player';
 import { PRESTIGE_TIERS } from '../gfx/emblems';
 import { xpToNext } from '../config/player.config';
@@ -94,9 +94,10 @@ export function openAccountPanel(scene: Phaser.Scene, name: string, actions: { s
 
   // à droite : les statistiques, une par ligne (libellé à gauche, valeur à droite)
   const owned = ROSTER.filter((p) => save.reallyOwned(p.id)).length;
-  const badgeCount = REGION_IDS.reduce((n, r) => n + badges(r).length, 0);
+  const badgeCount = REGION_IDS.reduce((n, r) => n + badges(r, 'normal').length, 0);
   const badgeMax = REGION_IDS.reduce((n, r) => n + REGIONS[r].worlds.length, 0);
-  const trophyCount = REGION_IDS.reduce((n, r) => n + trophies(r).length, 0);
+  const trophyCount = REGION_IDS.reduce((n, r) => n + trophies(r, 'normal').length, 0);
+  const hardBadges = REGION_IDS.reduce((n, r) => n + badges(r, 'hardcore').length, 0);
   const trophyMax = REGION_IDS.reduce((n, r) => n + REGIONS[r].league.length, 0);
   const st = save.data.stats;
   const best = Math.max(st.survie.facile, st.survie.moyen, st.survie.difficile, st.survie.impossible ?? 0);
@@ -105,15 +106,18 @@ export function openAccountPanel(scene: Phaser.Scene, name: string, actions: { s
     ['Pokémon obtenus', `${owned} / ${ROSTER.length}`],
     ['Badges', `${badgeCount} / ${badgeMax}`],
     ['Trophées de Ligue', `${trophyCount} / ${trophyMax}`],
+    ...(isHardcoreUnlocked() ? [['Badges Hardcore', `${hardBadges} / ${badgeMax}`] as [string, string]] : []),
     ['Parties jouées', fmtNum(st.runs)],
     ['Pokémon vaincus', fmtNum(st.kills)],
     ['Meilleur temps en Survie', fmtTime(best)],
   ];
   const rx = x0 + 250;
   const rw = W - 250 - 24;
+  // 8 lignes (Hardcore débloqué) : un peu plus serrées
+  const step = rows.length > 7 ? 25 : 27;
   rows.forEach(([k, v], i) => {
-    const y = y0 + 58 + i * 27;
-    const band = scene.add.rectangle(rx, y - 11, rw, 24, i % 2 ? 0xffffff : 0xe9e3cc, 0.9).setOrigin(0);
+    const y = y0 + 58 + i * step;
+    const band = scene.add.rectangle(rx, y - 11, rw, step - 3, i % 2 ? 0xffffff : 0xe9e3cc, 0.9).setOrigin(0);
     box.add(band);
     box.add(label(scene, rx + 10, y + 1, k, 13, '#5b6fa6', { strokeThickness: 0 }).setOrigin(0, 0.5));
     box.add(label(scene, rx + rw - 10, y + 1, v, 14, UI.textDark, { strokeThickness: 0 }).setOrigin(1, 0.5));
