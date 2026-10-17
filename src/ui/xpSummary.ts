@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { REWARD_BOOSTERS, xpToNext } from '../config/player.config';
+import { xpToNext } from '../config/player.config';
 import { fmtNum } from '../config/achievements.config';
 import { PRESTIGE_TIERS } from '../gfx/emblems';
 import { sfx } from '../gfx/sfx';
@@ -42,12 +42,15 @@ export function xpSummary(scene: Phaser.Scene, x: number, y: number, w: number, 
   const before = gain.before;
   paint(before.xp / xpToNext(before.level));
   const ups = gain.levelUps;
-  const gold = ups.reduce((s, u) => s + u.gold, 0);
-  const boosters = ups.filter((u) => u.booster).map((u) => REWARD_BOOSTERS[u.booster!].name);
+  // les récompenses ne sont plus données d'office : elles attendent dans le profil (bouton Récompenses)
+  const boosters = ups.filter((u) => u.booster).length;
   const prestige = ups.find((u) => u.newPrestige);
-  const rewardLine = [ups.length ? `${ups.filter((u) => !u.newPrestige).length} niveau${ups.length > 1 ? 'x' : ''} gagné${ups.length > 1 ? 's' : ''}` : '', gold ? `+${fmtNum(gold)} pièces` : '', ...boosters, prestige ? `PRESTIGE ${prestige.prestige} !` : '']
-    .filter(Boolean)
-    .join('  ·  ');
+  const levels = ups.filter((u) => !u.newPrestige).length;
+  const rewardLine = ups.length
+    ? [levels ? `${levels} niveau${levels > 1 ? 'x' : ''} gagné${levels > 1 ? 's' : ''}` : '', prestige ? `PRESTIGE ${prestige.prestige} !` : '', `🎁 ${ups.length} récompense${ups.length > 1 ? 's' : ''}${boosters ? ` (dont ${boosters} booster${boosters > 1 ? 's' : ''})` : ''} à récupérer dans ton profil`]
+        .filter(Boolean)
+        .join('  ·  ')
+    : '';
   const reward = label(scene, w / 2, h + 4, rewardLine, 12, '#ffcb05', { stroke: '#10121a', strokeThickness: 4 }).setOrigin(0.5, 0).setAlpha(0);
   if (reward.width > w) reward.setScale(w / reward.width);
   c.add(reward);

@@ -171,7 +171,7 @@ describe('level-up', () => {
     expect(adventureMult(0).speed).toBe(1);
     expect(adventureMult(100).speed).toBeGreaterThan(1);
     expect(adventureMult(1000).speed).toBeLessThanOrEqual(1.35);
-    expect(adventureMult(1000).bossAttack).toBeLessThanOrEqual(1.4);
+    expect(adventureMult(1000).bossAttack).toBeLessThanOrEqual(1.6);
   });
 
   it("une attaque au niveau max propose son évolution max, sans objet requis, puis l'originale disparaît", () => {
@@ -319,10 +319,10 @@ describe('mode Survie', () => {
     expect(difficultyMultiplier(facile, 0.45)).toBe(1);
     expect(difficultyMultiplier(facile, 0.5)).toBe(1.1);
     expect(difficultyMultiplier(facile, 1)).toBe(1.2);
-    expect(difficultyMultiplier(moyen, 0.5)).toBe(1.2);
-    expect(difficultyMultiplier(moyen, 1)).toBe(1.4);
-    expect(difficultyMultiplier(difficile, 0.5)).toBe(1.3);
-    expect(difficultyMultiplier(difficile, 1)).toBe(1.6);
+    expect(difficultyMultiplier(moyen, 0.5)).toBe(1.15);
+    expect(difficultyMultiplier(moyen, 1)).toBe(1.3);
+    expect(difficultyMultiplier(difficile, 0.5)).toBe(1.22);
+    expect(difficultyMultiplier(difficile, 1)).toBe(1.44);
     expect(difficultyMultiplier(facile, 10)).toBe(3);
     // toujours plus dur : avec le temps, et de Facile à Difficile
     for (let m = 0; m < 60; m += 1) {
@@ -1014,7 +1014,7 @@ describe('boss des étapes', () => {
         if (s > 1) expect(b.boss, `${w.map} ${s}`).not.toBe(stageBosses(wi + 1, s - 1).boss);
         const k = bossKit(b.guard);
         expect(['charge', 'leap', 'spin']).toContain(k.contact);
-        expect(['circles', 'ring', 'rain', 'cross', 'nova', 'line']).toContain(k.zone);
+        expect(['circles', 'ring', 'rain', 'cross', 'nova', 'line', 'beam', 'vortex', 'summon', 'cage']).toContain(k.zone);
       }
       for (const [id, n] of count) expect(n, `${w.map} : ${id}`).toBeLessThanOrEqual(2);
       // au moins 9 Pokémon différents par monde
@@ -1094,27 +1094,52 @@ describe('prestiges et niveaux de joueur', () => {
     const a = { region: 'kanto' as const, world: 3, stage: 4, league: 0 };
     expect(Pm.adventureXp(a, true, 20, 500, 2)).toBeGreaterThan(Pm.adventureXp(a, false, 10, 500, 2));
     expect(Pm.adventureXp({ ...a, region: 'unys' }, true, 20, 500, 2)).toBeGreaterThan(Pm.adventureXp(a, true, 20, 500, 2));
-    // gain d'XP : niveaux, pièces, boosters, prestige
+    // gain d'XP : niveaux et prestiges ; les récompenses attendent d'être récupérées
     save.data.player = Pm.freshPlayer();
     save.data.rewardBoosters = {};
     const coins = save.data.coins;
     const g = Pm.addPlayerXp(toNext(1) + toNext(2) + toNext(3) + toNext(4) + 1);
     expect(g.after.level).toBe(5);
     expect(g.levelUps.map((u) => u.level)).toEqual([2, 3, 4, 5]);
+    expect(save.data.coins).toBe(coins);
+    expect(Pm.rewardBoosters().classique).toBe(0);
+    expect(Pm.pendingSteps()).toEqual([1, 2, 3, 4]);
+    // une case à la fois (dans n'importe quel ordre), puis « tout récupérer »
+    const r3 = Pm.claimStep(3)!;
+    expect(r3.level).toBe(4);
+    expect(save.data.coins - coins).toBe(levelReward(4, 0).gold);
+    expect(Pm.claimStep(3)).toBeNull();
+    expect(Pm.claimStep(50)).toBeNull(); // pas encore débloquée
+    expect(Pm.pendingSteps()).toEqual([1, 2, 4]);
+    const all = Pm.claimAllSteps();
+    expect(all.count).toBe(3);
     expect(save.data.coins - coins).toBe(g.levelUps.reduce((s, u) => s + u.gold, 0));
     expect(Pm.rewardBoosters().classique).toBe(1);
-    // tout un prestige d'un coup : prestige 1, niveau 1, booster Secret
+    expect(Pm.pendingRewardCount()).toBe(0);
+    // tout un prestige d'un coup : prestige 1, niveau 1 ; le Secret du niveau 100 et le prestige sont à récupérer
     Pm.addPlayerXp(xpPerPrestige());
     expect(Pm.player().prestige).toBe(1);
+    expect(Pm.rewardBoosters().secret).toBe(0);
+    expect(Pm.stepReward(Pm.stepOf(1, 1))).toMatchObject({ prestigeUp: true, gold: PLAYER.prestigeGold });
+    expect(Pm.pendingSteps()).toContain(Pm.stepOf(0, 100));
+    expect(Pm.pendingSteps()).toContain(Pm.stepOf(1, 1));
+    Pm.claimAllSteps();
     expect(Pm.rewardBoosters().secret).toBe(1);
-    // fin des 1 000 niveaux : prestige 10, plus de niveau au-delà
+    // fin des 1 000 niveaux : prestige 10, plus de niveau au-delà ; 1 000 récompenses en tout
     Pm.addPlayerXp(xpPerPrestige() * 20);
     expect(Pm.player().prestige).toBe(10);
     expect(Pm.playerMaxed()).toBe(true);
     expect(Pm.globalLevel()).toBe(1000);
+    expect(Pm.rewardSteps()).toBe(Pm.REWARD_STEPS);
+    const left = Pm.pendingRewardCount();
+    expect(Pm.claimAllSteps().count).toBe(left);
+    expect(Pm.pendingRewardCount()).toBe(0);
     const before = { ...Pm.player() };
     expect(Pm.addPlayerXp(5000).levelUps).toHaveLength(0);
     expect(Pm.player().level).toBe(before.level);
+    // ancienne sauvegarde (sans repère) : les récompenses déjà atteintes comptent comme récupérées
+    save.data.player = { level: 30, prestige: 2, xp: 0, totalXp: 99999 };
+    expect(Pm.pendingRewardCount()).toBe(0);
     save.data.player = Pm.freshPlayer();
     save.data.rewardBoosters = {};
   });
@@ -1231,5 +1256,38 @@ describe('Aventure Hardcore', () => {
       expect(f.targets.length).toBe(f.rewards.length);
       if (f.tierDesc) expect(f.tierDesc.length).toBe(f.targets.length);
     }
+  });
+});
+
+describe('boss : attaques et difficulté', () => {
+  it('chaque boss a un kit selon son type, les champions une attaque ultime ; les zones des rangs hauts sont plus fournies', async () => {
+    const { bossKit, bossUltimate, ULTIMATE_NAMES } = await import('../src/config/bossKits.config');
+    const { BOSSES } = await import('../src/config/waves.config');
+    const zones = new Set<string>();
+    for (const id of Object.keys(POKEMON)) {
+      const k = bossKit(id, () => 0.3);
+      zones.add(k.zone);
+      expect(ULTIMATE_NAMES).toHaveProperty(bossUltimate(id));
+    }
+    // les 10 attaques de zone servent toutes
+    for (const z of ['circles', 'ring', 'rain', 'cross', 'nova', 'line', 'beam', 'vortex', 'summon', 'cage']) expect(zones, z).toContain(z);
+    expect(BOSSES.champion.ultimateEveryMs).toBeGreaterThan(0);
+    expect(BOSSES.micro.ultimateEveryMs ?? 0).toBe(0);
+    expect(BOSSES.champion.zoneBonus).toBeGreaterThan(BOSSES.boss.zoneBonus);
+    expect(BOSSES.boss.zoneBonus).toBeGreaterThan(BOSSES.micro.zoneBonus);
+    for (const r of Object.values(BOSSES)) expect(r.summonCount).toBeGreaterThan(0);
+  });
+
+  it('Survie : de Facile à Impossible, tout monte ensemble ; les dégâts des boss montent moins vite que leurs PV', () => {
+    const order = ['facile', 'moyen', 'difficile', 'impossible'] as const;
+    for (let k = 1; k < order.length; k++) {
+      const a = DIFFICULTIES[order[k - 1]];
+      const b = DIFFICULTIES[order[k]];
+      for (const key of ['hpMult', 'damageMult', 'stepBonus', 'bossGrowth', 'bossDamageGrowth', 'bossTempo', 'coinMult', 'xpMult'] as const) expect(b[key], `${order[k]} ${key}`).toBeGreaterThan(a[key]);
+      expect(b.bossZoneBonus).toBeGreaterThanOrEqual(a.bossZoneBonus);
+    }
+    for (const d of Object.values(DIFFICULTIES)) expect(d.bossDamageGrowth).toBeLessThan(d.bossGrowth);
+    // Impossible à 20 min : PV des sauvages autour de ×39, plus ×40+ comme avant
+    expect(difficultyMultiplier(DIFFICULTIES.impossible, 20) * DIFFICULTIES.impossible.hpMult).toBeLessThan(42);
   });
 });

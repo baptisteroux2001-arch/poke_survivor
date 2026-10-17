@@ -13,13 +13,122 @@ export interface PlayerProgress {
   xp: number;
   /** XP gagnée depuis le début. */
   totalXp: number;
+  /** Récompenses récupérées : toutes les étapes jusqu'à celle-ci, plus celles de la liste. */
+  claimedUpTo?: number;
+  claimedExtra?: number[];
 }
 
-export const freshPlayer = (): PlayerProgress => ({ level: 1, prestige: 0, xp: 0, totalXp: 0 });
+export const freshPlayer = (): PlayerProgress => ({ level: 1, prestige: 0, xp: 0, totalXp: 0, claimedUpTo: 0, claimedExtra: [] });
 
 export function player(): PlayerProgress {
   save.data.player ??= freshPlayer();
-  return save.data.player;
+  const p = save.data.player;
+  // ancienne sauvegarde : les récompenses des niveaux déjà atteints ont été données automatiquement
+  p.claimedUpTo ??= rewardSteps(p);
+  p.claimedExtra ??= [];
+  return p;
+}
+
+// ---------------------------------------------------------------- récompenses à récupérer
+
+/**
+ * Étapes de récompense, dans l'ordre : pour chaque prestige P (0 à 9), les niveaux 2 à 100
+ * (étapes P × 100 + 1 … P × 100 + 99), puis le passage au prestige P + 1 (étape (P + 1) × 100).
+ * 1 000 étapes en tout ; elles se débloquent en jouant et se récupèrent dans l'écran des niveaux.
+ */
+export const REWARD_STEPS = PLAYER.prestiges * PLAYER.levels;
+
+/** Étapes débloquées (0 au tout début, 1 000 quand tout est terminé). */
+export function rewardSteps(p: PlayerProgress = player()): number {
+  if (playerMaxed(p)) return REWARD_STEPS;
+  return p.prestige * PLAYER.levels + (p.level - 1);
+}
+
+export interface StepReward {
+  step: number;
+  prestige: number;
+  /** Niveau atteint (le niveau 1 du prestige pour un passage de prestige). */
+  level: number;
+  /** Passage à un nouveau prestige. */
+  prestigeUp: boolean;
+  gold: number;
+  booster: RewardBoosterId | null;
+}
+
+/** Récompense d'une étape. */
+export function stepReward(step: number): StepReward {
+  const P = Math.floor(step / PLAYER.levels);
+  const r = step % PLAYER.levels;
+  if (r === 0) return { step, prestige: P, level: P >= PLAYER.prestiges ? PLAYER.levels : 1, prestigeUp: true, gold: PLAYER.prestigeGold * P, booster: null };
+  return { step, prestige: P, level: r + 1, prestigeUp: false, ...levelReward(r + 1, P) };
+}
+
+/** Étape de la récompense d'un niveau (2 à 100) d'un prestige, ou du passage au prestige `prestige` (level = 1). */
+export function stepOf(prestige: number, level: number): number {
+  return level <= 1 ? prestige * PLAYER.levels : prestige * PLAYER.levels + (level - 1);
+}
+
+export function isStepClaimed(step: number, p: PlayerProgress = player()): boolean {
+  return step <= (p.claimedUpTo ?? 0) || (p.claimedExtra ?? []).includes(step);
+}
+
+export function isStepUnlocked(step: number, p: PlayerProgress = player()): boolean {
+  return step >= 1 && step <= rewardSteps(p);
+}
+
+/** Récompenses débloquées et pas encore récupérées. */
+export function pendingSteps(p: PlayerProgress = player()): number[] {
+  const out: number[] = [];
+  for (let s = (p.claimedUpTo ?? 0) + 1; s <= rewardSteps(p); s++) if (!isStepClaimed(s, p)) out.push(s);
+  return out;
+}
+
+export function pendingRewardCount(p: PlayerProgress = player()): number {
+  return pendingSteps(p).length;
+}
+
+/** Récupère une récompense débloquée : pièces et booster. Renvoie la récompense, ou null. */
+export function claimStep(step: number): StepReward | null {
+  const p = player();
+  if (!isStepUnlocked(step, p) || isStepClaimed(step, p)) return null;
+  const r = stepReward(step);
+  grant(r);
+  p.claimedExtra!.push(step);
+  compactClaims(p);
+  save.write();
+  return r;
+}
+
+/** « Tout récupérer » : toutes les récompenses débloquées. Renvoie le total. */
+export function claimAllSteps(): { count: number; gold: number; boosters: Partial<Record<RewardBoosterId, number>> } {
+  const p = player();
+  const steps = pendingSteps(p);
+  const boosters: Partial<Record<RewardBoosterId, number>> = {};
+  let gold = 0;
+  for (const s of steps) {
+    const r = stepReward(s);
+    grant(r);
+    gold += r.gold;
+    if (r.booster) boosters[r.booster] = (boosters[r.booster] ?? 0) + 1;
+  }
+  p.claimedUpTo = rewardSteps(p);
+  p.claimedExtra = [];
+  save.write();
+  return { count: steps.length, gold, boosters };
+}
+
+function grant(r: StepReward): void {
+  if (r.gold) save.addCoins(r.gold);
+  if (r.booster) rewardBoosters()[r.booster] += 1;
+}
+
+/** Fait avancer le repère des étapes récupérées d'affilée (la liste reste courte). */
+function compactClaims(p: PlayerProgress): void {
+  const extra = new Set(p.claimedExtra);
+  let up = p.claimedUpTo ?? 0;
+  while (extra.has(up + 1)) extra.delete(++up);
+  p.claimedUpTo = up;
+  p.claimedExtra = [...extra].sort((a, b) => a - b);
 }
 
 /** Tous les niveaux terminés (prestige 10). */
@@ -55,7 +164,7 @@ export interface XpGain {
   levelUps: LevelUp[];
 }
 
-/** Ajoute de l'XP de joueur : passe les niveaux et les prestiges, donne leurs récompenses. */
+/** Ajoute de l'XP de joueur : passe les niveaux et les prestiges. Leurs récompenses sont à récupérer (écran des niveaux). */
 export function addPlayerXp(amount: number): XpGain {
   const p = player();
   const before = { ...p };
@@ -77,11 +186,6 @@ export function addPlayerXp(amount: number): XpGain {
       if (done) p.xp = 0;
       levelUps.push({ level: p.level, prestige: p.prestige, gold: PLAYER.prestigeGold * p.prestige, booster: null, newPrestige: true });
     }
-  }
-  const boosters = rewardBoosters();
-  for (const u of levelUps) {
-    if (u.gold) save.addCoins(u.gold);
-    if (u.booster) boosters[u.booster] += 1;
   }
   save.write();
   return { gained, before, after: { ...p }, levelUps };

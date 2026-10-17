@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { HARDCORE, REGIONS } from '../config/adventure.config';
+import { hardcoreTexture } from '../gfx/hardcoreArt';
 import { REGION_IDS, type RegionId } from '../config/maps.config';
 import { music } from '../audio/music';
 import { ACHIEVEMENTS, CATEGORIES, fmtNum, type AchievementCategory, type AchievementFamily } from '../config/achievements.config';
@@ -147,7 +148,7 @@ export class AchievementsScene extends Phaser.Scene {
       const im = this.add.image(x + 22, y + 21, creatureKey(f.icon.creature));
       fitToSize(im, 28);
       c.add(im);
-    } else if (f.icon.tex && this.textures.exists(f.icon.tex)) {
+    } else if (f.icon.tex && this.textures.exists(f.icon.tex.startsWith('hc_') ? hardcoreTexture(this, f.icon.tex.slice(3)) : f.icon.tex)) {
       const im = this.add.image(x + 22, y + 20, f.icon.tex);
       im.setScale(Math.min(26 / im.width, 26 / im.height));
       c.add(im);

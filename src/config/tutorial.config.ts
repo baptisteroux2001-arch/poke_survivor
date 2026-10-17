@@ -100,7 +100,7 @@ export function tutorialSteps(partner: string, keys: TutorialKeys): TutorialStep
     },
     {
       title: 'Ton profil',
-      text: `Ton profil ! Chaque partie te donne de l'XP de joueur : ${PLAYER.levels} niveaux et ${PLAYER.prestiges} prestiges, avec des pièces à chaque niveau et un booster tous les 5 niveaux (bouton Récompenses). Clique ici pour voir tes statistiques, copier ton code de sauvegarde (pour retrouver ta partie sur un autre appareil), changer de compte ou te déconnecter.`,
+      text: `Ton profil ! Chaque partie te donne de l'XP de joueur : ${PLAYER.levels} niveaux et ${PLAYER.prestiges} prestiges, avec des pièces à chaque niveau et un booster tous les 5 niveaux, à récupérer toi-même avec le bouton Récompenses (une pastille rouge te prévient). Clique ici pour voir tes statistiques, copier ton code de sauvegarde (pour retrouver ta partie sur un autre appareil), changer de compte ou te déconnecter.`,
       target: 'account',
       box: 'right',
     },

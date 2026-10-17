@@ -13,6 +13,7 @@ import { creatureKey, fitToSize } from '../gfx/textures';
 import { panel, UI } from '../gfx/uiKit';
 import { isLeagueLevelUnlocked, isStageUnlocked, leagueReveal, pendingReveal, roomReveal, setAdventureMode, worldReveal } from '../meta/adventure';
 import { miniBooster } from './LevelsScene';
+import { hardcoreTexture } from '../gfx/hardcoreArt';
 import { Button } from '../ui/Button';
 import { label } from '../ui/text';
 import type { GameStart, RunResult } from './GameScene';
@@ -82,7 +83,8 @@ export class StageClearScene extends Phaser.Scene {
     if (adv.badge) {
       const b = WORLDS[adv.world - 1].badge;
       const cy = 410;
-      const badge = this.add.image(width / 2, cy, `badge_${b.shape}`).setScale(0).setDepth(2);
+      // Hardcore : badge version « lave »
+      const badge = this.add.image(width / 2, cy, adv.hard ? hardcoreTexture(this, `badge_${b.shape}`) : `badge_${b.shape}`).setScale(0).setDepth(2);
       this.tweens.add({ targets: badge, scale: 3, angle: 360, duration: 700, delay: 500, ease: 'Back.easeOut' });
       const bt = label(this, width / 2, cy + 52, `${b.name.toUpperCase()} OBTENU !`, 22, toCss(b.color), { stroke: '#10121a', strokeThickness: 6 }).setOrigin(0.5).setAlpha(0).setDepth(2);
       this.tweens.add({ targets: bt, alpha: 1, delay: 1100, duration: 300 });
@@ -96,7 +98,8 @@ export class StageClearScene extends Phaser.Scene {
       const T = L.trophy;
       const cy = 440;
       fx.rays(width / 2, cy - 50, [T.color, 0xffffff], { count: 14, radius: 150, alpha: 0.35, spin: 9000, depth: 0 });
-      const trophy = this.add.image(width / 2, cy + 40, `trophy_${L.cup ?? L.room ?? adv.league}`).setOrigin(0.5, 1).setScale(1.4).setAlpha(0).setDepth(2);
+      const tk = adv.hard ? hardcoreTexture(this, `trophy_${L.cup ?? L.room ?? adv.league}`) : `trophy_${L.cup ?? L.room ?? adv.league}`;
+      const trophy = this.add.image(width / 2, cy + 40, tk).setOrigin(0.5, 1).setScale(1.4).setAlpha(0).setDepth(2);
       this.tweens.add({ targets: trophy, y: cy, alpha: 1, duration: 800, delay: 400, ease: 'Back.easeOut' });
       const tt = label(this, width / 2, cy + 6, `${T.name.toUpperCase()} OBTENUE !`, 20, toCss(T.color), { stroke: '#10121a', strokeThickness: 6 }).setOrigin(0.5, 0).setAlpha(0).setDepth(2);
       this.tweens.add({ targets: tt, alpha: 1, delay: 1100, duration: 300 });

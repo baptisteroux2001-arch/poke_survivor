@@ -70,6 +70,12 @@ export interface BossRank {
   /** Attaque de zone n°3 (champions) : ligne d'explosions qui avance vers le joueur (0 = aucune). */
   lineEveryMs?: number;
   lineCount?: number;
+  /** Attaque ultime (champions), selon le type : voir bossKits.config.ts. */
+  ultimateEveryMs?: number;
+  /** Attaques de zone plus fournies (plus de cercles, d'anneaux, d'explosions) : 0 = normal. */
+  zoneBonus: number;
+  /** Renforts appelés par l'attaque `summon`. */
+  summonCount: number;
 }
 
 export type BossRankId = 'micro' | 'mini' | 'boss' | 'champion';
@@ -102,6 +108,8 @@ export const BOSSES: Record<BossRankId, BossRank> = {
     novaSpeed: 150,
     novaDamageMult: 0.5,
     lineCount: 6,
+    zoneBonus: 0,
+    summonCount: 3,
   },
   mini: {
     label: 'BOSS',
@@ -124,9 +132,12 @@ export const BOSSES: Record<BossRankId, BossRank> = {
     zoneDelayMs: 1100,
     zoneDamageMult: 0.8,
     novaEveryMs: 0,
-    novaShots: 0,
-    novaSpeed: 0,
-    novaDamageMult: 0,
+    novaShots: 10,
+    novaSpeed: 160,
+    novaDamageMult: 0.5,
+    lineCount: 6,
+    zoneBonus: 0,
+    summonCount: 4,
   },
   boss: {
     label: 'BOSS',
@@ -152,6 +163,9 @@ export const BOSSES: Record<BossRankId, BossRank> = {
     novaShots: 14,
     novaSpeed: 170,
     novaDamageMult: 0.6,
+    lineCount: 7,
+    zoneBonus: 1,
+    summonCount: 5,
   },
   // Champion de la Ligue : charges enchaînées, beaucoup de zones, double onde, ligne d'explosions
   champion: {
@@ -182,5 +196,8 @@ export const BOSSES: Record<BossRankId, BossRank> = {
     novaWaves: 2,
     lineEveryMs: 7000,
     lineCount: 9,
+    ultimateEveryMs: 12000,
+    zoneBonus: 2,
+    summonCount: 6,
   },
 };

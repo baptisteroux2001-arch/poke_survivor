@@ -1,4 +1,4 @@
-import type { BossKit } from '../config/bossKits.config';
+import { bossKit, bossUltimate, type BossKit } from '../config/bossKits.config';
 import Phaser from 'phaser';
 import { bossTempo, type DifficultyDef } from '../config/difficulty.config';
 import type { EnemyId } from '../config/enemies.config';
@@ -127,15 +127,36 @@ export class SpawnSystem {
     const n = rank === 'boss' ? this.bossCount++ : this.miniCount++;
     const id = list[n % list.length];
     const r = BOSSES[rank];
-    // pas de multiplicateur de temps : × bossGrowth à chaque nouvelle apparition (mini-boss et boss séparément)
-    const growth = Math.pow(diff.bossGrowth, n);
-    // et un peu plus rapide, avec des attaques plus fréquentes, à chaque retour
+    // pas de multiplicateur de temps : PV × bossGrowth, dégâts × bossDamageGrowth à chaque nouvelle apparition
+    // (mini-boss et boss séparément)
+    const hpGrowth = Math.pow(diff.bossGrowth, n);
+    const dmgGrowth = Math.pow(diff.bossDamageGrowth, n);
+    // un peu plus rapide, avec des attaques plus fréquentes, à chaque retour ; plus vif et plus de zones selon la difficulté
     const t = bossTempo(n);
-    return this.spawnBossAs(rank, id, r.hp * growth * diff.bossHpMult, r.damage * growth * diff.bossDamageMult, { speed: t.speed, tempo: t.attack });
+    return this.spawnBossAs(rank, id, r.hp * hpGrowth * diff.bossHpMult, r.damage * dmgGrowth * diff.bossDamageMult, { speed: t.speed, tempo: t.attack * diff.bossTempo, zoneBonus: diff.bossZoneBonus });
+  }
+
+  /** Renforts appelés par un boss : Pokémon sauvages de la carte, en cercle autour d'un point. Renvoie le nombre apparu. */
+  summon(x: number, y: number, count: number, radius: number, onSpawn?: (x: number, y: number) => void): number {
+    let n = 0;
+    const off = Math.random() * Math.PI * 2;
+    for (let k = 0; k < count; k++) {
+      if (this.game.enemies.countActive(true) >= SPAWN.maxEnemies) break;
+      const e = this.game.enemies.get() as Enemy | null;
+      if (!e) break;
+      const id = this.pickEnemy();
+      const a = off + (k / count) * Math.PI * 2;
+      const sx = x + Math.cos(a) * radius;
+      const sy = y + Math.sin(a) * radius;
+      e.spawn(id, sx, sy, this.rules.hp(), this.rules.damage(), this.game.enemyTexture(id), this.rules.speed?.() ?? 1);
+      onSpawn?.(sx, sy);
+      n++;
+    }
+    return n;
   }
 
   /** Fait apparaître un boss d'un rang donné, avec des PV et dégâts précis. */
-  spawnBossAs(rank: BossRankId, id: EnemyId, hp: number, dmg: number, extra: { kit?: BossKit; title?: string; speed?: number; tempo?: number } = {}): Enemy | null {
+  spawnBossAs(rank: BossRankId, id: EnemyId, hp: number, dmg: number, extra: { kit?: BossKit; title?: string; speed?: number; tempo?: number; zoneBonus?: number } = {}): Enemy | null {
     const r = BOSSES[rank];
     // on fait de la place si la horde est pleine : le boss doit toujours arriver
     if (this.game.enemies.countActive(true) >= SPAWN.maxEnemies) {
@@ -148,7 +169,12 @@ export class SpawnSystem {
     const angle = this.spawnAngle();
     e.spawn(id, p.x + Math.cos(angle) * SPAWN.spawnDistance * 0.8, p.y + Math.sin(angle) * SPAWN.spawnDistance * 0.8, 1, 1, this.game.enemyTexture(id));
     e.makeBoss(rank, hp, dmg, r.sizeMult, r.speedMult * (extra.speed ?? 1), r.xp, this.game.clock, r, extra.tempo ?? 1);
-    if (e.brain) e.brain.kit = extra.kit;
+    if (e.brain) {
+      // attaques du Pokémon (contact et zone selon son type), attaque ultime des champions, zones plus fournies
+      e.brain.kit = extra.kit ?? bossKit(id);
+      if (r.ultimateEveryMs) e.brain.ultimate = bossUltimate(id);
+      e.brain.zoneBonus = r.zoneBonus + (extra.zoneBonus ?? 0);
+    }
     e.title = extra.title;
     this.game.events.emit('boss-spawn', e);
     return e;

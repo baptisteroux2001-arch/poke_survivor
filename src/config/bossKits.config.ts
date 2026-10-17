@@ -2,8 +2,9 @@ import { POKEMON } from './pokemon.config';
 import type { TypeId } from './types.config';
 
 /**
- * Attaques des boss des étapes de l'Aventure (ceux qui ne sont ni le boss de l'étape 5, ni le boss final) :
- * chacun a une attaque de contact et une attaque de zone, choisies selon le Pokémon.
+ * Attaques des boss (Aventure et Survie, tous les rangs) : chacun a une attaque de contact et une attaque de zone,
+ * choisies selon le Pokémon. Les rangs ajoutent leurs propres attaques (onde des boss ; double onde, ligne,
+ * charges enchaînées et attaque ultime des champions), voir waves.config.ts.
  *
  * Contact :
  * - `charge` : visée (ligne rouge) puis charge, ou élan sur place s'il est déjà près ; frappe le sol ;
@@ -15,10 +16,14 @@ import type { TypeId } from './types.config';
  * - `rain`    : pluie de petits cercles qui tombent les uns après les autres autour du joueur ;
  * - `cross`   : croix d'explosions qui part de la position du joueur ;
  * - `nova`    : onde de projectiles tout autour du boss ;
- * - `line`    : trois lignes d'explosions qui avancent vers le joueur.
+ * - `line`    : trois lignes d'explosions qui avancent vers le joueur ;
+ * - `beam`    : rayon qui balaie un éventail (zone rouge annoncée, puis le rayon passe) ;
+ * - `vortex`  : siphon qui aspire le joueur vers le boss, cœur qui brûle, puis souffle final ;
+ * - `summon`  : appelle des Pokémon sauvages en renfort autour du joueur ;
+ * - `cage`    : anneaux d'explosions qui se referment sur le joueur, avec une sortie alignée.
  */
 export type BossContact = 'charge' | 'leap' | 'spin';
-export type BossZone = 'circles' | 'ring' | 'rain' | 'cross' | 'nova' | 'line';
+export type BossZone = 'circles' | 'ring' | 'rain' | 'cross' | 'nova' | 'line' | 'beam' | 'vortex' | 'summon' | 'cage';
 
 export interface BossKit {
   contact: BossContact;
@@ -35,15 +40,15 @@ const BY_TYPE: Record<TypeId, BossKit> = {
   glace: { contact: 'leap', zone: 'ring' },
   combat: { contact: 'leap', zone: 'circles' },
   poison: { contact: 'spin', zone: 'rain' },
-  sol: { contact: 'leap', zone: 'ring' },
+  sol: { contact: 'leap', zone: 'cage' },
   vol: { contact: 'leap', zone: 'line' },
   psy: { contact: 'charge', zone: 'cross' },
-  insecte: { contact: 'spin', zone: 'rain' },
+  insecte: { contact: 'spin', zone: 'summon' },
   roche: { contact: 'leap', zone: 'rain' },
-  spectre: { contact: 'charge', zone: 'ring' },
-  dragon: { contact: 'charge', zone: 'line' },
-  acier: { contact: 'charge', zone: 'cross' },
-  tenebres: { contact: 'leap', zone: 'ring' },
+  spectre: { contact: 'charge', zone: 'vortex' },
+  dragon: { contact: 'charge', zone: 'beam' },
+  acier: { contact: 'charge', zone: 'beam' },
+  tenebres: { contact: 'leap', zone: 'vortex' },
 };
 
 /** Pokémon au style particulier (sinon : selon le type). */
@@ -76,11 +81,47 @@ const BY_POKEMON: Record<string, BossKit> = {
 };
 
 const RANDOM_CONTACT: BossContact[] = ['charge', 'leap', 'spin'];
-const RANDOM_ZONE: BossZone[] = ['circles', 'ring', 'rain', 'cross', 'nova', 'line'];
+const RANDOM_ZONE: BossZone[] = ['circles', 'ring', 'rain', 'cross', 'nova', 'line', 'beam', 'vortex', 'summon', 'cage'];
 
 /** Attaques d'un boss. Métamorph copie au hasard. */
 export function bossKit(id: string, rng: () => number = Math.random): BossKit {
-  if (id === 'metamorph') return { contact: RANDOM_CONTACT[Math.floor(rng() * 3)], zone: RANDOM_ZONE[Math.floor(rng() * 6)] };
+  if (id === 'metamorph') return { contact: RANDOM_CONTACT[Math.floor(rng() * 3)], zone: RANDOM_ZONE[Math.floor(rng() * RANDOM_ZONE.length)] };
   const type = (POKEMON as Record<string, { types: readonly TypeId[] }>)[id]?.types[0] ?? 'normal';
   return BY_POKEMON[id] ?? BY_TYPE[type];
+}
+
+/**
+ * Attaque ultime des champions de la Ligue, selon leur premier type : une version renforcée d'une attaque de zone.
+ * - `beam`   : Ultralaser, deux rayons opposés qui balaient tout autour ;
+ * - `vortex` : Siphon géant, qui aspire plus fort et finit par une onde de projectiles ;
+ * - `cage`   : Séisme, quatre anneaux qui se referment, puis une pluie de cercles ;
+ * - `summon` : Appel de la horde, six renforts et une pluie de cercles.
+ */
+export type BossUltimate = 'beam' | 'vortex' | 'cage' | 'summon';
+
+export const ULTIMATE_NAMES: Record<BossUltimate, string> = { beam: 'Ultralaser', vortex: 'Siphon géant', cage: 'Séisme', summon: 'Appel de la horde' };
+
+const ULTIMATE_BY_TYPE: Record<TypeId, BossUltimate> = {
+  feu: 'beam',
+  electrik: 'beam',
+  dragon: 'beam',
+  acier: 'beam',
+  psy: 'beam',
+  eau: 'vortex',
+  glace: 'vortex',
+  spectre: 'vortex',
+  tenebres: 'vortex',
+  sol: 'cage',
+  roche: 'cage',
+  combat: 'cage',
+  normal: 'cage',
+  plante: 'summon',
+  insecte: 'summon',
+  poison: 'summon',
+  vol: 'summon',
+};
+
+export function bossUltimate(id: string): BossUltimate {
+  const type = (POKEMON as Record<string, { types: readonly TypeId[] }>)[id]?.types[0] ?? 'normal';
+  return ULTIMATE_BY_TYPE[type];
 }

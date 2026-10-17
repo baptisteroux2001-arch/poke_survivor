@@ -9,7 +9,7 @@ import { panel, SLICE, UI } from '../gfx/uiKit';
 import { save } from '../meta/save';
 import { coinsBadge } from '../ui/screen';
 import { currentPlayer, setCurrentPlayer } from '../meta/profiles';
-import { player, playerMaxed } from '../meta/player';
+import { pendingRewardCount, player, playerMaxed } from '../meta/player';
 import { PRESTIGE_TIERS } from '../gfx/emblems';
 import { openAccountPanel } from '../ui/accountPanel';
 import { label } from '../ui/text';
@@ -233,6 +233,15 @@ export class MenuScene extends Phaser.Scene {
     this.add.circle(37, 33, 22, 0xe9e3cc).setStrokeStyle(2, 0xc9c2a6);
     this.add.image(37, 33, `emblem_${lp.prestige}`).setScale(0.6);
     label(this, 10 + w - 18, 33, '▾', 16, '#5b6fa6', { strokeThickness: 0 }).setOrigin(0.5);
+    // récompenses de niveau à récupérer : pastille rouge avec le nombre
+    const pending = pendingRewardCount();
+    if (pending > 0) {
+      const g = this.add.graphics();
+      g.fillStyle(UI.ink).fillCircle(10 + w - 2, 12, 12);
+      g.fillStyle(0xe53935).fillCircle(10 + w - 2, 12, 10);
+      label(this, 10 + w - 2, 11, pending > 99 ? '99+' : `${pending}`, pending > 99 ? 9 : 11, '#ffffff', { strokeThickness: 2 }).setOrigin(0.5);
+      this.tweens.add({ targets: g, alpha: 0.6, duration: 500, yoyo: true, repeat: -1 });
+    }
     const go = (logout: boolean) => {
       if (logout) {
         save.unload();

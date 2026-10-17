@@ -56,8 +56,9 @@ function survie(id: 'facile' | 'moyen' | 'difficile' | 'impossible', label: stri
     desc: `Survivre {n} en Survie ${label}`,
     icon: { text: label.slice(0, 3).toUpperCase() },
     color,
-    targets: [5, 10, 15, 20, 30, 45, 60].map((m) => m * 60),
-    rewards: [100, 200, 400, 700, 1200, 2000, 3500].map((r) => Math.round((r * mult) / 50) * 50),
+    // Difficile s'arrête à 45 min, Impossible à 30 min (au-delà, même un Pokémon au maximum ne tient pas)
+    targets: (id === 'impossible' ? [5, 10, 15, 20, 25, 30] : id === 'difficile' ? [5, 10, 15, 20, 30, 45] : [5, 10, 15, 20, 30, 45, 60]).map((m) => m * 60),
+    rewards: (id === 'impossible' ? [100, 200, 400, 700, 1200, 2500] : id === 'difficile' ? [100, 200, 400, 700, 1200, 2500] : [100, 200, 400, 700, 1200, 2000, 3500]).map((r) => Math.round((r * mult) / 50) * 50),
     progress: (d) => d.stats.survie[id],
     format: minutes,
   };
@@ -172,7 +173,7 @@ export const ACHIEVEMENTS: AchievementFamily[] = [
         `Vaincre les 4 Conseils 4 ${HARDCORE.name} de ${R.name}`,
         `Devenir Maître de la Ligue ${HARDCORE.name} de ${R.name}`,
       ],
-      icon: { tex: `badge_${R.worlds[n - 1].badge.shape}` },
+      icon: { tex: `hc_badge_${R.worlds[n - 1].badge.shape}` },
       color: HARDCORE.color,
       // badges, puis niveaux de la Ligue (débloqués avec les 8 badges)
       targets: [2, 4, 6, 8, 10, 12, 13],
@@ -187,7 +188,7 @@ export const ACHIEVEMENTS: AchievementFamily[] = [
     region: 'hardcore',
     title: `Légende ${HARDCORE.name}`,
     desc: `Gagner {n} badges ${HARDCORE.name}, toutes régions comprises`,
-    icon: { tex: 'trophy_5' },
+    icon: { tex: 'hc_trophy_5' },
     color: 0x8a1020,
     targets: [8, 16, 24, 32, 40],
     rewards: [5000, 8000, 12000, 16000, 25000],

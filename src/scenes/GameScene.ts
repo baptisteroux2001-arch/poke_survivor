@@ -13,8 +13,8 @@ import { allTrainingModifiers } from '../meta/training';
 import { BOSSES, SPAWN, type BossRankId } from '../config/waves.config';
 import { MAPS, MAP_IDS, REGION_MAPS, getMap, type FieldId, type MapDef, type MapId, type RegionId } from '../config/maps.config';
 import { difficultyMultiplier, difficultySpeed, getDifficulty, type DifficultyDef, type DifficultyId } from '../config/difficulty.config';
-import { ADVENTURE, REGIONS, adventureMult, leagueIndex, stageBosses, stageIndex, waveSize } from '../config/adventure.config';
-import { bossKit } from '../config/bossKits.config';
+import { ADVENTURE, HARDCORE, REGIONS, adventureMult, leagueIndex, stageBosses, stageIndex, waveSize } from '../config/adventure.config';
+import { bossKit, ULTIMATE_NAMES } from '../config/bossKits.config';
 import { recordLeagueClear, recordStageClear } from '../meta/adventure';
 import { addPlayerXp, adventureXp, survivalXp, type XpGain } from '../meta/player';
 import type { RewardBoosterId } from '../config/player.config';
@@ -47,6 +47,18 @@ const LEAP_MS = 1100;
 const LEAP_CROUCH = 0.35;
 /** Tourbillon des boss (ms). */
 const SPIN_MS = 1700;
+/** Rayon : annonce (éventail rouge), puis balayage. Siphon : durée de l'aspiration. */
+const BEAM_AIM = 900;
+const BEAM_FIRE = 1000;
+const VORTEX_MS = 2200;
+
+/** Distance d'un point à un segment. */
+function distToSegment(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
+  const vx = bx - ax;
+  const vy = by - ay;
+  const t = Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / (vx * vx + vy * vy || 1)));
+  return Math.hypot(px - (ax + vx * t), py - (ay + vy * t));
+}
 
 const BOSS_AURA: Record<BossRankId, number> = { micro: 0xffe066, mini: 0xff9a3c, boss: 0xff3355, champion: 0xd050ff };
 
@@ -477,6 +489,14 @@ export class GameScene extends Phaser.Scene {
     switch (b.phase) {
       case 'chase': {
         const dist = Math.hypot(p.x - e.x, p.y - e.y);
+        if (now >= b.nextUltimate && b.ultimate) {
+          // attaque ultime des champions : annonce (nom de l'attaque, le boss se charge), puis l'attaque
+          b.phase = 'ultimate';
+          b.t = 1000;
+          this.announceBossMove(e, ULTIMATE_NAMES[b.ultimate]);
+          sfx.charge(1, 1500);
+          return [0, 0];
+        }
         if (now >= b.nextNova) {
           b.phase = 'nova';
           b.t = 650;
@@ -494,9 +514,10 @@ export class GameScene extends Phaser.Scene {
           return [0, 0];
         }
         if (now >= b.nextMelee && b.kit?.contact === 'leap') {
-          // bond sur la position du joueur
+          // bond sur la position du joueur (enchaîné pour les champions)
           b.phase = 'leap';
-          b.t = LEAP_MS;
+          b.t = b.vt = LEAP_MS;
+          b.combo = (r.meleeCombo ?? 1) - 1;
           b.sx = e.x;
           b.sy = e.y;
           b.tx = p.x + p.facingX * (p.moving ? 30 : 0);
@@ -506,7 +527,8 @@ export class GameScene extends Phaser.Scene {
         }
         if (now >= b.nextMelee && b.kit?.contact === 'spin') {
           b.phase = 'spin';
-          b.t = SPIN_MS;
+          // les champions tourbillonnent plus longtemps
+          b.t = SPIN_MS * (1 + 0.4 * ((r.meleeCombo ?? 1) - 1));
           sfx.dash();
           return [0, 0];
         }
@@ -575,33 +597,151 @@ export class GameScene extends Phaser.Scene {
         blink();
         if (b.t <= 0) {
           const dmg = e.damage * r.zoneDamageMult;
-          switch (b.kit?.zone ?? 'circles') {
-            case 'ring':
-              this.bossRing(e, dmg);
-              break;
-            case 'rain':
-              this.bossRain(e, dmg);
-              break;
-            case 'cross':
-              this.bossCross(e, dmg);
-              break;
-            case 'nova':
-              this.bossNova(e, r.novaShots, r.novaSpeed, e.damage * r.novaDamageMult);
-              break;
-            case 'line':
-              this.bossLine(e, r.lineCount ?? 6, dmg);
-              break;
-            default:
-              this.bossZones(e, r.zoneCount, r.zoneRadius, r.zoneDelayMs, dmg);
-          }
+          // bonus de zones venant de la difficulté (le rang a déjà ses propres nombres de cercles)
+          const extra = Math.max(0, b.zoneBonus - r.zoneBonus);
           b.phase = 'chase';
           b.nextZone = now + r.zoneEveryMs / e.tempo;
+          switch (b.kit?.zone ?? 'circles') {
+            case 'ring':
+              this.bossRing(e, dmg, b.zoneBonus);
+              break;
+            case 'rain':
+              this.bossRain(e, dmg, b.zoneBonus);
+              break;
+            case 'cross':
+              this.bossCross(e, dmg, b.zoneBonus);
+              break;
+            case 'nova':
+              this.bossNova(e, (r.novaShots || 10) + b.zoneBonus * 4, r.novaSpeed || 160, e.damage * (r.novaDamageMult || 0.5));
+              break;
+            case 'line':
+              this.bossLine(e, (r.lineCount ?? 6) + b.zoneBonus, dmg);
+              break;
+            case 'beam':
+              this.startBeam(e, false);
+              break;
+            case 'vortex':
+              this.startVortex(e, false);
+              break;
+            case 'summon':
+              this.bossSummon(e, r.summonCount + b.zoneBonus);
+              break;
+            case 'cage':
+              this.bossCage(e, dmg, false);
+              break;
+            default:
+              this.bossZones(e, r.zoneCount + extra * 2, r.zoneRadius, r.zoneDelayMs, dmg);
+          }
+        }
+        return [0, 0];
+      }
+      case 'ultimate': {
+        // le boss se charge : anneaux qui se resserrent, puis l'attaque ultime de son type
+        b.t -= dtMs;
+        blink();
+        const k = Math.max(0, b.t) / 1000;
+        this.fxAbove.lineStyle(3, TYPES[e.types[0]].color, 0.7).strokeCircle(e.x, e.y, e.radius * (1.4 + 2.2 * k));
+        if (b.t <= 0) {
+          b.phase = 'chase';
+          b.nextUltimate = now + (r.ultimateEveryMs ?? 12000) / e.tempo;
+          const dmg = e.damage * r.zoneDamageMult;
+          switch (b.ultimate) {
+            case 'beam':
+              this.startBeam(e, true);
+              break;
+            case 'vortex':
+              this.startVortex(e, true);
+              break;
+            case 'cage':
+              this.bossCage(e, dmg, true);
+              this.bossRain(e, dmg, b.zoneBonus);
+              break;
+            default:
+              this.bossSummon(e, r.summonCount + 2);
+              this.bossRain(e, dmg, b.zoneBonus);
+          }
+        }
+        return [0, 0];
+      }
+      case 'beam': {
+        // rayon : éventail rouge annoncé, puis le rayon le balaie (deux rayons opposés pour l'ultime)
+        b.t -= dtMs;
+        // l'ultime balaie deux éventails opposés de 135° : il reste deux secteurs sûrs
+        const sweep = b.ult ? Math.PI * 0.75 : Math.PI * 0.55;
+        const len = b.ult ? 640 : 520;
+        const w = 26 + b.zoneBonus * 3;
+        const color = TYPES[e.types[0]].color;
+        const offs = b.ult ? [0, Math.PI] : [0];
+        if (b.t > BEAM_FIRE) {
+          blink();
+          const k = 1 - (b.t - BEAM_FIRE) / BEAM_AIM;
+          for (const off of offs) {
+            const a0 = b.ba + off - sweep / 2;
+            this.fxBelow.fillStyle(0xff2a2a, 0.07 + 0.12 * k);
+            this.fxBelow.slice(e.x, e.y, len, a0, a0 + sweep, false);
+            this.fxBelow.fillPath();
+            this.fxBelow.lineStyle(3, 0xff6a6a, 0.9).lineBetween(e.x, e.y, e.x + Math.cos(a0) * len, e.y + Math.sin(a0) * len);
+          }
+        } else {
+          const u = 1 - Math.max(0, b.t) / BEAM_FIRE;
+          for (const off of offs) {
+            const a = b.ba + off - sweep / 2 + sweep * u;
+            const x2 = e.x + Math.cos(a) * len;
+            const y2 = e.y + Math.sin(a) * len;
+            this.fxAbove.lineStyle(w, color, 0.6).lineBetween(e.x, e.y, x2, y2);
+            this.fxAbove.lineStyle(w * 0.45, 0xffffff, 0.85).lineBetween(e.x, e.y, x2, y2);
+            if (Math.random() < 0.6) this.effects.spark(x2, y2, color, 2);
+            if (p.invuln <= 0 && distToSegment(p.x, p.y, e.x, e.y, x2, y2) < w / 2 + p.radius * 0.6) this.hurtPlayer(Math.round(e.damage * 0.9));
+          }
+        }
+        if (b.t <= 0) b.phase = 'chase';
+        return [0, 0];
+      }
+      case 'vortex': {
+        // siphon : aspire le joueur vers le boss (on peut s'en sortir en courant), le cœur brûle, puis souffle final
+        b.t -= dtMs;
+        const R = b.ult ? 310 : 240;
+        const core = e.radius + 24;
+        const color = TYPES[e.types[0]].color;
+        this.fxBelow.fillStyle(color, 0.07).fillCircle(e.x, e.y, R);
+        this.fxBelow.lineStyle(2, 0xff6a6a, 0.5).strokeCircle(e.x, e.y, R);
+        for (let k = 0; k < 4; k++) {
+          const f = (now / 650 + k / 4) % 1;
+          const rr = R - (R - core) * f;
+          this.fxBelow.lineStyle(4, color, 0.3 + 0.6 * f).strokeCircle(e.x, e.y, rr);
+        }
+        this.fxBelow.fillStyle(0xff2a2a, 0.22).fillCircle(e.x, e.y, core);
+        const dx = e.x - p.x;
+        const dy = e.y - p.y;
+        const d = Math.hypot(dx, dy);
+        if (d < R && d > 1) {
+          const pull = (b.ult ? 125 : 95) * (1 - (d / R) * 0.4);
+          p.x += (dx / d) * pull * (dtMs / 1000);
+          p.y += (dy / d) * pull * (dtMs / 1000);
+        }
+        b.vt -= dtMs;
+        if (b.vt <= 0) {
+          b.vt = 400;
+          if (d < core + p.radius && p.invuln <= 0) this.hurtPlayer(Math.round(e.damage * 0.45));
+        }
+        // souffle final annoncé
+        const burst = b.ult ? 150 : 115;
+        if (b.t < 600) {
+          const k = 1 - Math.max(0, b.t) / 600;
+          this.fxBelow.fillStyle(0xff2a2a, 0.12).fillCircle(e.x, e.y, burst);
+          this.fxBelow.fillStyle(0xff2a2a, 0.22).fillCircle(e.x, e.y, burst * k);
+          this.fxBelow.lineStyle(2, 0xff6a6a, 0.8).strokeCircle(e.x, e.y, burst);
+        }
+        if (b.t <= 0) {
+          b.phase = 'chase';
+          this.bossSlam(e, burst, 0.9);
+          if (b.ult) this.bossNova(e, 16 + b.zoneBonus * 2, 175, e.damage * 0.5);
         }
         return [0, 0];
       }
       case 'leap': {
         // accroupi (clignote), puis bond en arc jusqu'au cercle rouge, et frappe à l'arrivée
-        const k = 1 - Math.max(0, b.t) / LEAP_MS;
+        const k = 1 - Math.max(0, b.t) / (b.vt || LEAP_MS);
         const R = slamR;
         this.fxBelow.fillStyle(0xff2a2a, 0.14).fillCircle(b.tx, b.ty, R);
         this.fxBelow.fillStyle(0xff2a2a, 0.24).fillCircle(b.tx, b.ty, R * k);
@@ -623,8 +763,18 @@ export class GameScene extends Phaser.Scene {
           e.x = b.tx;
           e.y = b.ty;
           this.bossSlam(e, R, r.slamDamageMult);
-          b.phase = 'chase';
-          b.nextMelee = now + r.meleeEveryMs / e.tempo;
+          if (b.combo > 0) {
+            // bond suivant (champions), plus court
+            b.combo--;
+            b.t = b.vt = LEAP_MS * 0.75;
+            b.sx = e.x;
+            b.sy = e.y;
+            b.tx = p.x + p.facingX * (p.moving ? 30 : 0);
+            b.ty = p.y + p.facingY * (p.moving ? 30 : 0);
+          } else {
+            b.phase = 'chase';
+            b.nextMelee = now + r.meleeEveryMs / e.tempo;
+          }
         }
         // pendant le saut, le boss ne touche pas le joueur
         e.kbx = e.kby = 0;
@@ -718,26 +868,26 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** Anneau de cercles autour du joueur, avec une seule sortie. */
-  private bossRing(e: Enemy, damage: number): void {
+  private bossRing(e: Enemy, damage: number, bonus = 0): void {
     const p = this.player;
     const color = TYPES[e.types[0]].color;
-    const n = 10;
+    const n = 10 + bonus * 2;
     const gap = Math.floor(Math.random() * n);
     const off = Math.random() * Math.PI * 2;
     for (let k = 0; k < n; k++) {
       if (k === gap) continue;
       const a = off + (k / n) * Math.PI * 2;
-      this.addZone(p.x + Math.cos(a) * 92, p.y + Math.sin(a) * 92, 32, 1250, damage, color);
+      this.addZone(p.x + Math.cos(a) * (92 + bonus * 6), p.y + Math.sin(a) * (92 + bonus * 6), 32, 1250, damage, color);
     }
     this.effects.ring(e.x, e.y, color, e.radius * 2, false);
     sfx.charge(0.5, 700);
   }
 
   /** Pluie de petits cercles qui tombent les uns après les autres autour du joueur. */
-  private bossRain(e: Enemy, damage: number): void {
+  private bossRain(e: Enemy, damage: number, bonus = 0): void {
     const p = this.player;
     const color = TYPES[e.types[0]].color;
-    for (let k = 0; k < 9; k++) {
+    for (let k = 0; k < 9 + bonus * 3; k++) {
       const a = Math.random() * Math.PI * 2;
       const d = k === 0 ? 0 : Phaser.Math.Between(30, 190);
       this.addZone(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, 28, 900 + k * 140, damage, color);
@@ -747,14 +897,14 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** Croix d'explosions centrée sur le joueur, qui s'étend vers l'extérieur. */
-  private bossCross(e: Enemy, damage: number): void {
+  private bossCross(e: Enemy, damage: number, bonus = 0): void {
     const p = this.player;
     const color = TYPES[e.types[0]].color;
     const diag = Math.random() < 0.5 ? Math.PI / 4 : 0;
     this.addZone(p.x, p.y, 30, 1000, damage, color);
     for (let arm = 0; arm < 4; arm++) {
       const a = diag + (arm * Math.PI) / 2;
-      for (let i = 1; i <= 4; i++) this.addZone(p.x + Math.cos(a) * 54 * i, p.y + Math.sin(a) * 54 * i, 28, 1000 + i * 120, damage, color);
+      for (let i = 1; i <= 4 + bonus; i++) this.addZone(p.x + Math.cos(a) * 54 * i, p.y + Math.sin(a) * 54 * i, 28, 1000 + i * 120, damage, color);
     }
     this.effects.ring(e.x, e.y, color, e.radius * 2, false);
     sfx.charge(0.5, 800);
@@ -776,6 +926,66 @@ export class GameScene extends Phaser.Scene {
     }
     this.effects.ring(e.x, e.y, color, e.radius * 2.4, false);
     sfx.charge(0.6, 900);
+  }
+
+  /** Rayon : visé sur le joueur, il balaie un éventail autour de cette direction. */
+  private startBeam(e: Enemy, ult: boolean): void {
+    const b = e.brain!;
+    b.phase = 'beam';
+    b.ult = ult;
+    b.ba = Math.atan2(this.player.y - e.y, this.player.x - e.x);
+    b.t = BEAM_AIM + BEAM_FIRE;
+    sfx.charge(0.9, 1400);
+  }
+
+  /** Siphon : aspiration vers le boss, puis souffle. */
+  private startVortex(e: Enemy, ult: boolean): void {
+    const b = e.brain!;
+    b.phase = 'vortex';
+    b.ult = ult;
+    b.t = ult ? VORTEX_MS * 1.3 : VORTEX_MS;
+    b.vt = 400;
+    sfx.charge(1, 900);
+  }
+
+  /** Renforts : des Pokémon sauvages de la carte apparaissent en cercle autour du joueur. */
+  private bossSummon(e: Enemy, count: number): void {
+    const p = this.player;
+    const color = TYPES[e.types[0]].color;
+    this.spawner.summon(p.x, p.y, count, 175, (x, y) => {
+      this.effects.ring(x, y, color, 26);
+      this.effects.burst(x, y, color, 10);
+    });
+    this.effects.ring(e.x, e.y, color, e.radius * 2.6, false);
+    sfx.bossAlarm(false);
+  }
+
+  /**
+   * Cage : anneaux d'explosions centrés sur le joueur, du plus grand au plus petit, avec une sortie alignée.
+   * On s'en sort par la sortie, ou en restant entre deux anneaux. Ultime : un anneau de plus et le centre.
+   */
+  private bossCage(e: Enemy, damage: number, ult: boolean): void {
+    const p = this.player;
+    const color = TYPES[e.types[0]].color;
+    const gap = Math.random() * Math.PI * 2;
+    // anneaux espacés : une bande sûre d'environ 28 px entre deux anneaux, et une sortie de deux cercles, alignée
+    const radii = ult ? [300, 220, 140, 60] : [230, 150, 70];
+    radii.forEach((R, i) => {
+      const n = Math.max(6, Math.round((Math.PI * 2 * R) / 58));
+      for (let k = 1; k < n - 1; k++) {
+        const a = gap + (k / n) * Math.PI * 2;
+        this.addZone(p.x + Math.cos(a) * R, p.y + Math.sin(a) * R, 26, 1300 + i * 400, damage, color);
+      }
+    });
+    if (ult) this.addZone(p.x, p.y, 34, 1300 + radii.length * 400, damage, color);
+    this.effects.ring(e.x, e.y, color, e.radius * 2.4, false);
+    sfx.charge(0.7, 900);
+  }
+
+  /** Nom d'une attaque spéciale affiché au-dessus du boss. */
+  private announceBossMove(e: Enemy, name: string): void {
+    const t = label(this, e.x, e.y - e.radius - 26, `${name.toUpperCase()} !`, 15, '#ffcb05', { stroke: '#10121a', strokeThickness: 5 }).setOrigin(0.5).setDepth(1e7 - 2);
+    this.tweens.add({ targets: t, y: t.y - 26, alpha: 0, delay: 700, duration: 600, onComplete: () => t.destroy() });
   }
 
   /** Avance les zones au sol des boss : dessin, puis explosion. */
@@ -1520,8 +1730,10 @@ export class GameScene extends Phaser.Scene {
     const base = A.bosses[rank];
     return this.spawner.spawnBossAs(rank, id, base.hp * m.hp, base.damage * m.damage, {
       speed: m.speed,
-      tempo: m.bossAttack,
-      kit: rank === 'micro' ? bossKit(id) : undefined,
+      tempo: m.bossAttack * (a.hard ? HARDCORE.bossTempo : 1),
+      kit: bossKit(id),
+      // Hardcore : zones plus fournies
+      zoneBonus: a.hard ? 1 : 0,
       title: !a.league && final && rank === 'boss' ? 'BOSS FINAL' : undefined,
     });
   }

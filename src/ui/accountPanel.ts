@@ -7,7 +7,7 @@ import { sfx } from '../gfx/sfx';
 import { creatureKey, fitToSize } from '../gfx/textures';
 import { panel, UI } from '../gfx/uiKit';
 import { badges, isHardcoreUnlocked, trophies } from '../meta/adventure';
-import { player, playerMaxed } from '../meta/player';
+import { pendingRewardCount, player, playerMaxed } from '../meta/player';
 import { PRESTIGE_TIERS } from '../gfx/emblems';
 import { xpToNext } from '../config/player.config';
 import { drawBarFill } from '../gfx/uiKit';
@@ -139,6 +139,16 @@ export function openAccountPanel(scene: Phaser.Scene, name: string, actions: { s
   box.add(xb);
   box.add(label(scene, x0 + 314, lvY + 42, lpMax ? 'Tous les niveaux terminés' : `${lp.xp} / ${need} XP`, 11, '#5b6fa6', { strokeThickness: 0 }).setOrigin(0.5));
   box.add(new Button(scene, x0 + W - 106, lvY + 32, 'Récompenses ▶', () => { close(); scene.scene.start('Levels'); }, 128, 34, 'gold'));
+  // récompenses de niveau à récupérer : pastille rouge sur le bouton
+  const pending = pendingRewardCount();
+  if (pending > 0) {
+    const dot = scene.add.graphics();
+    dot.fillStyle(UI.ink).fillCircle(x0 + W - 44, lvY + 16, 11);
+    dot.fillStyle(0xe53935).fillCircle(x0 + W - 44, lvY + 16, 9);
+    box.add(dot);
+    box.add(label(scene, x0 + W - 44, lvY + 15, pending > 99 ? '99+' : `${pending}`, pending > 99 ? 8 : 10, '#ffffff', { strokeThickness: 2 }).setOrigin(0.5));
+    scene.tweens.add({ targets: dot, alpha: 0.6, duration: 500, yoyo: true, repeat: -1 });
+  }
 
   // « Rester connecté »
   const remY = y0 + 350;

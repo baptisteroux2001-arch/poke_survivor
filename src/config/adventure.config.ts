@@ -38,12 +38,13 @@ export const ADVENTURE = {
   damagePerRound: 0.012,
   /**
    * Vitesse des Pokémon sauvages et des boss : × (1 + speedPerStage × g), au plus +35 %.
-   * Les boss attaquent aussi plus souvent : × (1 + bossAttackPerStage × g), au plus +40 %.
+   * Les boss attaquent aussi plus souvent : × (1 + bossAttackPerStage × g), au plus +60 % (atteint vers la fin d'Unys) ;
+   * en Hardcore, encore ×1,1 (voir HARDCORE.bossTempo).
    */
   speedPerStage: 0.0015,
   maxSpeedBonus: 0.35,
   bossAttackPerStage: 0.002,
-  maxBossAttackBonus: 0.4,
+  maxBossAttackBonus: 0.6,
 
   /** PV et dégâts de base des boss de l'Aventure (× le multiplicateur de l'étape). */
   bosses: {
@@ -522,6 +523,8 @@ export const HARDCORE = {
   offset: 220,
   rewardMult: { kanto: 3.5, johto: 4, hoenn: 4.5, sinnoh: 5, unys: 5.5 } as Record<RegionId, number>,
   xpRegionShift: 5,
+  /** Cadence d'attaque des boss en plus (et des attaques de zone plus fournies, voir GameScene). */
+  bossTempo: 1.1,
   boosters: { badge: 'epique', conseil: 'legendaire', master: 'secret' } as Record<'badge' | 'conseil' | 'master', RewardBoosterId>,
 };
 

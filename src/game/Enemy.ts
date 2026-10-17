@@ -1,4 +1,4 @@
-import type { BossKit } from '../config/bossKits.config';
+import type { BossKit, BossUltimate } from '../config/bossKits.config';
 import Phaser from 'phaser';
 import { STATUS, type StatusId } from '../config/augments.config';
 import { getEnemy, type EnemyDef, type EnemyId } from '../config/enemies.config';
@@ -24,13 +24,23 @@ export type EnemyRank = 'normal' | 'micro' | 'mini' | 'boss' | 'champion';
  * - zone n°2 (boss) : onde de projectiles (« nova »).
  */
 export interface BossBrain {
-  phase: 'chase' | 'aim' | 'dash' | 'windup' | 'cast' | 'nova' | 'line' | 'leap' | 'spin';
+  phase: 'chase' | 'aim' | 'dash' | 'windup' | 'cast' | 'nova' | 'line' | 'leap' | 'spin' | 'beam' | 'vortex' | 'ultimate';
   /** Temps restant dans la phase (ms). */
   t: number;
   nextMelee: number;
   nextZone: number;
   nextNova: number;
   nextLine: number;
+  /** Attaque ultime (champions). */
+  nextUltimate: number;
+  ultimate?: BossUltimate;
+  /** Rayon / siphon en cours : version ultime (deux rayons, siphon géant). */
+  ult: boolean;
+  /** Rayon : direction au centre du balayage. Siphon : temps avant la prochaine brûlure du cœur. */
+  ba: number;
+  vt: number;
+  /** Attaques de zone plus fournies (rang + difficulté). */
+  zoneBonus: number;
   /** Charges restantes dans l'enchaînement en cours. */
   combo: number;
   dirX: number;
@@ -128,7 +138,7 @@ export class Enemy extends Phaser.GameObjects.Sprite {
   }
 
   /** Transforme l'ennemi qui vient d'apparaître en mini-boss ou boss. */
-  makeBoss(rank: Exclude<EnemyRank, 'normal'>, hp: number, damage: number, sizeMult: number, speedMult: number, xp: number, now: number, r: { meleeEveryMs: number; zoneEveryMs: number; novaEveryMs: number; lineEveryMs?: number }, tempo = 1): this {
+  makeBoss(rank: Exclude<EnemyRank, 'normal'>, hp: number, damage: number, sizeMult: number, speedMult: number, xp: number, now: number, r: { meleeEveryMs: number; zoneEveryMs: number; novaEveryMs: number; lineEveryMs?: number; ultimateEveryMs?: number }, tempo = 1): this {
     this.boss = true;
     this.rank = rank;
     this.maxHp = this.hp = Math.max(1, Math.round(hp));
@@ -146,6 +156,11 @@ export class Enemy extends Phaser.GameObjects.Sprite {
       nextZone: r.zoneEveryMs > 0 ? now + (r.zoneEveryMs * 0.45) / tempo : Infinity,
       nextNova: r.novaEveryMs > 0 ? now + (r.novaEveryMs * 0.8) / tempo : Infinity,
       nextLine: r.lineEveryMs ? now + (r.lineEveryMs * 0.7) / tempo : Infinity,
+      nextUltimate: r.ultimateEveryMs ? now + (r.ultimateEveryMs * 0.6) / tempo : Infinity,
+      ult: false,
+      ba: 0,
+      vt: 0,
+      zoneBonus: 0,
       combo: 0,
       dirX: 1,
       dirY: 0,

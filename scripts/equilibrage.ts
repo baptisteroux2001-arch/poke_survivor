@@ -311,7 +311,7 @@ const bossEvents: { t: number; rank: string; n: number; speed: number; attack: n
     const ev: (typeof bossEvents)[number] = { t, rank: isBoss ? 'Boss' : 'Mini-boss', n: n + 1, speed: tempo.speed, attack: tempo.attack };
     for (const [id, d] of Object.entries(DIFFICULTIES)) {
       ev[`${id}_hp`] = Math.round(R.hp * Math.pow(d.bossGrowth, n) * d.bossHpMult);
-      ev[`${id}_dmg`] = Math.round(R.damage * Math.pow(d.bossGrowth, n) * d.bossDamageMult);
+      ev[`${id}_dmg`] = Math.round(R.damage * Math.pow(d.bossDamageGrowth, n) * d.bossDamageMult);
     }
     bossEvents.push(ev);
   }
@@ -464,6 +464,16 @@ regionRows.forEach((_, i) => {
   const k = regionRows.find((r) => r.id === 'kanto_hc')!;
   const u = regionRows.find((r) => r.id === 'unys_hc')!;
   alerts.push({ level: 'info', area: 'Aventure', text: `Mode Hardcore (après le Maître d'Unys) : index +${HARDCORE.offset}, de ${k.firstG} (PV ×${fn(adventureMult(k.firstG).hp)}, dégâts ×${fn(adventureMult(k.firstG).damage)}) à ${u.lastG} (PV ×${fn(adventureMult(u.lastG).hp)}, dégâts ×${fn(adventureMult(u.lastG).damage)}) ; pièces ×${HARDCORE.rewardMult.kanto} à ×${HARDCORE.rewardMult.unys}.` });
+}
+{
+  // Survie : où en est chaque difficulté à 20 min (Pokémon sauvages et 4e boss)
+  const parts = Object.values(DIFFICULTIES).map((d) => {
+    const m = difficultyMultiplier(d, 20);
+    const bhp = Math.round(BOSSES.boss.hp * d.bossHpMult * Math.pow(d.bossGrowth, 3));
+    const bdmg = Math.round(BOSSES.boss.damage * d.bossDamageMult * Math.pow(d.bossDamageGrowth, 3));
+    return `${d.label} : sauvages PV ×${fn(m * d.hpMult)}, 4e boss ${bhp.toLocaleString('fr-FR')} PV / ${bdmg} dégâts, cadence ×${fn(d.bossTempo * 1.3)}`;
+  });
+  alerts.push({ level: 'info', area: 'Survie', text: `À 20 min — ${parts.join(' ; ')}. Objectif : un Pokémon au maximum tient 20 à 25 min en Impossible.` });
 }
 alerts.push({ level: 'info', area: 'Économie', text: `Entraînement complet : ${trainingTotal.toLocaleString('fr-FR')} pièces, soit ${Math.round((trainingTotal / income) * 100)} % de ce que rapportent l'Aventure et les succès (${income.toLocaleString('fr-FR')} pièces, hors Survie).` });
 for (const o of outliers.slice(0, 4)) alerts.push({ level: 'info', area: 'Pokémon', text: `${o.name} (${o.rarity}) : Attaque ${fn(o.attack)}, ${o.dev > 0 ? '+' : ''}${Math.round(o.dev * 100)} % par rapport à la moyenne de sa rareté.` });

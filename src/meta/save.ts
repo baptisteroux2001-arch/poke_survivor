@@ -65,7 +65,15 @@ export interface SaveData {
   /** Prestiges de l'entraînement passés (0 à 10) : bonus permanent sur tous les Pokémon. */
   trainingPrestige?: number;
   /** Niveau de joueur (voir meta/player). */
-  player?: { level: number; prestige: number; xp: number; totalXp: number };
+  player?: {
+    level: number;
+    prestige: number;
+    xp: number;
+    totalXp: number;
+    /** Récompenses de niveau récupérées : toutes jusqu'à l'étape `claimedUpTo`, plus celles de `claimedExtra` (voir meta/player). */
+    claimedUpTo?: number;
+    claimedExtra?: number[];
+  };
   /** Boosters gagnés avec les niveaux de joueur, pas encore ouverts. */
   rewardBoosters?: Partial<Record<'classique' | 'epique' | 'legendaire' | 'secret', number>>;
   /** Mode Aventure : nombre de victoires par étape (« 1-3 », … ; « L-2 » pour la Ligue). */

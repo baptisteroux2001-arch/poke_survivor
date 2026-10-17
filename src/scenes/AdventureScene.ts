@@ -49,6 +49,7 @@ import { label } from '../ui/text';
 import { setupView, VIEW } from '../ui/view';
 import { onAction } from '../meta/keybinds';
 import { miniBooster } from './LevelsScene';
+import { hardcoreTexture } from '../gfx/hardcoreArt';
 
 /** Vue 0 = carte de la région, 1 à 8 = un monde, 9 = la Ligue. */
 const LEAGUE_VIEW = 9;
@@ -123,6 +124,21 @@ export class AdventureScene extends Phaser.Scene {
 
   private get levels(): LeagueLevel[] {
     return REGIONS[this.region].league;
+  }
+
+  /** Texture d'un badge : version « lave » en Hardcore. */
+  private badgeKey(shape: string): string {
+    return this.hard ? hardcoreTexture(this, `badge_${shape}`) : `badge_${shape}`;
+  }
+
+  /** Texture d'un trophée : version « lave » en Hardcore. */
+  private trophyKey(cup: number): string {
+    return this.hard ? hardcoreTexture(this, `trophy_${cup}`) : `trophy_${cup}`;
+  }
+
+  /** Origine verticale « posé au sol » d'une texture (les versions Hardcore ont une marge pour leur lueur). */
+  private bottomOrigin(key: string): number {
+    return key.startsWith('hc_') ? 1 - 4 / this.textures.get(key).getSourceImage().height : 1;
   }
 
   /** Décor de la salle d'un niveau de la Ligue (voir LeagueLevel.room). */
@@ -520,7 +536,7 @@ export class AdventureScene extends Phaser.Scene {
       const b = this.worlds[this.view - 1].badge;
       const has = badges(this.region).includes(this.view);
       panel(this, X + 6, Y + 6, 196, 44, 'panel');
-      const img = this.add.image(X + 30, Y + 28, `badge_${b.shape}`).setScale(1.2);
+      const img = this.add.image(X + 30, Y + 28, this.badgeKey(b.shape)).setScale(1.2);
       if (!has) img.setTintFill(0x3a3f52);
       label(this, X + 52, Y + 14, b.name, 12, has ? '#ffcb05' : UI.textDim);
       const hc = this.hard ? `${HARDCORE.name} · ` : '';
@@ -865,7 +881,8 @@ export class AdventureScene extends Phaser.Scene {
       tower.add(plate);
       tower.add(t.setPosition(r.x + 13, r.y + 8));
       if (done) {
-        tower.add(this.add.image(r.x + r.w - 34, r.y + 46, `trophy_${this.cup(n)}`).setScale(0.7).setOrigin(0.5, 1));
+        const tk = this.trophyKey(this.cup(n));
+        tower.add(this.add.image(r.x + r.w - 34, r.y + 46, tk).setScale(0.7).setOrigin(0.5, this.bottomOrigin(tk)));
         tower.add(label(this, r.x + r.w - 34, r.y + 48, '★ Vaincu', 11, '#ffcb05', { strokeThickness: 3 }).setOrigin(0.5, 0));
       }
       const hit = this.add.zone(r.x, r.y, r.w, r.h).setOrigin(0).setInteractive({ useHandCursor: true });
@@ -1245,7 +1262,8 @@ export class AdventureScene extends Phaser.Scene {
       box.add(this.add.image(bx, by + 1, key).setScale(2.75).setTintFill(hard ? 0x6a2030 : 0xa86a3e));
       box.add(this.add.image(bx, by, key).setScale(2.6).setTintFill(hard ? 0x0e0306 : 0x2a1408));
       box.add(this.add.image(bx, by + 2, key).setScale(2.45).setTintFill(hard ? 0x1a060c : 0x3e2010));
-      if (has) box.add(this.add.image(bx, by, key).setScale(2.4));
+      // badge Hardcore : version « lave » (voir gfx/hardcoreArt)
+      if (has) box.add(this.add.image(bx, by, this.badgeKey(w.badge.shape)).setScale(2.4));
       if (has) {
         const glint = this.add.container(0, 0);
         box.add(glint);
@@ -1316,7 +1334,8 @@ export class AdventureScene extends Phaser.Scene {
       const x = cx + sl.dx;
       const base = sl.level === 5 ? shelfY - 14 : shelfY;
       const has = owned.includes(sl.level);
-      const img = this.add.image(x, base + 4, `trophy_${this.cup(sl.level)}`).setOrigin(0.5, 1).setScale(sl.s);
+      const tk = this.trophyKey(this.cup(sl.level));
+      const img = this.add.image(x, base + 4, tk).setOrigin(0.5, this.bottomOrigin(tk)).setScale(sl.s);
       if (!has) img.setTintFill(0x0a0814).setAlpha(0.9);
       box.add(img);
       if (has) {

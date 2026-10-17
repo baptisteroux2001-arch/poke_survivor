@@ -68,11 +68,13 @@ export class SetupScene extends Phaser.Scene {
         ['Pièces gagnées', pct(d.coinMult)],
         // multiplicateur atteint au premier palier (×1,1 puis ×1,2… en Facile)
         [STEP_SECONDS % 60 === 0 ? `Difficulté / ${STEP_SECONDS / 60} min` : `Difficulté / ${STEP_SECONDS} s`, `×${String(Math.round((1 + d.stepBonus) * 100) / 100).replace('.', ',')}`],
-        ['Boss à chaque retour', `×${String(d.bossGrowth).replace('.', ',')}`],
+        ['PV boss / retour', `×${String(d.bossGrowth).replace('.', ',')}`],
+        ['Dégâts boss / retour', `×${String(d.bossDamageGrowth).replace('.', ',')}`],
+        ['Cadence boss', d.bossTempo === 1 ? 'normal' : `×${String(d.bossTempo).replace('.', ',')}${d.bossZoneBonus ? ' +zones' : ''}`],
         [`Vitesse ennemis / ${STEP_SECONDS} s`, `+${String(Math.round(d.speedPerStep * 1000) / 10).replace('.', ',')} %`],
       ];
       rows.forEach(([k, v], r) => {
-        const y = -CARD_H / 2 + 52 + r * 22;
+        const y = -CARD_H / 2 + 50 + r * 17.5;
         box.add(label(this, -CARD_W / 2 + 14, y, k, 12, UI.textDim).setOrigin(0, 0.5));
         const good = r >= 5 ? false : r === 4 ? v !== 'normal' && Number(v.slice(1).replace(',', '.')) > 1 : v !== 'normal' && Number(v.slice(1).replace(',', '.')) < 1;
         box.add(label(this, CARD_W / 2 - 14, y, v, 12, r >= 5 ? '#ffcb05' : v === 'normal' ? UI.text : good ? '#69f08a' : '#ff8a80').setOrigin(1, 0.5));
