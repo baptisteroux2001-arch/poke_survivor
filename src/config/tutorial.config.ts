@@ -1,4 +1,5 @@
-import { WORLDS, ADVENTURE } from './adventure.config';
+import { WORLDS, ADVENTURE, HARDCORE } from './adventure.config';
+import { PLAYER, REWARD_BOOSTERS, REWARD_BOOSTER_IDS } from './player.config';
 import { DIFFICULTIES, STEP_SECONDS } from './difficulty.config';
 import { ECONOMY } from './economy.config';
 import { GACHA, RARITY_ORDER } from './gacha.config';
@@ -48,27 +49,27 @@ export function tutorialSteps(partner: string, keys: TutorialKeys): TutorialStep
     },
     {
       title: 'Aventure',
-      text: `${WORLDS.length} mondes à explorer, chacun avec ${ADVENTURE.stagesPerWorld} étapes. Chaque étape a ses boss, et à l'étape ${ADVENTURE.finalStage}, le boss final du monde t'attend dans son arène : bats-le pour gagner son badge et découvrir le monde suivant. Avec les ${WORLDS.length} badges, la Ligue Pokémon t'attend : les 4 membres du Conseil, puis le Maître ! Deviens Maître de la Ligue de Kanto pour ouvrir Johto, puis Hoenn, Sinnoh et Unys, chacune avec ses 8 mondes et ses Pokémon. Après Unys : le mode Hardcore, les 5 régions à refaire face à des ennemis bien plus forts !`,
+      text: `${WORLDS.length} mondes à explorer, chacun avec ${ADVENTURE.stagesPerWorld} étapes. Chaque étape a ses boss, et à l'étape ${ADVENTURE.finalStage}, le boss final du monde t'attend dans son arène : bats-le pour gagner son badge et découvrir le monde suivant. Avec les ${WORLDS.length} badges, la Ligue Pokémon t'attend : les 4 membres du Conseil, puis le Maître ! Deviens Maître de la Ligue de Kanto pour ouvrir Johto, puis Hoenn, Sinnoh et Unys, chacune avec ses 8 mondes et ses Pokémon. Après Unys, le mode ${HARDCORE.name} s'ouvre (bouton en haut à droite de la carte) : les 5 régions à refaire face à des ennemis bien plus forts, avec des boosters à gagner !`,
       target: 'entry:Adventure',
       box: 'left',
       chips: WORLDS.map((w) => ({ text: MAPS[w.map].name, color: MAPS[w.map].color })),
     },
     {
       title: 'Survie',
-      text: `Pas de fin : tiens le plus longtemps possible, sur la carte de ton choix. Toutes les ${STEP_SECONDS} secondes, les Pokémon sauvages deviennent plus forts, et un boss arrive toutes les ${String(BOSSES.mini.everyMinutes).replace('.5', ' min 30').replace(/^(\d+)$/, '$1 minutes')}. Plus la difficulté est haute, plus tu gagnes de pièces !`,
+      text: `Pas de fin : tiens le plus longtemps possible ! Choisis une région (ou le mélange) : la carte est tirée au hasard parmi les siennes. Toutes les ${STEP_SECONDS} secondes, les Pokémon sauvages deviennent plus forts, et un boss arrive toutes les ${String(BOSSES.mini.everyMinutes).replace('.5', ' min 30').replace(/^(\d+)$/, '$1 minutes')}. Plus la difficulté est haute, plus tu gagnes de pièces et d'XP !`,
       target: 'entry:Setup',
       box: 'left',
       chips: Object.values(DIFFICULTIES).map((d) => ({ text: `${d.label} · pièces ×${String(d.coinMult).replace('.', ',')}`, color: d.color })),
     },
     {
       title: 'Les pièces',
-      text: "Ton trésor ! Tu en ramasses pendant les parties, et tu en gagnes en finissant des étapes de l'Aventure et en réussissant des succès. Elles servent à ouvrir des boosters et à t'entraîner.",
+      text: "Ton trésor ! Tu en ramasses pendant les parties, et tu en gagnes en finissant des étapes de l'Aventure, en réussissant des succès et en montant de niveau de joueur. Elles servent à ouvrir des boosters et à t'entraîner.",
       target: 'coins',
       box: 'left',
     },
     {
       title: 'Booster Shop',
-      text: `Le Booster Shop : choisis un booster, Génération 1 (Kanto), 2 (Johto), 3 (Hoenn), 4 (Sinnoh) ou 5 (Unys), et ouvre-le avec tes pièces pour obtenir de nouveaux Pokémon ! ${ECONOMY.pullPrice.x1} pièces la carte, ou ${fmt(ECONOMY.pullPrice.x10)} pour 10 cartes (avec au moins un ${RARITIES[GACHA.tenPullMinRarity].label}). Dans chaque booster, un Légendaire est garanti au bout de ${GACHA.pityLegendary} cartes. Si tu retombes sur un Pokémon que tu as déjà, il te donne des Super Bonbons pour le faire monter de niveau.`,
+      text: `Le Booster Shop : choisis un booster, Génération 1 (Kanto), 2 (Johto), 3 (Hoenn), 4 (Sinnoh) ou 5 (Unys), et ouvre-le avec tes pièces pour obtenir de nouveaux Pokémon ! ${ECONOMY.pullPrice.x1} pièces la carte, ou ${fmt(ECONOMY.pullPrice.x10)} pour 10 cartes (avec au moins un ${RARITIES[GACHA.tenPullMinRarity].label}). Dans chaque booster, un Légendaire est garanti au bout de ${GACHA.pityLegendary} cartes. Si tu retombes sur un Pokémon que tu as déjà, il te donne des Super Bonbons pour le faire monter de niveau. Les boosters gagnés (${REWARD_BOOSTER_IDS.map((id) => REWARD_BOOSTERS[id].name.replace('Booster ', '')).join(', ')}) s'ouvrent ici aussi : leur rareté est garantie, et jamais dépassée.`,
       target: 'entry:Gacha',
       box: 'left',
       chips: RARITY_ORDER.map((r) => ({ text: RARITIES[r].label, color: RARITIES[r].color })),
@@ -81,13 +82,13 @@ export function tutorialSteps(partner: string, keys: TutorialKeys): TutorialStep
     },
     {
       title: 'Entraînement',
-      text: "Des améliorations permanentes, achetées avec tes pièces : attaque, défense, PV, vitesse, critiques, chance… Elles comptent pour tous tes Pokémon, dans l'Aventure comme en Survie. Tout au max ? Passe un prestige (onglet Prestige) : les améliorations repartent à zéro, mais tu gardes un bonus permanent, jusqu'au prestige 10.",
+      text: "Des améliorations permanentes, achetées avec tes pièces : attaque, défense, PV, vitesse, critiques, chance… Elles comptent pour tous tes Pokémon, dans l'Aventure comme en Survie. Tout au max ? Passe un prestige (onglet Prestige) : les améliorations repartent à zéro, mais tu gardes un bonus permanent qui grandit à chaque prestige. Au prestige 10, il vaut un entraînement complet en plus !",
       target: 'entry:Training',
       box: 'left',
     },
     {
       title: 'Succès',
-      text: 'Des missions à paliers : vaincre des Pokémon, battre des boss, finir des mondes, survivre en Survie… Chaque palier atteint rapporte des pièces. Une pastille rouge apparaît quand il y a une récompense à récupérer. Chaque partie te donne aussi de l\'XP de joueur (ton niveau est à côté de ton pseudo) : des pièces à chaque niveau et un booster tous les 5 niveaux.',
+      text: `Des missions à paliers : vaincre des Pokémon, battre des boss, finir des mondes (aussi en ${HARDCORE.name}), survivre en Survie, monter tes Pokémon de niveau… Chaque palier atteint rapporte des pièces. Une pastille rouge apparaît quand il y a une récompense à récupérer.`,
       target: 'entry:Achievements',
       box: 'left',
     },
@@ -98,8 +99,8 @@ export function tutorialSteps(partner: string, keys: TutorialKeys): TutorialStep
       box: 'left',
     },
     {
-      title: 'Ton compte',
-      text: 'Ta progression est sauvegardée sur ton compte, sur cet ordinateur. Clique ici pour changer de compte ou te déconnecter.',
+      title: 'Ton profil',
+      text: `Ton profil ! Chaque partie te donne de l'XP de joueur : ${PLAYER.levels} niveaux et ${PLAYER.prestiges} prestiges, avec des pièces à chaque niveau et un booster tous les 5 niveaux (bouton Récompenses). Clique ici pour voir tes statistiques, copier ton code de sauvegarde (pour retrouver ta partie sur un autre appareil), changer de compte ou te déconnecter.`,
       target: 'account',
       box: 'right',
     },
