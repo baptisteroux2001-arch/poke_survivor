@@ -2,25 +2,28 @@ import Phaser from 'phaser';
 import { toCss } from '../gfx/color';
 import { panel, SLICE } from '../gfx/uiKit';
 import { describeOption, type UpgradeOption } from '../game/upgrades';
+import { Button } from '../ui/Button';
 import { addGlint } from '../ui/glint';
 import { label } from '../ui/text';
 import type { GameScene } from './GameScene';
 import { setupView, VIEW } from '../ui/view';
 import { keyName, keyOf, onAction, type ActionId } from '../meta/keybinds';
 
-const CHOICE_KEYS: ActionId[] = ['choice1', 'choice2', 'choice3', 'choice4'];
+const CHOICE_KEYS: ActionId[] = ['choice1', 'choice2', 'choice3'];
 
 interface LevelUpData {
   level: number;
   choices: UpgradeOption[];
 }
 
-/** Choix d'une augmentation (clic ou touches 1 à 4 ; R pour relancer). */
+/** Choix d'une augmentation (clic ou touches 1 à 3 ; bouton ou R pour relancer). */
 export class LevelUpScene extends Phaser.Scene {
   private chosen = false;
   private choices: UpgradeOption[] = [];
   private cards: Phaser.GameObjects.Container[] = [];
-  private rerollText?: Phaser.GameObjects.Text;
+  private rerollButton?: Button;
+  private rerollKey?: Phaser.GameObjects.Container;
+  private rerollPulse?: Phaser.Tweens.Tween;
 
   constructor() {
     super('LevelUp');
@@ -43,8 +46,10 @@ export class LevelUpScene extends Phaser.Scene {
     this.tweens.add({ targets: title, scale: 1, duration: 300, ease: 'Back.easeOut' });
     label(this, width / 2, 102, 'Choisis une augmentation', 16, '#c9d3ea').setOrigin(0.5);
 
-    this.rerollText = label(this, width / 2, height - 28, '', 15, '#7fb8ff').setOrigin(0.5).setInteractive({ useHandCursor: true });
-    this.rerollText.on('pointerup', () => this.reroll());
+    // bouton bien visible sous les cartes (clic ou touche de relance), caché quand il n'y a plus de relance
+    this.rerollButton = new Button(this, width / 2, height - 42, '', () => this.reroll(), 280, 42, 'blue');
+    this.rerollKey = this.keyCap(width / 2 + 140 + 26, height - 44, keyName(keyOf('reroll')));
+    this.rerollPulse = this.tweens.add({ targets: this.rerollButton, scale: { from: 1, to: 1.05 }, duration: 650, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     this.showChoices(data.choices);
 
     CHOICE_KEYS.forEach((id, i) => onAction(this, id, () => this.choices[i] && this.choose(this.choices[i])));
@@ -62,9 +67,21 @@ export class LevelUpScene extends Phaser.Scene {
     this.cards = choices.map((choice, i) => this.card(x0 + i * (cardW + gap), height / 2 + 30, cardW, choice, i));
     const r = this.gameScene.rerolls;
     const free = this.gameScene.freeRerolls;
-    const k = `[${keyName(keyOf('reroll'))}]`;
-    const text = free > 0 ? `${k} Relance gratuite (${free})${r > 0 ? ` • relances : ${r}` : ''}` : r > 0 ? `${k} Relancer les choix (${r})` : '';
-    this.rerollText?.setText(text).setVisible(text !== '');
+    const text = free > 0 ? `↻ Relance gratuite (${free})` : r > 0 ? `↻ Relancer les choix (${r})` : '';
+    this.rerollButton?.setLabel(text).setVariant(free > 0 ? 'gold' : 'blue').setVisible(text !== '');
+    this.rerollKey?.setVisible(text !== '');
+    if (text === '') this.rerollPulse?.stop();
+  }
+
+  /** Petite touche de clavier dessinée (rappel du raccourci à côté du bouton). */
+  private keyCap(x: number, y: number, name: string): Phaser.GameObjects.Container {
+    const t = label(this, 0, -1, name, 14, '#ffffff', { strokeThickness: 2 }).setOrigin(0.5);
+    const w = Math.max(30, t.width + 14);
+    const g = this.add.graphics();
+    g.fillStyle(0x0d1220, 0.9).fillRoundedRect(-w / 2, -14, w, 30, 6);
+    g.fillStyle(0x2a3550).fillRoundedRect(-w / 2, -16, w, 28, 6);
+    g.lineStyle(2, 0x7fb8ff).strokeRoundedRect(-w / 2, -16, w, 28, 6);
+    return this.add.container(x, y, [g, t]);
   }
 
   private card(x: number, y: number, w: number, choice: UpgradeOption, index: number): Phaser.GameObjects.Container {

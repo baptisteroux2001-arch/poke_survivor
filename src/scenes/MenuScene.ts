@@ -157,7 +157,7 @@ export class MenuScene extends Phaser.Scene {
     const k = (id: Parameters<typeof keyOf>[0]) => keyName(keyOf(id));
     const keys = {
       move: `${k('up')}${k('left')}${k('down')}${k('right')}`,
-      choices: `${k('choice1')} à ${k('choice4')}`,
+      choices: `${k('choice1')} à ${k('choice3')}`,
       reroll: k('reroll'),
       pause: k('pause'),
     };

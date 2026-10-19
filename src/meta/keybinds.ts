@@ -5,7 +5,7 @@ import { save } from './save';
  * Touches personnalisables (Paramètres → Touches). On stocke un code de touche par action ;
  * les flèches (déplacement / menus) et Échap (pause / retour) marchent toujours en plus.
  */
-export type ActionId = 'up' | 'down' | 'left' | 'right' | 'pause' | 'choice1' | 'choice2' | 'choice3' | 'choice4' | 'reroll';
+export type ActionId = 'up' | 'down' | 'left' | 'right' | 'pause' | 'choice1' | 'choice2' | 'choice3' | 'reroll';
 
 const K = Phaser.Input.Keyboard.KeyCodes;
 
@@ -18,7 +18,6 @@ export const ACTIONS: { id: ActionId; label: string; fallback?: number }[] = [
   { id: 'choice1', label: 'Choix 1', fallback: K.NUMPAD_ONE },
   { id: 'choice2', label: 'Choix 2', fallback: K.NUMPAD_TWO },
   { id: 'choice3', label: 'Choix 3', fallback: K.NUMPAD_THREE },
-  { id: 'choice4', label: 'Choix 4', fallback: K.NUMPAD_FOUR },
   { id: 'reroll', label: 'Relancer les choix' },
 ];
 
@@ -31,7 +30,6 @@ export const DEFAULT_KEYS: Record<ActionId, number> = {
   choice1: K.ONE,
   choice2: K.TWO,
   choice3: K.THREE,
-  choice4: K.FOUR,
   reroll: K.R,
 };
 

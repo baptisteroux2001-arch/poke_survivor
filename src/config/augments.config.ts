@@ -1248,7 +1248,7 @@ export const BONUSES: Record<BonusId, BonusDef> = {
 // ============================================================ TIRAGE AU LEVEL-UP
 
 export const DRAW = {
-  /** Nombre de choix (un bonus de boutique pourra en ajouter un 4e). */
+  /** Nombre de choix proposés à chaque level-up. */
   choices: 3,
   /** Poids relatifs de chaque sorte de choix. */
   weights: { attackNew: 1, attackUp: 1.3, itemNew: 0.9, itemUp: 1 },
