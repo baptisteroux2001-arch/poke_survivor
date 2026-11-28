@@ -3,6 +3,7 @@ import { STARTERS } from '../config/quiz.config';
 import { DIFFICULTIES, type DifficultyId } from '../config/difficulty.config';
 import { ROSTER, getRosterEntry } from '../config/roster';
 import { POKEMON_LEVELS, gainPokemonXp, migrateOldLevel } from '../config/progression.config';
+import { DEBUG_TOOLS } from '../config/debug.config';
 
 /**
  * Sauvegarde dans le navigateur : une par compte (`poke-survivor-save:<pseudo>`, voir meta/profiles).
@@ -253,12 +254,17 @@ class SaveManager {
     }
   }
 
+  /** Debug « Tout débloquer » activé (toujours faux dans la version publiée, sans outils de debug). */
+  get debugUnlockAll(): boolean {
+    return DEBUG_TOOLS && this.data.settings.debugUnlockAll;
+  }
+
   isOwned(id: string): boolean {
-    return this.data.settings.debugUnlockAll || id in this.data.owned;
+    return this.debugUnlockAll || id in this.data.owned;
   }
 
   owned(id: string): OwnedPokemon | null {
-    return this.data.owned[id] ?? (this.data.settings.debugUnlockAll ? newOwned() : null);
+    return this.data.owned[id] ?? (this.debugUnlockAll ? newOwned() : null);
   }
 
   /** Pièces gagnées en jouant (comptées dans les statistiques). */

@@ -1,8 +1,9 @@
 // Construit une version « une seule page » du jeu, publiable comme Artifact sur claude.ai.
 // Phaser est chargé depuis jsDelivr (seuls quelques CDN sont autorisés dans un Artifact),
-// le code du jeu est intégré dans la page. Résultat : dist-artifact/poke-survivor.html
+// le code du jeu est intégré dans la page. Résultats : dist-artifact/poke-survivor.html (version publiée,
+// sans outils de debug) et dist-artifact/poke-survivor-debug.html (avec le panneau « ⚙ DEBUG »).
 import { build } from 'vite';
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { convertEditorGrid } from './spriteGrid.mjs';
@@ -10,21 +11,6 @@ import { convertEditorGrid } from './spriteGrid.mjs';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = resolve(root, 'dist-artifact');
 const phaserVersion = JSON.parse(readFileSync(resolve(root, 'node_modules/phaser/package.json'), 'utf8')).version;
-
-await build({
-  root,
-  configFile: false,
-  logLevel: 'warn',
-  define: { 'import.meta.env.VITE_SANS_SPRITES': '"1"' },
-  build: {
-    outDir,
-    emptyOutDir: true,
-    lib: { entry: resolve(root, 'src/main.ts'), formats: ['iife'], name: 'PokeSurvivor', fileName: () => 'jeu.js' },
-    rollupOptions: { external: ['phaser'], output: { globals: { phaser: 'Phaser' } } },
-  },
-});
-
-const code = readFileSync(resolve(outDir, 'jeu.js'), 'utf8').replace(/<\/script/gi, '<\\/script');
 
 // Réglages de la grille d'éditeur, lus dans game.config.ts (même conversion que le jeu).
 const gameCfg = readFileSync(resolve(root, 'src/config/game.config.ts'), 'utf8');
@@ -53,7 +39,27 @@ const sprites = Object.fromEntries(
       });
   }),
 );
-const html = `<title>Poké Survivor</title>
+/** Code du jeu en un seul script (avec ou sans outils de debug). */
+async function gameCode(debug) {
+  await build({
+    root,
+    configFile: false,
+    logLevel: 'warn',
+    define: { 'import.meta.env.VITE_SANS_SPRITES': '"1"', 'import.meta.env.VITE_DEBUG': debug ? '"1"' : '"0"' },
+    build: {
+      outDir,
+      emptyOutDir: false,
+      lib: { entry: resolve(root, 'src/main.ts'), formats: ['iife'], name: 'PokeSurvivor', fileName: () => 'jeu.js' },
+      rollupOptions: { external: ['phaser'], output: { globals: { phaser: 'Phaser' } } },
+    },
+  });
+  const file = resolve(outDir, 'jeu.js');
+  const code = readFileSync(file, 'utf8').replace(/<\/script/gi, '<\\/script');
+  rmSync(file);
+  return code;
+}
+
+const page = (code) => `<title>Poké Survivor</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&display=swap">
 <link rel="stylesheet" crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Jersey+10&text=0123456789&display=swap">
 <link rel="stylesheet" crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=VT323&text=C&display=swap">
@@ -76,6 +82,10 @@ ${code}
 }
 </script>
 `;
+rmSync(outDir, { recursive: true, force: true });
 mkdirSync(outDir, { recursive: true });
-writeFileSync(resolve(outDir, 'poke-survivor.html'), html);
-console.log(`dist-artifact/poke-survivor.html (${Math.round(html.length / 1024)} Ko dont ${Object.keys(sprites).length} sprites, ${Math.round(gain / 1024)} Ko gagnés par la conversion, Phaser ${phaserVersion} via jsDelivr)`);
+for (const [name, debug] of [['poke-survivor-debug.html', true], ['poke-survivor.html', false]]) {
+  writeFileSync(resolve(outDir, name), page(await gameCode(debug)));
+}
+const html = readFileSync(resolve(outDir, 'poke-survivor.html'), 'utf8');
+console.log(`dist-artifact/poke-survivor.html + poke-survivor-debug.html (${Math.round(html.length / 1024)} Ko dont ${Object.keys(sprites).length} sprites, ${Math.round(gain / 1024)} Ko gagnés par la conversion, Phaser ${phaserVersion} via jsDelivr)`);

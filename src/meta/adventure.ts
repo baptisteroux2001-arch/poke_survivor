@@ -12,7 +12,7 @@ import { save } from './save';
  */
 
 /** Debug « Tout débloquer » : toutes les étapes, régions et le Hardcore sont jouables (les badges restent à gagner). */
-const debug = (): boolean => save.data.settings.debugUnlockAll;
+const debug = (): boolean => save.debugUnlockAll;
 
 const HARD_PREFIX = 'X';
 const LAST_REGION = REGION_IDS[REGION_IDS.length - 1];

@@ -290,7 +290,7 @@ export class CollectionScene extends Phaser.Scene {
     this.upgradeAllButton.setLabel(pending ? `▲ Tout améliorer (${pending})` : '▲ Tout améliorer').setAlpha(pending ? 1 : 0.55);
     this.coinsText.setText(`${save.data.coins}`);
     const ownedCount = ROSTER.filter((p) => save.isOwned(p.id)).length;
-    this.counter.setText(`Obtenus ${ownedCount}/${ROSTER.length}${save.data.settings.debugUnlockAll ? ' (debug)' : ''}`);
+    this.counter.setText(`Obtenus ${ownedCount}/${ROSTER.length}${save.debugUnlockAll ? ' (debug)' : ''}`);
 
     this.grid.removeAll(true);
     const list = this.visible();
