@@ -16,7 +16,8 @@ import { computeHit } from '../src/game/damage';
 import { addModifiers, computePlayerStats, damageTaken, emptyModifiers, xpToNext } from '../src/game/stats';
 import { availableOptions, describeModifiers, itemTotal, pickChoices, type Loadout } from '../src/game/upgrades';
 import { seededRng } from '../src/utils/random';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { GACHA } from '../src/config/gacha.config';
 import { drawPack } from '../src/meta/gacha';
 import { POKEMON_LEVELS, gainPokemonXp, migrateOldLevel, pokemonXpTo, pokemonXpToNext, statsAtLevel } from '../src/config/progression.config';
@@ -1260,6 +1261,29 @@ describe('Aventure Hardcore', () => {
 });
 
 describe('boss : attaques et difficulté', () => {
+  it("les boss de l'Aventure ont une attaque signature nommée, plus forte selon le rang", async () => {
+    const { bossSignature } = await import('../src/config/bossKits.config');
+    const { BOSSES } = await import('../src/config/waves.config');
+    const src = readFileSync(resolve(__dirname, '../src/config/bossKits.config.ts'), 'utf8');
+    const moves = new Set<string>();
+    for (const id of Object.keys(POKEMON)) {
+      const s = bossSignature(id);
+      expect(s.name.length, id).toBeGreaterThan(2);
+      moves.add(s.move);
+    }
+    // les 6 attaques signature servent toutes
+    for (const m of ['meteor', 'spiral', 'shockwave', 'tornado', 'homing', 'grid']) expect(moves, m).toContain(m);
+    // les Pokémon qui ont leur propre signature existent
+    const block = src.slice(src.indexOf('SIGNATURE_BY_POKEMON'), src.indexOf('export function bossSignature'));
+    for (const [, id] of block.matchAll(/^  (\w+): \{ move/gm)) expect(POKEMON, id).toHaveProperty(id);
+    // boss d'étape < boss du milieu < boss de fin de monde ; les champions gardent leur attaque ultime
+    expect(BOSSES.micro.signatureLevel).toBe(0);
+    expect(BOSSES.mini.signatureLevel).toBe(1);
+    expect(BOSSES.boss.signatureLevel).toBe(2);
+    expect(BOSSES.boss.enrage).toBe(true);
+    expect(BOSSES.champion.signatureEveryMs ?? 0).toBe(0);
+  });
+
   it('chaque boss a un kit selon son type, les champions une attaque ultime ; les zones des rangs hauts sont plus fournies', async () => {
     const { bossKit, bossUltimate, ULTIMATE_NAMES } = await import('../src/config/bossKits.config');
     const { BOSSES } = await import('../src/config/waves.config');

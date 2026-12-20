@@ -1,4 +1,4 @@
-import { bossKit, bossUltimate, type BossKit } from '../config/bossKits.config';
+import { bossKit, bossSignature, bossUltimate, type BossKit } from '../config/bossKits.config';
 import Phaser from 'phaser';
 import { bossTempo, type DifficultyDef } from '../config/difficulty.config';
 import type { EnemyId } from '../config/enemies.config';
@@ -65,6 +65,8 @@ export class SpawnSystem {
       // Aventure : uniquement la vague en cours, rien d'autre (pas de réapparition)
       const w = this.wave;
       w.timer -= deltaMs;
+      // plus personne à combattre : le groupe suivant arrive tout de suite (le début des étapes ne traîne pas)
+      if (w.left > 0 && w.timer > 0 && this.game.enemies.countActive(true) === 0) w.timer = 0;
       while (w.left > 0 && w.timer <= 0) {
         w.timer += w.interval;
         const g = this.rules.waves.group;
@@ -156,7 +158,7 @@ export class SpawnSystem {
   }
 
   /** Fait apparaître un boss d'un rang donné, avec des PV et dégâts précis. */
-  spawnBossAs(rank: BossRankId, id: EnemyId, hp: number, dmg: number, extra: { kit?: BossKit; title?: string; speed?: number; tempo?: number; zoneBonus?: number } = {}): Enemy | null {
+  spawnBossAs(rank: BossRankId, id: EnemyId, hp: number, dmg: number, extra: { kit?: BossKit; title?: string; speed?: number; tempo?: number; zoneBonus?: number; signature?: boolean } = {}): Enemy | null {
     const r = BOSSES[rank];
     // on fait de la place si la horde est pleine : le boss doit toujours arriver
     if (this.game.enemies.countActive(true) >= SPAWN.maxEnemies) {
@@ -174,6 +176,13 @@ export class SpawnSystem {
       e.brain.kit = extra.kit ?? bossKit(id);
       if (r.ultimateEveryMs) e.brain.ultimate = bossUltimate(id);
       e.brain.zoneBonus = r.zoneBonus + (extra.zoneBonus ?? 0);
+      // Aventure : attaque signature selon le rang (et phase 2 à mi-vie pour les boss de fin de monde)
+      if (extra.signature && r.signatureEveryMs) {
+        e.brain.signature = bossSignature(id);
+        e.brain.sigLevel = r.signatureLevel ?? 0;
+        e.brain.nextSignature = this.game.clock + (r.signatureEveryMs * 0.55) / (extra.tempo ?? 1);
+        e.brain.enrage = !!r.enrage;
+      }
     }
     e.title = extra.title;
     this.game.events.emit('boss-spawn', e);

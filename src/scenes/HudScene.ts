@@ -198,7 +198,7 @@ export class HudScene extends Phaser.Scene {
       // manche en cours + petite barre de progression de la manche
       const A = ADVENTURE;
       this.timer.setText(`MANCHE ${g.round}/${A.rounds}`);
-      const k = g.round >= A.rounds ? 1 : (g.elapsedMs % (A.roundSeconds * 1000)) / (A.roundSeconds * 1000);
+      const k = g.round >= A.rounds ? 1 : Math.min(1, (g.elapsedMs - g.roundStartMs) / (A.roundSeconds * 1000));
       const bx = hud().width / 2 - 50;
       this.bars.fillStyle(0x10121a).fillRect(bx - 1, 38, 102, 6);
       drawBarFill(this.bars, bx, 39, 100, 4, k, g.round >= A.rounds ? 0xff3355 : 0xffcb05);

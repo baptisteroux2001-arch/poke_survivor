@@ -14,7 +14,7 @@ import { BOSSES, SPAWN, type BossRankId } from '../config/waves.config';
 import { MAPS, MAP_IDS, REGION_MAPS, getMap, type FieldId, type MapDef, type MapId, type RegionId } from '../config/maps.config';
 import { difficultyMultiplier, difficultySpeed, getDifficulty, type DifficultyDef, type DifficultyId } from '../config/difficulty.config';
 import { ADVENTURE, HARDCORE, REGIONS, adventureMult, leagueIndex, stageBosses, stageIndex, waveSize } from '../config/adventure.config';
-import { bossKit, ULTIMATE_NAMES } from '../config/bossKits.config';
+import { bossKit, ULTIMATE_NAMES, type BossSignatureMove } from '../config/bossKits.config';
 import { recordLeagueClear, recordStageClear } from '../meta/adventure';
 import { addPlayerXp, adventureXp, survivalXp, type XpGain } from '../meta/player';
 import type { RewardBoosterId } from '../config/player.config';
@@ -51,6 +51,8 @@ const LEAP_CROUCH = 0.35;
 const SPIN_MS = 1700;
 /** Rayon : annonce (éventail rouge), puis balayage. Siphon : durée de l'aspiration. */
 const BEAM_AIM = 900;
+/** Charge d'une attaque signature (ms) : le boss s'arrête et se charge, le nom de l'attaque s'affiche. */
+const SIGNATURE_CHARGE = 900;
 const BEAM_FIRE = 1000;
 const VORTEX_MS = 2200;
 
@@ -122,6 +124,26 @@ export interface PokemonXpGain {
   after: { level: number; xp: number };
 }
 
+/** Danger mobile d'une attaque signature de boss (voir GameScene.hazards). */
+interface Hazard {
+  kind: 'wave' | 'tornado' | 'orb';
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  /** Rayon (tornade, orbe) ou rayon courant de l'onde. */
+  r: number;
+  /** Temps restant (ms). */
+  life: number;
+  damage: number;
+  color: number;
+  /** Onde : direction de la brèche ; tornade : temps avant de pouvoir toucher à nouveau. */
+  a: number;
+  cd: number;
+  speed: number;
+  hit: boolean;
+}
+
 export class GameScene extends Phaser.Scene {
   player!: Player;
   enemies!: Phaser.GameObjects.Group;
@@ -147,6 +169,9 @@ export class GameScene extends Phaser.Scene {
   adventure: AdventureInfo | null = null;
   /** Aventure : manche en cours (1 à ADVENTURE.rounds). */
   round = 1;
+  /** Aventure : début de la manche en cours (temps de jeu, ms), et depuis quand la manche est vidée. */
+  roundStartMs = 0;
+  private clearedMs = 0;
   private stageBoss: Enemy | null = null;
   private won = false;
   private startData: GameStart = {};
@@ -172,6 +197,11 @@ export class GameScene extends Phaser.Scene {
   runBonuses: Partial<Record<BonusId, number>> = {};
   /** Zones au sol des boss qui vont exploser. */
   private zones: { x: number; y: number; r: number; t: number; total: number; damage: number; color: number }[] = [];
+  /**
+   * Dangers mobiles des attaques signature : ondes de choc qui s'élargissent (`wave`), tornades qui poursuivent
+   * le joueur (`tornado`), orbes à tête chercheuse (`orb`).
+   */
+  private hazards: Hazard[] = [];
   /** Flèches au bord de l'écran vers les boss et les coffres hors de vue. */
   private indicators!: Phaser.GameObjects.Graphics;
   private lastGem: Pickup | null = null;
@@ -227,6 +257,8 @@ export class GameScene extends Phaser.Scene {
     this.startData = { ...(data ?? {}) };
     this.mode = data?.mode === 'adventure' ? 'adventure' : 'infinite';
     this.round = 1;
+    this.roundStartMs = 0;
+    this.clearedMs = 0;
     this.stageBoss = null;
     this.won = false;
     this.finalResult = null;
@@ -297,6 +329,7 @@ export class GameScene extends Phaser.Scene {
     this.coinsBanked = false;
     this.coinBudget = 0;
     this.zones = [];
+    this.hazards = [];
     this.runBonuses = {};
 
     const { width, height } = this.play;
@@ -400,12 +433,13 @@ export class GameScene extends Phaser.Scene {
     this.updatePickups(dt);
     this.updateShots(dt);
     this.updateZones(dt * 1000);
+    this.updateHazards(dt * 1000);
     this.drawIndicators();
     this.effects.update(dt);
     this.showHeals(dt);
     this.drawPlayerHp();
 
-    if (this.adventure && !this.won) this.updateAdventure();
+    if (this.adventure && !this.won) this.updateAdventure(dt * 1000);
     if (this.pendingLevelUps > 0 && !this.levelUpOpen && !this.dead && !this.won) this.openLevelUp();
   }
 
@@ -498,9 +532,27 @@ export class GameScene extends Phaser.Scene {
     const blink = () => {
       if (Math.floor(b.t / 140) !== Math.floor((b.t + dtMs) / 140)) e.hitFlash();
     };
+    // boss de fin de monde : à mi-vie, phase 2 (il attaque plus vite et lance aussitôt sa signature)
+    if (b.enrage && !b.enraged && e.hp <= e.maxHp * 0.5) {
+      b.enraged = true;
+      e.tempo *= 1.25;
+      b.nextSignature = now;
+      this.announceBossMove(e, 'Phase 2');
+      this.effects.ring(e.x, e.y, 0xff3355, e.radius * 3.2);
+      this.effects.shake(0.004, 200);
+      sfx.bossAlarm(true);
+    }
     switch (b.phase) {
       case 'chase': {
         const dist = Math.hypot(p.x - e.x, p.y - e.y);
+        if (now >= b.nextSignature && b.signature) {
+          // attaque signature : annonce (nom de l'attaque, le boss se charge), puis l'attaque
+          b.phase = 'signature';
+          b.t = SIGNATURE_CHARGE;
+          this.announceBossMove(e, b.signature.name);
+          sfx.charge(0.9, 1200);
+          return [0, 0];
+        }
         if (now >= b.nextUltimate && b.ultimate) {
           // attaque ultime des champions : annonce (nom de l'attaque, le boss se charge), puis l'attaque
           b.phase = 'ultimate';
@@ -672,6 +724,25 @@ export class GameScene extends Phaser.Scene {
               this.bossSummon(e, r.summonCount + 2);
               this.bossRain(e, dmg, b.zoneBonus);
           }
+        }
+        return [0, 0];
+      }
+      case 'signature': {
+        // le boss se charge (étincelles de son type qui convergent), puis lance sa signature
+        b.t -= dtMs;
+        blink();
+        const k = Math.max(0, b.t) / SIGNATURE_CHARGE;
+        const color = TYPES[e.types[0]].color;
+        this.fxAbove.lineStyle(3, color, 0.8).strokeCircle(e.x, e.y, e.radius * (1.3 + 2 * k));
+        this.fxAbove.lineStyle(2, 0xffffff, 0.6).strokeCircle(e.x, e.y, e.radius * (1.1 + 1.2 * k));
+        if (Math.random() < 0.5) {
+          const a = Math.random() * Math.PI * 2;
+          this.effects.spark(e.x + Math.cos(a) * e.radius * 2.4 * k, e.y + Math.sin(a) * e.radius * 2.4 * k, color, 1);
+        }
+        if (b.t <= 0) {
+          b.phase = 'chase';
+          b.nextSignature = now + (r.signatureEveryMs ?? 11000) / e.tempo;
+          if (b.signature) this.bossSignature(e, b.signature.move, b.sigLevel);
         }
         return [0, 0];
       }
@@ -992,6 +1063,208 @@ export class GameScene extends Phaser.Scene {
     if (ult) this.addZone(p.x, p.y, 34, 1300 + radii.length * 400, damage, color);
     this.effects.ring(e.x, e.y, color, e.radius * 2.4, false);
     sfx.charge(0.7, 900);
+  }
+
+  // ---------------------------------------------------------------- attaques signature (boss de l'Aventure)
+
+  /** Lance l'attaque signature d'un boss ; `level` : 0 boss d'étape, 1 boss du milieu, 2 boss de fin de monde. */
+  private bossSignature(e: Enemy, move: BossSignatureMove, level: number): void {
+    const r = BOSSES[e.rank as BossRankId];
+    const dmg = e.damage * r.zoneDamageMult;
+    const color = TYPES[e.types[0]].color;
+    const live = () => e.active && !this.won && !this.dead;
+    this.effects.ring(e.x, e.y, color, e.radius * 3);
+    switch (move) {
+      case 'meteor': {
+        // météores l'un après l'autre sur le joueur (là où il va) ; fin de monde : un gros pour finir
+        const n = 4 + level * 2;
+        const every = 380 - level * 40;
+        for (let i = 0; i < n; i++) this.time.delayedCall(i * every, () => live() && this.meteor(this.lead(60), 46 + level * 6, 950, dmg, color));
+        if (level >= 2) this.time.delayedCall(n * every + 250, () => live() && this.meteor({ x: this.player.x, y: this.player.y }, 96, 1300, dmg * 1.3, color));
+        break;
+      }
+      case 'spiral': {
+        // bras de projectiles qui tournent autour du boss ; fin de monde : bras alternés en sens inverse
+        const arms = 2 + level;
+        const shots = Math.round((1800 + level * 300) / 110);
+        const base = Math.random() * Math.PI * 2;
+        let i = 0;
+        this.time.addEvent({
+          delay: 110,
+          repeat: shots - 1,
+          callback: () => {
+            if (!live()) return;
+            for (let k = 0; k < arms; k++) {
+              const dir = level >= 2 && k % 2 ? -1 : 1;
+              const a = base + (k / arms) * Math.PI * 2 + dir * i * 0.21;
+              (this.shots.get() as EnemyShot | null)?.fire(e.x, e.y, Math.cos(a) * (150 + level * 10), Math.sin(a) * (150 + level * 10), Math.max(1, Math.round(e.damage * 0.45)), color);
+            }
+            if (i % 4 === 0) sfx.boom(false);
+            i++;
+          },
+        });
+        break;
+      }
+      case 'shockwave': {
+        // ondes qui s'élargissent depuis le boss, chacune avec une brèche (la suivante ailleurs)
+        const waves = 1 + level;
+        for (let w = 0; w < waves; w++) {
+          this.time.delayedCall(w * 650, () => {
+            if (!live()) return;
+            const toPlayer = Math.atan2(this.player.y - e.y, this.player.x - e.x);
+            // brèche à côté du joueur : il faut se décaler pour passer
+            const a = toPlayer + (Math.random() < 0.5 ? -1 : 1) * Phaser.Math.FloatBetween(0.7, 1.6);
+            this.hazards.push({ kind: 'wave', x: e.x, y: e.y, vx: 0, vy: 0, r: e.radius, life: 2600, damage: Math.round(dmg * 1.1), color, a, cd: 0, speed: 230, hit: false });
+            this.bossSlam(e, e.radius * 1.6, 0.6);
+          });
+        }
+        break;
+      }
+      case 'tornado': {
+        // tornades plus lentes que le joueur, qui le poursuivent quelques secondes
+        const n = 1 + level;
+        for (let k = 0; k < n; k++) {
+          const a = Math.random() * Math.PI * 2;
+          this.hazards.push({
+            kind: 'tornado',
+            x: e.x + Math.cos(a) * e.radius * 1.5,
+            y: e.y + Math.sin(a) * e.radius * 1.5,
+            vx: 0,
+            vy: 0,
+            r: 30 + level * 4,
+            life: 4500 + level * 500,
+            damage: Math.round(dmg * 0.6),
+            color,
+            a,
+            cd: 300 + k * 200,
+            speed: this.player.stats.moveSpeed * 0.62,
+            hit: false,
+          });
+        }
+        sfx.dash();
+        break;
+      }
+      case 'homing': {
+        // orbes lents à tête chercheuse, lancés en éventail
+        const n = 3 + level * 2;
+        const toPlayer = Math.atan2(this.player.y - e.y, this.player.x - e.x);
+        for (let k = 0; k < n; k++) {
+          const a = toPlayer + Math.PI + (k - (n - 1) / 2) * 0.5;
+          const sp = 105 + level * 10;
+          this.hazards.push({ kind: 'orb', x: e.x, y: e.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 10, life: 4200, damage: Math.round(e.damage * 0.5), color, a, cd: 0, speed: sp, hit: false });
+        }
+        sfx.boom(false);
+        break;
+      }
+      case 'grid': {
+        // lignes d'explosions qui quadrillent le terrain autour du joueur, une brèche par ligne
+        const p = this.player;
+        const lines = 2 + level;
+        const tilt = Math.random() < 0.5 ? 0 : Math.PI / 4;
+        for (let l = 0; l < lines; l++) {
+          const a = tilt + (l % 2 ? Math.PI / 2 : 0);
+          const off = l < 2 ? 0 : (l % 2 ? 1 : -1) * 110;
+          const nx = -Math.sin(a);
+          const ny = Math.cos(a);
+          const steps = 14;
+          const gap = Phaser.Math.Between(2, steps - 4);
+          for (let s = 0; s < steps; s++) {
+            if (s === gap || s === gap + 1) continue;
+            const d = (s - (steps - 1) / 2) * 46;
+            this.addZone(p.x + Math.cos(a) * d + nx * off, p.y + Math.sin(a) * d + ny * off, 24, 1300 + l * 250, dmg, color);
+          }
+        }
+        sfx.charge(0.7, 900);
+        break;
+      }
+    }
+  }
+
+  /** Position où le joueur va (un peu devant lui s'il bouge). */
+  private lead(dist: number): { x: number; y: number } {
+    const p = this.player;
+    const k = p.moving ? dist : 0;
+    return { x: p.x + p.facingX * k, y: p.y + p.facingY * k };
+  }
+
+  /** Météore : grosse ombre au sol, une boule de la couleur du boss tombe dessus et explose. */
+  private meteor(at: { x: number; y: number }, radius: number, delay: number, damage: number, color: number): void {
+    this.addZone(at.x, at.y, radius, delay, damage, color);
+    const rock = this.add.image(at.x + 90, at.y - 340, 'vfx_glow').setTint(color).setScale(radius / 22).setBlendMode(Phaser.BlendModes.ADD).setDepth(1e7 - 5);
+    this.tweens.add({ targets: rock, x: at.x, y: at.y, duration: delay, ease: 'Quad.easeIn', onComplete: () => rock.destroy() });
+  }
+
+  /** Avance les dangers mobiles des signatures : dessin, déplacement, dégâts. */
+  private updateHazards(dtMs: number): void {
+    if (!this.hazards.length) return;
+    const p = this.player;
+    const dt = dtMs / 1000;
+    this.hazards = this.hazards.filter((h) => {
+      h.life -= dtMs;
+      if (h.life <= 0) return false;
+      switch (h.kind) {
+        case 'wave': {
+          // anneau qui grandit ; la brèche (0,6 rad de chaque côté) laisse passer
+          h.r += h.speed * dt;
+          const half = 0.6;
+          const fade = Math.min(1, h.life / 400);
+          this.fxBelow.lineStyle(18, h.color, 0.35 * fade);
+          this.fxBelow.beginPath().arc(h.x, h.y, h.r, h.a + half, h.a + Math.PI * 2 - half, false).strokePath();
+          this.fxBelow.lineStyle(4, 0xff6a6a, 0.9 * fade);
+          this.fxBelow.beginPath().arc(h.x, h.y, h.r, h.a + half, h.a + Math.PI * 2 - half, false).strokePath();
+          const d = Math.hypot(p.x - h.x, p.y - h.y);
+          const da = Math.abs(Phaser.Math.Angle.Wrap(Math.atan2(p.y - h.y, p.x - h.x) - h.a));
+          if (!h.hit && Math.abs(d - h.r) < 9 + p.radius * 0.6 && da > half && p.invuln <= 0) {
+            h.hit = true;
+            this.hurtPlayer(h.damage);
+          }
+          return h.r < 620;
+        }
+        case 'tornado': {
+          // tourne vers le joueur (virage limité), plus lente que lui
+          const want = Math.atan2(p.y - h.y, p.x - h.x);
+          h.a += Phaser.Math.Clamp(Phaser.Math.Angle.Wrap(want - h.a), -2.2 * dt, 2.2 * dt);
+          h.x += Math.cos(h.a) * h.speed * dt;
+          h.y += Math.sin(h.a) * h.speed * dt;
+          const spin = this.clock / 90;
+          const fade = Math.min(1, h.life / 400);
+          for (let k = 0; k < 3; k++) {
+            const rr = h.r * (1 - k * 0.28);
+            this.fxAbove.lineStyle(4 - k, k ? 0xffffff : h.color, (0.75 - k * 0.15) * fade);
+            this.fxAbove.beginPath().arc(h.x, h.y - k * 7, rr, spin + k, spin + k + Math.PI * 1.4, false).strokePath();
+          }
+          this.fxBelow.fillStyle(0xff2a2a, 0.18 * fade).fillCircle(h.x, h.y, h.r);
+          if (Math.random() < 0.3) this.effects.spark(h.x + Phaser.Math.Between(-h.r, h.r), h.y + Phaser.Math.Between(-h.r, h.r) * 0.5, h.color, 1);
+          h.cd -= dtMs;
+          if (h.cd <= 0 && Math.hypot(p.x - h.x, p.y - h.y) < h.r + p.radius * 0.6 && p.invuln <= 0) {
+            h.cd = 600;
+            this.hurtPlayer(h.damage);
+          }
+          return true;
+        }
+        case 'orb': {
+          // tête chercheuse : vire doucement vers le joueur
+          const want = Math.atan2(p.y - h.y, p.x - h.x);
+          const cur = Math.atan2(h.vy, h.vx);
+          const a = cur + Phaser.Math.Clamp(Phaser.Math.Angle.Wrap(want - cur), -2.6 * dt, 2.6 * dt);
+          h.vx = Math.cos(a) * h.speed;
+          h.vy = Math.sin(a) * h.speed;
+          h.x += h.vx * dt;
+          h.y += h.vy * dt;
+          const pulse = 1 + 0.15 * Math.sin(this.clock / 80 + h.a * 5);
+          this.fxAbove.fillStyle(h.color, 0.35).fillCircle(h.x, h.y, h.r * 1.8 * pulse);
+          this.fxAbove.fillStyle(h.color, 0.9).fillCircle(h.x, h.y, h.r * pulse);
+          this.fxAbove.fillStyle(0xffffff, 0.9).fillCircle(h.x, h.y, h.r * 0.45);
+          if (Math.hypot(p.x - h.x, p.y - h.y) < h.r + p.radius * 0.7) {
+            if (p.invuln <= 0) this.hurtPlayer(h.damage);
+            this.effects.burst(h.x, h.y, h.color, 8);
+            return false;
+          }
+          return true;
+        }
+      }
+      return false;
+    });
   }
 
   /** Nom d'une attaque spéciale affiché au-dessus du boss. */
@@ -1708,11 +1981,16 @@ export class GameScene extends Phaser.Scene {
   // ---------------------------------------------------------------- Aventure
 
   /** Manches : micro-boss à la manche 10, boss de l'étape à la manche 20 (le vaincre gagne l'étape). */
-  private updateAdventure(): void {
+  private updateAdventure(dtMs: number): void {
     const A = ADVENTURE;
-    const r = Math.min(A.rounds, Math.floor(this.elapsedMs / (A.roundSeconds * 1000)) + 1);
-    while (this.round < r) {
+    if (this.round >= A.rounds) return;
+    // manche vidée (vague arrivée et plus aucun Pokémon, boss compris) : la suivante arrive vite
+    const cleared = this.spawner.waveLeft === 0 && !(this.enemies.getChildren() as Enemy[]).some((e) => e.active);
+    this.clearedMs = cleared ? this.clearedMs + dtMs : 0;
+    if (this.elapsedMs - this.roundStartMs >= A.roundSeconds * 1000 || this.clearedMs >= A.clearPauseMs) {
       this.round++;
+      this.roundStartMs = this.elapsedMs;
+      this.clearedMs = 0;
       this.startRoundWave();
       this.events.emit('round', this.round);
       if (this.round === A.microRound) this.spawnAdventureBoss(false);
@@ -1744,6 +2022,7 @@ export class GameScene extends Phaser.Scene {
       speed: m.speed,
       tempo: m.bossAttack * (a.hard ? HARDCORE.bossTempo : 1),
       kit: bossKit(id),
+      signature: true,
       // Hardcore : zones plus fournies
       zoneBonus: a.hard ? 1 : 0,
       title: !a.league && final && rank === 'boss' ? 'BOSS FINAL' : undefined,
@@ -1770,6 +2049,7 @@ export class GameScene extends Phaser.Scene {
     }
     for (const s of this.shots.getChildren() as EnemyShot[]) s.kill();
     this.zones = [];
+    this.hazards = [];
     this.cameras.main.flash(500, 255, 240, 180);
     sfx.fanfare(this.adventure?.stage === ADVENTURE.finalStage || !!this.adventure?.league);
     this.events.emit('stage-clear');

@@ -1,4 +1,4 @@
-import type { BossKit, BossUltimate } from '../config/bossKits.config';
+import type { BossKit, BossSignature, BossUltimate } from '../config/bossKits.config';
 import Phaser from 'phaser';
 import { STATUS, type StatusId } from '../config/augments.config';
 import { getEnemy, type EnemyDef, type EnemyId } from '../config/enemies.config';
@@ -24,7 +24,7 @@ export type EnemyRank = 'normal' | 'micro' | 'mini' | 'boss' | 'champion';
  * - zone n°2 (boss) : onde de projectiles (« nova »).
  */
 export interface BossBrain {
-  phase: 'chase' | 'aim' | 'dash' | 'windup' | 'cast' | 'nova' | 'line' | 'leap' | 'spin' | 'beam' | 'vortex' | 'ultimate';
+  phase: 'chase' | 'aim' | 'dash' | 'windup' | 'cast' | 'nova' | 'line' | 'leap' | 'spin' | 'beam' | 'vortex' | 'ultimate' | 'signature';
   /** Temps restant dans la phase (ms). */
   t: number;
   nextMelee: number;
@@ -34,6 +34,12 @@ export interface BossBrain {
   /** Attaque ultime (champions). */
   nextUltimate: number;
   ultimate?: BossUltimate;
+  /** Attaque signature (boss de l'Aventure) et sa puissance ; phase 2 à mi-vie (boss de fin de monde). */
+  nextSignature: number;
+  signature?: BossSignature;
+  sigLevel: number;
+  enrage: boolean;
+  enraged: boolean;
   /** Rayon / siphon en cours : version ultime (deux rayons, siphon géant). */
   ult: boolean;
   /** Rayon : direction au centre du balayage. Siphon : temps avant la prochaine brûlure du cœur. */
@@ -157,6 +163,10 @@ export class Enemy extends Phaser.GameObjects.Sprite {
       nextNova: r.novaEveryMs > 0 ? now + (r.novaEveryMs * 0.8) / tempo : Infinity,
       nextLine: r.lineEveryMs ? now + (r.lineEveryMs * 0.7) / tempo : Infinity,
       nextUltimate: r.ultimateEveryMs ? now + (r.ultimateEveryMs * 0.6) / tempo : Infinity,
+      nextSignature: Infinity,
+      sigLevel: 0,
+      enrage: false,
+      enraged: false,
       ult: false,
       ba: 0,
       vt: 0,

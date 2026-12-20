@@ -125,3 +125,73 @@ export function bossUltimate(id: string): BossUltimate {
   const type = (POKEMON as Record<string, { types: readonly TypeId[] }>)[id]?.types[0] ?? 'normal';
   return ULTIMATE_BY_TYPE[type];
 }
+
+/**
+ * Attaques signature des boss de l'Aventure (boss des étapes, boss du milieu de monde, boss de fin de monde),
+ * annoncées par leur nom. Une par type (certains Pokémon ont la leur) ; elles montent en puissance avec le rang
+ * (voir `signatureLevel` dans waves.config.ts : 0 boss d'étape, 1 boss du milieu, 2 boss de fin de monde).
+ * - `meteor`    : météores qui tombent l'un après l'autre sur la position du joueur (grosses ombres au sol) ;
+ * - `spiral`    : spirale de projectiles qui tourne autour du boss ;
+ * - `shockwave` : ondes de choc qui s'élargissent depuis le boss, avec une brèche pour passer ;
+ * - `tornado`   : tornades qui poursuivent le joueur quelques secondes ;
+ * - `homing`    : orbes lents qui suivent le joueur ;
+ * - `grid`      : quadrillage de lignes d'explosions autour du joueur, avec une brèche dans chaque ligne.
+ */
+export type BossSignatureMove = 'meteor' | 'spiral' | 'shockwave' | 'tornado' | 'homing' | 'grid';
+
+export interface BossSignature {
+  move: BossSignatureMove;
+  name: string;
+}
+
+const SIGNATURE_BY_TYPE: Record<TypeId, BossSignature> = {
+  normal: { move: 'shockwave', name: 'Hyper Voix' },
+  feu: { move: 'meteor', name: 'Déluge de Feu' },
+  eau: { move: 'spiral', name: 'Hydro-Spirale' },
+  plante: { move: 'tornado', name: 'Tempête Florale' },
+  electrik: { move: 'grid', name: 'Cage-Éclair' },
+  glace: { move: 'meteor', name: 'Grêle' },
+  combat: { move: 'shockwave', name: 'Onde de Choc' },
+  poison: { move: 'homing', name: 'Bombe Beurk' },
+  sol: { move: 'shockwave', name: 'Ampleur' },
+  vol: { move: 'tornado', name: 'Tornade' },
+  psy: { move: 'spiral', name: 'Psyko-Spirale' },
+  insecte: { move: 'homing', name: 'Nuée de Dards' },
+  roche: { move: 'meteor', name: 'Éboulement' },
+  spectre: { move: 'homing', name: 'Feu Follet' },
+  dragon: { move: 'meteor', name: 'Draco-Météore' },
+  acier: { move: 'grid', name: "Rideau d'Acier" },
+  tenebres: { move: 'spiral', name: 'Vibrobscur' },
+};
+
+/** Pokémon célèbres avec leur propre attaque signature. */
+const SIGNATURE_BY_POKEMON: Record<string, BossSignature> = {
+  dracaufeu: { move: 'spiral', name: 'Rafale Flamme' },
+  tortank: { move: 'spiral', name: 'Hydrocanon' },
+  florizarre: { move: 'tornado', name: 'Lance-Soleil' },
+  pikachu: { move: 'grid', name: 'Fatal-Foudre' },
+  raichu: { move: 'grid', name: 'Fatal-Foudre' },
+  ronflex: { move: 'shockwave', name: 'Plaquage' },
+  leviator: { move: 'tornado', name: 'Ouragan' },
+  ectoplasma: { move: 'homing', name: "Ball'Ombre" },
+  onix: { move: 'shockwave', name: 'Séisme' },
+  mewtwo: { move: 'spiral', name: 'Frappe Psy' },
+  dracolosse: { move: 'meteor', name: 'Draco-Météore' },
+  lugia: { move: 'tornado', name: 'Aéroblast' },
+  ho_oh: { move: 'meteor', name: 'Feu Sacré' },
+  tyranocif: { move: 'meteor', name: 'Lame de Roc' },
+  metalosse: { move: 'grid', name: 'Poing Météor' },
+  rayquaza: { move: 'tornado', name: 'Draco-Ascension' },
+  groudon: { move: 'shockwave', name: 'Lame Pangéenne' },
+  kyogre: { move: 'spiral', name: "Onde Originelle" },
+  dialga: { move: 'grid', name: 'Hurle-Temps' },
+  palkia: { move: 'spiral', name: 'Spatio-Rift' },
+  giratina: { move: 'homing', name: 'Revenant' },
+  zekrom: { move: 'grid', name: 'Éclair Croix' },
+  reshiram: { move: 'meteor', name: 'Flamme Croix' },
+};
+
+export function bossSignature(id: string): BossSignature {
+  const type = (POKEMON as Record<string, { types: readonly TypeId[] }>)[id]?.types[0] ?? 'normal';
+  return SIGNATURE_BY_POKEMON[id] ?? SIGNATURE_BY_TYPE[type];
+}

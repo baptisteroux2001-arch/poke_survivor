@@ -72,6 +72,14 @@ export interface BossRank {
   lineCount?: number;
   /** Attaque ultime (champions), selon le type : voir bossKits.config.ts. */
   ultimateEveryMs?: number;
+  /**
+   * Attaque signature (boss de l'Aventure, voir bossKits.config.ts) : intervalle et puissance
+   * (0 boss d'étape, 1 boss du milieu de monde, 2 boss de fin de monde). Absente = aucune.
+   */
+  signatureEveryMs?: number;
+  signatureLevel?: number;
+  /** Boss de fin de monde : à mi-vie, il passe en phase 2 (attaque plus vite, signature aussitôt). */
+  enrage?: boolean;
   /** Attaques de zone plus fournies (plus de cercles, d'anneaux, d'explosions) : 0 = normal. */
   zoneBonus: number;
   /** Renforts appelés par l'attaque `summon`. */
@@ -108,6 +116,8 @@ export const BOSSES: Record<BossRankId, BossRank> = {
     novaSpeed: 150,
     novaDamageMult: 0.5,
     lineCount: 6,
+    signatureEveryMs: 11000,
+    signatureLevel: 0,
     zoneBonus: 0,
     summonCount: 3,
   },
@@ -136,6 +146,8 @@ export const BOSSES: Record<BossRankId, BossRank> = {
     novaSpeed: 160,
     novaDamageMult: 0.5,
     lineCount: 6,
+    signatureEveryMs: 10000,
+    signatureLevel: 1,
     zoneBonus: 0,
     summonCount: 4,
   },
@@ -164,6 +176,9 @@ export const BOSSES: Record<BossRankId, BossRank> = {
     novaSpeed: 170,
     novaDamageMult: 0.6,
     lineCount: 7,
+    signatureEveryMs: 9500,
+    signatureLevel: 2,
+    enrage: true,
     zoneBonus: 1,
     summonCount: 5,
   },

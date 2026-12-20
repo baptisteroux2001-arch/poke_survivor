@@ -13,16 +13,18 @@ import type { RewardBoosterId } from './player.config';
  */
 export const ADVENTURE = {
   rounds: 20,
-  roundSeconds: 15,
+  /** Durée maximale d'une manche : une manche vidée (plus aucun Pokémon) passe à la suivante après `clearPauseMs`. */
+  roundSeconds: 12,
+  clearPauseMs: 1200,
   microRound: 10,
   /**
    * Pokémon sauvages par manche (nombre fixe, ils ne réapparaissent pas une fois vaincus) :
    * waveBase + wavePerRound × (manche − 1). Manche 20 : aucun, seulement le boss.
    */
-  waveBase: 10,
+  waveBase: 12,
   wavePerRound: 3,
   /** Ils arrivent par petits groupes pendant cette part de la manche. */
-  waveSpawnWindow: 0.7,
+  waveSpawnWindow: 0.6,
   waveGroup: { min: 2, max: 5 },
   /** Les espèces plus fortes de la carte arrivent au fil des manches (1 manche ≈ 0,45 « minute » de la carte). */
   minutesPerRound: 0.45,
