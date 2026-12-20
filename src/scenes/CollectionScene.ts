@@ -27,6 +27,10 @@ const CELL_H = 82;
 const GRID_X = 16;
 const GRID_Y = 64;
 const GRID_H = 540 - GRID_Y - 8;
+/** Partie visible de la grille : l'intérieur du cadre (les vignettes ne passent pas sur sa bordure). */
+const MASK_TOP = GRID_Y - 3;
+const MASK_BOTTOM = GRID_Y + GRID_H - 7;
+const VIS_H = MASK_BOTTOM - GRID_Y;
 /** Fiche à droite : collée au bord de l'écran ; la grille prend toute la place à gauche (9 colonnes sur ordinateur, plus sur un téléphone large). */
 const panelX = (): number => VIEW.width - 310;
 const cols = (): number => Math.floor((panelX() - GRID_X - 10) / CELL_W);
@@ -87,7 +91,7 @@ export class CollectionScene extends Phaser.Scene {
     // fond de la grille
     panel(this, GRID_X - 10, GRID_Y - 8, cols() * CELL_W + 14, GRID_H + 8, 'panel');
     this.grid = this.add.container(0, 0);
-    const maskShape = this.make.graphics({}, false).fillRect(GRID_X - 4, GRID_Y - 4, cols() * CELL_W + 8, GRID_H + 8);
+    const maskShape = this.make.graphics({}, false).fillRect(GRID_X - 4, MASK_TOP, cols() * CELL_W + 6, MASK_BOTTOM - MASK_TOP);
     this.grid.setMask(maskShape.createGeometryMask());
     this.detail = this.add.container(panelX(), GRID_Y - 8);
 
@@ -303,7 +307,7 @@ export class CollectionScene extends Phaser.Scene {
     const list = this.visible();
     this.list = list;
     if (list.length === 0) this.grid.add(label(this, GRID_X + 200, GRID_Y + 60, 'Aucun Pokémon pour ces filtres', 16, '#7f8aa8'));
-    this.maxScroll = Math.max(0, Math.ceil(list.length / cols()) * CELL_H - GRID_H);
+    this.maxScroll = Math.max(0, Math.ceil(list.length / cols()) * CELL_H - VIS_H);
     this.scrollTo(this.scrollY);
     this.showDetail(this.selectedId);
   }
@@ -391,7 +395,7 @@ export class CollectionScene extends Phaser.Scene {
     bg.setInteractive({ useHandCursor: true });
     bg.on('pointerup', (ptr: Phaser.Input.Pointer) => {
       if (Math.abs(ptr.upY - ptr.downY) > 12) return; // c'était un défilement
-      if (ptr.worldY < GRID_Y - 4 || ptr.worldY > GRID_Y + GRID_H + 4) return; // vignette cachée par le masque
+      if (ptr.worldY < MASK_TOP || ptr.worldY > MASK_BOTTOM) return; // vignette cachée par le masque
       this.selectedId = p.id;
       this.refresh();
     });
@@ -498,7 +502,8 @@ export class CollectionScene extends Phaser.Scene {
 
     // Niveau, XP et Super Bonbons
     if (!o) {
-      D.add(label(this, 12, y, 'Non obtenu : à trouver au Booster Shop', 12, '#f0c8cc'));
+      // passe à la ligne pour rester dans la fiche (texte plus gros sur téléphone)
+      D.add(label(this, 12, y, 'Non obtenu : à trouver au Booster Shop', 12, '#f0c8cc', { wordWrap: { width: w - 24 } }));
       return;
     }
     const maxed = o.level >= POKEMON_LEVELS.maxLevel;

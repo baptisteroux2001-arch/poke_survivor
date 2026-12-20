@@ -35,12 +35,23 @@ export class Button extends Phaser.GameObjects.Container {
     this.setSize(width, height);
     this.fitText();
     this.setInteractive({ useHandCursor: true });
+    // on ne déclenche que si l'appui a commencé sur le bouton : un doigt levé au-dessus
+    // (après avoir glissé sur le joystick, par exemple) ne clique pas tout seul
+    let armed = false;
     this.on('pointerover', () => this.state_('hover'));
-    this.on('pointerout', () => this.state_(''));
-    this.on('pointerdown', () => this.state_('down'));
+    this.on('pointerout', () => {
+      armed = false;
+      this.state_('');
+    });
+    this.on('pointerdown', () => {
+      armed = true;
+      this.state_('down');
+    });
     this.on('pointerup', (p: Phaser.Input.Pointer) => {
       // au doigt, pas de survol : le bouton ne doit pas rester « allumé » après l'appui
       this.state_(p.wasTouch ? '' : 'hover');
+      if (!armed) return;
+      armed = false;
       onClick();
     });
     scene.add.existing(this);
