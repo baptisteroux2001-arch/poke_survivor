@@ -21,20 +21,26 @@ import { tutorialSteps, type TutorialTarget } from '../config/tutorial.config';
 import { menuTutorial } from '../ui/menuTutorial';
 import { keyName, keyOf } from '../meta/keybinds';
 import { IS_TOUCH } from '../ui/touch';
+import { generateMenuIcons, menuIconKey, type MenuIcon } from '../gfx/menuIcons';
+import { generateIslands, generateLeagueIsland } from '../gfx/islands';
+import { boosterTextures, generateGachaArt } from '../gfx/gachaArt';
+import { REGIONS } from '../config/adventure.config';
+import { isRegionUnlocked } from '../meta/adventure';
 
 interface Entry {
   text: string;
   scene: string;
+  icon: MenuIcon;
 }
 
 const ENTRIES: Entry[] = [
-  { text: 'AVENTURE', scene: 'Adventure' },
-  { text: 'SURVIE', scene: 'Setup' },
-  { text: 'POKÉDEX', scene: 'Collection' },
-  { text: 'BOOSTER SHOP', scene: 'Gacha' },
-  { text: 'ENTRAÎNEMENT', scene: 'Training' },
-  { text: 'SUCCÈS', scene: 'Achievements' },
-  { text: 'PARAMÈTRES', scene: 'Settings' },
+  { text: 'AVENTURE', scene: 'Adventure', icon: 'adventure' },
+  { text: 'SURVIE', scene: 'Setup', icon: 'survival' },
+  { text: 'POKÉDEX', scene: 'Collection', icon: 'dex' },
+  { text: 'BOOSTER SHOP', scene: 'Gacha', icon: 'booster' },
+  { text: 'ENTRAÎNEMENT', scene: 'Training', icon: 'training' },
+  { text: 'SUCCÈS', scene: 'Achievements', icon: 'achievements' },
+  { text: 'PARAMÈTRES', scene: 'Settings', icon: 'settings' },
 ];
 
 /** Écran titre : décor au crépuscule, horde à l'horizon, Pokémon sur sa plateforme, menu à curseur. */
@@ -42,6 +48,7 @@ export class MenuScene extends Phaser.Scene {
   private cursor = 0;
   private items: Phaser.GameObjects.Text[] = [];
   private arrow!: Phaser.GameObjects.Graphics;
+  private icons: Phaser.GameObjects.Image[] = [];
   /** Visite guidée en cours : le menu ne réagit plus au clavier. */
   private touring = false;
   /** Panneau « Mon profil » ouvert : le menu ne réagit plus au clavier. */
@@ -109,8 +116,10 @@ export class MenuScene extends Phaser.Scene {
     const mx = width - 300;
     const my = 172;
     panel(this, mx, my, 270, 36 + ENTRIES.length * 40, 'light');
+    generateMenuIcons(this);
+    this.icons = ENTRIES.map((e, i) => this.add.image(mx + 63, my + 30 + i * 40, menuIconKey(e.icon)).setScale(0.5));
     this.items = ENTRIES.map((e, i) => {
-      const t = label(this, mx + 52, my + 30 + i * 40, e.text, 22, UI.textDark, { strokeThickness: 0 }).setOrigin(0, 0.5);
+      const t = label(this, mx + 82, my + 30 + i * 40, e.text, 22, UI.textDark, { strokeThickness: 0 }).setOrigin(0, 0.5);
       t.setInteractive({ useHandCursor: true });
       t.on('pointerover', () => this.select(i));
       t.on('pointerup', () => this.activate(i));
@@ -135,6 +144,7 @@ export class MenuScene extends Phaser.Scene {
       this.tweens.add({ targets: g, alpha: 0.6, duration: 500, yoyo: true, repeat: -1 });
     }
     achievementToast(this);
+    this.warmUp();
 
     const coins = coinsBadge(this, width - 16, 12);
     coins.setText(String(save.data.coins));
@@ -149,6 +159,24 @@ export class MenuScene extends Phaser.Scene {
 
     // nouveau compte (après le quiz) ou demandé : visite guidée
     if (this.wantTour || save.data.tutorialDone === false) this.time.delayedCall(450, () => this.tour());
+  }
+
+  /**
+   * Pendant que le joueur regarde le menu, prépare petit à petit les dessins les plus longs des écrans suivants
+   * (îles de la région d'Aventure, boosters) : ils s'ouvrent ensuite sans attente. Un morceau toutes les 120 ms,
+   * pour ne pas faire saccader le menu ; tout est gardé (textures communes à toutes les scènes).
+   */
+  private warmUp(): void {
+    const wanted = save.data.settings.adventureRegion ?? 'kanto';
+    const region = isRegionUnlocked(wanted) ? wanted : 'kanto';
+    const jobs: (() => void)[] = [
+      ...REGIONS[region].worlds.map((w) => () => generateIslands(this, [w.map])),
+      () => generateLeagueIsland(this),
+      () => generateGachaArt(this),
+      ...([1, 2, 3, 4, 5] as const).map((g) => () => boosterTextures(this, g)),
+    ];
+    let i = 0;
+    this.time.delayedCall(700, () => this.time.addEvent({ delay: 120, repeat: jobs.length - 1, callback: () => jobs[i++]?.() }));
   }
 
   /** Visite guidée de l'écran titre ; à la fin (« C'est parti ! »), on part directement en Aventure. */
@@ -277,6 +305,14 @@ export class MenuScene extends Phaser.Scene {
     this.cursor = ((i % n) + n) % n;
     this.items.forEach((t, k) => t.setColor(k === this.cursor ? '#e53935' : UI.textDark));
     this.arrow.setY(this.items[this.cursor].y);
+    // icône de l'entrée choisie : petit rebond ; les autres un peu effacées
+    this.icons.forEach((ic, k) => ic.setAlpha(k === this.cursor ? 1 : 0.8));
+    const ic = this.icons[this.cursor];
+    if (ic && !silent) {
+      this.tweens.killTweensOf(ic);
+      ic.setScale(0.5);
+      this.tweens.add({ targets: ic, scale: 0.6, duration: 90, yoyo: true, ease: 'Quad.easeOut' });
+    }
     if (!silent) sfx.pick();
   }
 

@@ -1939,7 +1939,11 @@ function islandMask(seed: number): (x: number, y: number, grow?: number) => bool
   };
 }
 
-export function generateIslands(scene: Phaser.Scene): void {
+/**
+ * Textures des îles (`isl_<carte>`), vaguelette et nuage. `maps` : seulement ces îles (les autres
+ * seront dessinées quand on en aura besoin) ; sans `maps`, toutes.
+ */
+export function generateIslands(scene: Phaser.Scene, maps?: readonly MapId[]): void {
   // vaguelette de la mer
   if (!scene.textures.exists('rg_wave')) {
     const t = scene.textures.createCanvas('rg_wave', 7 * P, 3 * P);
@@ -1968,7 +1972,7 @@ export function generateIslands(scene: Phaser.Scene): void {
   }
   for (const [map, b] of Object.entries(BIOMES) as [MapId, Biome][]) {
     const key = `isl_${map}`;
-    if (scene.textures.exists(key)) continue;
+    if (scene.textures.exists(key) || (maps && !maps.includes(map))) continue;
     const tex = scene.textures.createCanvas(key, ISLAND_W * P, ISLAND_H * P);
     if (!tex) continue;
     const ctx = tex.getContext();

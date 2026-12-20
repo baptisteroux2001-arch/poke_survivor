@@ -24,6 +24,7 @@ import { LoginScene } from './scenes/LoginScene';
 import { QuizScene } from './scenes/QuizScene';
 import { AchievementsScene } from './scenes/AchievementsScene';
 import { PHONE, phoneScreenWidth, setupTouchPage, whenLandscape } from './ui/touch';
+import { setupTapFeedback } from './ui/tapFx';
 
 setupTouchPage();
 applyAudioSettings(save.data.settings);
@@ -92,7 +93,10 @@ void Promise.all([fontsReady(), whenLandscape()]).then(() => {
 
   // l'image (déjà agrandie ×RES, pixel art net) est mise à la taille de la fenêtre en douceur :
   // une mise à l'échelle « pixelisée » non entière déformait le texte
-  game.events.once(Phaser.Core.Events.READY, () => (game.canvas.style.imageRendering = 'auto'));
+  game.events.once(Phaser.Core.Events.READY, () => {
+    game.canvas.style.imageRendering = 'auto';
+    setupTapFeedback(game);
+  });
 
   // Accès depuis la console du navigateur pour déboguer (`__game.scene.getScene('Game')`).
   if (import.meta.env.DEV) (window as unknown as { __game: Phaser.Game }).__game = game;

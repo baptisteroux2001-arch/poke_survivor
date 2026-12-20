@@ -9,6 +9,8 @@ export class Button extends Phaser.GameObjects.Container {
   private bg: Phaser.GameObjects.NineSlice;
   private text: Phaser.GameObjects.Text;
   private variant: ButtonVariant;
+  /** Fond + texte (+ icône) : légèrement réduits à l'appui, sans toucher à l'échelle du bouton lui-même. */
+  private inner: Phaser.GameObjects.Container;
 
   constructor(
     scene: Phaser.Scene,
@@ -28,7 +30,8 @@ export class Button extends Phaser.GameObjects.Container {
       stroke: variant === 'gold' ? '#fff3b0' : '#1a0d10',
       strokeThickness: variant === 'gold' ? 0 : 3,
     }).setOrigin(0.5);
-    this.add([this.bg, this.text]);
+    this.inner = scene.add.container(0, 0, [this.bg, this.text]);
+    this.add(this.inner);
     this.setSize(width, height);
     this.fitText();
     this.setInteractive({ useHandCursor: true });
@@ -46,6 +49,12 @@ export class Button extends Phaser.GameObjects.Container {
   private state_(s: '' | 'hover' | 'down'): void {
     this.bg.setTexture(`ui_btn_${this.variant}${s ? `_${s}` : ''}`);
     this.text.setY(s === 'down' ? 0 : -2);
+    // léger enfoncement à l'appui (bien visible au doigt, sans être voyant)
+    const scale = s === 'down' ? 0.95 : 1;
+    if (this.inner.scale !== scale && this.scene) {
+      this.scene.tweens.killTweensOf(this.inner);
+      this.scene.tweens.add({ targets: this.inner, scale, duration: s === 'down' ? 60 : 110, ease: 'Quad.easeOut' });
+    }
   }
 
   /** Ajoute une petite icône (ex. pièce) à droite du texte. */
@@ -55,7 +64,7 @@ export class Button extends Phaser.GameObjects.Container {
     const total = this.text.width + gap + icon.displayWidth;
     this.text.setX(-total / 2 + this.text.width / 2);
     icon.setX(total / 2 - icon.displayWidth / 2);
-    this.add(icon);
+    this.inner.add(icon);
     return this;
   }
 

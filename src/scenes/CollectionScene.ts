@@ -46,6 +46,9 @@ export class CollectionScene extends Phaser.Scene {
   private genFilter = new Set<GenerationId>();
   private ownedFilter: OwnedFilter = 'tous';
   private grid!: Phaser.GameObjects.Container;
+  /** Pokémon affichés (après filtres) et vignettes existantes, par position dans la liste. */
+  private list: RosterEntry[] = [];
+  private cells = new Map<number, Phaser.GameObjects.Container>();
   private detail!: Phaser.GameObjects.Container;
   private counter!: Phaser.GameObjects.Text;
   private coinsText!: Phaser.GameObjects.Text;
@@ -296,8 +299,9 @@ export class CollectionScene extends Phaser.Scene {
     this.counter.setText(`Obtenus ${ownedCount}/${ROSTER.length}${save.debugUnlockAll ? ' (debug)' : ''}`);
 
     this.grid.removeAll(true);
+    this.cells.clear();
     const list = this.visible();
-    list.forEach((p, i) => this.grid.add(this.cell(p, GRID_X + (i % cols()) * CELL_W, GRID_Y + Math.floor(i / cols()) * CELL_H)));
+    this.list = list;
     if (list.length === 0) this.grid.add(label(this, GRID_X + 200, GRID_Y + 60, 'Aucun Pokémon pour ces filtres', 16, '#7f8aa8'));
     this.maxScroll = Math.max(0, Math.ceil(list.length / cols()) * CELL_H - GRID_H);
     this.scrollTo(this.scrollY);
@@ -307,6 +311,31 @@ export class CollectionScene extends Phaser.Scene {
   private scrollTo(y: number): void {
     this.scrollY = Phaser.Math.Clamp(y, 0, this.maxScroll);
     this.grid.y = -this.scrollY;
+    this.syncCells();
+  }
+
+  /**
+   * Vignettes : seules les rangées visibles (et une de chaque côté) existent ; elles sont créées
+   * et retirées au fil du défilement (le Pokédex s'ouvre vite même avec des centaines de Pokémon).
+   */
+  private syncCells(): void {
+    const n = cols();
+    const first = Math.max(0, Math.floor(this.scrollY / CELL_H) - 1);
+    const last = Math.ceil((this.scrollY + GRID_H) / CELL_H) + 1;
+    for (const [i, c] of this.cells) {
+      const row = Math.floor(i / n);
+      if (row < first || row > last) {
+        this.tweens.killTweensOf(c.list);
+        c.destroy();
+        this.cells.delete(i);
+      }
+    }
+    for (let i = first * n; i < Math.min(this.list.length, (last + 1) * n); i++) {
+      if (this.cells.has(i)) continue;
+      const c = this.cell(this.list[i], GRID_X + (i % n) * CELL_W, GRID_Y + Math.floor(i / n) * CELL_H);
+      this.cells.set(i, c);
+      this.grid.add(c);
+    }
   }
 
   private cell(p: RosterEntry, x: number, y: number): Phaser.GameObjects.Container {

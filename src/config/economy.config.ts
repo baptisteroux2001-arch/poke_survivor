@@ -3,8 +3,12 @@
  * Les récompenses de fin de partie, prix du gacha et de la boutique viendront ici.
  */
 export const ECONOMY = {
-  /** Prix des tirages du gacha (pièces). Une partie de 10-15 min doit payer 2 à 4 tirages x1. */
-  pullPrice: { x1: 60, x10: 540 },
+  /**
+   * Prix des tirages du gacha (pièces), x10 = 10 % de remise. Compléter le Pokédex demande ~12 000 cartes
+   * (les Secrets à 0,5 % font traîner) : ~1,1 M pièces, face à ~2,8 M gagnées hors Survie (Aventure Normal et
+   * Hardcore, succès, niveaux) et ~3 M pour tout l'entraînement. Une étape de Kanto paie environ 3 cartes.
+   */
+  pullPrice: { x1: 100, x10: 900 },
   /** Chance qu'un ennemi lâche une pièce. */
   coinDropChance: 0.08,
   /** Valeur d'une pièce lâchée. */

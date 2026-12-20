@@ -296,7 +296,8 @@ export class AdventureScene extends Phaser.Scene {
     const c = this.add.container(0, 0);
     c.setMask(this.make.graphics({}, false).fillRect(X, Y, W, H).createGeometryMask());
 
-    generateIslands(this);
+    // seulement les îles de cette région (les autres sont dessinées à leur tour)
+    generateIslands(this, this.worlds.map((w) => w.map));
     generateLeagueIsland(this);
     // la mer, avec ses vaguelettes
     const sea = this.add.graphics();
@@ -773,7 +774,7 @@ export class AdventureScene extends Phaser.Scene {
    */
   private buildLeagueRooms(c: Phaser.GameObjects.Container, X: number, Y: number, W: number, H: number): void {
     generateLeagueRooms(this);
-    generateIslands(this);
+    generateIslands(this, []);
     ensureGlowTexture(this);
     // ciel de nuit derrière la tour (fixe)
     const sky = this.add.graphics();
