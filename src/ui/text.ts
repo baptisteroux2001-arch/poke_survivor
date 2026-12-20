@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { PHONE } from './touch';
-import { RES } from './view';
+import { RES, VIEW } from './view';
 
 /**
  * Police pixel art (Google Fonts), avec une police système de secours.
@@ -8,6 +8,26 @@ import { RES } from './view';
  * dans main.ts : ceux de Pixelify Sans se confondent (5 et S, 2 et 8, C et O). Le reste est en Pixelify Sans.
  */
 export const FONT = '"Chiffres", "LettreC", "Pixelify Sans", "Trebuchet MS", "Segoe UI", Verdana, sans-serif';
+
+/**
+ * Taille d'un texte dans la version téléphone. Écran large (19,5:9, la plupart des téléphones récents) :
+ * +2 sous 14 px, +1 jusqu'à 17 px, les titres ne changent pas. Écran 16:9 (iPhone 8, SE…) : moins de
+ * place, seuls les plus petits textes prennent +1.
+ */
+export function phoneSize(size: number): number {
+  if (!wide()) return size < 12 ? size + 1 : size;
+  return size < 14 ? size + 2 : size < 18 ? size + 1 : size;
+}
+
+/** Écran de téléphone assez large pour des textes plus gros. */
+const wide = (): boolean => VIEW.width >= 1080;
+
+/** Taille à passer à `label` pour garder exactement `size` aussi dans la version téléphone (textes déjà serrés). */
+export function keep(size: number): number {
+  if (!PHONE) return size;
+  if (!wide()) return size <= 11 ? size - 1 : size;
+  return size <= 15 ? size - 2 : size <= 18 ? size - 1 : size;
+}
 
 /** Texte avec contour, lisible sur n'importe quel fond. */
 export function label(
@@ -19,8 +39,8 @@ export function label(
   color = '#ffffff',
   extra: Phaser.Types.GameObjects.Text.TextStyle = {},
 ): Phaser.GameObjects.Text {
-  // version téléphone : les plus petits textes sont un peu agrandis pour rester lisibles sur un petit écran
-  if (PHONE && size < 12) size = size + 1;
+  // version téléphone : les petits textes sont agrandis pour rester lisibles sur un petit écran
+  if (PHONE) size = phoneSize(size);
   return scene.add.text(x, y, text, {
     fontFamily: FONT,
     fontSize: `${size}px`,

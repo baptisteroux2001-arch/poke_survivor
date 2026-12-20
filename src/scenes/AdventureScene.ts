@@ -45,8 +45,8 @@ import { save } from '../meta/save';
 import { Button } from '../ui/Button';
 import { addGlint } from '../ui/glint';
 import { screenHeader } from '../ui/screen';
-import { label } from '../ui/text';
-import { setupView, VIEW, fullScreenRect } from '../ui/view';
+import { keep, label } from '../ui/text';
+import { designLeft, DESIGN_W, setupCenteredView, shiftSince, VIEW, fullScreenRect } from '../ui/view';
 import { onAction } from '../meta/keybinds';
 import { miniBooster } from './LevelsScene';
 import { hardcoreTexture } from '../gfx/hardcoreArt';
@@ -155,7 +155,8 @@ export class AdventureScene extends Phaser.Scene {
   }
 
   create(data?: { world?: number; region?: RegionId }): void {
-    setupView(this);
+    // cartes dessinées en 960 de large : centrées sur un écran de téléphone plus large (fond et en-tête aux bords)
+    setupCenteredView(this);
     music.play('menu');
     this.mode = adventureMode();
     const wanted = data?.region ?? save.data.settings.adventureRegion ?? 'kanto';
@@ -172,6 +173,7 @@ export class AdventureScene extends Phaser.Scene {
     this.tower = null;
     this.towerSpan = null;
     this.roomFrame = null;
+    const before = this.children.list.length;
     menuBackdrop(this, 0x1a2a4a, 0x08101e);
 
     const back = () => {
@@ -187,7 +189,9 @@ export class AdventureScene extends Phaser.Scene {
     const color = this.hard ? HARDCORE.color : this.view === 0 ? REGIONS[this.region].color : this.view === LEAGUE_VIEW ? 0x7e57c2 : MAPS[this.worlds[this.view - 1].map].color;
     screenHeader(this, title, color, sub, back, this.view ? '◀ Carte' : '◀ Menu', this.view === 0).setText(`${save.data.coins}`);
     if (this.view === 0) this.regionTabs();
-    new Button(this, 636, 27, `★ Badges ${badges(this.region).length}/${this.worlds.length}`, () => this.openBadges(), 104, 36, 'gold');
+    new Button(this, VIEW.width - 324, 27, `★ Badges ${badges(this.region).length}/${this.worlds.length}`, () => this.openBadges(), 104, 36, 'gold');
+    // fond et en-tête : mis en page sur tout l'écran
+    shiftSince(this, before, designLeft());
 
     if (this.view === 0) this.buildRegion();
     else this.buildWorld();
@@ -276,7 +280,7 @@ export class AdventureScene extends Phaser.Scene {
 
   /** Petit message en bas de l'écran. */
   private toast(text: string): void {
-    const t = label(this, VIEW.width / 2, VIEW.height - 40, text, 14, '#ffffff', { stroke: '#10121a', strokeThickness: 4 }).setOrigin(0.5).setDepth(400);
+    const t = label(this, DESIGN_W / 2, VIEW.height - 40, text, 14, '#ffffff', { stroke: '#10121a', strokeThickness: 4 }).setOrigin(0.5).setDepth(400);
     this.tweens.add({ targets: t, alpha: 0, delay: 1800, duration: 500, onComplete: () => t.destroy() });
   }
 
@@ -378,8 +382,8 @@ export class AdventureScene extends Phaser.Scene {
     const hint = this.hard
       ? `${HARDCORE.name} : ennemis bien plus forts dès le départ  •  1re victoire : badge = ${REWARD_BOOSTERS[HARDCORE.boosters.badge].name}, Conseil 4 = ${REWARD_BOOSTERS[HARDCORE.boosters.conseil].name}, Maître = ${REWARD_BOOSTERS[HARDCORE.boosters.master].name}`
       : `${REGIONS[this.region].name} : gagne les 8 badges, puis affronte la Ligue  •  Le boss de l’étape 10 donne le badge`;
-    const ht = label(this, VIEW.width / 2, VIEW.height - 6, hint, 12, this.hard ? '#ff9aa4' : UI.textDim).setOrigin(0.5, 1);
-    ht.setScale(Math.min(1, (VIEW.width - 32) / ht.width));
+    const ht = label(this, DESIGN_W / 2, VIEW.height - 6, hint, 12, this.hard ? '#ff9aa4' : UI.textDim).setOrigin(0.5, 1);
+    ht.setScale(Math.min(1, (DESIGN_W - 32) / ht.width));
   }
 
   /**
@@ -451,8 +455,8 @@ export class AdventureScene extends Phaser.Scene {
   /** Plaque lisible avec le nom d'un monde et sa progression. */
   private plaque(c: Phaser.GameObjects.Container, x: number, y: number, name: string, sub: string, open: boolean, done: boolean): void {
     // une seule ligne : nom, puis progression
-    const t = label(this, 0, 0, name, 12, open ? '#ffffff' : '#c0c8dc', { strokeThickness: 3 });
-    const s2 = label(this, 0, 0, sub, 12, done ? '#ffcb05' : open ? '#9fd8ff' : '#9aa6c4', { strokeThickness: 3 });
+    const t = label(this, 0, 0, name, keep(12), open ? '#ffffff' : '#c0c8dc', { strokeThickness: 3 });
+    const s2 = label(this, 0, 0, sub, keep(12), done ? '#ffcb05' : open ? '#9fd8ff' : '#9aa6c4', { strokeThickness: 3 });
     const gap = 8;
     const w = t.width + gap + s2.width + 18;
     const bg = this.add.graphics();
@@ -590,7 +594,7 @@ export class AdventureScene extends Phaser.Scene {
   /** Joue les animations de déverrouillage en attente, l'une après l'autre (écran bloqué pendant ce temps). */
   private playReveals(): void {
     if (!this.reveals.length) return;
-    const blocker = this.add.zone(0, 0, VIEW.width, VIEW.height).setOrigin(0).setInteractive().setDepth(500);
+    const blocker = this.add.zone(designLeft(), 0, VIEW.width, VIEW.height).setOrigin(0).setInteractive().setDepth(500);
     const run = async () => {
       await new Promise((r) => this.time.delayedCall(350, r));
       for (const reveal of this.reveals) await reveal();
@@ -1224,11 +1228,12 @@ export class AdventureScene extends Phaser.Scene {
 
   private openBadges(page = 0): void {
     this.badgeBox?.destroy();
-    const { width } = VIEW;
+    const width = DESIGN_W;
     const box = this.add.container(0, 0).setDepth(100);
     const fade = !this.badgeBox;
     this.badgeBox = box;
     const shade = fullScreenRect(this, 0x05060a, 0.7).setInteractive();
+    shade.x += designLeft();
     shade.on('pointerup', () => this.closeBadges());
     box.add(shade);
     const px = width / 2 - 320;

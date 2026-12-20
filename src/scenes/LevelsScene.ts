@@ -26,7 +26,8 @@ const LX = 24;
 const LY = 60;
 const LW = 280;
 const RX = LX + LW + 14;
-const RW = VIEW.width - 24 - RX;
+/** Largeur du panneau de droite (calculée à l'usage : la largeur d'écran est fixée au lancement). */
+const rw = (): number => VIEW.width - 24 - RX;
 
 /**
  * Niveau de joueur : emblème du prestige, XP, les 100 récompenses de chaque prestige et les 10 emblèmes.
@@ -139,6 +140,7 @@ export class LevelsScene extends Phaser.Scene {
   // ---------------------------------------------------------------- à droite : les 100 niveaux du prestige affiché
 
   private grid(): void {
+    const RW = rw();
     const c = this.root;
     const p = player();
     const v = this.view;
@@ -218,6 +220,7 @@ export class LevelsScene extends Phaser.Scene {
   // ---------------------------------------------------------------- en bas à droite : les prestiges (récompense de passage)
 
   private prestigeRow(): void {
+    const RW = rw();
     const c = this.root;
     const p = player();
     const py = LY + 362;

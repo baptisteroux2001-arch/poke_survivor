@@ -16,18 +16,20 @@ import { drawBarFill, panel, SLICE, UI } from '../gfx/uiKit';
 import { Button } from '../ui/Button';
 import { Chip } from '../ui/Chip';
 import { screenHeader } from '../ui/screen';
-import { label } from '../ui/text';
+import { keep, label } from '../ui/text';
+import { PHONE } from '../ui/touch';
 import { setupView, VIEW, fullScreenRect } from '../ui/view';
 
 type OwnedFilter = 'tous' | 'possedes' | 'manquants';
 
 const CELL_W = 68;
 const CELL_H = 82;
-const COLS = 9;
 const GRID_X = 16;
 const GRID_Y = 64;
 const GRID_H = 540 - GRID_Y - 8;
-const PANEL_X = 650;
+/** Fiche à droite : collée au bord de l'écran ; la grille prend toute la place à gauche (9 colonnes sur ordinateur, plus sur un téléphone large). */
+const panelX = (): number => VIEW.width - 310;
+const cols = (): number => Math.floor((panelX() - GRID_X - 10) / CELL_W);
 
 const STAT_ROWS: { key: keyof RosterEntry['stats']; label: string; color: number }[] = [
   { key: 'hp', label: 'PV', color: 0x48d058 },
@@ -70,27 +72,27 @@ export class CollectionScene extends Phaser.Scene {
     // Échap ferme d'abord la fenêtre des filtres
     this.coinsText = screenHeader(this, 'POKÉDEX', UI.red, undefined, () => (this.filterPanel ? this.toggleFilterPanel() : this.scene.start('Menu')));
     this.counter = label(this, 232, 27, '', 12, UI.text).setOrigin(0, 0.5);
-    this.filterButton = new Button(this, PANEL_X - 75, 27, '▼ Filtres', () => this.toggleFilterPanel(), 120, 36, 'blue');
-    this.filterSummary = label(this, PANEL_X - 152, 27, '', 12, UI.textDim).setOrigin(1, 0.5).setVisible(false);
+    this.filterButton = new Button(this, panelX() - 75, 27, '▼ Filtres', () => this.toggleFilterPanel(), 120, 36, 'blue');
+    this.filterSummary = label(this, panelX() - 152, 27, '', 12, UI.textDim).setOrigin(1, 0.5).setVisible(false);
     // donne d'un coup leurs Super Bonbons à tous les Pokémon qui en ont
     // un peu plus étroit que les autres pour laisser la place au compteur « Obtenus … »
-    this.upgradeAllButton = new Button(this, PANEL_X - 222, 27, '▲ Tout améliorer', () => this.upgradeAll(), 160, 36, 'gold');
+    this.upgradeAllButton = new Button(this, panelX() - 222, 27, '▲ Tout améliorer', () => this.upgradeAll(), 160, 36, 'gold');
     // au-dessus des vignettes de la grille : celles qui défilent sous le bandeau (masquées) restent cliquables
     this.filterButton.setDepth(10);
     this.upgradeAllButton.setDepth(10);
 
     // fond de la grille
-    panel(this, GRID_X - 10, GRID_Y - 8, COLS * CELL_W + 14, GRID_H + 8, 'panel');
+    panel(this, GRID_X - 10, GRID_Y - 8, cols() * CELL_W + 14, GRID_H + 8, 'panel');
     this.grid = this.add.container(0, 0);
-    const maskShape = this.make.graphics({}, false).fillRect(GRID_X - 4, GRID_Y - 4, COLS * CELL_W + 8, GRID_H + 8);
+    const maskShape = this.make.graphics({}, false).fillRect(GRID_X - 4, GRID_Y - 4, cols() * CELL_W + 8, GRID_H + 8);
     this.grid.setMask(maskShape.createGeometryMask());
-    this.detail = this.add.container(PANEL_X, GRID_Y - 8);
+    this.detail = this.add.container(panelX(), GRID_Y - 8);
 
     this.input.on('wheel', (_p: Phaser.Input.Pointer, _o: unknown, _dx: number, dy: number) => {
       if (!this.filterPanel) this.scrollTo(this.scrollY + dy * 0.6);
     });
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
-      if (!this.filterPanel && p.worldX < PANEL_X && p.worldY > GRID_Y) this.dragStart = { y: p.worldY, scroll: this.scrollY };
+      if (!this.filterPanel && p.worldX < panelX() && p.worldY > GRID_Y) this.dragStart = { y: p.worldY, scroll: this.scrollY };
     });
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
       if (this.dragStart && p.isDown) this.scrollTo(this.dragStart.scroll - (p.worldY - this.dragStart.y));
@@ -120,7 +122,8 @@ export class CollectionScene extends Phaser.Scene {
     this.filterPanel = box;
     const shade = fullScreenRect(this, 0x05060a, 0.6).setInteractive();
     shade.on('pointerup', () => this.toggleFilterPanel());
-    const pw = 640;
+    // téléphone : panneau plus large (étiquettes plus grosses), chaque groupe tient sur ses lignes
+    const pw = PHONE ? Math.min(width - 40, 900) : 640;
     const ph = 390;
     const px = (width - pw) / 2;
     const py = (height - ph) / 2;
@@ -294,9 +297,9 @@ export class CollectionScene extends Phaser.Scene {
 
     this.grid.removeAll(true);
     const list = this.visible();
-    list.forEach((p, i) => this.grid.add(this.cell(p, GRID_X + (i % COLS) * CELL_W, GRID_Y + Math.floor(i / COLS) * CELL_H)));
+    list.forEach((p, i) => this.grid.add(this.cell(p, GRID_X + (i % cols()) * CELL_W, GRID_Y + Math.floor(i / cols()) * CELL_H)));
     if (list.length === 0) this.grid.add(label(this, GRID_X + 200, GRID_Y + 60, 'Aucun Pokémon pour ces filtres', 16, '#7f8aa8'));
-    this.maxScroll = Math.max(0, Math.ceil(list.length / COLS) * CELL_H - GRID_H);
+    this.maxScroll = Math.max(0, Math.ceil(list.length / cols()) * CELL_H - GRID_H);
     this.scrollTo(this.scrollY);
     this.showDetail(this.selectedId);
   }
@@ -370,7 +373,7 @@ export class CollectionScene extends Phaser.Scene {
     const D = this.detail;
     D.removeAll(true);
     const p = ROSTER.find((r) => r.id === id) ?? null;
-    const w = 960 - PANEL_X - 8;
+    const w = VIEW.width - panelX() - 8;
     const h = 540 - GRID_Y;
     // Fiche façon Pokédex : boîtier rouge, écran clair pour le sprite
     D.add(panel(this, 0, 0, w, h, 'card', UI.red));
@@ -505,7 +508,7 @@ export class CollectionScene extends Phaser.Scene {
     if (maxed) D.add(label(this, cx0 + 28, y + 38, 'Doublons : des pièces', 11, '#c9a8ac', { strokeThickness: 2 }));
     else {
       D.add(label(this, cx0 + 28, y + 38, `${o.candies} Super Bonbon${o.candies > 1 ? 's' : ''}`, 12, '#ffffff'));
-      D.add(label(this, w - 10, y + 39, o.candies ? `→ Nv. ${target}` : `${POKEMON_LEVELS.candyXp} XP chacun`, 11, o.candies ? '#69f08a' : '#c9a8ac', { strokeThickness: 2 }).setOrigin(1, 0));
+      D.add(label(this, w - 10, y + 39, o.candies ? `→ Nv. ${target}` : `${POKEMON_LEVELS.candyXp} XP chacun`, keep(11), o.candies ? '#69f08a' : '#c9a8ac', { strokeThickness: 2 }).setOrigin(1, 0));
     }
     y += 56;
 
@@ -514,7 +517,7 @@ export class CollectionScene extends Phaser.Scene {
       emblem.setScale(0.4);
       this.tweens.add({ targets: emblem, scale: 1, duration: 420, ease: 'Back.easeOut' });
       this.levelParticles.setParticleTint(0xffd54f);
-      this.levelParticles.explode(30, PANEL_X + ex, GRID_Y - 8 + ey);
+      this.levelParticles.explode(30, panelX() + ex, GRID_Y - 8 + ey);
       sfx.levelUp();
     }
 

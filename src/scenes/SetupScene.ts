@@ -10,11 +10,13 @@ import { panel, UI } from '../gfx/uiKit';
 import { save } from '../meta/save';
 import { Button } from '../ui/Button';
 import { screenHeader } from '../ui/screen';
-import { label } from '../ui/text';
+import { keep, label } from '../ui/text';
 import { setupView, VIEW } from '../ui/view';
+import { PHONE } from '../ui/touch';
 import { onAction } from '../meta/keybinds';
 
-const CARD_W = 214;
+/** Cartes de difficulté : plus larges sur un téléphone large (textes plus gros). */
+const cardW = (): number => (PHONE ? Math.min(262, Math.floor((VIEW.width - 40) / 4) - 12) : 214);
 const CARD_H = 222;
 /** Ligne des boutons de région (sous les cartes de difficulté, sans les toucher même agrandies). */
 const REGION_Y = 340;
@@ -40,6 +42,9 @@ export class SetupScene extends Phaser.Scene {
     setupView(this);
     music.play('menu');
     const { width, height } = VIEW;
+    const CARD_W = cardW();
+    // carte étroite (téléphone 16:9) : textes à leur taille d'ordinateur pour tenir
+    const rowSize = CARD_W < 250 ? keep(12) : 12;
     this.choice = save.data.settings.difficulty;
     this.region = save.data.settings.survivalRegion ?? 'melange';
     this.mapsBox = null;
@@ -75,9 +80,9 @@ export class SetupScene extends Phaser.Scene {
       ];
       rows.forEach(([k, v], r) => {
         const y = -CARD_H / 2 + 50 + r * 17.5;
-        box.add(label(this, -CARD_W / 2 + 14, y, k, 12, UI.textDim).setOrigin(0, 0.5));
+        box.add(label(this, -CARD_W / 2 + 14, y, k, rowSize, UI.textDim).setOrigin(0, 0.5));
         const good = r >= 5 ? false : r === 4 ? v !== 'normal' && Number(v.slice(1).replace(',', '.')) > 1 : v !== 'normal' && Number(v.slice(1).replace(',', '.')) < 1;
-        box.add(label(this, CARD_W / 2 - 14, y, v, 12, r >= 5 ? '#ffcb05' : v === 'normal' ? UI.text : good ? '#69f08a' : '#ff8a80').setOrigin(1, 0.5));
+        box.add(label(this, CARD_W / 2 - 14, y, v, rowSize, r >= 5 ? '#ffcb05' : v === 'normal' ? UI.text : good ? '#69f08a' : '#ff8a80').setOrigin(1, 0.5));
       });
       const cursor = this.add.graphics();
       cursor.lineStyle(3, UI.ink).strokeRect(-CARD_W / 2 - 5, -CARD_H / 2 - 5, CARD_W + 10, CARD_H + 10);
@@ -92,7 +97,7 @@ export class SetupScene extends Phaser.Scene {
 
     // Région, puis les cartes possibles (tirées au hasard)
     const my = REGION_Y;
-    label(this, 150, my, 'CARTES', 15, '#ffcb05').setOrigin(0.5);
+    label(this, width / 2 - 330, my, 'CARTES', 15, '#ffcb05').setOrigin(0.5);
     const choices: SurvivalRegion[] = [...REGION_IDS, 'melange'];
     this.regionButtons = choices.map((r, i) => ({
       r,

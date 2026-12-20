@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { drawBarFill, UI } from '../gfx/uiKit';
-import { label } from './text';
+import { keep, label } from './text';
 
 /** Curseur pixel art de 0 à 100 % (clic, glisser, ou boutons − / +). */
 export class Slider extends Phaser.GameObjects.Container {
@@ -21,7 +21,7 @@ export class Slider extends Phaser.GameObjects.Container {
   ) {
     super(scene, x, y);
     this.value = initial;
-    const cap = label(scene, -trackW / 2 - 170, 0, caption, 16, UI.textDark, { strokeThickness: 0 }).setOrigin(0, 0.5);
+    const cap = label(scene, -trackW / 2 - 170, 0, caption, keep(16), UI.textDark, { strokeThickness: 0 }).setOrigin(0, 0.5);
     this.bar = scene.add.graphics();
     this.knob = scene.add.graphics();
     this.valueText = label(scene, trackW / 2 + 82, 0, '', 15, UI.textDark, { strokeThickness: 0 }).setOrigin(0.5);

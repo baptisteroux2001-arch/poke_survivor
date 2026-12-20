@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { seededRng } from '../utils/random';
-import { SCREEN, VIEW } from '../ui/view';
+import { DESIGN_W, SCREEN, VIEW } from '../ui/view';
 import { ensureGlowTexture } from './attackFx';
 import { toCss } from './color';
 import { P } from './uiKit';
@@ -232,11 +232,12 @@ export function titleBackdrop(scene: Phaser.Scene): { horizon: number } {
   const width = SCREEN.width;
   const R = L + width;
   // le ciel (avec son soleil) reste au centre ; une copie étirée derrière remplit les côtés
-  if (width > VIEW.width) scene.add.image(L, 0, 'tt_sky').setOrigin(0).setDisplaySize(width, height).setDepth(-101);
-  scene.add.image(0, 0, 'tt_sky').setOrigin(0).setDepth(-100);
+  const ox = L + (width - DESIGN_W) / 2;
+  if (width > DESIGN_W) scene.add.image(L, 0, 'tt_sky').setOrigin(0).setDisplaySize(width, height).setDepth(-101);
+  scene.add.image(ox, 0, 'tt_sky').setOrigin(0).setDepth(-100);
 
   // halo du soleil qui respire
-  const sx = SUN.x * P;
+  const sx = ox + SUN.x * P;
   const sy = SUN.y * P;
   const glow = scene.add.image(sx, sy, 'vfx_glow').setTint(0xffb060).setBlendMode(Phaser.BlendModes.ADD).setScale(5).setAlpha(0.35).setDepth(-99);
   scene.tweens.add({ targets: glow, alpha: 0.5, scale: 5.4, duration: 2600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });

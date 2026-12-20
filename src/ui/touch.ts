@@ -51,6 +51,8 @@ export function setupTouchPage(): void {
   const style = document.createElement('style');
   style.textContent = `
     html, body { overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+    /* page fixée à l'écran : dans Safari, elle ne glisse plus sous la barre d'adresse (rien à faire défiler) */
+    html, body { position: fixed; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; overflow: hidden; }
     #jeu, #jeu canvas { touch-action: none; }
     #tourner { display: none; }
     @media (orientation: portrait) and (pointer: coarse) {
@@ -66,7 +68,22 @@ export function setupTouchPage(): void {
   msg.id = 'tourner';
   msg.innerHTML = '<span>📱</span>Tourne ton téléphone pour jouer<small>Le jeu se joue en mode paysage.</small>';
   document.body.appendChild(msg);
+  // iOS fait glisser toute la page au doigt malgré overflow: hidden : seules les listes qui défilent
+  // (formulaire de connexion) gardent leur glissement
+  document.addEventListener('touchmove', (e) => {
+    if (!scrollableParent(e.target)) e.preventDefault();
+  }, { passive: false });
   // double-tap : pas de zoom (iOS ignore user-scalable)
   document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
   document.addEventListener('gesturestart', (e) => e.preventDefault());
+}
+
+/** Élément (ou parent) qui défile vraiment au doigt : liste trop longue avec overflow auto/scroll, ou champ de texte. */
+function scrollableParent(target: EventTarget | null): boolean {
+  for (let el = target instanceof Element ? target : null; el && el !== document.body; el = el.parentElement) {
+    if (el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement) return true;
+    const oy = getComputedStyle(el).overflowY;
+    if ((oy === 'auto' || oy === 'scroll') && el.scrollHeight > el.clientHeight) return true;
+  }
+  return false;
 }

@@ -19,7 +19,8 @@ import { setupView, VIEW } from '../ui/view';
 
 const LIST_X = 206;
 const LIST_Y = 64;
-const LIST_W = 730;
+/** Largeur de la liste : jusqu'au bord droit de l'écran (730 sur ordinateur). */
+const listW = (): number => VIEW.width - LIST_X - 24;
 const ROW_H = 44;
 /** Aventure : lignes un peu plus serrées, sous les sous-onglets des régions. */
 const ADV_ROW_H = 40;
@@ -48,7 +49,7 @@ export class AchievementsScene extends Phaser.Scene {
     const done = ACHIEVEMENTS.reduce((n, f) => n + tierClaimed(f), 0);
     this.coins = screenHeader(this, 'SUCCÈS', 0xf0a020, `${done} / ${total} paliers récupérés`);
     this.coins.setText(`${save.data.coins}`);
-    panel(this, LIST_X - 8, LIST_Y - 6, LIST_W + 16, ROW_H * 9 + 20, 'light');
+    panel(this, LIST_X - 8, LIST_Y - 6, listW() + 16, ROW_H * 9 + 20, 'light');
     this.tabs = this.add.container(0, 0);
     this.list = this.add.container(0, 0);
     this.footer = this.add.container(0, 0);
@@ -96,7 +97,8 @@ export class AchievementsScene extends Phaser.Scene {
     }
     // Aventure : sous-onglets des régions (puis le Hardcore), avec les 8 mondes et la Ligue de la région choisie
     ([...REGION_IDS, 'hardcore'] as const).forEach((r, i) => {
-      const x = LIST_X + 61 + i * 122;
+      const step = listW() / 6;
+      const x = LIST_X + step / 2 + i * step;
       const on = r === this.region;
       const b = new Button(this, x, LIST_Y + 16, r === 'hardcore' ? HARDCORE.name : REGIONS[r].name, () => {
         if (this.region === r) return;
@@ -115,7 +117,7 @@ export class AchievementsScene extends Phaser.Scene {
       }
     });
     const line = this.add.graphics();
-    line.fillStyle(0xc9c2a6).fillRect(LIST_X, LIST_Y + 36, LIST_W, 2);
+    line.fillStyle(0xc9c2a6).fillRect(LIST_X, LIST_Y + 36, listW(), 2);
     this.list.add(line);
     ACHIEVEMENTS.filter((f) => f.region === this.region).forEach((f, i) => this.row(f, LIST_Y + 42 + i * ADV_ROW_H, ADV_ROW_H));
   }
@@ -135,8 +137,8 @@ export class AchievementsScene extends Phaser.Scene {
     const fmt = (n: number) => (f.format ? f.format(n) : fmtNum(n));
 
     const bg = this.add.graphics();
-    bg.fillStyle(pendingTiers(f) > 0 ? 0xfff3c4 : 0xffffff, 0.7).fillRoundedRect(x, y - dy, LIST_W, h - 4, 6);
-    bg.lineStyle(1, 0xc9c2a6).strokeRoundedRect(x, y - dy, LIST_W, h - 4, 6);
+    bg.fillStyle(pendingTiers(f) > 0 ? 0xfff3c4 : 0xffffff, 0.7).fillRoundedRect(x, y - dy, listW(), h - 4, 6);
+    bg.lineStyle(1, 0xc9c2a6).strokeRoundedRect(x, y - dy, listW(), h - 4, 6);
     c.add(bg);
     // pastille
     const ic = this.add.graphics();
@@ -165,7 +167,7 @@ export class AchievementsScene extends Phaser.Scene {
     }
     c.add(label(this, x + 48, y + 22, finished ? 'Tous les paliers sont terminés !' : tierDescription(f, shown, fmtNum), 12, '#5b6fa6', { strokeThickness: 0 }));
     // progression
-    const bx = x + 400;
+    const bx = x + listW() - 330;
     const bw = 150;
     const bar = this.add.graphics();
     bar.fillStyle(UI.ink).fillRect(bx - 2, y + 12, bw + 4, 14);
@@ -176,14 +178,14 @@ export class AchievementsScene extends Phaser.Scene {
     c.add(label(this, bx + bw / 2, y + 18, ptxt, 11, '#ffffff', { strokeThickness: 3 }).setOrigin(0.5));
     // récompense et bouton
     if (!finished) {
-      c.add(this.add.image(x + 584, y + 19, 'coin').setScale(2.2));
-      c.add(label(this, x + 596, y + 19, `+${fmtNum(f.rewards[shown - 1])}`, 14, '#b07800', { strokeThickness: 0 }).setOrigin(0, 0.5));
+      c.add(this.add.image(x + listW() - 146, y + 19, 'coin').setScale(2.2));
+      c.add(label(this, x + listW() - 134, y + 19, `+${fmtNum(f.rewards[shown - 1])}`, 14, '#b07800', { strokeThickness: 0 }).setOrigin(0, 0.5));
     }
     if (pendingTiers(f) > 0) {
-      const b = new Button(this, x + LIST_W - 50, y + 19, 'Récupérer', () => this.collect(f, x + LIST_W - 50, y + 19), 92, 30, 'gold');
+      const b = new Button(this, x + listW() - 50, y + 19, 'Récupérer', () => this.collect(f, x + listW() - 50, y + 19), 92, 30, 'gold');
       c.add(b);
       this.tweens.add({ targets: b, scale: 1.05, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-    } else if (finished) c.add(label(this, x + LIST_W - 50, y + 19, '✓', 20, '#2e9e44', { strokeThickness: 0 }).setOrigin(0.5));
+    } else if (finished) c.add(label(this, x + listW() - 50, y + 19, '✓', 20, '#2e9e44', { strokeThickness: 0 }).setOrigin(0.5));
   }
 
   private drawFooter(): void {

@@ -16,7 +16,7 @@ import { menuBackdrop } from '../gfx/backdrops';
 import { drawBarFill, panel, UI } from '../gfx/uiKit';
 import { Button } from '../ui/Button';
 import { screenHeader } from '../ui/screen';
-import { label } from '../ui/text';
+import { keep, label } from '../ui/text';
 import { addGlint } from '../ui/glint';
 import { CaptureFx, hue, RAINBOW } from '../gfx/captureFx';
 import { RES, setupView, VIEW, fullScreenRect } from '../ui/view';
@@ -239,7 +239,7 @@ export class GachaScene extends Phaser.Scene {
       const gem = this.add.graphics();
       gem.fillStyle(rr.color).fillPoints([{ x: x + 16, y: ry - 6 }, { x: x + 22, y: ry }, { x: x + 16, y: ry + 6 }, { x: x + 10, y: ry }], true);
       gem.fillStyle(0xffffff, 0.6).fillRect(x + 14, ry - 3, 2, 2);
-      label(this, x + 30, ry, rr.label, 12, toCss(rr.color)).setOrigin(0, 0.5);
+      label(this, x + 30, ry, rr.label, keep(12), toCss(rr.color)).setOrigin(0, 0.5);
       const bx = x + 118;
       const bw = 52;
       g.fillStyle(UI.ink).fillRect(bx - 2, ry - 5, bw + 4, 10);
@@ -423,7 +423,7 @@ export class GachaScene extends Phaser.Scene {
       const btn = new Button(this, x + w - 40, ry, 'Ouvrir', () => this.openReward(id), 60, 26, 'gold');
       return { id, count, btn };
     });
-    label(this, x + w / 2, y + h - 12, '5 cartes du booster choisi à droite', 10, UI.textDim).setOrigin(0.5);
+    label(this, x + w / 2, y + h - 12, '5 cartes du booster choisi à droite', keep(10), UI.textDim).setOrigin(0.5);
   }
 
   /** Ouvre un booster gagné : 5 cartes de la génération choisie, la garantie de rareté du booster. */
@@ -517,6 +517,7 @@ export class GachaScene extends Phaser.Scene {
       if (on) f.lineStyle(2, 0xffd54f, 1).strokeRect(cx + 1, cy + 1, CELL_W - 2, CELL_H - 2);
       row.thumb.setAlpha(on ? 1 : 0.8).setScale(THUMB_S);
       row.pity.setText(`Légendaire : ${pullsBeforePity(this.pityOf(row.g))}`);
+      row.pity.setScale(Math.min(1, (CELL_W - 4) / row.pity.width));
     }
   }
 
