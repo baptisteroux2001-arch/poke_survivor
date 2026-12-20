@@ -98,6 +98,22 @@ void Promise.all([fontsReady(), whenLandscape()]).then(() => {
     setupTapFeedback(game);
   });
 
+  // Appli installée (GitHub Pages) : sur iPhone elle reprend là où on l'avait laissée sans recharger la page.
+  // À chaque retour dans l'appli on cherche une nouvelle version ; une fois installée, on recharge dès qu'on n'est pas en partie.
+  const sw = navigator.serviceWorker as ServiceWorkerContainer | undefined;
+  if (sw?.controller) {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') void sw.getRegistration().then((r) => r?.update()).catch(() => {});
+    });
+    sw.addEventListener('controllerchange', () => {
+      const reloadWhenFree = () => {
+        if (game.scene.isActive('Game') || game.scene.isPaused('Game')) setTimeout(reloadWhenFree, 2000);
+        else location.reload();
+      };
+      reloadWhenFree();
+    });
+  }
+
   // Accès depuis la console du navigateur pour déboguer (`__game.scene.getScene('Game')`).
   if (import.meta.env.DEV) (window as unknown as { __game: Phaser.Game }).__game = game;
   if (import.meta.env.DEV) (window as unknown as { __music: typeof music }).__music = music;

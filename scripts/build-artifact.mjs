@@ -83,13 +83,19 @@ function packAtlas(files) {
   });
   return { pngs, frames };
 }
+/** Date de construction (heure de Paris), affichée en petit sur l'écran d'accueil : on voit si l'appli est à jour. */
+const BUILD = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+  .format(new Date())
+  .replace(' ', ' à ')
+  .replace(':', 'h');
+
 /** Code du jeu en un seul script (avec ou sans outils de debug ; version ordinateur ou téléphone). */
 async function gameCode(debug, phone = false) {
   await build({
     root,
     configFile: false,
     logLevel: 'warn',
-    define: { 'import.meta.env.VITE_SANS_SPRITES': '"1"', 'import.meta.env.VITE_DEBUG': debug ? '"1"' : '"0"', 'import.meta.env.VITE_PHONE': phone ? '"1"' : '"0"' },
+    define: { 'import.meta.env.VITE_BUILD': JSON.stringify(BUILD), 'import.meta.env.VITE_SANS_SPRITES': '"1"', 'import.meta.env.VITE_DEBUG': debug ? '"1"' : '"0"', 'import.meta.env.VITE_PHONE': phone ? '"1"' : '"0"' },
     build: {
       outDir,
       emptyOutDir: false,
@@ -121,7 +127,7 @@ const PWA_HEAD = `<meta name="viewport" content="width=device-width, initial-sca
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Poké Survivor">
 <meta name="theme-color" content="#0d0f14">
-<script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));</script>`;
+<script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {}));</script>`;
 
 const page = (code, { sprites, atlas, title = 'Poké Survivor', pwa = false }) => `<meta charset="utf-8">
 <title>${title}</title>${pwa ? `\n${PWA_HEAD}` : ''}

@@ -12,7 +12,7 @@ import { currentPlayer, setCurrentPlayer } from '../meta/profiles';
 import { pendingRewardCount, player, playerMaxed } from '../meta/player';
 import { PRESTIGE_TIERS } from '../gfx/emblems';
 import { openAccountPanel } from '../ui/accountPanel';
-import { label } from '../ui/text';
+import { keep, label } from '../ui/text';
 import { SCREEN, setupView, VIEW } from '../ui/view';
 import { onAction } from '../meta/keybinds';
 import { claimableCount } from '../meta/achievements';
@@ -85,6 +85,9 @@ export class MenuScene extends Phaser.Scene {
     const shadow = label(this, 4, 24, 'SURVIVOR', 62, '#10183a', { stroke: '#10183a', strokeThickness: 12 }).setOrigin(0.5).setAlpha(0.6);
     logo.add([shadow, poke, surv]);
     this.tweens.add({ targets: logo, y: 84, duration: 1600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    // date de la version (appli et artefacts) : en petit, pour vérifier qu'on a bien la dernière
+    const build = import.meta.env.VITE_BUILD as string | undefined;
+    if (build) label(this, width - 6, height - 4, `version du ${build}`, keep(10), '#ffffff', { strokeThickness: 2 }).setOrigin(1, 1).setAlpha(0.55).setDepth(5);
     label(this, width / 2, 146, 'Survis aux hordes sauvages', 15, '#ffe9c4', { stroke: '#3a1a40', strokeThickness: 4 }).setOrigin(0.5);
 
     // --- ton Pokémon sur sa plateforme de combat

@@ -7,7 +7,8 @@ const FILES = __FILES__;
 self.addEventListener('install', (e) => {
   e.waitUntil(
     caches.open(CACHE).then(async (c) => {
-      await c.addAll(FILES);
+      // cache: 'reload' : on prend les fichiers sur le serveur, pas l'ancienne copie gardée par le navigateur
+      await c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })));
       // Phaser (jsDelivr) : la page le charge par une balise <script>, une réponse « opaque » suffit
       await c.add(new Request(__PHASER__, { mode: 'no-cors' })).catch(() => {});
     }),
@@ -29,7 +30,7 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   // la page : réseau d'abord (nouvelle version), sinon celle en cache
   if (req.mode === 'navigate') {
-    e.respondWith(fetch(req).catch(() => caches.match('./', { ignoreSearch: true }).then((r) => r || caches.match('index.html'))));
+    e.respondWith(fetch(req, { cache: 'no-store' }).catch(() => caches.match('./', { ignoreSearch: true }).then((r) => r || caches.match('index.html'))));
     return;
   }
   // le reste (planches de sprites, Phaser, polices) : cache d'abord, et mis en cache au passage
