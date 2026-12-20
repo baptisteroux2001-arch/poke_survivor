@@ -53,6 +53,9 @@ const SPIN_MS = 1700;
 const BEAM_AIM = 900;
 /** Charge d'une attaque signature (ms) : le boss s'arrête et se charge, le nom de l'attaque s'affiche. */
 const SIGNATURE_CHARGE = 900;
+/** Onde de choc des boss : vitesse (px/s) et demi-largeur de la brèche (radians). */
+const WAVE_SPEED = 175;
+const WAVE_GAP = 0.7;
 const BEAM_FIRE = 1000;
 const VORTEX_MS = 2200;
 
@@ -600,6 +603,8 @@ export class GameScene extends Phaser.Scene {
           // près : élan sur place ; loin : visée puis charge (enchaînée pour les champions)
           b.phase = dist < slamR * 1.3 ? 'windup' : 'aim';
           b.t = r.aimMs;
+          // élan sur place : la frappe ne va pas plus loin que là où le joueur peut fuir
+          b.sr = Math.max(e.radius + 6, Math.min(slamR, dist + this.reach(r.aimMs)));
           b.combo = (r.meleeCombo ?? 1) - 1;
           return [0, 0];
         }
@@ -644,13 +649,14 @@ export class GameScene extends Phaser.Scene {
       case 'windup': {
         // cercle rouge qui se remplit autour du boss
         const k = 1 - Math.max(0, b.t) / r.aimMs;
-        this.fxBelow.fillStyle(0xff2a2a, 0.14).fillCircle(e.x, e.y, slamR);
-        this.fxBelow.fillStyle(0xff2a2a, 0.22).fillCircle(e.x, e.y, slamR * k);
-        this.fxBelow.lineStyle(2, 0xff6a6a, 0.8).strokeCircle(e.x, e.y, slamR);
+        const sr = b.sr || slamR;
+        this.fxBelow.fillStyle(0xff2a2a, 0.14).fillCircle(e.x, e.y, sr);
+        this.fxBelow.fillStyle(0xff2a2a, 0.22).fillCircle(e.x, e.y, sr * k);
+        this.fxBelow.lineStyle(2, 0xff6a6a, 0.8).strokeCircle(e.x, e.y, sr);
         b.t -= dtMs;
         blink();
         if (b.t <= 0) {
-          this.bossSlam(e, slamR, r.slamDamageMult);
+          this.bossSlam(e, sr, r.slamDamageMult);
           b.phase = 'chase';
           b.nextMelee = now + r.meleeEveryMs / e.tempo;
         }
@@ -750,7 +756,7 @@ export class GameScene extends Phaser.Scene {
         // rayon : éventail rouge annoncé, puis le rayon le balaie (deux rayons opposés pour l'ultime)
         b.t -= dtMs;
         // l'ultime balaie deux éventails opposés de 135° : il reste deux secteurs sûrs
-        const sweep = b.ult ? Math.PI * 0.75 : Math.PI * 0.55;
+        const sweep = b.bs || (b.ult ? Math.PI * 0.75 : Math.PI * 0.55);
         const len = b.ult ? 640 : 520;
         const w = 26 + b.zoneBonus * 3;
         const color = TYPES[e.types[0]].color;
@@ -760,8 +766,12 @@ export class GameScene extends Phaser.Scene {
           const k = 1 - (b.t - BEAM_FIRE) / BEAM_AIM;
           for (const off of offs) {
             const a0 = b.ba + off - sweep / 2;
-            this.fxBelow.fillStyle(0xff2a2a, 0.07 + 0.12 * k);
+            this.fxBelow.fillStyle(0xff2a2a, 0.07 + 0.06 * k);
             this.fxBelow.slice(e.x, e.y, len, a0, a0 + sweep, false);
+            this.fxBelow.fillPath();
+            // l'éventail se remplit dans le sens du balayage : on voit de quel côté fuir
+            this.fxBelow.fillStyle(0xff2a2a, 0.16);
+            this.fxBelow.slice(e.x, e.y, len, a0, a0 + sweep * k, false);
             this.fxBelow.fillPath();
             this.fxBelow.lineStyle(3, 0xff6a6a, 0.9).lineBetween(e.x, e.y, e.x + Math.cos(a0) * len, e.y + Math.sin(a0) * len);
           }
@@ -798,7 +808,8 @@ export class GameScene extends Phaser.Scene {
         const dy = e.y - p.y;
         const d = Math.hypot(dx, dy);
         if (d < R && d > 1) {
-          const pull = (b.ult ? 125 : 95) * (1 - (d / R) * 0.4);
+          // l'aspiration reste à la moitié de la vitesse du joueur : en courant, on s'en sort toujours
+          const pull = Math.min((b.ult ? 125 : 95) * (1 - (d / R) * 0.4), p.stats.moveSpeed * 0.5);
           p.x += (dx / d) * pull * (dtMs / 1000);
           p.y += (dy / d) * pull * (dtMs / 1000);
         }
@@ -825,7 +836,8 @@ export class GameScene extends Phaser.Scene {
       case 'leap': {
         // accroupi (clignote), puis bond en arc jusqu'au cercle rouge, et frappe à l'arrivée
         const k = 1 - Math.max(0, b.t) / (b.vt || LEAP_MS);
-        const R = slamR;
+        // cercle d'arrivée : on a toujours le temps d'en sortir (bonds enchaînés plus courts compris)
+        const R = Math.max(e.radius + 6, Math.min(slamR, this.reach(b.vt || LEAP_MS)));
         this.fxBelow.fillStyle(0xff2a2a, 0.14).fillCircle(b.tx, b.ty, R);
         this.fxBelow.fillStyle(0xff2a2a, 0.24).fillCircle(b.tx, b.ty, R * k);
         this.fxBelow.lineStyle(2, 0xff6a6a, 0.8).strokeCircle(b.tx, b.ty, R);
@@ -879,7 +891,8 @@ export class GameScene extends Phaser.Scene {
           b.nextMelee = now + r.meleeEveryMs / e.tempo;
           return null;
         }
-        const v = e.speed * 1.55 * Math.max(0, sf);
+        // jamais plus rapide que le joueur : on peut toujours le distancer
+        const v = Math.min(e.speed * 1.55, p.stats.moveSpeed * 0.85) * Math.max(0, sf);
         return [ux * v, uy * v];
       }
       case 'nova': {
@@ -1018,6 +1031,11 @@ export class GameScene extends Phaser.Scene {
     b.ult = ult;
     b.ba = Math.atan2(this.player.y - e.y, this.player.x - e.x);
     b.t = BEAM_AIM + BEAM_FIRE;
+    // éventail assez étroit pour qu'on ait le temps d'en sortir du côté où le rayon finit
+    const full = ult ? Math.PI * 0.75 : Math.PI * 0.55;
+    const d = Math.hypot(this.player.x - e.x, this.player.y - e.y);
+    const room = this.reach(BEAM_AIM + BEAM_FIRE) - 13 - b.zoneBonus * 1.5 - this.player.radius;
+    b.bs = d * Math.sin(full / 2) <= room ? full : Math.max(0.35, 2 * Math.asin(Math.max(0, room) / Math.max(1, d)));
     sfx.charge(0.9, 1400);
   }
 
@@ -1106,16 +1124,33 @@ export class GameScene extends Phaser.Scene {
         break;
       }
       case 'shockwave': {
-        // ondes qui s'élargissent depuis le boss, chacune avec une brèche (la suivante ailleurs)
+        // ondes qui s'élargissent depuis le boss, chacune avec une brèche qu'on a toujours le temps d'atteindre :
+        // la 1re juste à côté du joueur, les suivantes décalées depuis la brèche d'avant (là où le joueur vient de passer)
         const waves = 1 + level;
+        let prev = 0;
         for (let w = 0; w < waves; w++) {
-          this.time.delayedCall(w * 650, () => {
+          this.time.delayedCall(w * 950, () => {
             if (!live()) return;
-            const toPlayer = Math.atan2(this.player.y - e.y, this.player.x - e.x);
-            // brèche à côté du joueur : il faut se décaler pour passer
-            const a = toPlayer + (Math.random() < 0.5 ? -1 : 1) * Phaser.Math.FloatBetween(0.7, 1.6);
-            this.hazards.push({ kind: 'wave', x: e.x, y: e.y, vx: 0, vy: 0, r: e.radius, life: 2600, damage: Math.round(dmg * 1.1), color, a, cd: 0, speed: 230, hit: false });
-            this.bossSlam(e, e.radius * 1.6, 0.6);
+            const d = Math.max(1, Math.hypot(this.player.x - e.x, this.player.y - e.y));
+            const side = Math.random() < 0.5 ? -1 : 1;
+            let a: number;
+            if (w === 0) {
+              const toPlayer = Math.atan2(this.player.y - e.y, this.player.x - e.x);
+              const lateral = Math.min(this.reach((Math.max(0, d - e.radius) / WAVE_SPEED) * 1000), 90);
+              a = toPlayer + side * Math.max(0, WAVE_GAP - 0.2 + Math.min(0.9, lateral / d));
+            } else {
+              // entre deux ondes, 950 ms pour se décaler (moins si le joueur est tout près du boss)
+              const time = Math.min(950, (Math.max(0, d - e.radius) / WAVE_SPEED) * 1000);
+              a = prev + side * Math.min(1, Math.min(this.reach(time), 90) / d);
+            }
+            prev = a;
+            this.hazards.push({ kind: 'wave', x: e.x, y: e.y, vx: 0, vy: 0, r: e.radius, life: 4000, damage: Math.round(dmg * 1.1), color, a, cd: 0, speed: WAVE_SPEED, hit: false });
+            // frappe au sol seulement à la 1re onde (annoncée par la charge du boss) ; ensuite, juste l'effet
+            if (w === 0) this.bossSlam(e, e.radius * 1.4, 0.6);
+            else {
+              this.effects.ring(e.x, e.y, color, e.radius * 1.6);
+              sfx.boom(false);
+            }
           });
         }
         break;
@@ -1150,7 +1185,7 @@ export class GameScene extends Phaser.Scene {
         const toPlayer = Math.atan2(this.player.y - e.y, this.player.x - e.x);
         for (let k = 0; k < n; k++) {
           const a = toPlayer + Math.PI + (k - (n - 1) / 2) * 0.5;
-          const sp = 105 + level * 10;
+          const sp = Math.min(105 + level * 10, this.player.stats.moveSpeed * 0.8);
           this.hazards.push({ kind: 'orb', x: e.x, y: e.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 10, life: 4200, damage: Math.round(e.damage * 0.5), color, a, cd: 0, speed: sp, hit: false });
         }
         sfx.boom(false);
@@ -1180,6 +1215,14 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  /**
+   * Distance que le joueur a le temps de parcourir en `ms`, avec de la marge (65 % de sa vitesse) :
+   * sert à garder toutes les attaques des boss esquivables, même avec un Pokémon lent.
+   */
+  private reach(ms: number): number {
+    return this.player.stats.moveSpeed * (ms / 1000) * 0.65;
+  }
+
   /** Position où le joueur va (un peu devant lui s'il bouge). */
   private lead(dist: number): { x: number; y: number } {
     const p = this.player;
@@ -1204,9 +1247,9 @@ export class GameScene extends Phaser.Scene {
       if (h.life <= 0) return false;
       switch (h.kind) {
         case 'wave': {
-          // anneau qui grandit ; la brèche (0,6 rad de chaque côté) laisse passer
+          // anneau qui grandit ; la brèche (WAVE_GAP de chaque côté) laisse passer
           h.r += h.speed * dt;
-          const half = 0.6;
+          const half = WAVE_GAP;
           const fade = Math.min(1, h.life / 400);
           this.fxBelow.lineStyle(18, h.color, 0.35 * fade);
           this.fxBelow.beginPath().arc(h.x, h.y, h.r, h.a + half, h.a + Math.PI * 2 - half, false).strokePath();
@@ -1214,7 +1257,8 @@ export class GameScene extends Phaser.Scene {
           this.fxBelow.beginPath().arc(h.x, h.y, h.r, h.a + half, h.a + Math.PI * 2 - half, false).strokePath();
           const d = Math.hypot(p.x - h.x, p.y - h.y);
           const da = Math.abs(Phaser.Math.Angle.Wrap(Math.atan2(p.y - h.y, p.x - h.x) - h.a));
-          if (!h.hit && Math.abs(d - h.r) < 9 + p.radius * 0.6 && da > half && p.invuln <= 0) {
+          // un peu de tolérance au bord de la brèche (le centre du joueur suffit à passer)
+          if (!h.hit && Math.abs(d - h.r) < 9 + p.radius * 0.6 && da > half + (p.radius * 0.5) / Math.max(1, d) && p.invuln <= 0) {
             h.hit = true;
             this.hurtPlayer(h.damage);
           }

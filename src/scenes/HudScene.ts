@@ -418,7 +418,8 @@ export class HudScene extends Phaser.Scene {
       this.icons.add(label(this, x + s / 2, y + s / 2 - 1, '+', 22, '#aab4cc').setOrigin(0.5));
       this.hover(x, y, "Case d'objet libre", [`${GAME.maxItems} objets différents au maximum par partie.`], s);
     }
-    caption(ITEMS_Y + Math.ceil(GAME.maxItems / L.perRow) * L.rowH + 2, `OBJETS ${items.length}/${GAME.maxItems}`);
+    // sous les étoiles des objets, sans les toucher
+    caption(ITEMS_Y + Math.ceil(GAME.maxItems / L.perRow) * L.rowH + 8, `OBJETS ${items.length}/${GAME.maxItems}`);
     items.forEach((id, i) => {
       const n = lo.items[id] ?? 0;
       const evolved = n > ITEM_STARS;

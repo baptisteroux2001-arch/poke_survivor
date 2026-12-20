@@ -59,6 +59,10 @@ export interface BossBrain {
   tx: number;
   ty: number;
   baseScale: number;
+  /** Élan sur place : rayon de la frappe (assez petit pour qu'on ait le temps d'en sortir). */
+  sr: number;
+  /** Rayon : angle balayé (plus étroit quand le joueur est loin, pour qu'il ait le temps d'en sortir). */
+  bs: number;
 }
 
 /** Ordre de priorité des teintes quand plusieurs statuts sont actifs. */
@@ -179,6 +183,8 @@ export class Enemy extends Phaser.GameObjects.Sprite {
       tx: 0,
       ty: 0,
       baseScale: this.scaleX,
+      sr: 0,
+      bs: 0,
     };
     this.title = undefined;
     this.tintKey = '';
