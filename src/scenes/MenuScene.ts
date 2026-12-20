@@ -41,7 +41,7 @@ const ENTRIES: Entry[] = [
 export class MenuScene extends Phaser.Scene {
   private cursor = 0;
   private items: Phaser.GameObjects.Text[] = [];
-  private arrow!: Phaser.GameObjects.Text;
+  private arrow!: Phaser.GameObjects.Graphics;
   /** Visite guidée en cours : le menu ne réagit plus au clavier. */
   private touring = false;
   /** Panneau « Mon profil » ouvert : le menu ne réagit plus au clavier. */
@@ -117,7 +117,9 @@ export class MenuScene extends Phaser.Scene {
       return t;
     });
     ENTRIES.forEach((e, i) => (this.targets[`entry:${e.scene}`] = new Phaser.Geom.Rectangle(mx + 10, this.items[i].y - 19, 250, 38)));
-    this.arrow = label(this, mx + 26, 0, '▶', 20, '#e53935', { strokeThickness: 0 }).setOrigin(0.5);
+    // flèche dessinée (pas un caractère) : nette et entière sur tous les téléphones
+    this.arrow = this.add.graphics({ x: mx + 26, y: 0 });
+    this.arrow.fillStyle(0xe53935).fillTriangle(-7, -9, -7, 9, 9, 0);
     this.tweens.add({ targets: this.arrow, x: mx + 30, duration: 350, yoyo: true, repeat: -1 });
     this.select(0, true);
     // succès à récupérer : pastille rouge avec le nombre de paliers

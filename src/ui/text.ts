@@ -41,6 +41,11 @@ export function label(
 ): Phaser.GameObjects.Text {
   // version téléphone : les petits textes sont agrandis pour rester lisibles sur un petit écran
   if (PHONE) size = phoneSize(size);
+  // symboles absents de la police (▶ ◀ ★ ✓…) : le téléphone les prend dans une autre police, plus haute ;
+  // on les mesure aussi pour que le texte ne soit pas coupé en haut ou en bas (chaîne de mesure de Phaser + symboles)
+  const sym = symbols(text);
+  // et un peu de marge sur les côtés : ces symboles peuvent déborder de leur case (bord gauche coupé)
+  if (sym && !extra.testString) extra = { padding: { x: 2 }, ...extra, testString: `|M\u00c3\u2030qgy${sym}` };
   return scene.add.text(x, y, text, {
     fontFamily: FONT,
     fontSize: `${size}px`,
@@ -52,4 +57,9 @@ export function label(
     resolution: RES,
     ...extra,
   });
+}
+
+/** Caractères hors de la police pixel art (flèches, étoiles, coches…) présents dans `text`. */
+function symbols(text: string): string {
+  return [...new Set(text.match(/[^\u0000-\u024f\u2000-\u206f\u20ac]/gu) ?? [])].join('');
 }
