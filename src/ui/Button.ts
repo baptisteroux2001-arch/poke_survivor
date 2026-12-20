@@ -35,8 +35,9 @@ export class Button extends Phaser.GameObjects.Container {
     this.on('pointerover', () => this.state_('hover'));
     this.on('pointerout', () => this.state_(''));
     this.on('pointerdown', () => this.state_('down'));
-    this.on('pointerup', () => {
-      this.state_('hover');
+    this.on('pointerup', (p: Phaser.Input.Pointer) => {
+      // au doigt, pas de survol : le bouton ne doit pas rester « allumé » après l'appui
+      this.state_(p.wasTouch ? '' : 'hover');
       onClick();
     });
     scene.add.existing(this);

@@ -17,6 +17,9 @@ import { getMap } from '../config/maps.config';
 const RANK_ORDER: Record<string, number> = { normal: 0, micro: 1, mini: 2, boss: 3, champion: 4 };
 import { sfx } from '../gfx/sfx';
 import { setupView, VIEW } from '../ui/view';
+import { Button } from '../ui/Button';
+import { addJoystick } from '../ui/joystick';
+import { IS_TOUCH } from '../ui/touch';
 
 const SLOT = 36;
 /** Boîte du Pokémon (nom, PV, EXP) en haut à gauche ; « ATTAQUES » et ses 4 cases dessous, puis les 6 cases d'objets et « OBJETS ». */
@@ -109,6 +112,17 @@ export class HudScene extends Phaser.Scene {
     this.killsText = label(this, width - 128, 27, '', 15).setOrigin(0, 0.5);
     this.add.image(width - 64, 27, 'coin').setScale(2.5);
     this.coinsText = label(this, width - 52, 27, '', 15, '#ffd54f').setOrigin(0, 0.5);
+
+    // pause au doigt (ou à la souris), à gauche des compteurs
+    const pause = new Button(this, width - 186, 28, '', () => this.gameScene.openPause(), 40, 40, 'dark');
+    pause.add(this.add.graphics().fillStyle(0xffffff).fillRect(-8, -11, 5, 18).fillRect(3, -11, 5, 18));
+
+    // joystick tactile : on pose le doigt n'importe où et on glisse
+    addJoystick(this, (v) => (this.gameScene.touchMove = v), () => this.gameScene.scene.isActive());
+    if (IS_TOUCH) {
+      const hint = label(this, width / 2, VIEW.height - 60, 'Pose ton doigt sur l’écran et glisse pour te déplacer', 16, '#ffffff', { stroke: '#10121a', strokeThickness: 4 }).setOrigin(0.5);
+      this.tweens.add({ targets: hint, alpha: 0, delay: 4000, duration: 800, onComplete: () => hint.destroy() });
+    }
 
     this.icons = this.add.container(0, 0);
     this.tooltip = this.add.container(0, 0).setDepth(10).setVisible(false);

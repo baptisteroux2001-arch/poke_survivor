@@ -7,6 +7,7 @@ import { addGlint } from '../ui/glint';
 import { label } from '../ui/text';
 import type { GameScene } from './GameScene';
 import { setupView, VIEW } from '../ui/view';
+import { IS_TOUCH } from '../ui/touch';
 import { keyName, keyOf, onAction, type ActionId } from '../meta/keybinds';
 
 const CHOICE_KEYS: ActionId[] = ['choice1', 'choice2', 'choice3'];
@@ -44,11 +45,12 @@ export class LevelUpScene extends Phaser.Scene {
 
     const title = label(this, width / 2, 58, `NIVEAU ${data.level} !`, 40, '#ffcb05', { stroke: '#2a4fa0', strokeThickness: 8 }).setOrigin(0.5).setScale(0.4);
     this.tweens.add({ targets: title, scale: 1, duration: 300, ease: 'Back.easeOut' });
-    label(this, width / 2, 102, 'Choisis une augmentation', 16, '#c9d3ea').setOrigin(0.5);
+    label(this, width / 2, 102, IS_TOUCH ? 'Touche une carte pour la choisir' : 'Choisis une augmentation', 16, '#c9d3ea').setOrigin(0.5);
 
     // bouton bien visible sous les cartes (clic ou touche de relance), caché quand il n'y a plus de relance
     this.rerollButton = new Button(this, width / 2, height - 42, '', () => this.reroll(), 280, 42, 'blue');
-    this.rerollKey = this.keyCap(width / 2 + 140 + 26, height - 44, keyName(keyOf('reroll')));
+    // au doigt, pas de rappel de touche du clavier
+    if (!IS_TOUCH) this.rerollKey = this.keyCap(width / 2 + 140 + 26, height - 44, keyName(keyOf('reroll')));
     this.rerollPulse = this.tweens.add({ targets: this.rerollButton, scale: { from: 1, to: 1.05 }, duration: 650, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     this.showChoices(data.choices);
 
@@ -128,7 +130,7 @@ export class LevelUpScene extends Phaser.Scene {
     c.add(label(this, 0, ty + 4, v.desc, 14, '#d7def0', { align: 'center', wordWrap: { width: w - 28 } }).setOrigin(0.5, 0));
     if (v.note) c.add(label(this, 0, h / 2 - 44, v.note, 11, v.evolution ? '#ffe066' : '#9fb2d9', { align: 'center', wordWrap: { width: w - 20 } }).setOrigin(0.5));
     if (v.evolution) this.tweens.add({ targets: bg, alpha: { from: 0.96, to: 0.82 }, duration: 500, yoyo: true, repeat: -1 });
-    c.add(label(this, 0, h / 2 - 18, `[${keyName(keyOf(CHOICE_KEYS[index]))}]`, 13, '#7f8aa8').setOrigin(0.5));
+    if (!IS_TOUCH) c.add(label(this, 0, h / 2 - 18, `[${keyName(keyOf(CHOICE_KEYS[index]))}]`, 13, '#7f8aa8').setOrigin(0.5));
 
     this.tweens.add({ targets: c, y, alpha: 1, duration: 260, delay: 60 + index * 60, ease: 'Back.easeOut' });
     bg.setInteractive({ useHandCursor: true });

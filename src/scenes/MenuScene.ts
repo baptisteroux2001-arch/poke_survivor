@@ -20,6 +20,7 @@ import { achievementToast } from '../ui/achievementToast';
 import { tutorialSteps, type TutorialTarget } from '../config/tutorial.config';
 import { menuTutorial } from '../ui/menuTutorial';
 import { keyName, keyOf } from '../meta/keybinds';
+import { IS_TOUCH } from '../ui/touch';
 
 interface Entry {
   text: string;
@@ -160,6 +161,7 @@ export class MenuScene extends Phaser.Scene {
       choices: `${k('choice1')} à ${k('choice3')}`,
       reroll: k('reroll'),
       pause: k('pause'),
+      touch: IS_TOUCH,
     };
     const steps = tutorialSteps(partner?.name ?? 'ton Pokémon', keys).filter((s) => !s.target || this.targets[s.target]);
     menuTutorial(this, steps, this.targets, partner?.id, (finished) => {

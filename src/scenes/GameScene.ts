@@ -40,6 +40,7 @@ import { pickChoices, type Loadout, type UpgradeOption } from '../game/upgrades'
 import { RES, VIEW } from '../ui/view';
 import { codesOf, onAction, type ActionId } from '../meta/keybinds';
 import { AttackFx } from '../gfx/attackFx';
+import type { StickVector } from '../ui/joystick';
 
 /** Couleur de l'aura au sol de chaque rang de boss. */
 /** Bond des boss : durée totale, et part passée accroupi avant de sauter. */
@@ -179,6 +180,8 @@ export class GameScene extends Phaser.Scene {
   private grid = new SpatialGrid<Enemy>(48);
   private spawner!: SpawnSystem;
   private keys!: MoveKeys;
+  /** Joystick tactile (posé par le HUD) : direction et force, ou null. */
+  touchMove: StickVector | null = null;
   private ground!: Phaser.GameObjects.TileSprite;
   private hpBar!: Phaser.GameObjects.Graphics;
   private pendingLevelUps = 0;
@@ -363,7 +366,7 @@ export class GameScene extends Phaser.Scene {
     this.fxAbove.clear();
 
     const p = this.player;
-    p.move(dt, this.keys);
+    p.move(dt, this.keys, this.touchMove);
     if (p.stats.regen > 0) p.hp = Math.min(p.stats.maxHp, p.hp + p.stats.regen * dt);
     const cam = this.cameras.main;
     const k = 1 - Math.pow(0.88, dt * 60);
@@ -1687,7 +1690,7 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
-  private openPause(): void {
+  openPause(): void {
     if (this.dead || this.levelUpOpen || !this.scene.isActive()) return;
     this.scene.pause();
     this.scene.launch('Pause');

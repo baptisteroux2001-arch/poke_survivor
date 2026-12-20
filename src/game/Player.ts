@@ -4,6 +4,7 @@ import { statsAtLevel } from '../config/progression.config';
 import { GAME } from '../config/game.config';
 import { creatureKey, facesLeft, sizeCreature } from '../gfx/textures';
 import { computePlayerStats, emptyModifiers, type Modifiers, type PlayerStats } from './stats';
+import type { StickVector } from '../ui/joystick';
 
 export interface MoveKeys {
   up: Phaser.Input.Keyboard.Key[];
@@ -63,7 +64,7 @@ export class Player extends Phaser.GameObjects.Sprite {
     this.setTintFill(0xffffff);
   }
 
-  move(dt: number, keys: MoveKeys): void {
+  move(dt: number, keys: MoveKeys, stick: StickVector | null = null): void {
     if (this.flash > 0) {
       this.flash -= dt;
       if (this.flash <= 0) this.clearTint();
@@ -71,6 +72,13 @@ export class Player extends Phaser.GameObjects.Sprite {
     const down = (list: Phaser.Input.Keyboard.Key[]) => list.some((k) => k.isDown);
     let dx = (down(keys.right) ? 1 : 0) - (down(keys.left) ? 1 : 0);
     let dy = (down(keys.down) ? 1 : 0) - (down(keys.up) ? 1 : 0);
+    // joystick tactile (quand le clavier ne fait rien) : même direction, vitesse selon la force
+    let force = 1;
+    if (dx === 0 && dy === 0 && stick) {
+      force = Math.hypot(stick.x, stick.y);
+      dx = stick.x;
+      dy = stick.y;
+    }
     this.moving = dx !== 0 || dy !== 0;
     if (this.moving) {
       const len = Math.hypot(dx, dy);
@@ -78,8 +86,8 @@ export class Player extends Phaser.GameObjects.Sprite {
       dy /= len;
       this.facingX = dx;
       this.facingY = dy;
-      this.x += dx * this.stats.moveSpeed * dt;
-      this.y += dy * this.stats.moveSpeed * dt;
+      this.x += dx * this.stats.moveSpeed * force * dt;
+      this.y += dy * this.stats.moveSpeed * force * dt;
       if (dx !== 0) this.setFlipX(this.facesLeft ? dx > 0 : dx < 0);
       this.walk += dt * 14;
     } else {

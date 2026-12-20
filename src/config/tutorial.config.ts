@@ -31,6 +31,8 @@ export interface TutorialKeys {
   choices: string;
   reroll: string;
   pause: string;
+  /** Téléphone ou tablette : commandes au doigt. */
+  touch?: boolean;
 }
 
 export function tutorialSteps(partner: string, keys: TutorialKeys): TutorialStep[] {
@@ -43,7 +45,9 @@ export function tutorialSteps(partner: string, keys: TutorialKeys): TutorialStep
     },
     {
       title: 'Comment on joue ?',
-      text: `En partie, déplace-moi avec ${keys.move} ou les flèches : j'attaque tout seul ! Les Pokémon sauvages vaincus laissent des gemmes d'XP. À chaque niveau, choisis une nouvelle attaque ou un objet (touches ${keys.choices} ; bouton « Relancer » ou ${keys.reroll} pour relancer les choix si tu as des relances). Certaines attaques peuvent même évoluer ! ${keys.pause} met le jeu en pause.`,
+      text: keys.touch
+        ? `En partie, pose ton doigt n'importe où sur l'écran et glisse pour me déplacer : j'attaque tout seul ! Les Pokémon sauvages vaincus laissent des gemmes d'XP. À chaque niveau, touche une carte pour choisir une nouvelle attaque ou un objet (bouton « Relancer » pour d'autres choix si tu as des relances). Certaines attaques peuvent même évoluer ! Le bouton ❚❚ en haut met le jeu en pause.`
+        : `En partie, déplace-moi avec ${keys.move} ou les flèches : j'attaque tout seul ! Les Pokémon sauvages vaincus laissent des gemmes d'XP. À chaque niveau, choisis une nouvelle attaque ou un objet (touches ${keys.choices} ; bouton « Relancer » ou ${keys.reroll} pour relancer les choix si tu as des relances). Certaines attaques peuvent même évoluer ! ${keys.pause} (ou le bouton ❚❚ en haut) met le jeu en pause.`,
       target: 'hero',
       box: 'right',
     },

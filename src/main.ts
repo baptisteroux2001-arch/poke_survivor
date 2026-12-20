@@ -23,7 +23,9 @@ import { PauseScene } from './scenes/PauseScene';
 import { LoginScene } from './scenes/LoginScene';
 import { QuizScene } from './scenes/QuizScene';
 import { AchievementsScene } from './scenes/AchievementsScene';
+import { setupTouchPage } from './ui/touch';
 
+setupTouchPage();
 applyAudioSettings(save.data.settings);
 unlockAudioOnGesture();
 
@@ -75,6 +77,8 @@ void fontsReady().then(() => {
     parent: 'jeu',
     backgroundColor: '#0d0f14',
     pixelArt: true,
+    // joystick + un autre doigt (boutons) en même temps
+    input: { activePointers: 3 },
     scale: {
       mode: Phaser.Scale.FIT,
       autoCenter: Phaser.Scale.CENTER_BOTH,

@@ -106,6 +106,8 @@ export class AdventureScene extends Phaser.Scene {
   private roomFrame: Phaser.GameObjects.Graphics | null = null;
   /** Ligue : la tour qui défile, et ses limites. */
   private tower: Phaser.GameObjects.Container | null = null;
+  /** Glissement en cours sur la tour de la Ligue (pour ne pas choisir l'étage sous le doigt). */
+  private towerDragged = false;
   private towerSpan: { top: number; bottom: number; viewTop: number; viewH: number } | null = null;
   /** Animations de déverrouillage à jouer à l'ouverture de l'écran (îles, étages), dans l'ordre. */
   private reveals: (() => Promise<void>)[] = [];
@@ -886,7 +888,7 @@ export class AdventureScene extends Phaser.Scene {
         tower.add(label(this, r.x + r.w - 34, r.y + 48, '★ Vaincu', 11, '#ffcb05', { strokeThickness: 3 }).setOrigin(0.5, 0));
       }
       const hit = this.add.zone(r.x, r.y, r.w, r.h).setOrigin(0).setInteractive({ useHandCursor: true });
-      hit.on('pointerup', () => this.select(n, true));
+      hit.on('pointerup', () => !this.towerDragged && this.select(n, true));
       tower.add(hit);
       // étage pas encore dévoilé : brume, nuages et cadenas par-dessus (le boss n'est pas visible)
       if (hidden) {
@@ -897,8 +899,20 @@ export class AdventureScene extends Phaser.Scene {
       }
     });
 
-    // molette : faire défiler la tour
+    // molette, ou glisser au doigt / à la souris : faire défiler la tour
     this.input.on('wheel', (_p: unknown, _o: unknown, _dx: number, dy: number) => this.scrollTower(this.tower!.y - dy * 0.6, false));
+    let drag: { y: number; from: number } | null = null;
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      drag = { y: p.worldY, from: this.tower!.y };
+      this.towerDragged = false;
+    });
+    this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
+      if (!drag || !p.isDown) return;
+      // au-delà de quelques pixels, c'est un glissement : l'étage sous le doigt n'est pas choisi
+      if (Math.abs(p.worldY - drag.y) > 8) this.towerDragged = true;
+      if (this.towerDragged) this.scrollTower(drag.from + (p.worldY - drag.y), false);
+    });
+    this.input.on('pointerup', () => (drag = null));
   }
 
   /** Fait défiler la tour (y = décalage du conteneur), dans les limites. */
