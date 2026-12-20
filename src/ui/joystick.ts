@@ -12,7 +12,7 @@ const DEAD = 0.12;
 
 /**
  * Joystick tactile flottant : on pose le doigt n'importe où (hors boutons), le joystick apparaît sous le doigt
- * et on glisse pour se déplacer ; on lève le doigt, on s'arrête. Analogique : plus on glisse loin, plus on va vite.
+ * et reste fixe ; on glisse pour déplacer le bouton (bloqué au bord du cercle) ; on lève le doigt, on s'arrête. Analogique : plus on glisse loin, plus on va vite.
  * À placer dans une scène fixe (le HUD), au-dessus du jeu.
  */
 export function addJoystick(scene: Phaser.Scene, onMove: (v: StickVector | null) => void, enabled: () => boolean): void {
@@ -32,17 +32,9 @@ export function addJoystick(scene: Phaser.Scene, onMove: (v: StickVector | null)
   };
   const follow = (p: Phaser.Input.Pointer) => {
     if (!stick) return;
-    let dx = p.worldX - stick.x;
-    let dy = p.worldY - stick.y;
-    const d = Math.hypot(dx, dy);
-    // le doigt va trop loin : la base le suit, pour pouvoir changer de direction sans revenir au centre
-    if (d > RADIUS * 1.6) {
-      stick.x = p.worldX - (dx / d) * RADIUS * 1.6;
-      stick.y = p.worldY - (dy / d) * RADIUS * 1.6;
-      base.setPosition(stick.x, stick.y);
-      dx = p.worldX - stick.x;
-      dy = p.worldY - stick.y;
-    }
+    // la base reste où on a posé le doigt ; seul le bouton bouge, sans sortir du cercle
+    const dx = p.worldX - stick.x;
+    const dy = p.worldY - stick.y;
     const len = Math.min(Math.hypot(dx, dy), RADIUS);
     const a = Math.atan2(dy, dx);
     knob.setPosition(stick.x + Math.cos(a) * len, stick.y + Math.sin(a) * len);
@@ -54,7 +46,8 @@ export function addJoystick(scene: Phaser.Scene, onMove: (v: StickVector | null)
     if (!p.wasTouch || over.length > 0 || stick || !enabled()) return;
     stick = { id: p.id, x: p.worldX, y: p.worldY };
     base.setPosition(stick.x, stick.y).setVisible(true);
-    knob.setPosition(stick.x, stick.y).setVisible(true);
+    knob.setVisible(true);
+    follow(p);
   });
   scene.input.on('pointermove', (p: Phaser.Input.Pointer) => stick && p.id === stick.id && follow(p));
   const up = (p: Phaser.Input.Pointer) => stick && p.id === stick.id && end();
