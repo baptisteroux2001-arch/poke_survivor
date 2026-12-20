@@ -143,11 +143,16 @@ export class SetupScene extends Phaser.Scene {
         box.add(g);
         box.add(label(this, cx + 8, cy + 13, R.name.toUpperCase(), 14, '#ffffff', { stroke: '#10121a', strokeThickness: 4 }).setOrigin(0, 0.5));
         // nombre de cartes : pastille claire, chiffre foncé, bien lisible
+        // (la pastille suit la largeur du texte : elle ne déborde plus, même avec le texte agrandi sur téléphone)
+        const count = label(this, 0, cy + 13, `${maps.length} cartes`, keep(11), UI.textDark, { strokeThickness: 0 }).setOrigin(0.5);
+        const pw = Math.ceil(count.width) + 14;
+        const px = cx + cw - 4 - pw;
         const pill = this.add.graphics();
-        pill.fillStyle(UI.ink).fillRoundedRect(cx + cw - 62, cy + 4, 58, 18, 9);
-        pill.fillStyle(0xfff6d8).fillRoundedRect(cx + cw - 61, cy + 5, 56, 16, 8);
+        pill.fillStyle(UI.ink).fillRoundedRect(px - 1, cy + 4, pw + 2, 18, 9);
+        pill.fillStyle(0xfff6d8).fillRoundedRect(px, cy + 5, pw, 16, 8);
+        count.setX(px + pw / 2);
         box.add(pill);
-        box.add(label(this, cx + cw - 33, cy + 13, `${maps.length} cartes`, 11, UI.textDark, { strokeThickness: 0 }).setOrigin(0.5));
+        box.add(count);
         // aperçu : le sol de chacune de ses cartes
         const tx = cx + (cw - (maps.length * tile + (maps.length - 1) * 2)) / 2;
         maps.forEach((m, k) => {

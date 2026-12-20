@@ -113,14 +113,15 @@ export class HudScene extends Phaser.Scene {
       this.multText.setText(adv.hard ? `HC ${adv.label}` : adv.label).setColor(toCss(wc));
       if (adv.hard) this.multText.setFontSize(12);
     }
-    panel(this, width - 156, 6, 150, 44, 'panel');
-    label(this, width - 140, 27, '☠', 16, '#ff9a9a').setOrigin(0.5);
-    this.killsText = label(this, width - 128, 27, '', 15).setOrigin(0, 0.5);
-    this.add.image(width - 64, 27, 'coin').setScale(2.5);
-    this.coinsText = label(this, width - 52, 27, '', 15, '#ffd54f').setOrigin(0, 0.5);
+    // compteurs : de la place pour 5 chiffres de chaque côté, icônes décollées du cadre
+    panel(this, width - 184, 6, 178, 44, 'panel');
+    label(this, width - 162, 27, '☠', 16, '#ff9a9a').setOrigin(0.5);
+    this.killsText = label(this, width - 148, 27, '', 15).setOrigin(0, 0.5);
+    this.add.image(width - 76, 27, 'coin').setScale(2.5);
+    this.coinsText = label(this, width - 63, 27, '', 15, '#ffd54f').setOrigin(0, 0.5);
 
-    // pause au doigt (ou à la souris), à gauche des compteurs
-    const pause = new Button(this, width - 186, 28, '', () => this.gameScene.openPause(), 40, 40, 'dark');
+    // pause au doigt (ou à la souris), à gauche des compteurs (8 px d'écart avec leur cadre)
+    const pause = new Button(this, width - 212, 28, '', () => this.gameScene.openPause(), 40, 40, 'dark');
     pause.add(this.add.graphics().fillStyle(0xffffff).fillRect(-8, -11, 5, 18).fillRect(3, -11, 5, 18));
 
     // joystick tactile : on pose le doigt n'importe où et on glisse
@@ -207,6 +208,9 @@ export class HudScene extends Phaser.Scene {
     }
     this.killsText.setText(String(g.kills));
     this.coinsText.setText(String(Math.floor(g.coins)));
+    // très grands nombres : réduits pour rester dans leur moitié du cadre
+    this.killsText.setScale(Math.min(1, 58 / Math.max(1, this.killsText.width)));
+    this.coinsText.setScale(Math.min(1, 52 / Math.max(1, this.coinsText.width)));
     this.updateBossBar();
     const k = g.difficultyMult;
     if (!g.adventure && k !== this.shownMult) {
