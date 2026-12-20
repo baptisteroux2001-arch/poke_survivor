@@ -27,7 +27,7 @@ function fmtTime(sec: number): string {
 }
 
 const CSS = `
-.ps-acc { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 20; background: rgba(8,10,20,.55);
+.ps-acc { position: fixed; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; z-index: 20; background: rgba(8,10,20,.55);
   font-family: 'Chiffres', 'LettreC', 'Pixelify Sans', 'Trebuchet MS', sans-serif; }
 .ps-acc * { box-sizing: border-box; }
 .ps-acc-box { width: min(46vw, 82vh); max-height: 92vh; overflow-y: auto; background: #f5f1e2; color: #1d2340; border: 4px solid #10121a;

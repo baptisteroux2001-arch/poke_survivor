@@ -38,7 +38,7 @@ const CSS_PHONE = `
 
 /** Styles du formulaire (HTML par-dessus le jeu : vrais champs de texte, clavier du téléphone, etc.). */
 const CSS = `
-.ps-login { position: fixed; inset: 0; display: flex; align-items: flex-start; justify-content: center; padding-top: min(23vh, 13vw); pointer-events: none; z-index: 10;
+.ps-login { position: fixed; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: flex-start; justify-content: center; padding-top: min(23vh, 13vw); pointer-events: none; z-index: 10;
   font-family: 'Chiffres', 'LettreC', 'Pixelify Sans', 'Trebuchet MS', sans-serif; }
 .ps-login * { box-sizing: border-box; }
 .ps-panel { pointer-events: auto; width: min(44vw, 78vh); background: #f5f1e2; color: #1d2340;

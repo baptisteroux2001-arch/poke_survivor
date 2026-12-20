@@ -6,7 +6,8 @@
 // pas intégrés un par un en data: (des centaines d'images dans la page empêchent de la partager hors de l'organisation) :
 // ils sont regroupés en quelques planches, découpées par la page au chargement.
 import { build } from 'vite';
-import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PNG } from 'pngjs';
@@ -92,6 +93,8 @@ async function gameCode(debug, phone = false) {
     build: {
       outDir,
       emptyOutDir: false,
+      // anciens téléphones aussi : Safari 13 (iOS 13, iPhone 6s et plus récents), Chrome 80 (Android)
+      target: ['es2019', 'safari13', 'chrome80'],
       lib: { entry: resolve(root, 'src/main.ts'), formats: ['iife'], name: 'PokeSurvivor', fileName: () => 'jeu.js' },
       rollupOptions: { external: ['phaser'], output: { globals: { phaser: 'Phaser' } } },
     },
@@ -106,8 +109,22 @@ async function gameCode(debug, phone = false) {
  * Page du jeu. `sprites` : les images intégrées (data:) ; sinon `atlas` : les planches (fichiers à côté de la page)
  * et la position de chaque sprite, découpés en images au chargement, avant de lancer le jeu.
  */
-const page = (code, { sprites, atlas, title = 'Poké Survivor' }) => `<meta charset="utf-8">
-<title>${title}</title>
+const PHASER_URL = `https://cdn.jsdelivr.net/npm/phaser@${phaserVersion}/dist/phaser.min.js`;
+
+/** En-tête de l'appli (GitHub Pages) : icône, nom, plein écran sur l'écran d'accueil, mode hors connexion. */
+const PWA_HEAD = `<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone-192.png">
+<link rel="apple-touch-icon" href="icone-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Poké Survivor">
+<meta name="theme-color" content="#0d0f14">
+<script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));</script>`;
+
+const page = (code, { sprites, atlas, title = 'Poké Survivor', pwa = false }) => `<meta charset="utf-8">
+<title>${title}</title>${pwa ? `\n${PWA_HEAD}` : ''}
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&display=swap">
 <link rel="stylesheet" crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Jersey+10&text=0123456789&display=swap">
 <link rel="stylesheet" crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=VT323&text=C&display=swap">
@@ -116,13 +133,15 @@ const page = (code, { sprites, atlas, title = 'Poké Survivor' }) => `<meta char
   :root { --fond: #0d0f14; --texte: #c9d3ea; --alerte: #ff6b6b; color-scheme: dark; }
   html, body { height: 100%; }
   body { margin: 0; background: var(--fond); color: var(--texte); overflow: hidden; font: 15px "Trebuchet MS", Verdana, sans-serif; }
+  /* encoche et barre d'accueil de l'iPhone (appli plein écran) : le jeu reste dans la zone visible */
+  body { box-sizing: border-box; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
   #jeu { width: 100%; height: 100%; }
   #jeu canvas { image-rendering: auto; outline: none; }
   #erreur { padding: 24px 16px; color: var(--alerte); }
 </style>
 <div id="jeu"></div>
 <p id="erreur" hidden>Le moteur du jeu (Phaser) n'a pas pu être chargé. Vérifie ta connexion puis recharge la page.</p>
-<script src="https://cdn.jsdelivr.net/npm/phaser@${phaserVersion}/dist/phaser.min.js"></script>
+<script src="${PHASER_URL}"></script>
 ${
   sprites
     ? `<script>window.__SPRITES__ = ${JSON.stringify(sprites)};</script>
@@ -171,6 +190,26 @@ const sheetNames = pngs.map((png, i) => {
   writeFileSync(resolve(phoneDir, name), png);
   return name;
 });
-const phoneHtml = page(await gameCode(false, true), { atlas: { sheets: sheetNames, frames }, title: 'Poké Survivor Téléphone' });
+const phoneCode = await gameCode(false, true);
+const phoneHtml = page(phoneCode, { atlas: { sheets: sheetNames, frames }, title: 'Poké Survivor Téléphone' });
 writeFileSync(resolve(phoneDir, 'index.html'), phoneHtml);
+
+// appli (GitHub Pages, dossier dist-pages/) : la version téléphone + icônes, manifeste et mode hors connexion
+const pagesDir = resolve(root, 'dist-pages');
+rmSync(pagesDir, { recursive: true, force: true });
+mkdirSync(pagesDir, { recursive: true });
+const appHtml = page(phoneCode, { atlas: { sheets: sheetNames, frames }, pwa: true });
+writeFileSync(resolve(pagesDir, 'index.html'), appHtml);
+for (const name of sheetNames) copyFileSync(resolve(phoneDir, name), resolve(pagesDir, name));
+const appFiles = ['manifest.webmanifest', 'icone-180.png', 'icone-192.png', 'icone-512.png'];
+for (const name of appFiles) copyFileSync(resolve(root, 'appli', name), resolve(pagesDir, name));
+const version = createHash('sha256').update(appHtml).update(pngs.map((p) => p.toString('base64')).join('')).digest('hex').slice(0, 12);
+const sw = readFileSync(resolve(root, 'appli/sw.js'), 'utf8')
+  .replace('__VERSION__', version)
+  .replace('__FILES__', JSON.stringify(['./', 'index.html', ...sheetNames, ...appFiles]))
+  .replace('__PHASER__', JSON.stringify(PHASER_URL));
+writeFileSync(resolve(pagesDir, 'sw.js'), sw);
+// pas de traitement Jekyll sur GitHub Pages
+writeFileSync(resolve(pagesDir, '.nojekyll'), '');
+console.log(`dist-pages/ (appli GitHub Pages, version ${version})`);
 console.log(`dist-artifact/telephone/ (page ${Math.round(phoneHtml.length / 1024)} Ko, ${sheetNames.length} planches de sprites ${Math.round(pngs.reduce((t, p) => t + p.length, 0) / 1024)} Ko)`);

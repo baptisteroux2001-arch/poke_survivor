@@ -13,7 +13,11 @@ export const PHONE_ZOOM = PHONE ? 1.12 : 1;
 
 /** Largeur d'écran de la version téléphone : 540 de haut, la largeur suit le format de l'écran (de 16:9 à 2,2:1 : au-delà, les ennemis apparaîtraient dans les coins de l'écran). */
 export function phoneScreenWidth(): number {
-  const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+  // la zone du jeu (sans l'encoche de l'iPhone en appli plein écran), sinon la fenêtre
+  const box = document.getElementById('jeu');
+  const w = box?.clientWidth || window.innerWidth;
+  const h = box?.clientHeight || window.innerHeight;
+  const aspect = w / Math.max(1, h);
   return Math.round(540 * Math.min(2.2, Math.max(16 / 9, aspect)));
 }
 
@@ -50,7 +54,7 @@ export function setupTouchPage(): void {
     #jeu, #jeu canvas { touch-action: none; }
     #tourner { display: none; }
     @media (orientation: portrait) and (pointer: coarse) {
-      #tourner { display: flex; position: fixed; inset: 0; z-index: 10; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+      #tourner { display: flex; position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 10; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
         padding: 0 24px; background: #0d0f14; color: #ffcb05; font: 600 20px "Pixelify Sans", "Trebuchet MS", sans-serif; text-align: center; }
       #tourner span { font-size: 64px; animation: tourner 1.8s ease-in-out infinite; }
       #tourner small { color: #c9d3ea; font-size: 14px; font-weight: 400; }
