@@ -37,7 +37,8 @@ import { SpatialGrid } from '../game/SpatialGrid';
 import { SpawnSystem } from '../game/SpawnSystem';
 import { addModifiers, damageTaken, xpToNext } from '../game/stats';
 import { pickChoices, type Loadout, type UpgradeOption } from '../game/upgrades';
-import { RES, VIEW } from '../ui/view';
+import { RES, SCREEN, VIEW } from '../ui/view';
+import { PHONE_ZOOM } from '../ui/touch';
 import { codesOf, onAction, type ActionId } from '../meta/keybinds';
 import { AttackFx } from '../gfx/attackFx';
 import type { StickVector } from '../ui/joystick';
@@ -206,7 +207,14 @@ export class GameScene extends Phaser.Scene {
    */
   get viewRect(): Phaser.Geom.Rectangle {
     const c = this.cameras.main;
-    return this.view.setTo(c.scrollX, c.scrollY, VIEW.width, VIEW.height);
+    return this.view.setTo(c.scrollX, c.scrollY, this.play.width, this.play.height);
+  }
+  /**
+   * Taille du terrain visible : 960×540 sur ordinateur ; dans la version téléphone, l'écran est plus large
+   * et le jeu un peu zoomé (personnages plus gros), donc plus de terrain en largeur et un peu moins en hauteur.
+   */
+  get play(): { width: number; height: number } {
+    return { width: SCREEN.width / PHONE_ZOOM, height: VIEW.height / PHONE_ZOOM };
   }
   private view = new Phaser.Geom.Rectangle();
 
@@ -291,7 +299,7 @@ export class GameScene extends Phaser.Scene {
     this.zones = [];
     this.runBonuses = {};
 
-    const { width, height } = VIEW;
+    const { width, height } = this.play;
     this.ground = this.add.tileSprite(0, 0, width, height, `ground_${this.map.look ?? this.mapId}`).setOrigin(0).setScrollFactor(0).setDepth(-1e7);
     this.decor = this.add.tileSprite(0, 0, width, height, `decor_${this.map.look ?? this.mapId}`).setOrigin(0).setScrollFactor(0).setDepth(-1e7 + 1);
     this.createAmbient();
@@ -311,7 +319,7 @@ export class GameScene extends Phaser.Scene {
     this.player = new Player(this, 0, 0, chosen, save.owned(chosen)?.level ?? 1, training.mods);
     // caméra : zoom ×RES depuis le coin haut-gauche (les éléments fixes à l'écran gardent leurs
     // coordonnées 960×540), et suivi du joueur fait à la main dans update()
-    this.cameras.main.setOrigin(0, 0).setZoom(RES).setScroll(this.player.x - VIEW.width / 2, this.player.y - VIEW.height / 2);
+    this.cameras.main.setOrigin(0, 0).setZoom(RES * PHONE_ZOOM).setScroll(this.player.x - this.play.width / 2, this.player.y - this.play.height / 2);
     this.cameras.main.setRoundPixels(true);
     this.hpBar = this.add.graphics().setDepth(1e7 - 5);
     this.effects = new Effects(this);
@@ -370,8 +378,9 @@ export class GameScene extends Phaser.Scene {
     if (p.stats.regen > 0) p.hp = Math.min(p.stats.maxHp, p.hp + p.stats.regen * dt);
     const cam = this.cameras.main;
     const k = 1 - Math.pow(0.88, dt * 60);
-    cam.scrollX += (p.x - VIEW.width / 2 - cam.scrollX) * k;
-    cam.scrollY += (p.y - VIEW.height / 2 - cam.scrollY) * k;
+    const { width: vw, height: vh } = this.play;
+    cam.scrollX += (p.x - vw / 2 - cam.scrollX) * k;
+    cam.scrollY += (p.y - vh / 2 - cam.scrollY) * k;
     this.ground.setTilePosition(this.cameras.main.scrollX, this.cameras.main.scrollY);
     this.decor.setTilePosition(this.cameras.main.scrollX, this.cameras.main.scrollY);
     this.lifestealTimer -= dt;
@@ -1049,7 +1058,7 @@ export class GameScene extends Phaser.Scene {
   private drawIndicators(): void {
     const g = this.indicators.clear();
     const v = this.viewRect;
-    const { width, height } = VIEW;
+    const { width, height } = this.play;
     const cx = width / 2;
     const cy = height / 2;
     const arrow = (tx: number, ty: number, color: number, size: number) => {
@@ -1073,7 +1082,7 @@ export class GameScene extends Phaser.Scene {
 
   /** Ambiance de la carte : particules qui flottent à l'écran et légère teinte. */
   private createAmbient(): void {
-    const { width, height } = VIEW;
+    const { width, height } = this.play;
     const zone = (x: number, y: number, w: number, h: number) => ({ type: 'random' as const, source: new Phaser.Geom.Rectangle(x, y, w, h) as Phaser.Types.GameObjects.Particles.RandomZoneSource });
     let cfg: Phaser.Types.GameObjects.Particles.ParticleEmitterConfig;
     let overlay: [number, number] | null = null;

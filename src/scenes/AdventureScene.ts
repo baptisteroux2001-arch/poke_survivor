@@ -46,7 +46,7 @@ import { Button } from '../ui/Button';
 import { addGlint } from '../ui/glint';
 import { screenHeader } from '../ui/screen';
 import { label } from '../ui/text';
-import { setupView, VIEW } from '../ui/view';
+import { setupView, VIEW, fullScreenRect } from '../ui/view';
 import { onAction } from '../meta/keybinds';
 import { miniBooster } from './LevelsScene';
 import { hardcoreTexture } from '../gfx/hardcoreArt';
@@ -1224,11 +1224,11 @@ export class AdventureScene extends Phaser.Scene {
 
   private openBadges(page = 0): void {
     this.badgeBox?.destroy();
-    const { width, height } = VIEW;
+    const { width } = VIEW;
     const box = this.add.container(0, 0).setDepth(100);
     const fade = !this.badgeBox;
     this.badgeBox = box;
-    const shade = this.add.rectangle(0, 0, width, height, 0x05060a, 0.7).setOrigin(0).setInteractive();
+    const shade = fullScreenRect(this, 0x05060a, 0.7).setInteractive();
     shade.on('pointerup', () => this.closeBadges());
     box.add(shade);
     const px = width / 2 - 320;

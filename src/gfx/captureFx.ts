@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { P } from './uiKit';
 import { label } from '../ui/text';
-import { VIEW } from '../ui/view';
+import { VIEW, fullScreenRect } from '../ui/view';
 
 /** Arc-en-ciel utilisé par les effets « Secret ». */
 export const RAINBOW = [0xff3355, 0xff9933, 0xffe14d, 0x5cd65c, 0x3d9bff, 0xb44dff];
@@ -88,8 +88,7 @@ export class CaptureFx {
 
   /** Flash plein écran. */
   flash(color: number, alpha: number, duration: number, depth = 90): void {
-    const { width, height } = VIEW;
-    const r = this.scene.add.rectangle(0, 0, width, height, color, alpha).setOrigin(0).setDepth(depth);
+    const r = fullScreenRect(this.scene, color, alpha).setDepth(depth);
     this.scene.tweens.add({ targets: r, alpha: 0, duration, ease: 'Quad.easeOut', onComplete: () => r.destroy() });
   }
 

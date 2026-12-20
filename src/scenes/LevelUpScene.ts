@@ -6,7 +6,7 @@ import { Button } from '../ui/Button';
 import { addGlint } from '../ui/glint';
 import { label } from '../ui/text';
 import type { GameScene } from './GameScene';
-import { setupView, VIEW } from '../ui/view';
+import { setupView, VIEW, fullScreenRect } from '../ui/view';
 import { IS_TOUCH } from '../ui/touch';
 import { keyName, keyOf, onAction, type ActionId } from '../meta/keybinds';
 
@@ -39,8 +39,8 @@ export class LevelUpScene extends Phaser.Scene {
     this.chosen = false;
     this.cards = [];
     const { width, height } = VIEW;
-    this.add.rectangle(0, 0, width, height, 0x05060a, 0.62).setOrigin(0);
-    const flash = this.add.rectangle(0, 0, width, height, 0xfff3b0, 0.55).setOrigin(0);
+    fullScreenRect(this, 0x05060a, 0.62);
+    const flash = fullScreenRect(this, 0xfff3b0, 0.55);
     this.tweens.add({ targets: flash, alpha: 0, duration: 350 });
 
     const title = label(this, width / 2, 58, `NIVEAU ${data.level} !`, 40, '#ffcb05', { stroke: '#2a4fa0', strokeThickness: 8 }).setOrigin(0.5).setScale(0.4);

@@ -13,7 +13,7 @@ import { pendingRewardCount, player, playerMaxed } from '../meta/player';
 import { PRESTIGE_TIERS } from '../gfx/emblems';
 import { openAccountPanel } from '../ui/accountPanel';
 import { label } from '../ui/text';
-import { setupView, VIEW } from '../ui/view';
+import { SCREEN, setupView, VIEW } from '../ui/view';
 import { onAction } from '../meta/keybinds';
 import { claimableCount } from '../meta/achievements';
 import { achievementToast } from '../ui/achievementToast';
@@ -181,13 +181,15 @@ export class MenuScene extends Phaser.Scene {
    * s'arrête, fait demi-tour ; plus petits au loin. Ils suivent le défilement de la prairie.
    */
   private meadowWalkers(horizon: number): void {
-    const { width } = VIEW;
+    // toute la largeur de l'écran (plus large que 960 dans la version téléphone)
+    const L = SCREEN.left;
+    const R = L + SCREEN.width;
     const pool = Phaser.Utils.Array.Shuffle(ROSTER.filter((p) => p.id !== save.data.selected).map((p) => p.id)).slice(0, 11);
     const GROUND_DRIFT = 0.02; // défilement de la prairie (px / ms), voir titleBackdrop
     const walkers = pool.map((id, k) => {
       const y = horizon + 14 + ((k * 37) % 72);
       const t = (y - horizon) / 90; // 0 au loin, 1 tout près
-      const img = this.add.image(Phaser.Math.Between(0, width), y, creatureKey(id)).setOrigin(0.5, 1);
+      const img = this.add.image(Phaser.Math.Between(L, R), y, creatureKey(id)).setOrigin(0.5, 1);
       fitToSize(img, 26 + t * 18);
       img.setDepth(-89.95 + t * 0.9);
       const shadow = this.add.ellipse(img.x, y, img.displayWidth * 0.7, 6, 0x000000, 0.22).setDepth(img.depth - 0.001);
@@ -208,8 +210,8 @@ export class MenuScene extends Phaser.Scene {
           }
         }
         w.img.x += ((moving ? w.dir * w.speed : 0) - GROUND_DRIFT) * dt;
-        if (w.img.x < -40) w.img.x = width + 40;
-        if (w.img.x > width + 40) w.img.x = -40;
+        if (w.img.x < L - 40) w.img.x = R + 40;
+        if (w.img.x > R + 40) w.img.x = L - 40;
         w.hop += dt * (moving ? 0.012 : 0.004);
         const base = w.shadow.y;
         w.img.y = base - (moving ? Math.abs(Math.sin(w.hop)) * 4 : Math.abs(Math.sin(w.hop)) * 1);

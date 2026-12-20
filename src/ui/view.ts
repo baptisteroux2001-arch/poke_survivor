@@ -11,7 +11,26 @@ export const RES = 2;
 /** Taille de mise en page de tous les écrans (coordonnées utilisées partout). */
 export const VIEW = { width: GAME.width, height: GAME.height } as const;
 
+/**
+ * Écran réel, en coordonnées de mise en page. Sur ordinateur : 960×540, comme VIEW.
+ * Dans la version téléphone, l'écran est plus large (format 19,5:9…) : les menus restent dans la zone
+ * centrale 960×540 (VIEW) et leurs fonds débordent sur les côtés (de `left` à `left + width`), le jeu
+ * montre plus de terrain et le HUD se cale sur les vrais bords de l'écran.
+ */
+export const SCREEN = { width: VIEW.width as number, left: 0 };
+
+/** Largeur réelle de l'écran (au lancement du jeu, version téléphone). */
+export function setScreenWidth(width: number): void {
+  SCREEN.width = width;
+  SCREEN.left = -(width - VIEW.width) / 2;
+}
+
 /** Caméra d'un écran fixe (menus, HUD…) : zoom ×RES, cadrée sur la zone 960×540. */
 export function setupView(scene: Phaser.Scene): void {
   scene.cameras.main.setZoom(RES).centerOn(VIEW.width / 2, VIEW.height / 2);
+}
+
+/** Voile ou fond plein écran (côtés compris dans la version téléphone). */
+export function fullScreenRect(scene: Phaser.Scene, color: number, alpha = 1): Phaser.GameObjects.Rectangle {
+  return scene.add.rectangle(SCREEN.left, 0, SCREEN.width, VIEW.height, color, alpha).setOrigin(0);
 }

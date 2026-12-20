@@ -3,7 +3,33 @@
  * Sert à adapter l'interface (joystick, textes d'aide, pas de rappels de touches du clavier).
  * Le joystick, lui, marche sur tout écran tactile, même un ordinateur portable.
  */
-export const IS_TOUCH = typeof window !== 'undefined' && (window.matchMedia?.('(pointer: coarse)').matches ?? false);
+/** Version téléphone (page à part) : écran large, jeu un peu zoomé, commandes au doigt. */
+export const PHONE = import.meta.env.VITE_PHONE === '1';
+
+export const IS_TOUCH = PHONE || (typeof window !== 'undefined' && (window.matchMedia?.('(pointer: coarse)').matches ?? false));
+
+/** Version téléphone : le jeu est zoomé d'autant (personnages plus gros sur un petit écran). */
+export const PHONE_ZOOM = PHONE ? 1.12 : 1;
+
+/** Largeur d'écran de la version téléphone : 540 de haut, la largeur suit le format de l'écran (de 16:9 à 2,2:1 : au-delà, les ennemis apparaîtraient dans les coins de l'écran). */
+export function phoneScreenWidth(): number {
+  const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+  return Math.round(540 * Math.min(2.2, Math.max(16 / 9, aspect)));
+}
+
+/** Attend que l'écran soit en paysage (le jeu se lance à la bonne largeur). */
+export function whenLandscape(): Promise<void> {
+  if (!PHONE || window.innerWidth >= window.innerHeight) return Promise.resolve();
+  return new Promise((resolve) => {
+    const check = () => {
+      if (window.innerWidth < window.innerHeight) return;
+      window.removeEventListener('resize', check);
+      // la barre d'adresse se replie après la rotation : on laisse la taille se stabiliser
+      setTimeout(resolve, 250);
+    };
+    window.addEventListener('resize', check);
+  });
+}
 
 /**
  * Réglages de la page pour le tactile : pas de zoom ni de défilement au doigt, pas de sélection de texte,

@@ -6,7 +6,7 @@ import { panel } from '../gfx/uiKit';
 import { Button } from '../ui/Button';
 import { label } from '../ui/text';
 import type { GameScene } from './GameScene';
-import { setupView, VIEW } from '../ui/view';
+import { setupView, VIEW, fullScreenRect } from '../ui/view';
 import { onAction } from '../meta/keybinds';
 import { save } from '../meta/save';
 import { applyAudioSettings } from '../audio/mixer';
@@ -27,7 +27,7 @@ export class PauseScene extends Phaser.Scene {
     setupView(this);
     const { width, height } = VIEW;
     const game = this.scene.get('Game') as GameScene;
-    this.add.rectangle(0, 0, width, height, 0x05060a, 0.72).setOrigin(0);
+    fullScreenRect(this, 0x05060a, 0.72);
     label(this, width / 2, 40, 'PAUSE', 40, '#ffcb05', { stroke: '#2a4fa0', strokeThickness: 8 }).setOrigin(0.5);
     label(this, width / 2, 64, `${game.map.name}  •  ${game.adventure ? game.adventure.title : game.difficulty.label}`, 13, '#c9d3ea').setOrigin(0.5);
     panel(this, 20, 74, 450, height - 154, 'panel');
@@ -111,7 +111,7 @@ export class PauseScene extends Phaser.Scene {
     const st = save.data.settings;
     const c = this.add.container(0, 0).setDepth(10);
     this.soundPanel = c;
-    c.add(this.add.rectangle(0, 0, width, height, 0x05060a, 0.6).setOrigin(0).setInteractive());
+    c.add(fullScreenRect(this, 0x05060a, 0.6).setInteractive());
     const pw = 760;
     const ph = 210;
     const px = (width - pw) / 2;

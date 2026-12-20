@@ -12,6 +12,7 @@ import { screenHeader } from '../ui/screen';
 import { setupView, VIEW } from '../ui/view';
 import { DEBUG_TOOLS } from '../config/debug.config';
 import { ACTIONS, keyName, keyOf, rebind, resetKeys, type ActionId } from '../meta/keybinds';
+import { IS_TOUCH } from '../ui/touch';
 
 export class SettingsScene extends Phaser.Scene {
   private keyButtons = new Map<ActionId, Button>();
@@ -63,30 +64,47 @@ export class SettingsScene extends Phaser.Scene {
       if (!st.sfxMuted) this.time.delayedCall(60, () => sfx.test());
     }, 0x48b050, true);
 
-    // ---------------------------------------------------------------- Touches
-    const ky = 182;
-    panel(this, px, ky, 880, 222, 'light');
-    label(this, px + 20, ky + 12, '⌨ TOUCHES', 16, UI.textDark, { strokeThickness: 0 });
-    label(this, px + 150, ky + 15, 'Clique sur une touche puis appuie sur la nouvelle (Échap : annuler)', 12, '#5b6fa6', { strokeThickness: 0 });
-    new Button(this, px + 790, ky + 22, 'Par défaut', () => {
-      resetKeys();
-      sfx.pick();
-      this.scene.restart();
-    }, 140, 30, 'dark');
-    const cols = [ACTIONS.slice(0, 5), ACTIONS.slice(5)];
-    const titles = ['En jeu', 'Choix des améliorations'];
-    cols.forEach((list, c) => {
-      const cx = px + 30 + c * 430;
-      label(this, cx, ky + 44, titles[c].toUpperCase(), 12, '#b07800', { strokeThickness: 0 });
-      list.forEach((a, i) => {
-        const y = ky + 76 + i * 29;
-        label(this, cx, y, a.label, 15, UI.textDark, { strokeThickness: 0 }).setOrigin(0, 0.5);
-        const b = new Button(this, cx + 290, y, keyName(keyOf(a.id)), () => this.capture(a.id), 130, 28, 'dark');
-        this.keyButtons.set(a.id, b);
-        if (a.fallback !== undefined && a.fallback !== keyOf(a.id))
-          label(this, cx + 362, y, `ou ${keyName(a.fallback)}`, 11, '#7f8aa8', { strokeThickness: 0 }).setOrigin(0, 0.5);
+    // ---------------------------------------------------------------- Touches (au doigt : rappel des commandes)
+    if (IS_TOUCH) {
+      const ky = 182;
+      panel(this, px, ky, 880, 222, 'light');
+      label(this, px + 20, ky + 12, '☝ COMMANDES AU DOIGT', 16, UI.textDark, { strokeThickness: 0 });
+      const rows: [string, string][] = [
+        ['Se déplacer', 'Pose ton doigt n’importe où sur l’écran et glisse : plus tu glisses loin, plus tu vas vite.'],
+        ['Pause', 'Bouton ❚❚ en haut de l’écran, pendant la partie.'],
+        ['Améliorations', 'Touche une carte pour la choisir ; bouton « Relancer » pour d’autres choix.'],
+        ['Listes', 'Glisse le doigt pour faire défiler le Pokédex et la tour de la Ligue.'],
+      ];
+      rows.forEach(([k, v], i) => {
+        const y = ky + 62 + i * 40;
+        label(this, px + 30, y, k, 15, '#b07800', { strokeThickness: 0 }).setOrigin(0, 0.5);
+        label(this, px + 200, y, v, 14, UI.textDark, { strokeThickness: 0, wordWrap: { width: 650 } }).setOrigin(0, 0.5);
       });
-    });
+    } else {
+      const ky = 182;
+      panel(this, px, ky, 880, 222, 'light');
+      label(this, px + 20, ky + 12, '⌨ TOUCHES', 16, UI.textDark, { strokeThickness: 0 });
+      label(this, px + 150, ky + 15, 'Clique sur une touche puis appuie sur la nouvelle (Échap : annuler)', 12, '#5b6fa6', { strokeThickness: 0 });
+      new Button(this, px + 790, ky + 22, 'Par défaut', () => {
+        resetKeys();
+        sfx.pick();
+        this.scene.restart();
+      }, 140, 30, 'dark');
+      const cols = [ACTIONS.slice(0, 5), ACTIONS.slice(5)];
+      const titles = ['En jeu', 'Choix des améliorations'];
+      cols.forEach((list, c) => {
+        const cx = px + 30 + c * 430;
+        label(this, cx, ky + 44, titles[c].toUpperCase(), 12, '#b07800', { strokeThickness: 0 });
+        list.forEach((a, i) => {
+          const y = ky + 76 + i * 29;
+          label(this, cx, y, a.label, 15, UI.textDark, { strokeThickness: 0 }).setOrigin(0, 0.5);
+          const b = new Button(this, cx + 290, y, keyName(keyOf(a.id)), () => this.capture(a.id), 130, 28, 'dark');
+          this.keyButtons.set(a.id, b);
+          if (a.fallback !== undefined && a.fallback !== keyOf(a.id))
+            label(this, cx + 362, y, `ou ${keyName(a.fallback)}`, 11, '#7f8aa8', { strokeThickness: 0 }).setOrigin(0, 0.5);
+        });
+      });
+    }
 
     // ---------------------------------------------------------------- Tutoriel
     const ty = 412;

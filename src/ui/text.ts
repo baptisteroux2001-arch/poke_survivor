@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { PHONE } from './touch';
 import { RES } from './view';
 
 /**
@@ -18,6 +19,8 @@ export function label(
   color = '#ffffff',
   extra: Phaser.Types.GameObjects.Text.TextStyle = {},
 ): Phaser.GameObjects.Text {
+  // version téléphone : les plus petits textes sont un peu agrandis pour rester lisibles sur un petit écran
+  if (PHONE && size < 12) size = size + 1;
   return scene.add.text(x, y, text, {
     fontFamily: FONT,
     fontSize: `${size}px`,

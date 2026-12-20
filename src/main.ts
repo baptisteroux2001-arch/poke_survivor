@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { GAME } from './config/game.config';
-import { RES } from './ui/view';
+import { RES, SCREEN, setScreenWidth } from './ui/view';
 import { BootScene } from './scenes/BootScene';
 import { GameOverScene } from './scenes/GameOverScene';
 import { GameScene } from './scenes/GameScene';
@@ -23,7 +23,7 @@ import { PauseScene } from './scenes/PauseScene';
 import { LoginScene } from './scenes/LoginScene';
 import { QuizScene } from './scenes/QuizScene';
 import { AchievementsScene } from './scenes/AchievementsScene';
-import { setupTouchPage } from './ui/touch';
+import { PHONE, phoneScreenWidth, setupTouchPage, whenLandscape } from './ui/touch';
 
 setupTouchPage();
 applyAudioSettings(save.data.settings);
@@ -70,7 +70,8 @@ async function fontsReady(): Promise<void> {
   }
 }
 
-void fontsReady().then(() => {
+void Promise.all([fontsReady(), whenLandscape()]).then(() => {
+  if (PHONE) setScreenWidth(phoneScreenWidth());
   // L'ordre compte : les scènes plus bas dans la liste s'affichent par-dessus.
   const game = new Phaser.Game({
     type: Phaser.AUTO,
@@ -83,7 +84,7 @@ void fontsReady().then(() => {
       mode: Phaser.Scale.FIT,
       autoCenter: Phaser.Scale.CENTER_BOTH,
       // dessiné en ×RES (net à toutes les tailles de fenêtre), mis en page en 960×540 (voir ui/view.ts)
-      width: GAME.width * RES,
+      width: SCREEN.width * RES,
       height: GAME.height * RES,
     },
     scene: [BootScene, LoginScene, QuizScene, MenuScene, CollectionScene, GachaScene, TrainingScene, LevelsScene, SettingsScene, AchievementsScene, SetupScene, AdventureScene, GameScene, HudScene, LevelUpScene, PauseScene, GameOverScene, StageClearScene],

@@ -19,7 +19,7 @@ import { screenHeader } from '../ui/screen';
 import { label } from '../ui/text';
 import { addGlint } from '../ui/glint';
 import { CaptureFx, hue, RAINBOW } from '../gfx/captureFx';
-import { RES, setupView, VIEW } from '../ui/view';
+import { RES, setupView, VIEW, fullScreenRect } from '../ui/view';
 import { boosterAccent, boosterTextures, type PackId, cardArtRect, cardBackTexture, cardFrontTexture, generateGachaArt, PACK_H, PACK_TEAR, PACK_W } from '../gfx/gachaArt';
 
 interface Shown extends PullResult {
@@ -152,7 +152,7 @@ export class GachaScene extends Phaser.Scene {
     this.buildRatesPanel();
     this.reward = null;
     this.buildRewardPanel();
-    this.dim = this.add.rectangle(0, 0, width, height, 0x000000, 1).setOrigin(0).setDepth(20).setAlpha(0);
+    this.dim = fullScreenRect(this, 0x000000, 1).setDepth(20).setAlpha(0);
     this.booster = save.data.gacha.booster ?? 1;
     this.boosterRows = [];
     this.idle = null;
@@ -798,7 +798,7 @@ export class GachaScene extends Phaser.Scene {
     const { width, height } = VIEW;
     const o = this.add.container(0, 0).setDepth(50);
     this.overlay = o;
-    const shade = this.add.rectangle(0, 0, width, height, 0x05040a, 0.84).setOrigin(0).setInteractive();
+    const shade = fullScreenRect(this, 0x05040a, 0.84).setInteractive();
     o.add(shade);
     const title = this.reward ? `${REWARD_BOOSTERS[this.reward].name.toUpperCase()} !` : shown.length > 1 ? 'BOOSTER x10 !' : 'BOOSTER x1 !';
     o.add(label(this, width / 2, 36, title, 28, '#ffcb05', { stroke: '#2a4fa0', strokeThickness: 7 }).setOrigin(0.5));
@@ -815,7 +815,7 @@ export class GachaScene extends Phaser.Scene {
       return this.makeCard(o, x, y, cw, ch, r, tier, big);
     });
     // voile qui assombrit les autres cartes pendant une révélation Légendaire / Secret
-    this.focusShade = this.add.rectangle(0, 0, width, height, 0x000000, 1).setOrigin(0).setAlpha(0);
+    this.focusShade = fullScreenRect(this, 0x000000, 1).setAlpha(0);
     o.add(this.focusShade);
 
     const hint = label(this, width / 2, height - 18, 'Clic ou Espace pour continuer', 13, '#9aa6c4').setOrigin(0.5).setAlpha(0);

@@ -16,7 +16,7 @@ import { save } from '../meta/save';
 import { fmtNum } from '../config/achievements.config';
 import { Button } from './Button';
 import { label } from './text';
-import { VIEW } from './view';
+import { VIEW, fullScreenRect } from './view';
 
 /** « 12 min 05 s » */
 function fmtTime(sec: number): string {
@@ -56,7 +56,7 @@ export function openAccountPanel(scene: Phaser.Scene, name: string, actions: { s
   const x0 = (width - W) / 2;
   const y0 = (height - H) / 2 + 6;
   const box = scene.add.container(0, 0).setDepth(300);
-  const shield = scene.add.rectangle(0, 0, width, height, 0x080a14, 0.6).setOrigin(0).setInteractive();
+  const shield = fullScreenRect(scene, 0x080a14, 0.6).setInteractive();
   box.add(shield);
   box.add(panel(scene, x0, y0, W, H, 'light').setInteractive());
   let html: HTMLDivElement | null = null;

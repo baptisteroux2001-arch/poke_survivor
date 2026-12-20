@@ -21,8 +21,20 @@ import {
 } from '../meta/profiles';
 import { save } from '../meta/save';
 import { label } from '../ui/text';
-import { setupView, VIEW } from '../ui/view';
+import { SCREEN, setupView, VIEW } from '../ui/view';
+import { PHONE } from '../ui/touch';
 import { initNotified } from '../meta/achievements';
+
+/**
+ * Version téléphone (paysage, écran bas) : le formulaire passe à droite, en plus gros, et défile si besoin
+ * (clavier ouvert) ; le logo passe à gauche.
+ */
+const CSS_PHONE = `
+.ps-login { justify-content: flex-end; align-items: center; padding: 2vh 3vw; }
+.ps-panel { width: min(52vw, 120vh); font-size: min(3.1vh, 1.8vw); max-height: 96vh; padding: 1.4vh 2vw; }
+.ps-panel input[type=text], .ps-panel input[type=password] { font-size: 16px; }
+.ps-list { max-height: 40vh; }
+`;
 
 /** Styles du formulaire (HTML par-dessus le jeu : vrais champs de texte, clavier du téléphone, etc.). */
 const CSS = `
@@ -91,10 +103,11 @@ export class LoginScene extends Phaser.Scene {
     setupView(this);
     music.play('menu');
     titleBackdrop(this);
-    const logo = this.add.container(VIEW.width / 2, 70);
+    // téléphone : logo à gauche, formulaire à droite
+    const logo = this.add.container(PHONE ? SCREEN.left + SCREEN.width * 0.25 : VIEW.width / 2, PHONE ? 210 : 70);
     logo.add(label(this, 0, -24, 'POKÉ', 30, '#ffcb05', { stroke: '#2a4fa0', strokeThickness: 7 }).setOrigin(0.5));
     logo.add(label(this, 0, 14, 'SURVIVOR', 54, '#ffcb05', { stroke: '#2a4fa0', strokeThickness: 11 }).setOrigin(0.5));
-    this.tweens.add({ targets: logo, y: 76, duration: 1600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    this.tweens.add({ targets: logo, y: logo.y + 6, duration: 1600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.removeForm());
     // les scènes précédentes laissent leurs touches « capturées » (Z, Q, S, D, R, 1-4, Échap, flèches…) :
     // le jeu bloquerait ces lettres pendant la saisie du pseudo ou du mot de passe
@@ -120,7 +133,7 @@ export class LoginScene extends Phaser.Scene {
     if (!document.getElementById('ps-login-css')) {
       const st = document.createElement('style');
       st.id = 'ps-login-css';
-      st.textContent = CSS;
+      st.textContent = PHONE ? CSS + CSS_PHONE : CSS;
       document.head.appendChild(st);
     }
     const root = document.createElement('div');

@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { seededRng } from '../utils/random';
-import { VIEW } from '../ui/view';
+import { SCREEN, VIEW } from '../ui/view';
 import { ensureGlowTexture } from './attackFx';
 import { toCss } from './color';
 import { P } from './uiKit';
@@ -226,7 +226,13 @@ export function generateTitleTextures(scene: Phaser.Scene): void {
  */
 export function titleBackdrop(scene: Phaser.Scene): { horizon: number } {
   generateTitleTextures(scene);
-  const { width, height } = VIEW;
+  const { height } = VIEW;
+  // décor sur toute la largeur de l'écran (plus large que 960 dans la version téléphone) : x de L à L + width
+  const L = SCREEN.left;
+  const width = SCREEN.width;
+  const R = L + width;
+  // le ciel (avec son soleil) reste au centre ; une copie étirée derrière remplit les côtés
+  if (width > VIEW.width) scene.add.image(L, 0, 'tt_sky').setOrigin(0).setDisplaySize(width, height).setDepth(-101);
   scene.add.image(0, 0, 'tt_sky').setOrigin(0).setDepth(-100);
 
   // halo du soleil qui respire
@@ -238,7 +244,7 @@ export function titleBackdrop(scene: Phaser.Scene): { horizon: number } {
   // étoiles qui scintillent
   const rng = seededRng(9);
   for (let k = 0; k < 18; k++) {
-    const st = scene.add.image(rng() * width, rng() * 150, 'px').setScale(1 + (k % 3) * 0.5).setTint(k % 4 ? 0xd8d8ff : 0xfff3c0).setDepth(-99);
+    const st = scene.add.image(L + rng() * width, rng() * 150, 'px').setScale(1 + (k % 3) * 0.5).setTint(k % 4 ? 0xd8d8ff : 0xfff3c0).setDepth(-99);
     scene.tweens.add({ targets: st, alpha: 0.15, duration: 600 + rng() * 1400, yoyo: true, repeat: -1, delay: rng() * 2000 });
   }
 
@@ -251,13 +257,13 @@ export function titleBackdrop(scene: Phaser.Scene): { horizon: number } {
     { key: 'tt_cloud1', x: 980, y: 230, s: 1, v: 0.013, a: 0.95 },
   ].map((c) => ({ ...c, img: scene.add.image(c.x, c.y, c.key).setAlpha(c.a).setScale(c.s).setDepth(-97) }));
 
-  const far = scene.add.tileSprite(0, height - 330, width, 200, 'tt_mount_far').setOrigin(0).setDepth(-96);
-  const near = scene.add.tileSprite(0, height - 280, width, 180, 'tt_mount_near').setOrigin(0).setDepth(-95);
+  const far = scene.add.tileSprite(L, height - 330, width, 200, 'tt_mount_far').setOrigin(0).setDepth(-96);
+  const near = scene.add.tileSprite(L, height - 280, width, 180, 'tt_mount_near').setOrigin(0).setDepth(-95);
   // brume au pied des montagnes
   const mists = [0, 1, 2].map((i) =>
     scene.add.image(200 + i * 330, height - 168 + i * 6, 'vfx_glow').setTint(0xe08aa0).setBlendMode(Phaser.BlendModes.ADD).setScale(9, 0.9).setAlpha(0.22).setDepth(-94),
   );
-  const forest = scene.add.tileSprite(0, height - 210, width, 88, 'tt_forest').setOrigin(0).setDepth(-93);
+  const forest = scene.add.tileSprite(L, height - 210, width, 88, 'tt_forest').setOrigin(0).setDepth(-93);
 
   // oiseaux en V
   const birds = [0, 1, 2, 3].map((i) => {
@@ -269,11 +275,11 @@ export function titleBackdrop(scene: Phaser.Scene): { horizon: number } {
     return g;
   });
 
-  const meadow = scene.add.tileSprite(0, height - 168, width, 168, 'tt_meadow').setOrigin(0).setDepth(-90);
+  const meadow = scene.add.tileSprite(L, height - 168, width, 168, 'tt_meadow').setOrigin(0).setDepth(-90);
 
   // lucioles
   for (let k = 0; k < 22; k++) {
-    const f = scene.add.image(rng() * width, height - 150 + rng() * 140, 'vfx_glow').setTint(0xfff0a0).setBlendMode(Phaser.BlendModes.ADD).setScale(0.12 + rng() * 0.08);
+    const f = scene.add.image(L + rng() * width, height - 150 + rng() * 140, 'vfx_glow').setTint(0xfff0a0).setBlendMode(Phaser.BlendModes.ADD).setScale(0.12 + rng() * 0.08);
     f.setAlpha(0).setDepth(-89);
     scene.tweens.add({ targets: f, alpha: { from: 0, to: 0.9 }, duration: 900 + rng() * 900, yoyo: true, repeat: -1, delay: rng() * 3000 });
     scene.tweens.add({ targets: f, x: f.x + (rng() - 0.5) * 80, y: f.y - 10 - rng() * 30, duration: 3000 + rng() * 3000, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
@@ -288,7 +294,7 @@ export function titleBackdrop(scene: Phaser.Scene): { horizon: number } {
   };
   scene.time.addEvent({ delay: 5200, loop: true, callback: shoot });
 
-  const grass = scene.add.tileSprite(0, height - 68, width, 68, 'tt_grass').setOrigin(0).setDepth(-88);
+  const grass = scene.add.tileSprite(L, height - 68, width, 68, 'tt_grass').setOrigin(0).setDepth(-88);
 
   scene.events.on(Phaser.Scenes.Events.UPDATE, (_t: number, dt: number) => {
     far.tilePositionX += dt * 0.003;
@@ -298,16 +304,16 @@ export function titleBackdrop(scene: Phaser.Scene): { horizon: number } {
     grass.tilePositionX += dt * 0.045;
     for (const c of clouds) {
       c.img.x -= dt * c.v;
-      if (c.img.x < -c.img.width) c.img.x = width + c.img.width;
+      if (c.img.x < L - c.img.width) c.img.x = R + c.img.width;
     }
     mists.forEach((m) => {
       m.x -= dt * 0.01;
-      if (m.x < -220) m.x = width + 220;
+      if (m.x < L - 220) m.x = R + 220;
     });
     birds.forEach((b, i) => {
       b.x -= dt * (0.03 + i * 0.006);
       b.y += Math.sin((b.x + i * 50) / 40) * 0.05;
-      if (b.x < -20) b.x = width + 20 + i * 60;
+      if (b.x < L - 20) b.x = R + 20 + i * 60;
     });
   });
   return { horizon: height - 168 };

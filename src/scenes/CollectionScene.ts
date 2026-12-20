@@ -17,7 +17,7 @@ import { Button } from '../ui/Button';
 import { Chip } from '../ui/Chip';
 import { screenHeader } from '../ui/screen';
 import { label } from '../ui/text';
-import { setupView, VIEW } from '../ui/view';
+import { setupView, VIEW, fullScreenRect } from '../ui/view';
 
 type OwnedFilter = 'tous' | 'possedes' | 'manquants';
 
@@ -118,7 +118,7 @@ export class CollectionScene extends Phaser.Scene {
     const { width, height } = VIEW;
     const box = this.add.container(0, 0).setDepth(100);
     this.filterPanel = box;
-    const shade = this.add.rectangle(0, 0, width, height, 0x05060a, 0.6).setOrigin(0).setInteractive();
+    const shade = fullScreenRect(this, 0x05060a, 0.6).setInteractive();
     shade.on('pointerup', () => this.toggleFilterPanel());
     const pw = 640;
     const ph = 390;

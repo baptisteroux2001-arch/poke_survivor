@@ -2,10 +2,14 @@
 // Phaser est chargé depuis jsDelivr (seuls quelques CDN sont autorisés dans un Artifact),
 // le code du jeu est intégré dans la page. Résultats : dist-artifact/poke-survivor.html (version publiée,
 // sans outils de debug) et dist-artifact/poke-survivor-debug.html (avec le panneau « ⚙ DEBUG »).
+// Version téléphone : dist-artifact/telephone/ (index.html + planches de sprites sprites-N.png). Les sprites n'y sont
+// pas intégrés un par un en data: (des centaines d'images dans la page empêchent de la partager hors de l'organisation) :
+// ils sont regroupés en quelques planches, découpées par la page au chargement.
 import { build } from 'vite';
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { PNG } from 'pngjs';
 import { convertEditorGrid } from './spriteGrid.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -21,7 +25,7 @@ const editorGrid = { block: Number(gridMatch[1]), gridColors: gridMatch[2].split
 // Les captures d'éditeur des Pokémon sont converties à l'avance (voir spriteGrid.mjs) :
 // sans perte, et la page reste bien sous la limite de 16 Mo.
 let gain = 0;
-const sprites = Object.fromEntries(
+const spriteFiles = Object.fromEntries(
   ['pokemon', 'items', 'attacks', 'fx'].flatMap((folder) => {
     const dir = resolve(root, 'public/sprites', folder);
     return readdirSync(dir)
@@ -35,17 +39,56 @@ const sprites = Object.fromEntries(
             buf = small;
           }
         }
-        return [`sprites/${folder}/${f}`, `data:image/png;base64,${buf.toString('base64')}`];
+        return [`sprites/${folder}/${f}`, buf];
       });
   }),
 );
-/** Code du jeu en un seul script (avec ou sans outils de debug). */
-async function gameCode(debug) {
+const dataUris = Object.fromEntries(Object.entries(spriteFiles).map(([path, buf]) => [path, `data:image/png;base64,${buf.toString('base64')}`]));
+
+/**
+ * Planches de sprites (version téléphone) : rangement en étagères, du plus haut au plus bas, dans des planches
+ * de 1024 px de large (2048 de haut au plus), 1 px d'écart. Renvoie les PNG et la position de chaque sprite.
+ */
+function packAtlas(files) {
+  const W = 1024;
+  const MAX_H = 2048;
+  const items = Object.entries(files)
+    .map(([path, buf]) => ({ path, png: PNG.sync.read(buf) }))
+    .sort((a, b) => b.png.height - a.png.height || b.png.width - a.png.width);
+  const sheets = [];
+  const frames = {};
+  let sheet = null;
+  let x = 0, y = 0, rowH = 0;
+  const place = () => {
+    sheet = { items: [], height: 0 };
+    sheets.push(sheet);
+    x = 0; y = 0; rowH = 0;
+  };
+  place();
+  for (const it of items) {
+    const { width: w, height: h } = it.png;
+    if (x + w > W) { x = 0; y += rowH + 1; rowH = 0; }
+    if (y + h > MAX_H) place();
+    sheet.items.push({ it, x, y });
+    frames[it.path] = [sheets.length - 1, x, y, w, h];
+    x += w + 1;
+    rowH = Math.max(rowH, h);
+    sheet.height = Math.max(sheet.height, y + h);
+  }
+  const pngs = sheets.map((s) => {
+    const out = new PNG({ width: W, height: s.height });
+    for (const { it, x: sx, y: sy } of s.items) PNG.bitblt(it.png, out, 0, 0, it.png.width, it.png.height, sx, sy);
+    return PNG.sync.write(out, { deflateLevel: 9 });
+  });
+  return { pngs, frames };
+}
+/** Code du jeu en un seul script (avec ou sans outils de debug ; version ordinateur ou téléphone). */
+async function gameCode(debug, phone = false) {
   await build({
     root,
     configFile: false,
     logLevel: 'warn',
-    define: { 'import.meta.env.VITE_SANS_SPRITES': '"1"', 'import.meta.env.VITE_DEBUG': debug ? '"1"' : '"0"' },
+    define: { 'import.meta.env.VITE_SANS_SPRITES': '"1"', 'import.meta.env.VITE_DEBUG': debug ? '"1"' : '"0"', 'import.meta.env.VITE_PHONE': phone ? '"1"' : '"0"' },
     build: {
       outDir,
       emptyOutDir: false,
@@ -59,7 +102,12 @@ async function gameCode(debug) {
   return code;
 }
 
-const page = (code) => `<title>Poké Survivor</title>
+/**
+ * Page du jeu. `sprites` : les images intégrées (data:) ; sinon `atlas` : les planches (fichiers à côté de la page)
+ * et la position de chaque sprite, découpés en images au chargement, avant de lancer le jeu.
+ */
+const page = (code, { sprites, atlas, title = 'Poké Survivor' }) => `<meta charset="utf-8">
+<title>${title}</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&display=swap">
 <link rel="stylesheet" crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Jersey+10&text=0123456789&display=swap">
 <link rel="stylesheet" crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=VT323&text=C&display=swap">
@@ -75,17 +123,54 @@ const page = (code) => `<title>Poké Survivor</title>
 <div id="jeu"></div>
 <p id="erreur" hidden>Le moteur du jeu (Phaser) n'a pas pu être chargé. Vérifie ta connexion puis recharge la page.</p>
 <script src="https://cdn.jsdelivr.net/npm/phaser@${phaserVersion}/dist/phaser.min.js"></script>
-<script>window.__SPRITES__ = ${JSON.stringify(sprites)};</script>
+${
+  sprites
+    ? `<script>window.__SPRITES__ = ${JSON.stringify(sprites)};</script>
 <script>
 if (!window.Phaser) { document.getElementById('erreur').hidden = false; } else {
 ${code}
 }
-</script>
+</script>`
+    : `<script>
+window.__ATLAS__ = ${JSON.stringify(atlas)};
+(async () => {
+  if (!window.Phaser) throw new Error('phaser');
+  // planches de sprites -> une image par sprite (comme la version ordinateur, mais sans les intégrer à la page)
+  const A = window.__ATLAS__;
+  const sheets = await Promise.all(A.sheets.map((src) => new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = src; })));
+  const c = document.createElement('canvas');
+  const ctx = c.getContext('2d');
+  const S = {};
+  for (const [path, [s, x, y, w, h]] of Object.entries(A.frames)) {
+    c.width = w;
+    c.height = h;
+    ctx.clearRect(0, 0, w, h);
+    ctx.drawImage(sheets[s], x, y, w, h, 0, 0, w, h);
+    S[path] = c.toDataURL();
+  }
+  window.__SPRITES__ = S;
+${code}
+})().catch(() => { document.getElementById('erreur').hidden = false; });
+</script>`
+}
 `;
 rmSync(outDir, { recursive: true, force: true });
 mkdirSync(outDir, { recursive: true });
 for (const [name, debug] of [['poke-survivor-debug.html', true], ['poke-survivor.html', false]]) {
-  writeFileSync(resolve(outDir, name), page(await gameCode(debug)));
+  writeFileSync(resolve(outDir, name), page(await gameCode(debug), { sprites: dataUris }));
 }
 const html = readFileSync(resolve(outDir, 'poke-survivor.html'), 'utf8');
-console.log(`dist-artifact/poke-survivor.html + poke-survivor-debug.html (${Math.round(html.length / 1024)} Ko dont ${Object.keys(sprites).length} sprites, ${Math.round(gain / 1024)} Ko gagnés par la conversion, Phaser ${phaserVersion} via jsDelivr)`);
+console.log(`dist-artifact/poke-survivor.html + poke-survivor-debug.html (${Math.round(html.length / 1024)} Ko dont ${Object.keys(spriteFiles).length} sprites, ${Math.round(gain / 1024)} Ko gagnés par la conversion, Phaser ${phaserVersion} via jsDelivr)`);
+
+// version téléphone : page + planches de sprites
+const phoneDir = resolve(outDir, 'telephone');
+mkdirSync(phoneDir, { recursive: true });
+const { pngs, frames } = packAtlas(spriteFiles);
+const sheetNames = pngs.map((png, i) => {
+  const name = `sprites-${i}.png`;
+  writeFileSync(resolve(phoneDir, name), png);
+  return name;
+});
+const phoneHtml = page(await gameCode(false, true), { atlas: { sheets: sheetNames, frames }, title: 'Poké Survivor Téléphone' });
+writeFileSync(resolve(phoneDir, 'index.html'), phoneHtml);
+console.log(`dist-artifact/telephone/ (page ${Math.round(phoneHtml.length / 1024)} Ko, ${sheetNames.length} planches de sprites ${Math.round(pngs.reduce((t, p) => t + p.length, 0) / 1024)} Ko)`);
