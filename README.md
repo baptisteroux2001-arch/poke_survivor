@@ -17,6 +17,16 @@ publiée comme Artifact sur claude.ai. Les sprites personnalisés n'y sont pas i
 Autres commandes : `npm test` (tests), `npm run typecheck`, `npm run build` (version
 statique dans `dist/`), `npm run verifier` (tout à la fois).
 
+## Appli téléphone
+
+Chaque push sur `claude/gifted-euler-m1g8pj` met l'appli en ligne via GitHub Pages
+(`.github/workflows/appli.yml`, construite dans `dist-pages/`) :
+https://baptisteroux2001-arch.github.io/poke_survivor/
+
+Sur iPhone : ouvrir le lien dans Safari, Partager → Sur l'écran d'accueil.
+Sur Android : Chrome → menu ⋮ → Installer l'application. Le jeu se lance en plein
+écran, marche hors connexion et se met à jour tout seul.
+
 ## Commandes en jeu
 
 ZQSD ou flèches pour se déplacer, les attaques sont automatiques. Échap : pause.
