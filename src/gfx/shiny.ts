@@ -93,11 +93,12 @@ export function shinySparkle(scene: Phaser.Scene, target: Phaser.GameObjects.Ima
 }
 
 /**
- * Motif holographique (à répéter) : bandes arc-en-ciel en diagonale et un reflet blanc plus vif.
+ * Motif holographique (à répéter) : une bande arc-en-ciel en diagonale avec un reflet blanc au milieu,
+ * puis du noir (rien) jusqu'à la bande suivante : un balayage, avec une pause entre deux passages.
  * Noir = transparent en mode ADD. Le motif ne dépend que de x + y, donc il se répète en x et en y.
  */
 /** Période du motif holographique (px). */
-export const HOLO_T = 192;
+export const HOLO_T = 384;
 
 export function holoTexture(scene: Phaser.Scene): string {
   const key = 'holo_shiny';
@@ -111,10 +112,10 @@ export function holoTexture(scene: Phaser.Scene): string {
     for (let x = 0; x < T; x++) {
       // gros pixels (2×2) comme le reste du jeu
       const s = (((x >> 1) + (y >> 1)) * 2) % T / T;
-      const rgb = Phaser.Display.Color.HSVToRGB((((s - 0.5) * 2.2 + 0.5) % 1 + 1) % 1, 0.8, 1) as Phaser.Types.Display.ColorObject;
+      const rgb = Phaser.Display.Color.HSVToRGB(Phaser.Math.Clamp((s - 0.5) * 6 + 0.5, 0, 1) * 0.85, 0.8, 1) as Phaser.Types.Display.ColorObject;
       const d = Math.abs(s - 0.5);
-      const glare = Math.exp(-((d / 0.035) ** 2));
-      const k = 0.18 + 0.62 * Math.exp(-((d / 0.2) ** 2)) + 0.2 * glare;
+      const glare = Math.exp(-((d / 0.015) ** 2));
+      const k = Math.exp(-((d / 0.06) ** 2)) * 0.9 + 0.1 * glare;
       const i = (y * T + x) * 4;
       img.data[i] = Math.min(255, rgb.r * k + 255 * glare * 0.5);
       img.data[i + 1] = Math.min(255, rgb.g * k + 255 * glare * 0.5);

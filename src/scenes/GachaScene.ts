@@ -887,14 +887,11 @@ export class GachaScene extends Phaser.Scene {
     const front = this.add.container(0, 0).setScale(0, 1);
     const frontPanel = this.add.image(0, 0, cardFrontTexture(this, r.rarity, w, h));
     front.add(frontPanel);
-    let glare: Phaser.GameObjects.TileSprite | null = null;
     if (r.shiny) {
-      // carte holographique : reflets arc-en-ciel qui parcourent la fenêtre de l'image, et un léger éclat sur toute la carte
-      const art = cardArtRect(r.rarity, w, h);
-      const holo = this.add.tileSprite(art.centerX, art.centerY, art.width, art.height, holoTexture(this)).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.55);
-      glare = this.add.tileSprite(0, 0, w - 10, h - 10, holoTexture(this)).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.2);
+      // carte holographique : un reflet arc-en-ciel balaie la carte, derrière le Pokémon et les textes (il ne les recouvre pas)
+      const holo = this.add.tileSprite(0, 0, w - 10, h - 10, holoTexture(this)).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.75);
       front.add(holo);
-      this.cardFx.track(this.tweens.add({ targets: [holo, glare], tilePositionX: { from: 0, to: HOLO_T }, duration: 2200, repeat: -1 }));
+      this.cardFx.track(this.tweens.add({ targets: holo, tilePositionX: { from: HOLO_T, to: 0 }, duration: 2400, repeat: -1, repeatDelay: 500 }));
     }
     const img = this.add.image(0, -h * 0.12, r.shiny ? shinyKey(this, p.id) : creatureKey(p.id));
     fitToSize(img, big ? 130 : 86);
@@ -909,7 +906,6 @@ export class GachaScene extends Phaser.Scene {
     const tag = r.isNew ? 'NOUVEAU !' : r.newShiny ? 'NOUVEAU SHINY !' : r.coins ? `Max : +${r.coins} pièces` : `+${r.candies} ${big ? 'Super Bonbons' : 'bonbons'}`;
     front.add(label(this, 0, h / 2 - (big ? 22 : 16), tag, big ? 15 : 12, r.isNew ? '#69f08a' : r.newShiny ? '#ffe066' : '#c9d3ea').setOrigin(0.5));
     if (r.guaranteed) front.add(label(this, w / 2 - 10, -h / 2 + 10, 'garanti', 10, '#ffd54f').setOrigin(1, 0));
-    if (glare) front.add(glare);
     slot.add([under, back, front]);
     o.add(slot);
     return { r, tier, x, y, w, h, big, slot, under, back, backPanel, backGlow, front, frontPanel };
