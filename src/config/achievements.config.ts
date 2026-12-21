@@ -235,7 +235,7 @@ export const ACHIEVEMENTS: AchievementFamily[] = [
   },
   {
     id: 'shiny_sauvages',
-    category: 'collection',
+    category: 'combat',
     title: 'Chasseur de shiny',
     desc: 'Vaincre {n} Pokémon sauvages shiny',
     icon: { text: '✧' },

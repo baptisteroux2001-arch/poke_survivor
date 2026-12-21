@@ -24,6 +24,11 @@ const listW = (): number => VIEW.width - LIST_X - 24;
 const ROW_H = 44;
 /** Aventure : lignes un peu plus serrées, sous les sous-onglets des régions. */
 const ADV_ROW_H = 40;
+/** Bas du cadre de la liste (la liste défile dedans quand elle est plus haute). */
+const listBottom = (): number => VIEW.height - 14;
+/** Zone visible de la liste (masque). */
+const VIS_TOP = LIST_Y - 2;
+const visH = (): number => listBottom() - 4 - VIS_TOP;
 
 /** Succès : missions à paliers qui rapportent des pièces (onglets par catégorie). */
 export class AchievementsScene extends Phaser.Scene {
@@ -35,6 +40,12 @@ export class AchievementsScene extends Phaser.Scene {
   private footer!: Phaser.GameObjects.Container;
   private coins!: Phaser.GameObjects.Text;
   private fx!: CaptureFx;
+  private scrollY = 0;
+  private maxScroll = 0;
+  private scrollBar!: Phaser.GameObjects.Graphics;
+  private dragStart: { y: number; scroll: number } | null = null;
+  /** Le doigt a fait défiler la liste : l'appui en cours ne compte pas comme un clic. */
+  private dragged = false;
 
   constructor() {
     super('Achievements');
@@ -49,10 +60,25 @@ export class AchievementsScene extends Phaser.Scene {
     const done = ACHIEVEMENTS.reduce((n, f) => n + tierClaimed(f), 0);
     this.coins = screenHeader(this, 'SUCCÈS', 0xf0a020, `${done} / ${total} paliers récupérés`);
     this.coins.setText(`${save.data.coins}`);
-    panel(this, LIST_X - 8, LIST_Y - 6, listW() + 16, ROW_H * 9 + 20, 'light');
+    panel(this, LIST_X - 8, LIST_Y - 6, listW() + 16, listBottom() - LIST_Y + 6, 'light');
     this.tabs = this.add.container(0, 0);
     this.list = this.add.container(0, 0);
+    const maskShape = this.make.graphics({}, false).fillRect(LIST_X - 4, VIS_TOP, listW() + 8, visH());
+    this.list.setMask(maskShape.createGeometryMask());
+    this.scrollBar = this.add.graphics();
     this.footer = this.add.container(0, 0);
+    // défilement : molette, ou glisser le doigt sur la liste
+    this.input.on('wheel', (_p: Phaser.Input.Pointer, _o: unknown, _dx: number, dy: number) => this.scrollTo(this.scrollY + dy * 0.6));
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      this.dragged = false;
+      if (p.worldX > LIST_X - 8 && p.worldY > VIS_TOP && p.worldY < VIS_TOP + visH()) this.dragStart = { y: p.worldY, scroll: this.scrollY };
+    });
+    this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
+      if (!this.dragStart || !p.isDown) return;
+      if (Math.abs(p.worldY - this.dragStart.y) > 8) this.dragged = true;
+      if (this.dragged) this.scrollTo(this.dragStart.scroll - (p.worldY - this.dragStart.y));
+    });
+    this.input.on('pointerup', () => (this.dragStart = null));
     // première catégorie avec quelque chose à récupérer
     this.category = CATEGORIES.find((c) => ACHIEVEMENTS.some((f) => f.category === c.id && pendingTiers(f) > 0))?.id ?? 'combat';
     this.region = ([...REGION_IDS, 'hardcore'] as const).find((r) => ACHIEVEMENTS.some((f) => f.region === r && pendingTiers(f) > 0)) ?? 'kanto';
@@ -75,6 +101,8 @@ export class AchievementsScene extends Phaser.Scene {
         if (this.category === c.id) return;
         sfx.pick();
         this.category = c.id;
+        this.scrollY = 0;
+        this.list.removeAll(true);
         this.refresh();
       }, 168, 44, on ? 'gold' : 'dark');
       this.tabs.add(b);
@@ -89,23 +117,56 @@ export class AchievementsScene extends Phaser.Scene {
     });
   }
 
+  private scrollTo(y: number): void {
+    this.scrollY = Phaser.Math.Clamp(y, 0, this.maxScroll);
+    this.list.y = -this.scrollY;
+    const g = this.scrollBar.clear();
+    if (this.maxScroll <= 0) return;
+    // barre de défilement à droite du cadre
+    const x = LIST_X + listW() + 2;
+    const h = visH();
+    const th = Math.max(30, (h * h) / (h + this.maxScroll));
+    g.fillStyle(0x000000, 0.18).fillRoundedRect(x, VIS_TOP, 4, h, 2);
+    g.fillStyle(0x8a7a50).fillRoundedRect(x, VIS_TOP + (h - th) * (this.scrollY / this.maxScroll), 4, th, 2);
+  }
+
+  /** Clic sur un élément de la liste : pas pendant un défilement, ni sur une ligne cachée par le masque. */
+  private listTap(fn: () => void): () => void {
+    return () => {
+      const y = this.input.activePointer.worldY;
+      if (this.dragged || y < VIS_TOP || y > VIS_TOP + visH()) return;
+      fn();
+    };
+  }
+
   private drawList(): void {
+    const keep = this.list.length > 0 ? this.scrollY : 0;
     this.list.removeAll(true);
+    let bottom: number;
     if (this.category !== 'aventure') {
-      ACHIEVEMENTS.filter((f) => f.category === this.category).forEach((f, i) => this.row(f, LIST_Y + 4 + i * ROW_H));
-      return;
-    }
+      const fams = ACHIEVEMENTS.filter((f) => f.category === this.category);
+      fams.forEach((f, i) => this.row(f, LIST_Y + 4 + i * ROW_H));
+      bottom = LIST_Y + 4 + fams.length * ROW_H;
+    } else bottom = this.drawAdventure();
+    this.maxScroll = Math.max(0, bottom - (VIS_TOP + visH()) + 2);
+    this.scrollTo(keep);
+  }
+
+  /** Aventure : renvoie le bas de la dernière ligne. */
+  private drawAdventure(): number {
     // Aventure : sous-onglets des régions (puis le Hardcore), avec les 8 mondes et la Ligue de la région choisie
     ([...REGION_IDS, 'hardcore'] as const).forEach((r, i) => {
       const step = listW() / 6;
       const x = LIST_X + step / 2 + i * step;
       const on = r === this.region;
-      const b = new Button(this, x, LIST_Y + 16, r === 'hardcore' ? HARDCORE.name : REGIONS[r].name, () => {
+      const b = new Button(this, x, LIST_Y + 16, r === 'hardcore' ? HARDCORE.name : REGIONS[r].name, this.listTap(() => {
         if (this.region === r) return;
         sfx.pick();
         this.region = r;
+        this.scrollY = 0;
+        this.list.removeAll(true);
         this.refresh();
-      }, 114, 30, on ? (r === 'hardcore' ? 'red' : 'gold') : 'dark');
+      }), 114, 30, on ? (r === 'hardcore' ? 'red' : 'gold') : 'dark');
       this.list.add(b);
       const n = ACHIEVEMENTS.filter((f) => f.region === r).reduce((k, f) => k + pendingTiers(f), 0);
       if (n > 0) {
@@ -119,7 +180,9 @@ export class AchievementsScene extends Phaser.Scene {
     const line = this.add.graphics();
     line.fillStyle(0xc9c2a6).fillRect(LIST_X, LIST_Y + 36, listW(), 2);
     this.list.add(line);
-    ACHIEVEMENTS.filter((f) => f.region === this.region).forEach((f, i) => this.row(f, LIST_Y + 42 + i * ADV_ROW_H, ADV_ROW_H));
+    const fams = ACHIEVEMENTS.filter((f) => f.region === this.region);
+    fams.forEach((f, i) => this.row(f, LIST_Y + 42 + i * ADV_ROW_H, ADV_ROW_H));
+    return LIST_Y + 42 + fams.length * ADV_ROW_H;
   }
 
   private row(f: AchievementFamily, y: number, h = ROW_H): void {
@@ -182,7 +245,7 @@ export class AchievementsScene extends Phaser.Scene {
       c.add(label(this, x + listW() - 134, y + 19, `+${fmtNum(f.rewards[shown - 1])}`, 14, '#b07800', { strokeThickness: 0 }).setOrigin(0, 0.5));
     }
     if (pendingTiers(f) > 0) {
-      const b = new Button(this, x + listW() - 50, y + 19, 'Récupérer', () => this.collect(f, x + listW() - 50, y + 19), 92, 30, 'gold');
+      const b = new Button(this, x + listW() - 50, y + 19, 'Récupérer', this.listTap(() => this.collect(f, x + listW() - 50, y + 19 - this.scrollY)), 92, 30, 'gold');
       c.add(b);
       this.tweens.add({ targets: b, scale: 1.05, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     } else if (finished) c.add(label(this, x + listW() - 50, y + 19, '✓', 20, '#2e9e44', { strokeThickness: 0 }).setOrigin(0.5));
@@ -195,14 +258,16 @@ export class AchievementsScene extends Phaser.Scene {
       for (let k = tierClaimed(f); k < tierReached(f); k++) t += f.rewards[k] ?? 0;
       return t;
     }, 0);
-    this.footer.add(
-      label(this, 24, VIEW.height - 30, n ? `${n} palier${n > 1 ? 's' : ''} à récupérer` : 'Joue pour débloquer de nouveaux paliers !', 13, n ? '#ffcb05' : UI.textDim).setOrigin(0, 0.5),
-    );
+    // sous les onglets, à gauche : la liste garde toute la hauteur de l'écran
+    const cx = 104;
+    const by = VIEW.height - 34;
+    const msg = label(this, cx, n ? by - 30 : by, n ? `${n} palier${n > 1 ? 's' : ''} · +${fmtNum(sum)}` : 'Joue pour débloquer\nde nouveaux paliers !', 12, n ? '#ffcb05' : UI.textDim, { align: 'center' }).setOrigin(0.5);
+    this.footer.add(msg);
     if (n > 0) {
-      const b = new Button(this, VIEW.width - 140, VIEW.height - 30, `Tout récupérer (+${fmtNum(sum)})`, () => {
+      const b = new Button(this, cx, by, 'Tout récupérer', () => {
         const got = claimAll();
-        this.reward(got, VIEW.width - 140, VIEW.height - 30);
-      }, 250, 38, 'gold');
+        this.reward(got, cx, by);
+      }, 168, 36, 'gold');
       this.footer.add(b);
     }
   }
