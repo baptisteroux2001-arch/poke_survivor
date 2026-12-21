@@ -9,7 +9,8 @@ import { menuBackdrop } from '../gfx/backdrops';
 import { CaptureFx } from '../gfx/captureFx';
 import { toCss } from '../gfx/color';
 import { sfx } from '../gfx/sfx';
-import { creatureKey, fitToSize } from '../gfx/textures';
+import { fitToSize } from '../gfx/textures';
+import { ownedKey } from '../gfx/shiny';
 import { panel, UI } from '../gfx/uiKit';
 import { isLeagueLevelUnlocked, isStageUnlocked, leagueReveal, pendingReveal, roomReveal, setAdventureMode, worldReveal } from '../meta/adventure';
 import { miniBooster } from './LevelsScene';
@@ -52,7 +53,7 @@ export class StageClearScene extends Phaser.Scene {
     const plat = this.add.graphics();
     plat.fillStyle(0x1e4a28).fillEllipse(220, 262, 170, 36);
     plat.fillStyle(0x3a7d45).fillEllipse(220, 258, 160, 28);
-    const img = this.add.image(220, 254, creatureKey(result.creatureId)).setOrigin(0.5, 1);
+    const img = this.add.image(220, 254, ownedKey(this, result.creatureId)).setOrigin(0.5, 1);
     fitToSize(img, 96);
     this.tweens.add({ targets: img, y: 236, duration: 300, yoyo: true, repeat: -1, ease: 'Quad.easeOut' });
     label(this, 220, 278, getRosterEntry(result.creatureId)?.name ?? '', 15, '#ffffff').setOrigin(0.5);

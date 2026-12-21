@@ -63,10 +63,11 @@ export function initNotified(): void {
 }
 
 /** Fin de partie : cumule les statistiques. */
-export function recordRun(r: { kills: number; bossKills: number; evolutions: number; level: number; survie?: { difficulty: DifficultyId; seconds: number } }): void {
+export function recordRun(r: { kills: number; bossKills: number; shinyKills?: number; evolutions: number; level: number; survie?: { difficulty: DifficultyId; seconds: number } }): void {
   const s = save.data.stats;
   s.kills += r.kills;
   s.bossKills += r.bossKills;
+  s.shinyKills = (s.shinyKills ?? 0) + (r.shinyKills ?? 0);
   s.evolutions += r.evolutions;
   s.runs += 1;
   s.bestLevel = Math.max(s.bestLevel, r.level);

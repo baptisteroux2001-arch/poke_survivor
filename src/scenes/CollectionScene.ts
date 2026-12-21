@@ -6,6 +6,7 @@ import { GENERATIONS, ROSTER, type GenerationId, type RosterEntry } from '../con
 import { TYPES, type TypeId } from '../config/types.config';
 import { toCss } from '../gfx/color';
 import { creatureKey, fitToSize } from '../gfx/textures';
+import { ownedKey, shinySparkle } from '../gfx/shiny';
 import { attackIcon } from '../game/upgrades';
 import { save } from '../meta/save';
 import { sfx } from '../gfx/sfx';
@@ -300,7 +301,8 @@ export class CollectionScene extends Phaser.Scene {
     this.upgradeAllButton.setLabel(pending ? `▲ Tout améliorer (${pending})` : '▲ Tout améliorer').setAlpha(pending ? 1 : 0.55);
     this.coinsText.setText(`${save.data.coins}`);
     const ownedCount = ROSTER.filter((p) => save.isOwned(p.id)).length;
-    this.counter.setText(`Obtenus ${ownedCount}/${ROSTER.length}${save.debugUnlockAll ? ' (debug)' : ''}`);
+    const shinies = save.shinyCount();
+    this.counter.setText(`Obtenus ${ownedCount}/${ROSTER.length}${shinies ? `  ✦ ${shinies}` : ''}${save.debugUnlockAll ? ' (debug)' : ''}`);
 
     this.grid.removeAll(true);
     this.cells.clear();
@@ -364,11 +366,13 @@ export class CollectionScene extends Phaser.Scene {
     // Secret non obtenu : ni sprite ni silhouette, juste un point d'interrogation
     const img = hidden
       ? label(this, (CELL_W - 6) / 2, 30, '?', 34, toCss(color)).setOrigin(0.5)
-      : this.add.image((CELL_W - 6) / 2, 30, creatureKey(p.id));
+      : this.add.image((CELL_W - 6) / 2, 30, owned ? ownedKey(this, p.id) : creatureKey(p.id));
     if (img instanceof Phaser.GameObjects.Image) {
       fitToSize(img, 50);
       if (!owned) img.setTintFill(0x4a5064).setAlpha(0.9);
     }
+    // version shiny obtenue : petite étoile dorée en haut à droite
+    const shinyMark = owned && save.hasShiny(p.id) ? label(this, CELL_W - 12, 4, '✦', 13, '#ffe066', { stroke: '#6a4a00', strokeThickness: 3 }).setOrigin(0.5, 0) : null;
     const num = label(this, 6, 4, `${String(p.dex).padStart(3, '0')}`, 10, '#c9d3ea', { strokeThickness: 2 });
     const o = save.owned(p.id);
     if (owned && o) {
@@ -392,6 +396,7 @@ export class CollectionScene extends Phaser.Scene {
     const name = label(this, (CELL_W - 6) / 2, CELL_H - 19, owned ? p.name : '???', 11, owned ? '#ffffff' : '#9aa6c4', { strokeThickness: 2 }).setOrigin(0.5);
     if (name.width > CELL_W - 14) name.setScale((CELL_W - 14) / name.width);
     c.addAt([bg, img, num, name], 0); // sous le badge de niveau et le curseur
+    if (shinyMark) c.add(shinyMark);
     bg.setInteractive({ useHandCursor: true });
     bg.on('pointerup', (ptr: Phaser.Input.Pointer) => {
       if (Math.abs(ptr.upY - ptr.downY) > 12) return; // c'était un défilement
@@ -439,10 +444,27 @@ export class CollectionScene extends Phaser.Scene {
     if (hidden) {
       D.add(label(this, w / 2, 82, '?', 70, toCss(rar.color)).setOrigin(0.5));
     } else {
-      const img = this.add.image(w / 2, 80, creatureKey(p.id));
+      const img = this.add.image(w / 2, 80, owned ? ownedKey(this, p.id) : creatureKey(p.id));
       fitToSize(img, 88);
       if (!owned) img.setTintFill(0x4a5064);
       D.add(img);
+      if (owned && save.shinyOn(p.id)) shinySparkle(this, img, { every: 650 });
+      // version shiny obtenue : bouton pour jouer (et afficher) le Pokémon en shiny ou en normal
+      if (owned && save.hasShiny(p.id) && save.reallyOwned(p.id)) {
+        const on = save.shinyOn(p.id);
+        const cs = SLICE.chip;
+        const t = label(this, 0, 0, on ? '✦ SHINY' : '✧ NORMAL', 10, on ? '#fff3b0' : '#ffffff', { stroke: on ? '#5a3a00' : '#000000', strokeThickness: on ? 3 : 2 }).setOrigin(0.5);
+        const bw = Math.ceil(t.width) + 18;
+        const chip = this.add.nineslice(22 + bw / 2, 120, 'ui_chip', undefined, bw, 20, cs, cs, cs, cs).setTint(on ? 0xe0a020 : 0x5a6078);
+        t.setPosition(22 + bw / 2, 119);
+        chip.setInteractive({ useHandCursor: true });
+        chip.on('pointerup', () => {
+          save.setShinyOn(p.id, !on);
+          sfx.sparkle(on ? 0 : 2);
+          this.refresh();
+        });
+        D.add([chip, t]);
+      }
     }
     // étiquette de rareté dans le coin de l'écran
     const rs = SLICE.chip;

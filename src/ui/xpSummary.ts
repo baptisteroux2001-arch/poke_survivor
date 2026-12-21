@@ -7,7 +7,8 @@ import { drawBarFill, panel, UI } from '../gfx/uiKit';
 import type { XpGain } from '../meta/player';
 import { POKEMON_LEVELS, pokemonXpToNext } from '../config/progression.config';
 import { getRosterEntry } from '../config/roster';
-import { creatureKey, fitToSize } from '../gfx/textures';
+import { fitToSize } from '../gfx/textures';
+import { ownedKey } from '../gfx/shiny';
 import type { PokemonXpGain } from '../scenes/GameScene';
 import { label } from './text';
 
@@ -97,7 +98,7 @@ function pokemonRow(scene: Phaser.Scene, c: Phaser.GameObjects.Container, w: num
   const g = scene.add.graphics();
   g.fillStyle(0xffffff, 0.12).fillRect(10, y - 6, w - 20, 1);
   c.add(g);
-  const img = scene.add.image(28, y + 14, creatureKey(pk.id));
+  const img = scene.add.image(28, y + 14, ownedKey(scene, pk.id));
   fitToSize(img, 26);
   c.add(img);
   const name = getRosterEntry(pk.id)?.name ?? '';

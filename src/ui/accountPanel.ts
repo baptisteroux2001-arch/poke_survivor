@@ -4,7 +4,8 @@ import { REGION_IDS } from '../config/maps.config';
 import { REGIONS } from '../config/adventure.config';
 import { RARITIES } from '../config/rarities.config';
 import { sfx } from '../gfx/sfx';
-import { creatureKey, fitToSize } from '../gfx/textures';
+import { fitToSize } from '../gfx/textures';
+import { ownedKey } from '../gfx/shiny';
 import { panel, UI } from '../gfx/uiKit';
 import { badges, isHardcoreUnlocked, trophies } from '../meta/adventure';
 import { pendingRewardCount, player, playerMaxed } from '../meta/player';
@@ -81,7 +82,7 @@ export function openAccountPanel(scene: Phaser.Scene, name: string, actions: { s
   box.add(disc);
   const sel = getRosterEntry(save.data.selected ?? '');
   if (sel) {
-    const img = scene.add.image(cx, y0 + 108, creatureKey(sel.id));
+    const img = scene.add.image(cx, y0 + 108, ownedKey(scene, sel.id));
     fitToSize(img, 92);
     box.add(img);
   }

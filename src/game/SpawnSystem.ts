@@ -1,3 +1,4 @@
+import { SHINY } from '../config/shiny.config';
 import { bossKit, bossSignature, bossUltimate, type BossKit } from '../config/bossKits.config';
 import Phaser from 'phaser';
 import { bossTempo, type DifficultyDef } from '../config/difficulty.config';
@@ -118,7 +119,11 @@ export class SpawnSystem {
     const d = SPAWN.spawnDistance + Phaser.Math.Between(0, 80);
     const hp = this.rules.hp();
     const dmg = this.rules.damage();
-    return e.spawn(id, p.x + Math.cos(angle) * d, p.y + Math.sin(angle) * d, hp, dmg, this.game.enemyTexture(id), this.rules.speed?.() ?? 1);
+    // Pokémon sauvage shiny : 1 chance sur 4096, comme dans les jeux
+    const shiny = Math.random() < SHINY.enemyRate;
+    const spawned = e.spawn(id, p.x + Math.cos(angle) * d, p.y + Math.sin(angle) * d, hp, dmg, this.game.enemyTexture(id, shiny), this.rules.speed?.() ?? 1);
+    if (shiny && spawned) this.game.markShiny(spawned);
+    return spawned;
   }
 
   /** Mode Survie : mini-boss ou boss de la carte, × bossGrowth de la difficulté à chaque apparition. */

@@ -24,6 +24,8 @@ export interface PlayStats {
   coinsEarned: number;
   /** Mode Survie : meilleur temps (secondes) par difficulté. */
   survie: Record<DifficultyId, number>;
+  /** Pokémon sauvages shiny vaincus. */
+  shinyKills?: number;
 }
 
 export const freshStats = (): PlayStats => ({ kills: 0, bossKills: 0, runs: 0, evolutions: 0, bestLevel: 0, coinsEarned: 0, survie: { facile: 0, moyen: 0, difficile: 0, impossible: 0 } });
@@ -33,6 +35,10 @@ export interface OwnedPokemon {
   level: number;
   xp: number;
   candies: number;
+  /** Version shiny obtenue (carte de booster shiny). */
+  shiny?: boolean;
+  /** Joué et affiché en shiny (au choix du joueur, une fois obtenu). */
+  shinyOn?: boolean;
 }
 
 const newOwned = (): OwnedPokemon => ({ level: 1, xp: 0, candies: 0 });
@@ -286,20 +292,51 @@ class SaveManager {
    * Ajoute un Pokémon tiré : nouveau, ou doublon converti en Super Bonbons (en pièces s'il est déjà au niveau max).
    * Renvoie ce que le doublon a rapporté (rien si le Pokémon est nouveau).
    */
-  grant(id: string): { candies: number; coins: number } {
+  grant(id: string, shiny = false): { candies: number; coins: number; newShiny: boolean } {
     const o = this.data.owned[id];
     if (!o) {
-      this.data.owned[id] = newOwned();
-      return { candies: 0, coins: 0 };
+      // nouveau Pokémon tiré shiny : il arrive directement en shiny
+      this.data.owned[id] = shiny ? { ...newOwned(), shiny: true, shinyOn: true } : newOwned();
+      return { candies: 0, coins: 0, newShiny: shiny };
+    }
+    // première version shiny d'un Pokémon déjà obtenu : elle est choisie aussitôt (on peut revenir au normal dans le Pokédex)
+    const newShiny = shiny && !o.shiny;
+    if (newShiny) {
+      o.shiny = true;
+      o.shinyOn = true;
     }
     const candies = POKEMON_LEVELS.candiesPerDuplicate[getRosterEntry(id)?.rarity ?? 'commune'];
     if (o.level >= POKEMON_LEVELS.maxLevel) {
       const coins = candies * POKEMON_LEVELS.coinsPerCandyAtMax;
       this.data.coins += coins;
-      return { candies: 0, coins };
+      return { candies: 0, coins, newShiny };
     }
     o.candies += candies;
-    return { candies, coins: 0 };
+    return { candies, coins: 0, newShiny };
+  }
+
+  /** Version shiny obtenue. */
+  hasShiny(id: string): boolean {
+    return !!this.data.owned[id]?.shiny;
+  }
+
+  /** Affiché et joué en shiny. */
+  shinyOn(id: string): boolean {
+    const o = this.data.owned[id];
+    return !!(o?.shiny && o.shinyOn);
+  }
+
+  /** Passe un Pokémon (dont on a la version shiny) en shiny ou en normal. */
+  setShinyOn(id: string, on: boolean): void {
+    const o = this.data.owned[id];
+    if (!o?.shiny) return;
+    o.shinyOn = on;
+    this.write();
+  }
+
+  /** Nombre de Pokémon dont on a la version shiny. */
+  shinyCount(): number {
+    return Object.values(this.data.owned).filter((o) => o.shiny).length;
   }
 
   /** XP gagnée par un Pokémon (fin de partie, Super Bonbons). Renvoie le niveau avant et après. */

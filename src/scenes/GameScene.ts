@@ -23,6 +23,8 @@ import { EnemyShot } from '../game/EnemyShot';
 import { outlinedTexture } from '../gfx/outline';
 import { playFx } from '../gfx/fx';
 import { creatureKey } from '../gfx/textures';
+import { hasShiny, shinyKey, shinySparkle } from '../gfx/shiny';
+import { SHINY } from '../config/shiny.config';
 import type { EnemyId } from '../config/enemies.config';
 import { TYPES } from '../config/types.config';
 import { Effects } from '../gfx/effects';
@@ -181,6 +183,8 @@ export class GameScene extends Phaser.Scene {
   private finalResult: RunResult | null = null;
   /** Statistiques de la partie (succès). */
   private bossKills = 0;
+  /** Pokémon sauvages shiny vaincus pendant la partie. */
+  private shinyKills = 0;
   private evolutions = 0;
   /** Carte tirée au hasard et difficulté choisie. */
   mapId: FieldId = 'prairie';
@@ -313,6 +317,7 @@ export class GameScene extends Phaser.Scene {
     this.elapsedMs = 0;
     this.kills = 0;
     this.bossKills = 0;
+    this.shinyKills = 0;
     this.evolutions = 0;
     this.level = 1;
     this.xp = 0;
@@ -352,7 +357,10 @@ export class GameScene extends Phaser.Scene {
     const chosen = getRosterEntry(save.data.selected ?? '')?.id ?? GAME.starterId;
     const training = allTrainingModifiers();
     this.rerolls += training.rerolls;
-    this.player = new Player(this, 0, 0, chosen, save.owned(chosen)?.level ?? 1, training.mods);
+    const shiny = save.shinyOn(chosen);
+    this.player = new Player(this, 0, 0, chosen, save.owned(chosen)?.level ?? 1, training.mods, shiny);
+    // Pokémon shiny : il scintille de temps en temps
+    if (shiny) shinySparkle(this, this.player, { every: 1100, burst: 1 });
     // caméra : zoom ×RES depuis le coin haut-gauche (les éléments fixes à l'écran gardent leurs
     // coordonnées 960×540), et suivi du joueur fait à la main dans update()
     this.cameras.main.setOrigin(0, 0).setZoom(RES * PHONE_ZOOM).setScroll(this.player.x - this.play.width / 2, this.player.y - this.play.height / 2);
@@ -1665,9 +1673,18 @@ export class GameScene extends Phaser.Scene {
     return difficultyMultiplier(this.difficulty, this.elapsedMs / 60000);
   }
 
-  /** Texture (contournée) d'un Pokémon sauvage sur cette carte. */
-  enemyTexture(id: EnemyId): string {
+  /** Texture (contournée) d'un Pokémon sauvage sur cette carte ; `shiny` : sa version shiny (créée à la demande). */
+  enemyTexture(id: EnemyId, shiny = false): string {
+    if (shiny && hasShiny(id)) return outlinedTexture(this, shinyKey(this, id), `en_${this.mapId}_${id}_shiny`, this.map.enemyOutline);
     return this.enemyTextures.get(id) ?? creatureKey(id);
+  }
+
+  /** Un Pokémon sauvage shiny vient d'apparaître : il scintille et on l'entend. */
+  markShiny(e: Enemy): void {
+    e.shiny = true;
+    e.shinyFx?.remove();
+    e.shinyFx = shinySparkle(this, e, { every: 650, burst: 2 });
+    sfx.sparkle(2);
   }
 
   forEachEnemyNear(x: number, y: number, radius: number, fn: (e: Enemy) => boolean | void): void {
@@ -1787,6 +1804,24 @@ export class GameScene extends Phaser.Scene {
     }
     this.effects.burst(e.x, e.y, TYPES[e.types[0]].color, 10);
     this.dropGem(e.x, e.y, e.xp);
+    if (e.shiny) {
+      // Pokémon sauvage shiny : pluie de pièces et d'étoiles dorées
+      this.shinyKills++;
+      e.shiny = false;
+      e.shinyFx?.remove();
+      e.shinyFx = undefined;
+      this.effects.burst(e.x, e.y, 0xffe066, 40);
+      this.effects.ring(e.x, e.y, 0xffe066, e.radius * 4);
+      this.effects.number(e.x, e.y - 30, '✦ SHINY', 'crit');
+      sfx.sparkle(3);
+      for (let i = 0; i < SHINY.enemyCoins; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const coin = this.spawnPickup('coin', e.x + Math.cos(a) * 8, e.y + Math.sin(a) * 8, ECONOMY.coinValue);
+        if (!coin) break;
+        coin.attracted = true;
+        coin.speed = -300 - Math.random() * 200;
+      }
+    }
     const coinChance = ECONOMY.coinDropChance + p.stats.luck * ECONOMY.coinDropChancePerLuck;
     // Survie : chance normale tant qu'il reste des pièces dans le débit de la minute, beaucoup plus faible ensuite
     const SC = ECONOMY.survivalCoins;
@@ -1868,6 +1903,7 @@ export class GameScene extends Phaser.Scene {
       recordRun({
         kills: this.kills,
         bossKills: this.bossKills,
+        shinyKills: this.shinyKills,
         evolutions: this.evolutions,
         level: this.level,
         survie: this.mode === 'infinite' ? { difficulty: this.difficultyId, seconds: this.elapsedMs / 1000 } : undefined,

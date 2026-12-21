@@ -5,6 +5,7 @@ import { getRosterEntry, ROSTER } from '../config/roster';
 import { titleBackdrop } from '../gfx/titleBackdrop';
 import { sfx } from '../gfx/sfx';
 import { creatureKey, fitToSize } from '../gfx/textures';
+import { ownedKey, shinySparkle } from '../gfx/shiny';
 import { panel, SLICE, UI } from '../gfx/uiKit';
 import { save } from '../meta/save';
 import { coinsBadge } from '../ui/screen';
@@ -99,8 +100,9 @@ export class MenuScene extends Phaser.Scene {
     base.fillStyle(0x5aa860).fillEllipse(px, py, 210, 40);
     base.fillStyle(0x7cc77c).fillEllipse(px, py - 4, 180, 26);
     if (p) {
-      const hero = this.add.image(px, py - 14, creatureKey(p.id)).setOrigin(0.5, 1);
+      const hero = this.add.image(px, py - 14, ownedKey(this, p.id)).setOrigin(0.5, 1);
       fitToSize(hero, 120);
+      if (save.shinyOn(p.id)) shinySparkle(this, hero, { every: 800 });
       this.tweens.add({ targets: hero, scaleY: hero.scaleY * 1.04, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
       const info = panel(this, px - 120, py - 196, 240, 50, 'light');
       void info;

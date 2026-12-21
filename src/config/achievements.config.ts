@@ -222,6 +222,30 @@ export const ACHIEVEMENTS: AchievementFamily[] = [
     };
   }),
   {
+    id: 'shiny',
+    category: 'collection',
+    title: 'Chromatique',
+    desc: 'Obtenir {n} Pokémon shiny au Booster Shop',
+    icon: { text: '✦' },
+    color: 0xffd54f,
+    // 1 carte sur 500 : un 1er shiny vers 500 cartes, une vingtaine sur tout le Pokédex
+    targets: [1, 3, 5, 10, 25, 50],
+    rewards: [500, 1000, 2000, 5000, 12000, 30000],
+    progress: (d) => Object.values(d.owned).filter((o) => o.shiny).length,
+  },
+  {
+    id: 'shiny_sauvages',
+    category: 'collection',
+    title: 'Chasseur de shiny',
+    desc: 'Vaincre {n} Pokémon sauvages shiny',
+    icon: { text: '✧' },
+    color: 0xf0c040,
+    // 1 Pokémon sauvage sur 4096, comme dans les jeux
+    targets: [1, 5, 10, 25, 50],
+    rewards: [500, 1500, 3000, 8000, 20000],
+    progress: (d) => d.stats.shinyKills ?? 0,
+  },
+  {
     id: 'captures',
     category: 'collection',
     title: 'Collectionneur',

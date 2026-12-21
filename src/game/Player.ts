@@ -3,6 +3,7 @@ import { getPokemon, type PokemonDef, type PokemonId, type PokemonStats } from '
 import { statsAtLevel } from '../config/progression.config';
 import { GAME } from '../config/game.config';
 import { creatureKey, facesLeft, sizeCreature } from '../gfx/textures';
+import { shinyKey } from '../gfx/shiny';
 import { computePlayerStats, emptyModifiers, type Modifiers, type PlayerStats } from './stats';
 import type { StickVector } from '../ui/joystick';
 
@@ -35,8 +36,8 @@ export class Player extends Phaser.GameObjects.Sprite {
   /** Stats du Pokémon à son niveau (avant les bonus de la partie). */
   readonly baseStats: PokemonStats;
 
-  constructor(scene: Phaser.Scene, x: number, y: number, creatureId: PokemonId, level = 1, mods?: Modifiers) {
-    super(scene, x, y, creatureKey(creatureId));
+  constructor(scene: Phaser.Scene, x: number, y: number, creatureId: PokemonId, level = 1, mods?: Modifiers, shiny = false) {
+    super(scene, x, y, shiny ? shinyKey(scene, creatureId) : creatureKey(creatureId));
     this.creatureId = creatureId;
     this.def = getPokemon(creatureId);
     if (mods) this.mods = mods;

@@ -7,6 +7,8 @@ import { GENERATIONS, ROSTER, type GenerationId } from '../config/roster';
 import { toCss } from '../gfx/color';
 import { sfx } from '../gfx/sfx';
 import { creatureKey, fitToSize } from '../gfx/textures';
+import { hasShiny, shinyKey, shinySparkle } from '../gfx/shiny';
+import { SHINY } from '../config/shiny.config';
 import { drawPack, drawRewardPack, pullsBeforePity, type PullResult } from '../meta/gacha';
 import { REWARD_BOOSTER_IDS, REWARD_BOOSTERS, type RewardBoosterId } from '../config/player.config';
 import { rewardBoosters } from '../meta/player';
@@ -27,6 +29,9 @@ interface Shown extends PullResult {
   /** Doublon : Super Bonbons gagnés (ou pièces, si le Pokémon est déjà au niveau max). */
   candies: number;
   coins: number;
+  /** Carte shiny (1 sur 500) ; `newShiny` : première version shiny de ce Pokémon. */
+  shiny: boolean;
+  newShiny: boolean;
 }
 
 /** Une carte de résultat : dos, face, et une couche « sous la carte » pour les rayons et halos. */
@@ -601,8 +606,9 @@ export class GachaScene extends Phaser.Scene {
     save.data.gacha.totalPulls += count;
     const shown: Shown[] = results.map((r) => {
       const isNew = !save.reallyOwned(r.id);
-      const { candies, coins } = save.grant(r.id);
-      return { ...r, isNew, candies, coins };
+      const shiny = hasShiny(r.id) && Math.random() < SHINY.boosterRate;
+      const { candies, coins, newShiny } = save.grant(r.id, shiny);
+      return { ...r, isNew, candies, coins, shiny, newShiny };
     });
     save.write();
     this.refresh();
@@ -843,6 +849,7 @@ export class GachaScene extends Phaser.Scene {
         if (c.tier >= 2) this.halo(c, c.tier >= 5 ? 0xffffff : col, 0.2 + c.tier * 0.05);
         if (c.tier >= 3) this.cardFx.starRing(0, 0, c.tier >= 5 ? RAINBOW : [col, 0xffffff], { count: c.tier >= 4 ? 12 : 9, radius: c.h * 0.58, spin: 8000, size: 1.4, alpha: 0.9, parent: c.under });
         this.decorate(c);
+        if (c.r.shiny) this.halo(c, 0xffe066, 0.28);
       }
       sfx.levelUp();
       finish();
@@ -860,7 +867,9 @@ export class GachaScene extends Phaser.Scene {
   private revealFrom(cards: CardSlot[], i: number, done: () => void): void {
     if (!this.overlay) return;
     if (i >= cards.length) return done();
-    this.reveal(cards[i], () => this.revealFrom(cards, i + 1, done));
+    const next = () => this.revealFrom(cards, i + 1, done);
+    // carte shiny : une pause pour en profiter avant la suivante
+    this.reveal(cards[i], cards[i].r.shiny ? () => this.time.delayedCall(900, this.live(() => this.overlay && next())) : next);
   }
 
   /** Carte face cachée (dos Poké Ball) et sa face, prêtes à être retournées. */
@@ -878,13 +887,18 @@ export class GachaScene extends Phaser.Scene {
     const front = this.add.container(0, 0).setScale(0, 1);
     const frontPanel = this.add.image(0, 0, cardFrontTexture(this, r.rarity, w, h));
     front.add(frontPanel);
-    const img = this.add.image(0, -h * 0.12, creatureKey(p.id));
+    const img = this.add.image(0, -h * 0.12, r.shiny ? shinyKey(this, p.id) : creatureKey(p.id));
     fitToSize(img, big ? 130 : 86);
     front.add(img);
+    if (r.shiny) {
+      // carte shiny : étiquette dorée et étoiles qui scintillent sur le Pokémon
+      front.add(label(this, -w / 2 + 10, -h / 2 + 10, '✦ SHINY', big ? 13 : 10, '#ffe066', { stroke: '#6a4a00', strokeThickness: 3 }).setOrigin(0, 0));
+      shinySparkle(this, img, { every: 600 });
+    }
     front.add(label(this, 0, h * 0.24, p.name, big ? 22 : 15).setOrigin(0.5));
     front.add(label(this, 0, h * 0.24 + (big ? 26 : 19), rr.label.toUpperCase(), big ? 13 : 11, toCss(rr.color)).setOrigin(0.5));
-    const tag = r.isNew ? 'NOUVEAU !' : r.coins ? `Max : +${r.coins} pièces` : `+${r.candies} ${big ? 'Super Bonbons' : 'bonbons'}`;
-    front.add(label(this, 0, h / 2 - (big ? 22 : 16), tag, big ? 15 : 12, r.isNew ? '#69f08a' : '#c9d3ea').setOrigin(0.5));
+    const tag = r.isNew ? 'NOUVEAU !' : r.newShiny ? 'NOUVEAU SHINY !' : r.coins ? `Max : +${r.coins} pièces` : `+${r.candies} ${big ? 'Super Bonbons' : 'bonbons'}`;
+    front.add(label(this, 0, h / 2 - (big ? 22 : 16), tag, big ? 15 : 12, r.isNew ? '#69f08a' : r.newShiny ? '#ffe066' : '#c9d3ea').setOrigin(0.5));
     if (r.guaranteed) front.add(label(this, w / 2 - 10, -h / 2 + 10, 'garanti', 10, '#ffd54f').setOrigin(1, 0));
     slot.add([under, back, front]);
     o.add(slot);
@@ -903,6 +917,7 @@ export class GachaScene extends Phaser.Scene {
           duration: 140,
           ease: 'Quad.easeOut',
           onStart: () => {
+            if (c.r.shiny && g === this.gen) this.shinyReveal(c);
             if (pop > 1) {
               c.slot.setScale(base * pop);
               this.tweens.add({ targets: c.slot, scale: base, duration: 480, ease: 'Back.easeOut' });
@@ -914,6 +929,19 @@ export class GachaScene extends Phaser.Scene {
         },
       ],
     });
+  }
+
+  /** Carte shiny retournée : pluie d'étoiles dorées, bandeau et son. */
+  private shinyReveal(c: CardSlot): void {
+    const fx = this.cardFx;
+    const gold = [0xffe066, 0xffffff, 0xfff6b0];
+    fx.starBurst(c.x, c.y, 14, gold, 200, 96);
+    fx.twinkle(c.x, c.y, c.w, c.h, gold);
+    fx.shockwave(c.x, c.y, 0xffe066, 2.8, 480);
+    this.halo(c, 0xffe066, 0.28);
+    fx.banner('✦ SHINY ! ✦', c.y - c.h / 2 - 2, '#ffe066', c.big ? 26 : 20, 900, false, 97, c.x);
+    sfx.sparkle(3);
+    this.time.delayedCall(180, () => sfx.sparkle(2));
   }
 
   /** Halo lumineux qui pulse derrière une carte. */

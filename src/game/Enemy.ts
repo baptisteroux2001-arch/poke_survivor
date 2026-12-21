@@ -76,6 +76,9 @@ export class Enemy extends Phaser.GameObjects.Sprite {
   types: readonly TypeId[] = ['normal'];
   boss = false;
   rank: EnemyRank = 'normal';
+  /** Pokémon sauvage shiny (1 sur 4096) et son scintillement. */
+  shiny = false;
+  shinyFx?: Phaser.Time.TimerEvent;
   brain: BossBrain | null = null;
   /** Titre affiché à l'arrivée (« BOSS FINAL ») ; sinon celui du rang. */
   title: string | undefined = undefined;
@@ -119,6 +122,9 @@ export class Enemy extends Phaser.GameObjects.Sprite {
     this.def = getEnemy(id);
     this.types = this.def.types ?? POKEMON[id].types;
     this.boss = false;
+    this.shiny = false;
+    this.shinyFx?.remove();
+    this.shinyFx = undefined;
     this.rank = 'normal';
     this.brain = null;
     this.xp = this.def.xp;

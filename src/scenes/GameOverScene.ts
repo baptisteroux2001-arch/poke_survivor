@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import { music } from '../audio/music';
 import { getRosterEntry } from '../config/roster';
-import { creatureKey, fitToSize } from '../gfx/textures';
+import { fitToSize } from '../gfx/textures';
+import { ownedKey } from '../gfx/shiny';
 import { menuBackdrop } from '../gfx/backdrops';
 import { getMap } from '../config/maps.config';
 import { getDifficulty } from '../config/difficulty.config';
@@ -37,7 +38,7 @@ export class GameOverScene extends Phaser.Scene {
     const plat = this.add.graphics();
     plat.fillStyle(0x1e4a28).fillEllipse(width / 2, 192, 150, 34);
     plat.fillStyle(0x3a7d45).fillEllipse(width / 2, 188, 140, 26);
-    const img = this.add.image(width / 2, 172, creatureKey(id)).setAngle(90).setAlpha(0.9);
+    const img = this.add.image(width / 2, 172, ownedKey(this, id)).setAngle(90).setAlpha(0.9);
     fitToSize(img, 72);
     panel(this, width / 2 - 220, 222, 440, 138, 'light');
 

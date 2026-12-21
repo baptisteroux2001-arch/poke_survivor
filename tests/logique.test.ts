@@ -23,6 +23,8 @@ import { drawPack } from '../src/meta/gacha';
 import { POKEMON_LEVELS, gainPokemonXp, migrateOldLevel, pokemonXpTo, pokemonXpToNext, statsAtLevel } from '../src/config/progression.config';
 import { TRAINING, trainingCost } from '../src/config/training.config';
 import { trainingModifiers } from '../src/meta/training';
+import { SHINY_COLORS } from '../src/config/shiny.data';
+import { SHINY } from '../src/config/shiny.config';
 
 const CTX = { luck: 0 };
 const noCrit = { damageMult: 1, critChance: 0, critMult: 2 };
@@ -523,9 +525,9 @@ describe('niveaux des Pokémon', () => {
     const owned = save.data.owned;
     save.data.owned = {};
     const coins = save.data.coins;
-    expect(save.grant('pikachu')).toEqual({ candies: 0, coins: 0 });
+    expect(save.grant('pikachu')).toEqual({ candies: 0, coins: 0, newShiny: false });
     const c = POKEMON_LEVELS.candiesPerDuplicate[ROSTER.find((p) => p.id === 'pikachu')!.rarity];
-    expect(save.grant('pikachu')).toEqual({ candies: c, coins: 0 });
+    expect(save.grant('pikachu')).toEqual({ candies: c, coins: 0, newShiny: false });
     expect(save.data.owned.pikachu.candies).toBe(c);
     const fed = save.feedCandies('pikachu');
     expect(fed.used).toBe(c);
@@ -543,10 +545,40 @@ describe('niveaux des Pokémon', () => {
     // bonbons qui restent au niveau max : changés en pièces
     expect(save.data.owned.pikachu.candies).toBe(0);
     expect(save.data.coins).toBe(atMax + 3 * POKEMON_LEVELS.coinsPerCandyAtMax);
-    expect(save.grant('pikachu')).toEqual({ candies: 0, coins: c * POKEMON_LEVELS.coinsPerCandyAtMax });
+    expect(save.grant('pikachu')).toEqual({ candies: 0, coins: c * POKEMON_LEVELS.coinsPerCandyAtMax, newShiny: false });
     expect(save.data.coins).toBe(atMax + (3 + c) * POKEMON_LEVELS.coinsPerCandyAtMax);
     save.data.owned = owned;
     save.data.coins = coins;
+  });
+});
+
+describe('shiny', () => {
+  it('chaque Pokémon a ses couleurs shiny, qui ne touchent que des couleurs de son dessin', () => {
+    for (const p of ROSTER) {
+      const s = SHINY_COLORS[p.id];
+      expect(s, p.id).toBeTruthy();
+      expect(s.length % 12, p.id).toBe(0);
+      expect(/^[0-9a-f]*$/.test(s), p.id).toBe(true);
+    }
+  });
+  it('rares : 1 carte sur 500 au booster, 1 Pokémon sauvage sur 4096', () => {
+    expect(SHINY.boosterRate).toBeCloseTo(1 / 500);
+    expect(SHINY.enemyRate).toBeCloseTo(1 / 4096);
+  });
+  it('carte shiny : nouveau Pokémon en shiny, ou version shiny en plus ; on peut repasser en normal', () => {
+    const owned = save.data.owned;
+    save.data.owned = {};
+    expect(save.grant('evoli', true)).toEqual({ candies: 0, coins: 0, newShiny: true });
+    expect(save.hasShiny('evoli') && save.shinyOn('evoli')).toBe(true);
+    save.grant('pikachu');
+    expect(save.hasShiny('pikachu')).toBe(false);
+    expect(save.grant('pikachu', true).newShiny).toBe(true);
+    expect(save.grant('pikachu', true).newShiny).toBe(false); // déjà shiny : simple doublon
+    expect(save.shinyCount()).toBe(2);
+    save.setShinyOn('pikachu', false);
+    expect(save.shinyOn('pikachu')).toBe(false);
+    expect(save.hasShiny('pikachu')).toBe(true);
+    save.data.owned = owned;
   });
 });
 
