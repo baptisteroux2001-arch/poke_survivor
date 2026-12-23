@@ -13,7 +13,7 @@ import { allTrainingModifiers } from '../meta/training';
 import { BOSSES, SPAWN, type BossRankId } from '../config/waves.config';
 import { MAPS, MAP_IDS, REGION_MAPS, getMap, type FieldId, type MapDef, type MapId, type RegionId } from '../config/maps.config';
 import { difficultyMultiplier, difficultySpeed, getDifficulty, type DifficultyDef, type DifficultyId } from '../config/difficulty.config';
-import { ADVENTURE, HARDCORE, REGIONS, adventureMult, leagueIndex, stageBosses, stageIndex, waveSize } from '../config/adventure.config';
+import { ADVENTURE, REGIONS, adventureMult, leagueIndex, stageBosses, stageIndex, waveSize } from '../config/adventure.config';
 import { bossKit, ULTIMATE_NAMES, type BossSignatureMove } from '../config/bossKits.config';
 import { recordLeagueClear, recordStageClear } from '../meta/adventure';
 import { addPlayerXp, adventureXp, survivalXp, type XpGain } from '../meta/player';
@@ -2081,7 +2081,7 @@ export class GameScene extends Phaser.Scene {
   /** Vague de la manche : nombre fixe de Pokémon (aucun à la dernière manche, seulement le boss). */
   private startRoundWave(): void {
     if (!this.adventure) return;
-    this.spawner.startWave(waveSize(this.round, this.adventure), ADVENTURE.roundSeconds * 1000 * ADVENTURE.waveSpawnWindow);
+    this.spawner.startWave(waveSize(this.round, this.adventure.g), ADVENTURE.roundSeconds * 1000 * ADVENTURE.waveSpawnWindow);
   }
 
   private spawnAdventureBoss(final: boolean): Enemy | null {
@@ -2101,7 +2101,7 @@ export class GameScene extends Phaser.Scene {
     const base = A.bosses[rank];
     return this.spawner.spawnBossAs(rank, id, base.hp * m.hp, base.damage * m.damage, {
       speed: m.speed,
-      tempo: m.bossAttack * (a.hard ? HARDCORE.bossTempo : 1),
+      tempo: m.bossAttack,
       kit: bossKit(id),
       signature: true,
       // Hardcore : zones plus fournies

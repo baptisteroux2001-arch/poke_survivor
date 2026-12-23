@@ -357,7 +357,7 @@ const regionWild = REGION_IDS.map((r) => {
 const adventureCurve: { region: string; label: string; g: number; hp: number; dmg: number; speed: number; league: boolean }[] = [];
 const worldRows: Record<string, unknown>[] = [];
 const leagueRows: Record<string, unknown>[] = [];
-// Normal, puis Hardcore (mêmes régions, index décalé de HARDCORE.offset, pièces × HARDCORE.rewardMult)
+// Normal, puis Hardcore (mêmes régions, à la suite sur la même courbe de difficulté)
 const regionRows = ([false, true] as const).flatMap((hard) => REGION_IDS.map((r) => {
   const R = { ...REGIONS[r], name: hard ? `${REGIONS[r].name} HC` : REGIONS[r].name };
   let stageCoins = 0;
@@ -368,7 +368,7 @@ const regionRows = ([false, true] as const).flatMap((hard) => REGION_IDS.map((r)
       const g = stageIndex(w, s, r, hard);
       const m = adventureMult(g);
       coins += stageReward(w, s, true, r, hard);
-      adventureCurve.push({ region: R.name, label: `${R.name} ${w}-${s}`, g, hp: r2(m.hp), dmg: r2(m.damage), speed: r2(m.speed), league: false });
+      adventureCurve.push({ region: R.name, label: `${R.name} ${w}-${s}`, g: Math.round(g), hp: r2(m.hp), dmg: r2(m.damage), speed: r2(m.speed), league: false });
     }
     stageCoins += coins;
     const g1 = stageIndex(w, 1, r, hard);
@@ -380,7 +380,8 @@ const regionRows = ([false, true] as const).flatMap((hard) => REGION_IDS.map((r)
       region: R.name,
       world: w,
       map: map.name,
-      g: `${g1} → ${g10}`,
+      g: `${Math.round(g1)} → ${Math.round(g10)}`,
+      wave: `×${r2(waveMult(g1))} → ×${r2(waveMult(g10))}`,
       hp: `×${r2(adventureMult(g1).hp)} → ×${r2(adventureMult(g10).hp)}`,
       speed: `×${r2(adventureMult(g10).speed)}`,
       wildHp: poolStats(map.pool).hp,
@@ -396,14 +397,15 @@ const regionRows = ([false, true] as const).flatMap((hard) => REGION_IDS.map((r)
     const g = leagueIndex(l, r, hard);
     const m = adventureMult(g);
     leagueCoins += leagueReward(l, true, r, hard);
-    adventureCurve.push({ region: R.name, label: `${R.name} Ligue ${l}`, g, hp: r2(m.hp), dmg: r2(m.damage), speed: r2(m.speed), league: true });
+    adventureCurve.push({ region: R.name, label: `${R.name} Ligue ${l}`, g: Math.round(g), hp: r2(m.hp), dmg: r2(m.damage), speed: r2(m.speed), league: true });
     leagueRows.push({
       region: R.name,
       level: l,
       title: L.title,
       guard: name(L.guard),
       champion: name(L.champion),
-      g,
+      g: Math.round(g),
+      wave: `×${r2(waveMult(g))}`,
       hp: `×${r2(m.hp)}`,
       championHp: Math.round(ADVENTURE.bosses.champion.hp * m.hp),
       championDmg: Math.round(ADVENTURE.bosses.champion.damage * m.damage),
@@ -414,7 +416,6 @@ const regionRows = ([false, true] as const).flatMap((hard) => REGION_IDS.map((r)
   return {
     id: hard ? `${r}_hc` : r,
     name: R.name,
-    offset: R.offset + (hard ? HARDCORE.offset : 0),
     rewardMult: hard ? HARDCORE.rewardMult[r] : R.rewardMult,
     worlds: R.worlds.length,
     stageCoins,
@@ -464,7 +465,7 @@ regionRows.forEach((_, i) => {
 {
   const k = regionRows.find((r) => r.id === 'kanto_hc')!;
   const u = regionRows.find((r) => r.id === 'unys_hc')!;
-  alerts.push({ level: 'info', area: 'Aventure', text: `Mode Hardcore (après le Maître d'Unys) : index +${HARDCORE.offset}, de ${k.firstG} (PV ×${fn(adventureMult(k.firstG).hp)}, dégâts ×${fn(adventureMult(k.firstG).damage)}) à ${u.lastG} (PV ×${fn(adventureMult(u.lastG).hp)}, dégâts ×${fn(adventureMult(u.lastG).damage)}) ; pièces ×${HARDCORE.rewardMult.kanto} à ×${HARDCORE.rewardMult.unys}.` });
+  alerts.push({ level: 'info', area: 'Aventure', text: `Mode Hardcore (après le Maître d'Unys) : difficulté de ${Math.round(k.firstG)} (PV ×${fn(adventureMult(k.firstG).hp)}, dégâts ×${fn(adventureMult(k.firstG).damage)}) à ${Math.round(u.lastG)} (PV ×${fn(adventureMult(u.lastG).hp)}, dégâts ×${fn(adventureMult(u.lastG).damage)}) ; pièces de la Ligue ×${HARDCORE.rewardMult.kanto} à ×${HARDCORE.rewardMult.unys}.` });
 }
 {
   // Survie : où en est chaque difficulté à 20 min (Pokémon sauvages et 4e boss)
@@ -528,16 +529,10 @@ const DATA = {
       damagePerStage: ADVENTURE.damagePerStage,
       hpPerRound: ADVENTURE.hpPerRound,
       damagePerRound: ADVENTURE.damagePerRound,
-      speedPerStage: ADVENTURE.speedPerStage,
-      maxSpeed: ADVENTURE.maxSpeedBonus,
-      bossAttackPerStage: ADVENTURE.bossAttackPerStage,
-      maxBossAttack: ADVENTURE.maxBossAttackBonus,
+      ramps: ADVENTURE.ramps,
       waveBase: ADVENTURE.waveBase,
       wavePerRound: ADVENTURE.wavePerRound,
-      waveRamp: [
-        ...REGION_IDS.map((r) => `${REGIONS[r].name} ×${r2(waveMult({ g: stageIndex(1, 1, r), region: r, hard: false }))} → ×${r2(waveMult({ g: leagueIndex(5, r), region: r, hard: false }))}`),
-        `Hardcore ×${r2(waveMult({ g: stageIndex(1, 1, 'kanto', true), region: 'kanto', hard: true }))} → ×${r2(waveMult({ g: leagueIndex(5, 'kanto', true), region: 'kanto', hard: true }))}`,
-      ].join(', '),
+      waveRamp: `×1 à Kanto 1-1, ×${r2(waveMult(leagueIndex(5)))} fin de Kanto, ×${r2(waveMult(leagueIndex(5, 'unys')))} fin d'Unys, ×${r2(waveMult(leagueIndex(5, 'unys', true)))} fin du Hardcore`,
       bosses: ADVENTURE.bosses,
       rewards: ADVENTURE.rewards,
       leagueFirst: LEAGUE.firstStage,

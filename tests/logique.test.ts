@@ -174,7 +174,8 @@ describe('level-up', () => {
     expect(adventureMult(0).speed).toBe(1);
     expect(adventureMult(100).speed).toBeGreaterThan(1);
     expect(adventureMult(1000).speed).toBeLessThanOrEqual(1.35);
-    expect(adventureMult(1000).bossAttack).toBeLessThanOrEqual(1.6);
+    expect(adventureMult(leagueIndex(5, 'unys')).bossAttack).toBeLessThanOrEqual(1.6);
+    expect(adventureMult(leagueIndex(5, 'unys', true)).bossAttack).toBeLessThanOrEqual(1.76);
   });
 
   it("une attaque au niveau max propose son évolution max, sans objet requis, puis l'originale disparaît", () => {
@@ -354,30 +355,45 @@ describe('mode Aventure', () => {
     expect(ADVENTURE.rounds).toBe(20);
     expect(ADVENTURE.microRound).toBe(10);
   });
-  it('plus de Pokémon sauvages à chaque monde puis à la Ligue, dans chaque région, en normal comme en Hardcore (×3 au départ)', () => {
+  it('une seule courbe : tout monte, étape après étape, de Kanto 1-1 au Maître d’Unys Hardcore, sans marche arrière ni saut', () => {
     const regions = ['kanto', 'johto', 'hoenn', 'sinnoh', 'unys'] as const;
-    for (const hard of [false, true]) {
-      let start = 0;
-      for (const region of regions) {
-        const at = (g: number) => ({ g, region, hard });
-        const steps = [
-          ...Array.from({ length: 8 }, (_, i) => at(stageIndex(i + 1, 1, region, hard))),
-          ...Array.from({ length: 5 }, (_, i) => at(leagueIndex(i + 1, region, hard))),
-        ];
-        for (let i = 1; i < steps.length; i++) {
-          expect(waveMult(steps[i])).toBeGreaterThan(waveMult(steps[i - 1]));
-          expect(waveSize(19, steps[i])).toBeGreaterThan(waveSize(19, steps[i - 1]));
-        }
-        if (hard) expect(waveMult(steps[0])).toBe(3);
-        else {
-          expect(waveMult(steps[0])).toBeGreaterThan(start); // chaque région part de plus haut
-          expect(waveMult(steps[steps.length - 1])).toBeLessThan(3); // le Hardcore reste au-dessus
-        }
-        start = waveMult(steps[0]);
-        expect(waveSize(ADVENTURE.rounds, steps[3])).toBe(0);
+    // toute l'Aventure dans l'ordre où on la joue
+    const path: number[] = [];
+    for (const hard of [false, true])
+      for (const r of regions) {
+        for (let w = 1; w <= 8; w++) for (let st = 1; st <= 10; st++) path.push(stageIndex(w, st, r, hard));
+        for (let l = 1; l <= 5; l++) path.push(leagueIndex(l, r, hard));
       }
+    expect(path).toHaveLength(2 * 5 * 85);
+    for (let i = 1; i < path.length; i++) {
+      const a = adventureMult(path[i - 1]);
+      const b = adventureMult(path[i]);
+      for (const k of ['hp', 'damage', 'speed', 'bossAttack'] as const) expect(b[k], `${k} ${i}`).toBeGreaterThan(a[k]);
+      expect(waveMult(path[i])).toBeGreaterThan(waveMult(path[i - 1]));
+      expect(waveSize(19, path[i])).toBeGreaterThanOrEqual(waveSize(19, path[i - 1]));
+      // fluide : jamais plus de 6 % de PV d'un coup
+      expect(b.hp / a.hp, `saut ${i}`).toBeLessThan(1.06);
     }
-    expect(waveSize(1, { g: 0, region: 'kanto', hard: false })).toBe(ADVENTURE.waveBase);
+    const end = path[path.length - 1];
+    expect(adventureMult(end).speed).toBeLessThan(1.35);
+    expect(adventureMult(end).bossAttack).toBeLessThan(1.76); // jamais plus rapide que l'ancien maximum
+    expect(waveSize(1, 0)).toBe(ADVENTURE.waveBase);
+    expect(waveSize(ADVENTURE.rounds, 200)).toBe(0);
+    expect(waveMult(stageIndex(1, 1, 'kanto', true))).toBeCloseTo(3, 1); // Hardcore : à partir de ×3
+  });
+  it('pièces et XP d’une même étape : toujours plus au monde suivant, même en changeant de région', async () => {
+    const { adventureXp } = await import('../src/meta/player');
+    const worlds = [false, true].flatMap((hard) =>
+      (['kanto', 'johto', 'hoenn', 'sinnoh', 'unys'] as const).flatMap((region) => Array.from({ length: 8 }, (_, i) => ({ region, hard, world: i + 1 }))),
+    );
+    for (let st = 1; st <= 10; st++)
+      for (let i = 1; i < worlds.length; i++) {
+        const coins = (x: (typeof worlds)[number]) => stageReward(x.world, st, true, x.region, x.hard);
+        const xp = (x: (typeof worlds)[number]) => adventureXp({ ...x, stage: st, league: 0 }, true, 20, 0, 0);
+        if (st === 5 || st === 10) expect(coins(worlds[i])).toBeGreaterThanOrEqual(coins(worlds[i - 1]));
+        else expect(coins(worlds[i])).toBeGreaterThan(coins(worlds[i - 1]));
+        expect(xp(worlds[i])).toBeGreaterThan(xp(worlds[i - 1]));
+      }
   });
   it('la difficulté et les récompenses montent au fil de l’aventure, la Ligue est la plus dure', () => {
     let prev = adventureMult(-1);
@@ -1044,14 +1060,14 @@ describe('régions de l’Aventure', () => {
     expect(stageIndex(1, 1, 'hoenn')).toBeGreaterThan(stageIndex(1, 1, 'johto'));
     for (const reg of ['johto', 'hoenn', 'sinnoh', 'unys'] as const)
       for (let w = 1; w <= 8; w++) for (let st = 1; st <= 10; st++) expect(stageReward(w, st, true, reg) % 10).toBe(0);
-    // Unys s'ouvre avec le Maître de Sinnoh, après Hoenn ; sa difficulté démarre sous la Ligue de Sinnoh
+    // Unys s'ouvre avec le Maître de Sinnoh, après Hoenn ; sa difficulté démarre juste au-dessus de la Ligue de Sinnoh
     expect(A.isRegionUnlocked('unys')).toBe(false);
     save.data.adventure.cleared[`SL-${REGIONS.sinnoh.league.length}`] = 1;
     expect(A.isRegionUnlocked('unys')).toBe(true);
     expect(A.recordStageClear(1, 1, 'unys').reward).toBeGreaterThan(stageReward(1, 1, true, 'sinnoh'));
     expect(save.data.adventure.cleared['U1-1']).toBe(1);
     expect(stageIndex(1, 1, 'unys')).toBeGreaterThan(stageIndex(1, 1, 'sinnoh'));
-    expect(stageIndex(1, 1, 'unys')).toBeLessThan(leagueIndex(5, 'sinnoh'));
+    expect(stageIndex(1, 1, 'unys')).toBeGreaterThan(leagueIndex(5, 'sinnoh'));
     save.data.adventure = { cleared: {} };
   });
 });
@@ -1285,16 +1301,15 @@ describe('Aventure Hardcore', () => {
     expect(A.isRegionUnlocked('johto', 'hardcore')).toBe(true);
     expect(A.isRegionUnlocked('johto', 'normal')).toBe(false);
     expect(rewardBoosters()).toMatchObject({ epique: 1, legendaire: 4, secret: 1 });
-    // même croissance d'étape en étape, base plus haute ; Kanto Hardcore ne repart pas trop bas après Unys
+    // Hardcore : chaque étape plus dure qu'en Normal ; Kanto Hardcore continue juste après la Ligue d'Unys
     for (const r of REGION_IDS) {
-      expect(C.stageIndex(3, 4, r, true) - C.stageIndex(3, 4, r)).toBe(C.HARDCORE.offset);
-      expect(C.leagueIndex(5, r, true) - C.leagueIndex(5, r)).toBe(C.HARDCORE.offset);
+      expect(C.stageIndex(3, 4, r, true)).toBeGreaterThan(C.leagueIndex(5, 'unys'));
       for (let w = 1; w <= 8; w++) for (let st = 1; st <= 10; st++) expect(C.stageReward(w, st, true, r, true) % 10).toBe(0);
     }
     const unysEnd = C.adventureMult(C.leagueIndex(5, 'unys')).hp;
     const hardStart = C.adventureMult(C.stageIndex(1, 1, 'kanto', true)).hp;
-    expect(hardStart).toBeGreaterThan(C.adventureMult(C.stageIndex(1, 1, 'unys')).hp);
-    expect(unysEnd / hardStart).toBeLessThan(1.5);
+    expect(hardStart).toBeGreaterThan(unysEnd);
+    expect(hardStart / unysEnd).toBeLessThan(1.05);
     // XP de joueur : plus qu'en Normal
     const a = { region: 'kanto' as const, world: 1, stage: 1, league: 0 };
     expect(adventureXp({ ...a, hard: true }, true, 20, 0, 0)).toBeGreaterThan(adventureXp({ ...a, region: 'unys' }, true, 20, 0, 0));

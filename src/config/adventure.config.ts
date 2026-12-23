@@ -8,8 +8,9 @@ import type { RewardBoosterId } from './player.config';
  * - manche 10 : un micro-boss ;
  * - manche 20 : le boss de l'étape (micro-boss, mini-boss à l'étape 5, boss du monde à l'étape 10).
  *   L'étape est gagnée quand ce boss est vaincu.
- * La difficulté monte d'étape en étape (index global g = 0 pour 1-1 … 79 pour 8-10),
- * et un peu de manche en manche.
+ * La difficulté suit une seule courbe, sans jamais redescendre : monde après monde, puis la Ligue, puis la région
+ * suivante, et enfin le Hardcore (voir `difficultyAt`). Tous les multiplicateurs en découlent. Elle monte aussi un peu
+ * de manche en manche.
  */
 export const ADVENTURE = {
   rounds: 20,
@@ -24,13 +25,23 @@ export const ADVENTURE = {
   waveBase: 12,
   wavePerRound: 3,
   /**
-   * Plus on avance, plus il y en a (voir `waveMult`) :
-   * - chaque région part de plus haut : + wavePerRegionIndex × son décalage (Kanto ×1, Johto ×1,3, Hoenn ×1,55, Sinnoh ×1,8, Unys ×2,05) ;
-   * - dans une région, chaque étape ajoute wavePerStage (≈ +8,5 % par monde), et la Ligue finit au plus haut (+85 %).
-   * Le Hardcore part de HARDCORE.waveMult dans chaque région, avec la même montée.
+   * Courbe de difficulté `g` : 1 point par étape à Kanto (10 par monde), puis la montée ralentit en douceur vers
+   * `slope` point par étape (≈ 4,5 par monde), sans palier ni marche arrière. `ease` = points gagnés pendant ce ralentissement.
+   * `regionLength` : longueur d'une région (80 étapes, Ligue de 84 à 100, puis la région suivante juste après).
+   * Repères : fin de Kanto 100, Johto ≈ 169, Hoenn ≈ 218, Sinnoh ≈ 264, Unys ≈ 310, fin du Hardcore ≈ 539.
    */
-  wavePerRegionIndex: 0.005,
-  wavePerStage: 0.0085,
+  curve: { linear: 100, slope: 0.45, ease: 26, regionLength: 102 },
+  /**
+   * Bonus qui montent toujours mais de moins en moins vite, sans dépasser `max` : max × (1 − e^(−g / scale)).
+   * - wave : nombre de Pokémon par manche (×1 au début, ≈ ×1,75 fin de Kanto, ×3 au début du Hardcore, ≈ ×3,9 à la fin) ;
+   * - speed : vitesse des Pokémon sauvages et des boss (jamais plus de +35 %, pour que tout reste esquivable) ;
+   * - bossAttack : cadence d'attaque des boss.
+   */
+  ramps: {
+    wave: { max: 4.95, scale: 600 },
+    speed: { max: 0.35, scale: 180 },
+    bossAttack: { max: 0.9, scale: 300 },
+  },
   /** Ils arrivent par petits groupes pendant cette part de la manche. */
   waveSpawnWindow: 0.6,
   waveGroup: { min: 2, max: 5 },
@@ -46,16 +57,6 @@ export const ADVENTURE = {
   /** Dans une étape, chaque manche ajoute ce pourcentage (manche 1 = rien). */
   hpPerRound: 0.025,
   damagePerRound: 0.012,
-  /**
-   * Vitesse des Pokémon sauvages et des boss : × (1 + speedPerStage × g), au plus +35 %.
-   * Les boss attaquent aussi plus souvent : × (1 + bossAttackPerStage × g), au plus +60 % (atteint vers la fin d'Unys) ;
-   * en Hardcore, encore ×1,1 (voir HARDCORE.bossTempo).
-   */
-  speedPerStage: 0.0015,
-  maxSpeedBonus: 0.35,
-  bossAttackPerStage: 0.002,
-  maxBossAttackBonus: 0.6,
-
   /** PV et dégâts de base des boss de l'Aventure (× le multiplicateur de l'étape). */
   bosses: {
     micro: { hp: 700, damage: 14 },
@@ -65,10 +66,11 @@ export const ADVENTURE = {
   },
 
   /**
-   * Pièces pour une étape gagnée (1re fois) : base + perWorld × (monde − 1) + perStage × (étape − 1),
+   * Pièces pour une étape gagnée (1re fois) : base + perWorld par monde de Kanto, puis perWorldLater par monde
+   * (la région suivante continue où la précédente s'est arrêtée, Hardcore compris) + perStage × (étape − 1),
    * × miniMult à l'étape du mini-boss, × finalMult à celle du boss ; rejouer : × replayMult.
    */
-  rewards: { base: 30, perWorld: 30, perStage: 10, miniMult: 2, finalMult: 3, replayMult: 0.4 },
+  rewards: { base: 30, perWorld: 30, perWorldLater: 10, perStage: 10, miniMult: 2, finalMult: 3, replayMult: 0.4 },
 };
 
 export interface WorldDef {
@@ -318,7 +320,7 @@ export interface LeagueLevel {
  * (beaucoup d'attaques de zone et de corps à corps). Les ennemis y sont plus forts que dans le monde 8.
  */
 export const LEAGUE = {
-  /** Index global de difficulté du 1er niveau (le monde 8 s'arrête à 79), + stepPerLevel par niveau. */
+  /** Place du 1er niveau dans la région, en étapes (le monde 8 s'arrête à 79), + stepPerLevel par niveau. */
   firstStage: 84,
   stepPerLevel: 4,
   levels: [
@@ -495,12 +497,7 @@ export interface RegionDef {
   league: LeagueLevel[];
   /** Préfixe des clés de sauvegarde (« 1-3 » à Kanto, « J1-3 » à Johto, « H1-3 » à Hoenn, « S1-3 » à Sinnoh, « U1-3 » à Unys). */
   prefix: '' | 'J' | 'H' | 'S' | 'U';
-  /**
-   * Décalage de l'index de difficulté : chaque région commence un peu en dessous de la Ligue précédente
-   * (petit répit), puis monte plus haut : Johto +60, Hoenn +110, Sinnoh +160, Unys +210 (une région fait 80 étapes, sa Ligue va jusqu'à +100).
-   */
-  offset: number;
-  /** Multiplicateur des pièces gagnées. */
+  /** Multiplicateur des pièces de la Ligue (celles des étapes montent monde par monde, voir stageReward). */
   rewardMult: number;
 }
 
@@ -509,11 +506,11 @@ export interface RegionDef {
  * (Johto après Kanto, Hoenn après Johto, Sinnoh après Hoenn, Unys après Sinnoh).
  */
 export const REGIONS: Record<RegionId, RegionDef> = {
-  kanto: { name: 'Kanto', generation: 1, color: 0xe53935, sea: [0x3f8fd8, 0x4c9ce2, 0x3584cc], worlds: WORLDS, league: LEAGUE.levels, prefix: '', offset: 0, rewardMult: 1 },
-  johto: { name: 'Johto', generation: 2, color: 0x5b8fd8, sea: [0x2f7fb8, 0x3c8cc4, 0x2674aa], worlds: JOHTO_WORLDS, league: JOHTO_LEAGUE, prefix: 'J', offset: 60, rewardMult: 1.5 },
-  hoenn: { name: 'Hoenn', generation: 3, color: 0x3fae6a, sea: [0x28a8c8, 0x38b8d4, 0x1e98b8], worlds: HOENN_WORLDS, league: HOENN_LEAGUE, prefix: 'H', offset: 110, rewardMult: 2 },
-  sinnoh: { name: 'Sinnoh', generation: 4, color: 0x8a6ad8, sea: [0x3a64b0, 0x4a74c0, 0x2e58a4], worlds: SINNOH_WORLDS, league: SINNOH_LEAGUE, prefix: 'S', offset: 160, rewardMult: 2.5 },
-  unys: { name: 'Unys', generation: 5, color: 0x4a5a78, sea: [0x2a6a98, 0x3a7aa8, 0x205e8a], worlds: UNYS_WORLDS, league: UNYS_LEAGUE, prefix: 'U', offset: 210, rewardMult: 3 },
+  kanto: { name: 'Kanto', generation: 1, color: 0xe53935, sea: [0x3f8fd8, 0x4c9ce2, 0x3584cc], worlds: WORLDS, league: LEAGUE.levels, prefix: '', rewardMult: 1 },
+  johto: { name: 'Johto', generation: 2, color: 0x5b8fd8, sea: [0x2f7fb8, 0x3c8cc4, 0x2674aa], worlds: JOHTO_WORLDS, league: JOHTO_LEAGUE, prefix: 'J', rewardMult: 1.5 },
+  hoenn: { name: 'Hoenn', generation: 3, color: 0x3fae6a, sea: [0x28a8c8, 0x38b8d4, 0x1e98b8], worlds: HOENN_WORLDS, league: HOENN_LEAGUE, prefix: 'H', rewardMult: 2 },
+  sinnoh: { name: 'Sinnoh', generation: 4, color: 0x8a6ad8, sea: [0x3a64b0, 0x4a74c0, 0x2e58a4], worlds: SINNOH_WORLDS, league: SINNOH_LEAGUE, prefix: 'S', rewardMult: 2.5 },
+  unys: { name: 'Unys', generation: 5, color: 0x4a5a78, sea: [0x2a6a98, 0x3a7aa8, 0x205e8a], worlds: UNYS_WORLDS, league: UNYS_LEAGUE, prefix: 'U', rewardMult: 3 },
 };
 
 /** Modes de l'Aventure : Normal, puis Hardcore (les 5 régions à refaire, ennemis plus forts dès le départ). */
@@ -522,59 +519,65 @@ export type AdventureMode = 'normal' | 'hardcore';
 /**
  * Mode Hardcore : débloqué en devenant Maître de la Ligue d'Unys. Mêmes régions, mêmes mondes et mêmes boss,
  * avec leur propre progression (badges et trophées Hardcore) :
- * - l'index de difficulté de chaque étape est décalé de `offset` (même croissance d'étape en étape, base plus haute) :
- *   Kanto Hardcore commence un peu sous la fin de la Ligue d'Unys, et Unys Hardcore finit à +530 (Kanto Hardcore 1-1 est un peu plus dur qu'Unys 1-1) ;
- * - les pièces sont × `rewardMult` (à la place du multiplicateur de la région), l'XP de joueur compte 5 rangs de région en plus ;
+ * - la difficulté continue la même courbe : Kanto Hardcore commence juste après la Ligue d'Unys, et ainsi de suite ;
+ * - les pièces des étapes et l'XP continuent aussi de monter ; celles de la Ligue sont × `rewardMult` ;
  * - chaque 1re victoire d'un boss de fin de monde, d'un Conseil 4 et du Maître donne un booster.
  */
 export const HARDCORE = {
   name: 'Hardcore',
   color: 0xd8283a,
-  offset: 220,
   rewardMult: { kanto: 3.5, johto: 4, hoenn: 4.5, sinnoh: 5, unys: 5.5 } as Record<RegionId, number>,
-  xpRegionShift: 5,
-  /** Cadence d'attaque des boss en plus (et des attaques de zone plus fournies, voir GameScene). */
-  bossTempo: 1.1,
-  /** Pokémon sauvages par manche : × waveMult au début de chaque région, puis la même montée par étape que l'Aventure. */
-  waveMult: 3,
   boosters: { badge: 'epique', conseil: 'legendaire', master: 'secret' } as Record<'badge' | 'conseil' | 'master', RewardBoosterId>,
 };
 
-const hardOffset = (hard: boolean): number => (hard ? HARDCORE.offset : 0);
 const rewardMult = (region: RegionId, hard: boolean): number => (hard ? HARDCORE.rewardMult[region] : REGIONS[region].rewardMult);
 
 /** Tous les mondes des 5 régions (badges, cartes). */
 export const ALL_WORLDS: WorldDef[] = [...WORLDS, ...JOHTO_WORLDS, ...HOENN_WORLDS, ...SINNOH_WORLDS, ...UNYS_WORLDS];
 
-/** Index global de difficulté d'un niveau de Ligue. */
+/** Rang de la région dans toute l'Aventure : Kanto 0 … Unys 4, puis Kanto Hardcore 5 … Unys Hardcore 9. */
+export function regionRank(region: RegionId, hard = false): number {
+  const ids = Object.keys(REGIONS) as RegionId[];
+  return ids.indexOf(region) + (hard ? ids.length : 0);
+}
+
+/** Rang d'un monde dans toute l'Aventure : 0 (monde 1 de Kanto) … 79 (monde 8 d'Unys Hardcore). */
+export function worldRank(world: number, region: RegionId = 'kanto', hard = false): number {
+  return regionRank(region, hard) * WORLDS.length + world - 1;
+}
+
+/** Difficulté `g` après `p` étapes (Ligues comprises) : 1 par étape à Kanto, puis de plus en plus près de `slope` par étape. */
+export function difficultyAt(p: number): number {
+  const C = ADVENTURE.curve;
+  const x = p - C.linear;
+  if (x <= 0) return p;
+  return C.linear + C.slope * x + C.ease * (1 - Math.exp((-(1 - C.slope) * x) / C.ease));
+}
+
+/** Difficulté d'un niveau de Ligue. */
 export function leagueIndex(level: number, region: RegionId = 'kanto', hard = false): number {
-  return hardOffset(hard) + REGIONS[region].offset + LEAGUE.firstStage + (level - 1) * LEAGUE.stepPerLevel;
+  return difficultyAt(regionRank(region, hard) * ADVENTURE.curve.regionLength + LEAGUE.firstStage + (level - 1) * LEAGUE.stepPerLevel);
 }
 
-/** Index global de difficulté d'une étape (monde 1-8, étape 1-10). */
+/** Difficulté d'une étape (monde 1-8, étape 1-10). */
 export function stageIndex(world: number, stage: number, region: RegionId = 'kanto', hard = false): number {
-  return hardOffset(hard) + REGIONS[region].offset + (world - 1) * ADVENTURE.stagesPerWorld + (stage - 1);
+  return difficultyAt(regionRank(region, hard) * ADVENTURE.curve.regionLength + (world - 1) * ADVENTURE.stagesPerWorld + (stage - 1));
 }
 
-/** Étape ou niveau de Ligue en cours : index global, région, Hardcore. */
-export interface WavePlace {
-  g: number;
-  region: RegionId;
-  hard: boolean;
+/** Bonus qui monte toujours, de moins en moins vite, sans dépasser `max`. */
+function ramp(g: number, r: { max: number; scale: number }): number {
+  return r.max * (1 - Math.exp(-Math.max(0, g) / r.scale));
+}
+
+/** Multiplicateur du nombre de Pokémon sauvages par manche. */
+export function waveMult(g: number): number {
+  return 1 + ramp(g, ADVENTURE.ramps.wave);
 }
 
 /** Nombre de Pokémon sauvages d'une manche (0 à la dernière : seulement le boss). */
-export function waveSize(round: number, place: WavePlace): number {
+export function waveSize(round: number, g: number): number {
   if (round >= ADVENTURE.rounds) return 0;
-  const A = ADVENTURE;
-  return Math.round((A.waveBase + A.wavePerRound * (round - 1)) * waveMult(place));
-}
-
-/** Multiplicateur du nombre de Pokémon sauvages : départ de la région (ou du Hardcore) + montée d'étape en étape jusqu'à la Ligue. */
-export function waveMult({ g, region, hard }: WavePlace): number {
-  const offset = REGIONS[region].offset;
-  const start = hard ? HARDCORE.waveMult : 1 + ADVENTURE.wavePerRegionIndex * offset;
-  return start + ADVENTURE.wavePerStage * (g - hardOffset(hard) - offset);
+  return Math.round((ADVENTURE.waveBase + ADVENTURE.wavePerRound * (round - 1)) * waveMult(g));
 }
 
 /** Multiplicateurs PV / dégâts / vitesse des ennemis pour un index global (et une manche), cadence des boss. */
@@ -584,8 +587,8 @@ export function adventureMult(g: number, round = 1): { hp: number; damage: numbe
   return {
     hp: (1 + A.hpPerStage * g) * (1 + A.hpPerRound * r),
     damage: (1 + A.damagePerStage * g) * (1 + A.damagePerRound * r),
-    speed: 1 + Math.min(A.maxSpeedBonus, A.speedPerStage * g),
-    bossAttack: 1 + Math.min(A.maxBossAttackBonus, A.bossAttackPerStage * g),
+    speed: 1 + ramp(g, A.ramps.speed),
+    bossAttack: 1 + ramp(g, A.ramps.bossAttack),
   };
 }
 
@@ -604,9 +607,12 @@ export function hardcoreBooster(stage: number, league: number, region: RegionId 
 /** Pièces gagnées pour une étape (1re victoire ou partie rejouée), toujours un chiffre rond. */
 export function stageReward(world: number, stage: number, firstClear: boolean, region: RegionId = 'kanto', hard = false): number {
   const R = ADVENTURE.rewards;
-  let coins = (R.base + R.perWorld * (world - 1) + R.perStage * (stage - 1)) * rewardMult(region, hard);
-  if (stage === ADVENTURE.miniStage) coins *= R.miniMult;
-  if (stage === ADVENTURE.finalStage) coins *= R.finalMult;
+  const n = worldRank(world, region, hard);
+  const kanto = Math.min(n, WORLDS.length - 1);
+  let coins = R.base + R.perWorld * kanto + R.perWorldLater * (n - kanto) + R.perStage * (stage - 1);
+  // étape normale : à la dizaine, pour que chaque monde paie plus que le précédent
+  if (stage !== ADVENTURE.miniStage && stage !== ADVENTURE.finalStage) return Math.round((firstClear ? coins : coins * R.replayMult) / 10) * 10;
+  coins *= stage === ADVENTURE.miniStage ? R.miniMult : R.finalMult;
   return roundReward(firstClear ? coins : coins * R.replayMult);
 }
 
