@@ -6,7 +6,7 @@ import { ENEMIES } from '../src/config/enemies.config';
 import { GAME } from '../src/config/game.config';
 import { BOSSES } from '../src/config/waves.config';
 import { MAPS } from '../src/config/maps.config';
-import { ADVENTURE, LEAGUE, WORLDS, adventureMult, leagueReward, stageIndex, stageReward, waveSize } from '../src/config/adventure.config';
+import { ADVENTURE, LEAGUE, WORLDS, adventureMult, leagueIndex, leagueReward, stageIndex, stageReward, waveMult, waveSize } from '../src/config/adventure.config';
 import { badges, isLeagueUnlocked, isRevealed, isStageUnlocked, markRevealed, nextStage, pendingReveal, recordStageClear } from '../src/meta/adventure';
 import { freshStats, save } from '../src/meta/save';
 import { DIFFICULTIES, STEP_SECONDS, difficultyMultiplier } from '../src/config/difficulty.config';
@@ -354,20 +354,30 @@ describe('mode Aventure', () => {
     expect(ADVENTURE.rounds).toBe(20);
     expect(ADVENTURE.microRound).toBe(10);
   });
-  it('plus de Pokémon sauvages par manche au fil de l’aventure (jusqu’à ×2,5), rien à la manche du boss', () => {
-    expect(waveSize(1, 0)).toBe(ADVENTURE.waveBase);
-    let prev = 0;
-    for (let w = 1; w <= 8; w++) {
-      const n = waveSize(5, stageIndex(w, 1));
-      expect(n).toBeGreaterThan(prev);
-      prev = n;
+  it('plus de Pokémon sauvages à chaque monde puis à la Ligue, dans chaque région, en normal comme en Hardcore (×3 au départ)', () => {
+    const regions = ['kanto', 'johto', 'hoenn', 'sinnoh', 'unys'] as const;
+    for (const hard of [false, true]) {
+      let start = 0;
+      for (const region of regions) {
+        const at = (g: number) => ({ g, region, hard });
+        const steps = [
+          ...Array.from({ length: 8 }, (_, i) => at(stageIndex(i + 1, 1, region, hard))),
+          ...Array.from({ length: 5 }, (_, i) => at(leagueIndex(i + 1, region, hard))),
+        ];
+        for (let i = 1; i < steps.length; i++) {
+          expect(waveMult(steps[i])).toBeGreaterThan(waveMult(steps[i - 1]));
+          expect(waveSize(19, steps[i])).toBeGreaterThan(waveSize(19, steps[i - 1]));
+        }
+        if (hard) expect(waveMult(steps[0])).toBe(3);
+        else {
+          expect(waveMult(steps[0])).toBeGreaterThan(start); // chaque région part de plus haut
+          expect(waveMult(steps[steps.length - 1])).toBeLessThan(3); // le Hardcore reste au-dessus
+        }
+        start = waveMult(steps[0]);
+        expect(waveSize(ADVENTURE.rounds, steps[3])).toBe(0);
+      }
     }
-    expect(waveSize(10, stageIndex(8, 10))).toBeGreaterThan(waveSize(10, stageIndex(1, 1)));
-    expect(waveSize(19, 10000)).toBe(Math.round((ADVENTURE.waveBase + 18 * ADVENTURE.wavePerRound) * (1 + ADVENTURE.maxWaveBonus)));
-    expect(waveSize(ADVENTURE.rounds, 200)).toBe(0);
-    // Hardcore : ×3 dès la première étape, au-dessus du plafond de l'Aventure normale
-    expect(waveSize(1, stageIndex(1, 1, 'kanto', true), true)).toBe(ADVENTURE.waveBase * 3);
-    expect(waveSize(19, stageIndex(8, 10, 'unys', true), true)).toBeGreaterThan(waveSize(19, stageIndex(8, 10, 'unys')));
+    expect(waveSize(1, { g: 0, region: 'kanto', hard: false })).toBe(ADVENTURE.waveBase);
   });
   it('la difficulté et les récompenses montent au fil de l’aventure, la Ligue est la plus dure', () => {
     let prev = adventureMult(-1);

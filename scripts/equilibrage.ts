@@ -19,6 +19,7 @@ import {
   stageIndex,
   HARDCORE,
   stageReward,
+  waveMult,
 } from '../src/config/adventure.config';
 import { ATTACKS, BONUSES, DEFAULT_STATS, DRAW, EVOLUTIONS, ITEMS, ITEM_STARS, STATUS, type AttackId, type ItemId } from '../src/config/augments.config';
 import { BOSS_TEMPO, DIFFICULTIES, MAX_SPEED_BONUS, STEP_SECONDS, bossTempo, difficultyMultiplier, difficultySpeed } from '../src/config/difficulty.config';
@@ -533,6 +534,10 @@ const DATA = {
       maxBossAttack: ADVENTURE.maxBossAttackBonus,
       waveBase: ADVENTURE.waveBase,
       wavePerRound: ADVENTURE.wavePerRound,
+      waveRamp: [
+        ...REGION_IDS.map((r) => `${REGIONS[r].name} ×${r2(waveMult({ g: stageIndex(1, 1, r), region: r, hard: false }))} → ×${r2(waveMult({ g: leagueIndex(5, r), region: r, hard: false }))}`),
+        `Hardcore ×${r2(waveMult({ g: stageIndex(1, 1, 'kanto', true), region: 'kanto', hard: true }))} → ×${r2(waveMult({ g: leagueIndex(5, 'kanto', true), region: 'kanto', hard: true }))}`,
+      ].join(', '),
       bosses: ADVENTURE.bosses,
       rewards: ADVENTURE.rewards,
       leagueFirst: LEAGUE.firstStage,
