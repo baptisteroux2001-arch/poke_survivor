@@ -2080,7 +2080,7 @@ export class GameScene extends Phaser.Scene {
 
   /** Vague de la manche : nombre fixe de Pokémon (aucun à la dernière manche, seulement le boss). */
   private startRoundWave(): void {
-    this.spawner.startWave(waveSize(this.round, this.adventure?.g ?? 0), ADVENTURE.roundSeconds * 1000 * ADVENTURE.waveSpawnWindow);
+    this.spawner.startWave(waveSize(this.round, this.adventure?.g ?? 0, this.adventure?.hard ?? false), ADVENTURE.roundSeconds * 1000 * ADVENTURE.waveSpawnWindow);
   }
 
   private spawnAdventureBoss(final: boolean): Enemy | null {

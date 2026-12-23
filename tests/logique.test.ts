@@ -365,6 +365,9 @@ describe('mode Aventure', () => {
     expect(waveSize(10, stageIndex(8, 10))).toBeGreaterThan(waveSize(10, stageIndex(1, 1)));
     expect(waveSize(19, 10000)).toBe(Math.round((ADVENTURE.waveBase + 18 * ADVENTURE.wavePerRound) * (1 + ADVENTURE.maxWaveBonus)));
     expect(waveSize(ADVENTURE.rounds, 200)).toBe(0);
+    // Hardcore : ×3 dès la première étape, au-dessus du plafond de l'Aventure normale
+    expect(waveSize(1, stageIndex(1, 1, 'kanto', true), true)).toBe(ADVENTURE.waveBase * 3);
+    expect(waveSize(19, stageIndex(8, 10, 'unys', true), true)).toBeGreaterThan(waveSize(19, stageIndex(8, 10, 'unys')));
   });
   it('la difficulté et les récompenses montent au fil de l’aventure, la Ligue est la plus dure', () => {
     let prev = adventureMult(-1);

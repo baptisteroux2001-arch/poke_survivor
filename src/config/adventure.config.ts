@@ -25,7 +25,7 @@ export const ADVENTURE = {
   wavePerRound: 3,
   /**
    * Plus on avance, plus il y en a : × (1 + wavePerStage × g), au plus × (1 + maxWaveBonus).
-   * 1-1 : ×1 ; fin de Kanto ×1,5 ; fin de Johto ×1,8 ; fin de Hoenn ×2,05 ; Unys et Hardcore ×2,5.
+   * 1-1 : ×1 ; fin de Kanto ×1,5 ; fin de Johto ×1,8 ; fin de Hoenn ×2,05 ; Unys ×2,5. Hardcore : ×3 (HARDCORE.waveMult).
    */
   wavePerStage: 0.005,
   maxWaveBonus: 1.5,
@@ -533,6 +533,8 @@ export const HARDCORE = {
   xpRegionShift: 5,
   /** Cadence d'attaque des boss en plus (et des attaques de zone plus fournies, voir GameScene). */
   bossTempo: 1.1,
+  /** Pokémon sauvages par manche : × waveMult dans tout le Hardcore (au lieu de la montée de l'Aventure). */
+  waveMult: 3,
   boosters: { badge: 'epique', conseil: 'legendaire', master: 'secret' } as Record<'badge' | 'conseil' | 'master', RewardBoosterId>,
 };
 
@@ -553,14 +555,15 @@ export function stageIndex(world: number, stage: number, region: RegionId = 'kan
 }
 
 /** Nombre de Pokémon sauvages d'une manche (0 à la dernière : seulement le boss). */
-export function waveSize(round: number, g = 0): number {
+export function waveSize(round: number, g = 0, hard = false): number {
   if (round >= ADVENTURE.rounds) return 0;
   const A = ADVENTURE;
-  return Math.round((A.waveBase + A.wavePerRound * (round - 1)) * waveMult(g));
+  return Math.round((A.waveBase + A.wavePerRound * (round - 1)) * waveMult(g, hard));
 }
 
-/** Multiplicateur du nombre de Pokémon sauvages par manche pour l'index global `g`. */
-export function waveMult(g: number): number {
+/** Multiplicateur du nombre de Pokémon sauvages par manche pour l'index global `g` (Hardcore : ×3 partout). */
+export function waveMult(g: number, hard = false): number {
+  if (hard) return HARDCORE.waveMult;
   return 1 + Math.min(ADVENTURE.maxWaveBonus, ADVENTURE.wavePerStage * Math.max(0, g));
 }
 
