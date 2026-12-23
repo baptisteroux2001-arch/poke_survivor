@@ -27,15 +27,14 @@ export const PLAYER = {
     perKill: 0.1,
     killsCap: 3000,
     perBoss: 15,
-    /** Aventure : étape gagnée = base + perWorld par monde de Kanto, puis perWorldLater par monde (jusqu'à la fin du Hardcore, sans redescendre) + perStage × (étape − 1) ; boss du milieu ×1,5, boss final ×2. */
+    /** Aventure : étape gagnée = base + perWorld × (monde − 1) + perStage × (étape − 1), × la région ; boss du milieu ×1,5, boss final ×2. */
     stageBase: 150,
     perWorld: 20,
-    perWorldLater: 6.3,
     perStage: 5,
     /** Ligue : base + perLevel × (niveau − 1), × la région. */
     leagueBase: 500,
     leaguePerLevel: 100,
-    /** Ligue, selon la région : × (1 + perRegion × rang de la région) (Kanto ×1 … Unys ×2 ; en Hardcore, 5 rangs de plus : Kanto ×2,25 … Unys ×3,25). */
+    /** Région : × (1 + perRegion × rang de la région) (Kanto ×1 … Unys ×2 ; en Hardcore, 5 rangs de plus : Kanto ×2,25 … Unys ×3,25). */
     perRegion: 0.25,
     /** Étape perdue : cette part de l'XP de victoire, au prorata des manches jouées. */
     lossShare: 0.5,
