@@ -59,6 +59,7 @@ export function itemLayout(n: number): { size: number; gap: number; perRow: numb
 export class HudScene extends Phaser.Scene {
   private gameScene!: GameScene;
   private bars!: Phaser.GameObjects.Graphics;
+  private textTimer = 0;
   private timer!: Phaser.GameObjects.Text;
   private levelText!: Phaser.GameObjects.Text;
   private hpText!: Phaser.GameObjects.Text;
@@ -183,7 +184,11 @@ export class HudScene extends Phaser.Scene {
     const gx = HP.x + SLICE.hp.left;
     const gw = HP.w - SLICE.hp.left - SLICE.hp.right;
     drawBarFill(this.bars, gx, HP.y + 4, gw, HP.h - 8, this.shownHp, hpColor(this.shownHp));
-    this.hpText.setText(`${Math.ceil(Math.max(0, p.hp))} / ${p.stats.maxHp}`);
+    // textes qui changent sans arrêt : au plus 8 fois par seconde (redessiner un texte est lent sur téléphone)
+    this.textTimer -= dt;
+    const refresh = this.textTimer <= 0;
+    if (refresh) this.textTimer = 125;
+    if (refresh) this.hpText.setText(`${Math.ceil(Math.max(0, p.hp))} / ${p.stats.maxHp}`);
     this.levelText.setText(`Nv.${g.level}`);
 
     // EXP : fine barre bleue
@@ -206,11 +211,13 @@ export class HudScene extends Phaser.Scene {
     } else {
       this.timer.setText(`${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`);
     }
-    this.killsText.setText(String(g.kills));
-    this.coinsText.setText(String(Math.floor(g.coins)));
-    // très grands nombres : réduits pour rester dans leur moitié du cadre
-    this.killsText.setScale(Math.min(1, 58 / Math.max(1, this.killsText.width)));
-    this.coinsText.setScale(Math.min(1, 52 / Math.max(1, this.coinsText.width)));
+    if (refresh) {
+      this.killsText.setText(String(g.kills));
+      this.coinsText.setText(String(Math.floor(g.coins)));
+      // très grands nombres : réduits pour rester dans leur moitié du cadre
+      this.killsText.setScale(Math.min(1, 58 / Math.max(1, this.killsText.width)));
+      this.coinsText.setScale(Math.min(1, 52 / Math.max(1, this.coinsText.width)));
+    }
     this.updateBossBar();
     const k = g.difficultyMult;
     if (!g.adventure && k !== this.shownMult) {

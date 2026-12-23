@@ -1374,3 +1374,29 @@ describe('boss : attaques et difficulté', () => {
     expect(difficultyMultiplier(DIFFICULTIES.impossible, 20) * DIFFICULTIES.impossible.hpMult).toBeLessThan(42);
   });
 });
+
+describe('planche de dessins de la partie', () => {
+  it('range tous les dessins sans chevauchement ni débordement, ou renonce s’ils ne tiennent pas', async () => {
+    const { packBoxes } = await import('../src/utils/pack');
+    const boxes = Array.from({ length: 120 }, (_, i) => ({ w: 6 + ((i * 37) % 90), h: 8 + ((i * 53) % 110) }));
+    const pad = 2;
+    const spots = packBoxes(boxes, 1024, 1024, pad)!;
+    expect(spots).toHaveLength(boxes.length);
+    boxes.forEach((a, i) => {
+      const p = spots[i];
+      expect(p.x).toBeGreaterThanOrEqual(pad);
+      expect(p.y).toBeGreaterThanOrEqual(pad);
+      expect(p.x + a.w + pad).toBeLessThanOrEqual(1024);
+      expect(p.y + a.h + pad).toBeLessThanOrEqual(1024);
+      for (let j = i + 1; j < boxes.length; j++) {
+        const q = spots[j];
+        const b = boxes[j];
+        // au moins 2 marges entre deux dessins, dans un sens ou dans l'autre
+        const apart = p.x + a.w + 2 * pad <= q.x || q.x + b.w + 2 * pad <= p.x || p.y + a.h + 2 * pad <= q.y || q.y + b.h + 2 * pad <= p.y;
+        expect(apart).toBe(true);
+      }
+    });
+    expect(packBoxes(boxes, 128, 128, pad)).toBeNull();
+    expect(packBoxes([{ w: 200, h: 5 }], 128, 1024, pad)).toBeNull();
+  });
+});

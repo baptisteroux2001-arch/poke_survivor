@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { toCss } from './color';
+import { RingLayer } from './rings';
 
 /**
  * Effets visuels des attaques en jeu :
@@ -8,7 +9,13 @@ import { toCss } from './color';
  *  - halo lumineux, traînées, éclats d'impact et flashs (fusion additive).
  */
 const N = 12;
-const GLOW = 'vfx_glow';
+export const GLOW = 'vfx_glow';
+
+/**
+ * Profondeurs des projectiles et de leurs halos : au-dessus des Pokémon sauvages, tous les halos ensemble puis tous
+ * les projectiles. Mélanger dessins lumineux et normaux obligerait la carte graphique à changer de mode à chaque objet.
+ */
+export const SHOT_DEPTH = { halo: 1e7 - 34, shot: 1e7 - 33 };
 
 function mix(a: number, b: number, t: number): number {
   const ch = (s: number) => Math.round(((a >> s) & 255) * (1 - t) + ((b >> s) & 255) * t);
@@ -209,6 +216,8 @@ export class AttackFx {
   private trails: Phaser.GameObjects.Particles.ParticleEmitter;
   private flashes: Phaser.GameObjects.Particles.ParticleEmitter;
   private sparks: Phaser.GameObjects.Particles.ParticleEmitter;
+  private rings: RingLayer;
+  private shadows: RingLayer;
 
   constructor(private readonly scene: Phaser.Scene) {
     ensureGlowTexture(scene);
@@ -235,6 +244,8 @@ export class AttackFx {
       emitting: false,
     });
     this.sparks.setBlendMode(Phaser.BlendModes.ADD).setDepth(1e7 - 18);
+    this.rings = new RingLayer(scene, 1e7 - 19, Phaser.BlendModes.ADD);
+    this.shadows = new RingLayer(scene, 1e7 - 22);
   }
 
   /** Halo lumineux à placer sous un projectile ou un objet. */
@@ -269,39 +280,11 @@ export class AttackFx {
 
   /** Anneau d'ombre opaque qui s'élargit (ténèbres : assombrit au lieu d'éclairer). */
   shadowRing(x: number, y: number, radius: number, duration = 400): void {
-    const g = this.scene.add.graphics().setDepth(1e7 - 21);
-    const st = { r: radius * 0.2, a: 0.55 };
-    this.scene.tweens.add({
-      targets: st,
-      r: radius * 1.05,
-      a: 0,
-      duration,
-      ease: 'Sine.easeOut',
-      onUpdate: () => {
-        g.clear();
-        g.lineStyle(10, 0x140a1e, st.a).strokeCircle(x, y, st.r);
-        g.lineStyle(4, 0x2a1240, st.a).strokeCircle(x, y, st.r - 7);
-      },
-      onComplete: () => g.destroy(),
-    });
+    this.shadows.add(x, y, radius * 0.2, radius * 1.05, duration, [{ color: 0x140a1e, width: 10 }, { color: 0x2a1240, width: 4, add: -7 }], 0.55, Phaser.Math.Easing.Sine.Out);
   }
 
   /** Anneau de choc qui s'élargit (impacts, ondes). */
   ring(x: number, y: number, color: number, radius: number, duration = 300, width = 3): void {
-    const g = this.scene.add.graphics().setDepth(1e7 - 19).setBlendMode(Phaser.BlendModes.ADD);
-    const st = { r: radius * 0.3, a: 1 };
-    this.scene.tweens.add({
-      targets: st,
-      r: radius,
-      a: 0,
-      duration,
-      ease: 'Cubic.easeOut',
-      onUpdate: () => {
-        g.clear();
-        g.lineStyle(width, color, st.a).strokeCircle(x, y, st.r);
-        g.lineStyle(1, 0xffffff, st.a * 0.8).strokeCircle(x, y, st.r - width * 0.5);
-      },
-      onComplete: () => g.destroy(),
-    });
+    this.rings.add(x, y, radius * 0.3, radius, duration, [{ color, width }, { color: 0xffffff, width: 1, add: -width * 0.5, alpha: 0.8 }]);
   }
 }

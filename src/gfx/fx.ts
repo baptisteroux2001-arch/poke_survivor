@@ -58,7 +58,8 @@ function make(scene: Phaser.Scene, key: FxKey, x: number, y: number, o: FxOption
   if (o.tint !== undefined) s.setTint(o.tint);
   s.setScale(o.scaleX ?? o.scale ?? 1, o.scaleY ?? o.scale ?? 1);
   if (o.rotation) s.setRotation(o.rotation);
-  s.setDepth(o.depth ?? 1e7 - 20).setAlpha(o.alpha ?? 1);
+  // effets lumineux et normaux sur deux niveaux séparés (voir SHOT_DEPTH dans attackFx.ts)
+  s.setDepth(o.depth ?? (o.glow ? 1e7 - 20 : 1e7 - 21)).setAlpha(o.alpha ?? 1);
   if (o.glow) s.setBlendMode(Phaser.BlendModes.ADD);
   return s;
 }

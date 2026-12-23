@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { label } from '../ui/text';
 import { drawBarFill, hpColor, UI } from '../gfx/uiKit';
 import { music, type TrackId } from '../audio/music';
-import { BONUSES, DRAW, STATUS, itemStepBonus, type AttackId, type BonusId } from '../config/augments.config';
+import { ATTACKS, BONUSES, DRAW, STATUS, itemStepBonus, type AttackDef, type AttackId, type BonusId } from '../config/augments.config';
 import { sfx } from '../gfx/sfx';
 import { ECONOMY } from '../config/economy.config';
 import { GAME } from '../config/game.config';
@@ -21,7 +21,9 @@ import type { RewardBoosterId } from '../config/player.config';
 import { weightedPick } from '../utils/random';
 import { EnemyShot } from '../game/EnemyShot';
 import { outlinedTexture } from '../gfx/outline';
-import { playFx } from '../gfx/fx';
+import { FX_SHEETS, playFx } from '../gfx/fx';
+import { buildAtlas } from '../gfx/atlas';
+import { drawNumberFont, NUMBER_TEXTURE, placeNumberFont } from '../gfx/numberFont';
 import { creatureKey } from '../gfx/textures';
 import { hasShiny, shinyKey, shinySparkle } from '../gfx/shiny';
 import { SHINY } from '../config/shiny.config';
@@ -42,7 +44,7 @@ import { pickChoices, type Loadout, type UpgradeOption } from '../game/upgrades'
 import { RES, SCREEN, VIEW } from '../ui/view';
 import { PHONE_ZOOM } from '../ui/touch';
 import { codesOf, onAction, type ActionId } from '../meta/keybinds';
-import { AttackFx } from '../gfx/attackFx';
+import { AttackFx, ensureGlowTexture, GLOW, projectileTexture } from '../gfx/attackFx';
 import type { StickVector } from '../ui/joystick';
 
 /** Couleur de l'aura au sol de chaque rang de boss. */
@@ -147,6 +149,11 @@ interface Hazard {
   cd: number;
   speed: number;
   hit: boolean;
+}
+
+/** Dans l'écran, à `margin` pixels près. */
+function nearView(v: Phaser.Geom.Rectangle, x: number, y: number, margin: number): boolean {
+  return x > v.x - margin && x < v.right + margin && y > v.y - margin && y < v.bottom + margin;
 }
 
 export class GameScene extends Phaser.Scene {
@@ -366,6 +373,7 @@ export class GameScene extends Phaser.Scene {
     this.cameras.main.setOrigin(0, 0).setZoom(RES * PHONE_ZOOM).setScroll(this.player.x - this.play.width / 2, this.player.y - this.play.height / 2);
     this.cameras.main.setRoundPixels(true);
     this.hpBar = this.add.graphics().setDepth(1e7 - 5);
+    this.prepareAtlas();
     this.effects = new Effects(this);
     this.vfx = new AttackFx(this);
     const adv = this.adventure;
@@ -454,7 +462,28 @@ export class GameScene extends Phaser.Scene {
     if (this.pendingLevelUps > 0 && !this.levelUpOpen && !this.dead && !this.won) this.openLevelUp();
   }
 
+  /** Réunit tous les dessins de la partie dans une seule image (voir gfx/atlas.ts). */
+  private prepareAtlas(): void {
+    ensureGlowTexture(this);
+    drawNumberFont(this);
+    // projectiles de toutes les attaques, dessinés d'avance
+    const shots = (Object.values(ATTACKS) as AttackDef[]).map((d) => {
+      const sprite = d.params.sprite ?? (d.behavior === 'orbital' ? 'blade' : d.behavior === 'mine' ? 'rock' : 'orb');
+      return projectileTexture(this, sprite, d.params.fxColor ?? TYPES[d.type].color);
+    });
+    buildAtlas(this, [
+      ...this.enemyTextures.values(),
+      this.player.texture.key,
+      ...shots,
+      ...Object.keys(FX_SHEETS),
+      ...GAME.gems.tiers.map((_, i) => `gem_${i}`),
+      ...['coin', 'chest', 'magnet', 'enemy_orb', 'shadow', 'px', 'bubble', 'fog', GLOW, NUMBER_TEXTURE],
+    ]);
+    placeNumberFont(this);
+  }
+
   private updateEnemies(dt: number): void {
+    const view = this.viewRect;
     const p = this.player;
     const now = this.clock;
     const despawn2 = SPAWN.despawnDistance * SPAWN.despawnDistance;
@@ -507,6 +536,8 @@ export class GameScene extends Phaser.Scene {
       const goingLeft = dx * Math.sign(sf || 1) < 0;
       e.setFlipX(e.facesLeft ? !goingLeft : goingLeft);
       e.setDepth(e.y);
+      // hors de l'écran : pas dessiné
+      e.visible = nearView(view, e.x, e.y, e.displayHeight);
 
       if (e.flash > 0) {
         e.flash -= dt;
@@ -1526,9 +1557,10 @@ export class GameScene extends Phaser.Scene {
     const magnet2 = p.stats.magnetRadius ** 2;
     const pick2 = GAME.player.pickupRadius ** 2;
     const chest2 = (GAME.player.pickupRadius + 12) ** 2;
-    const all = [...(this.pickups.getChildren() as Pickup[]), ...(this.specials.getChildren() as Pickup[])];
-    for (const g of all) {
+    const view = this.viewRect;
+    for (const list of [this.pickups, this.specials]) for (const g of list.getChildren() as Pickup[]) {
       if (!g.active) continue;
+      g.visible = nearView(view, g.x, g.y, 40);
       const dx = p.x - g.x;
       const dy = p.y - g.y;
       const d2 = dx * dx + dy * dy;

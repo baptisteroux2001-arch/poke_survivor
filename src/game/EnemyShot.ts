@@ -8,7 +8,7 @@ export class EnemyShot extends Phaser.GameObjects.Image {
   damage = 0;
 
   fire(x: number, y: number, vx: number, vy: number, damage: number, tint: number): this {
-    this.setTexture('enemy_orb').setPosition(x, y).setActive(true).setVisible(true).setScale(2).setTint(tint).setDepth(1e7 - 30);
+    this.setTexture('enemy_orb').setPosition(x, y).setActive(true).setVisible(true).setScale(2).setTint(tint).setDepth(1e7 - 31);
     this.vx = vx;
     this.vy = vy;
     this.damage = damage;

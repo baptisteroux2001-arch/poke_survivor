@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { TYPES } from '../config/types.config';
+import { SHOT_DEPTH } from '../gfx/attackFx';
 import type { GameScene } from '../scenes/GameScene';
 import type { Attack } from './attacks/Attack';
 import type { Enemy } from './Enemy';
@@ -68,7 +69,8 @@ export class Bullet extends Phaser.GameObjects.Image {
     this.setPosition(spec.x, spec.y).setActive(true).setVisible(true).setAlpha(1).setScale((spec.texture.startsWith('pj_') ? 1.5 : 2) * spec.area).setRotation(spec.angle);
     const game = this.scene as GameScene;
     this.halo ??= game.vfx.halo(spec.tint);
-    this.halo.setTint(spec.tint).setScale(0.75 * spec.area).setAlpha(0.45).setVisible(true).setPosition(spec.x, spec.y);
+    this.halo.setTint(spec.tint).setScale(0.75 * spec.area).setAlpha(0.45).setVisible(true).setPosition(spec.x, spec.y).setDepth(SHOT_DEPTH.halo);
+    this.setDepth(SHOT_DEPTH.shot);
     this.trailT = 0;
     this.speed = spec.speed;
     this.vx = Math.cos(spec.angle) * spec.speed;
@@ -124,8 +126,7 @@ export class Bullet extends Phaser.GameObjects.Image {
 
     if (this.spec.spin) this.rotation += this.spec.spin * dt;
     else this.rotation = Math.atan2(this.vy, this.vx);
-    this.setDepth(this.y + 20);
-    this.halo?.setPosition(this.x, this.y).setDepth(this.y + 19);
+    this.halo?.setPosition(this.x, this.y);
     this.trailT -= dt;
     if (this.trailT <= 0) {
       this.trailT = 0.035;
@@ -199,8 +200,8 @@ export class Bullet extends Phaser.GameObjects.Image {
       this.kill();
       return;
     }
-    this.setPosition(e.x, e.y - e.radius * 0.4).setDepth(e.y + 1);
-    this.halo?.setPosition(this.x, this.y).setDepth(e.y);
+    this.setPosition(e.x, e.y - e.radius * 0.4);
+    this.halo?.setPosition(this.x, this.y);
     this.attachTimer += dt * 1000;
     const tick = this.spec.attachTickMs ?? 500;
     if (this.attachTimer >= tick) {

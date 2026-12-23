@@ -2,23 +2,15 @@ import Phaser from 'phaser';
 import { GAME } from '../config/game.config';
 import { FONT } from '../ui/text';
 import { RES } from '../ui/view';
+import { NUMBER_STYLES, isNumberText, numberFontKey, type NumberKind } from './numberFont';
+import { RingLayer } from './rings';
 
-export type NumberKind = 'normal' | 'fort' | 'faible' | 'crit' | 'player' | 'heal' | 'dot';
-
-const NUMBER_STYLES: Record<NumberKind, { color: string; size: number }> = {
-  normal: { color: '#ffffff', size: 14 },
-  fort: { color: '#ffa040', size: 17 },
-  faible: { color: '#a8a8b0', size: 12 },
-  crit: { color: '#ffe94a', size: 20 },
-  player: { color: '#ff5252', size: 16 },
-  heal: { color: '#69f08a', size: 15 },
-  dot: { color: '#d9c2ff', size: 11 },
-};
+export type { NumberKind };
 
 const TOP = 1e7;
 
 interface FloatingNumber {
-  text: Phaser.GameObjects.Text;
+  text: Phaser.GameObjects.BitmapText;
   life: number;
   vy: number;
 }
@@ -28,6 +20,7 @@ export class Effects {
   private emitter: Phaser.GameObjects.Particles.ParticleEmitter;
   private numbers: FloatingNumber[] = [];
   private next = 0;
+  private rings: RingLayer;
 
   constructor(private scene: Phaser.Scene) {
     this.emitter = scene.add.particles(0, 0, 'px', {
@@ -38,9 +31,10 @@ export class Effects {
       emitting: false,
     });
     this.emitter.setDepth(TOP - 1);
+    this.rings = new RingLayer(scene, TOP - 2);
     for (let i = 0; i < 70; i++) {
       const text = scene.add
-        .text(0, 0, '', { fontFamily: FONT, fontStyle: 'bold', fontSize: '14px', color: '#fff', stroke: '#10121a', strokeThickness: 3, resolution: RES })
+        .bitmapText(0, 0, numberFontKey('normal'), '', NUMBER_STYLES.normal.size)
         .setOrigin(0.5)
         .setDepth(TOP)
         .setVisible(false);
@@ -62,13 +56,14 @@ export class Effects {
 
   number(x: number, y: number, value: number | string, kind: NumberKind = 'normal'): void {
     if (!GAME.effects.damageNumbers) return;
+    const str = kind === 'crit' ? `${value}!` : `${value}`;
+    if (!isNumberText(str)) return this.word(x, y, str, kind);
     const n = this.numbers[this.next];
     this.next = (this.next + 1) % this.numbers.length;
     const style = NUMBER_STYLES[kind];
     n.text
-      .setText(kind === 'crit' ? `${value}!` : `${value}`)
-      .setFontSize(style.size)
-      .setColor(style.color)
+      .setFont(numberFontKey(kind), style.size)
+      .setText(str)
       .setPosition(x + Phaser.Math.Between(-6, 6), y)
       .setAlpha(1)
       .setScale(kind === 'crit' ? 1.4 : kind === 'dot' ? 1 : 1.15)
@@ -77,29 +72,27 @@ export class Effects {
     n.vy = -55;
   }
 
+  /** Petit mot qui monte et s'efface (« ✦ SHINY ») : rare, un texte normal suffit. */
+  private word(x: number, y: number, str: string, kind: NumberKind): void {
+    const s = NUMBER_STYLES[kind];
+    const t = this.scene.add
+      .text(x, y, str, { fontFamily: FONT, fontStyle: 'bold', fontSize: `${s.size}px`, color: s.color, stroke: '#10121a', strokeThickness: 3, resolution: RES })
+      .setOrigin(0.5)
+      .setDepth(TOP);
+    this.scene.tweens.add({ targets: t, y: y - 30, duration: 900, ease: 'Cubic.easeOut' });
+    this.scene.tweens.add({ targets: t, alpha: 0, delay: 600, duration: 300, onComplete: () => t.destroy() });
+  }
+
   shake(intensity = 0.004, duration = 110): void {
     if (GAME.effects.screenShake) this.scene.cameras.main.shake(duration, intensity);
   }
 
   /** Onde de choc + étincelles autour d'un point (level-up). */
   ring(x: number, y: number, color: number, radius: number, withBurst = true): void {
-    const g = this.scene.add.graphics().setDepth(TOP - 2);
-    const state = { r: 8, a: 1 };
-    this.scene.tweens.add({
-      targets: state,
-      r: radius,
-      a: 0,
-      duration: 420,
-      ease: 'Cubic.easeOut',
-      onUpdate: () => {
-        g.clear();
-        g.lineStyle(6, color, state.a);
-        g.strokeCircle(x, y, state.r);
-        g.lineStyle(2, 0xffffff, state.a);
-        g.strokeCircle(x, y, state.r * 0.85);
-      },
-      onComplete: () => g.destroy(),
-    });
+    this.rings.add(x, y, 8, radius, 420, [
+      { color, width: 6 },
+      { color: 0xffffff, width: 2, mult: 0.85 },
+    ]);
     if (withBurst) this.burst(x, y, color, 30);
     else this.burst(x, y, color, 12);
   }

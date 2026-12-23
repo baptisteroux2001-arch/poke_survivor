@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { Attack } from '../Attack';
-import { projectileTexture } from '../../../gfx/attackFx';
+import { SHOT_DEPTH, projectileTexture } from '../../../gfx/attackFx';
 
 /** orbital : objets qui tournent autour du joueur (actifs `duration` ms, puis recharge, sauf si `continuous`). */
 export class OrbitalAttack extends Attack {
@@ -50,8 +50,8 @@ export class OrbitalAttack extends Attack {
       }
       const x = p.x + Math.cos(a) * r;
       const y = p.y + Math.sin(a) * r;
-      img.setPosition(x, y).setRotation(a + Math.PI / 2).setDepth(y + 10).setAlpha(fade).setScale(1.5 * s.area);
-      this.halos[i].setPosition(x, y).setDepth(y + 9).setAlpha(0.45 * fade).setScale(0.8 * s.area);
+      img.setPosition(x, y).setRotation(a + Math.PI / 2).setAlpha(fade).setScale(1.5 * s.area);
+      this.halos[i].setPosition(x, y).setAlpha(0.45 * fade).setScale(0.8 * s.area);
       if (emit) this.game.vfx.trail(x, y, this.color);
       this.game.forEachEnemyNear(x, y, hitR + 24, (e) => {
         const rr = hitR + e.radius;
@@ -66,8 +66,8 @@ export class OrbitalAttack extends Attack {
 
   private syncItems(n: number): void {
     while (this.items.length < n) {
-      this.halos.push(this.game.vfx.halo(this.color));
-      this.items.push(this.game.add.image(0, 0, projectileTexture(this.game, this.params.sprite ?? 'blade', this.color)));
+      this.halos.push(this.game.vfx.halo(this.color).setDepth(SHOT_DEPTH.halo));
+      this.items.push(this.game.add.image(0, 0, projectileTexture(this.game, this.params.sprite ?? 'blade', this.color)).setDepth(SHOT_DEPTH.shot));
     }
     while (this.items.length > n) {
       this.items.pop()!.destroy();

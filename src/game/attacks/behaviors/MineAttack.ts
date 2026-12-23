@@ -27,7 +27,7 @@ export class MineAttack extends Attack {
       img.setDepth(img.y - 500);
       this.game.tweens.add({ targets: img, scale: 1.6, duration: 200, ease: 'Back.easeOut' });
       // halo qui pulse quand le piège est armé
-      const halo = this.game.vfx.halo(this.color, 0.7, 0).setPosition(img.x, img.y).setDepth(img.depth - 1);
+      const halo = this.game.vfx.halo(this.color, 0.7, 0).setPosition(img.x, img.y).setDepth(-5e5);
       this.game.tweens.add({ targets: halo, alpha: { from: 0.15, to: 0.5 }, duration: 520, yoyo: true, repeat: -1, delay: 350 });
       img.once(Phaser.GameObjects.Events.DESTROY, () => halo.destroy());
       this.mines.push({ img, armAt: now + 350, until: now + s.duration });
