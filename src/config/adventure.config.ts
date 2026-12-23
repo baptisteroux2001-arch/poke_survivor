@@ -19,10 +19,16 @@ export const ADVENTURE = {
   microRound: 10,
   /**
    * Pokémon sauvages par manche (nombre fixe, ils ne réapparaissent pas une fois vaincus) :
-   * waveBase + wavePerRound × (manche − 1). Manche 20 : aucun, seulement le boss.
+   * (waveBase + wavePerRound × (manche − 1)) × waveMult(g). Manche 20 : aucun, seulement le boss.
    */
   waveBase: 12,
   wavePerRound: 3,
+  /**
+   * Plus on avance, plus il y en a : × (1 + wavePerStage × g), au plus × (1 + maxWaveBonus).
+   * 1-1 : ×1 ; fin de Kanto ×1,5 ; fin de Johto ×1,8 ; fin de Hoenn ×2,05 ; Unys et Hardcore ×2,5.
+   */
+  wavePerStage: 0.005,
+  maxWaveBonus: 1.5,
   /** Ils arrivent par petits groupes pendant cette part de la manche. */
   waveSpawnWindow: 0.6,
   waveGroup: { min: 2, max: 5 },
@@ -547,9 +553,15 @@ export function stageIndex(world: number, stage: number, region: RegionId = 'kan
 }
 
 /** Nombre de Pokémon sauvages d'une manche (0 à la dernière : seulement le boss). */
-export function waveSize(round: number): number {
+export function waveSize(round: number, g = 0): number {
   if (round >= ADVENTURE.rounds) return 0;
-  return ADVENTURE.waveBase + ADVENTURE.wavePerRound * (round - 1);
+  const A = ADVENTURE;
+  return Math.round((A.waveBase + A.wavePerRound * (round - 1)) * waveMult(g));
+}
+
+/** Multiplicateur du nombre de Pokémon sauvages par manche pour l'index global `g`. */
+export function waveMult(g: number): number {
+  return 1 + Math.min(ADVENTURE.maxWaveBonus, ADVENTURE.wavePerStage * Math.max(0, g));
 }
 
 /** Multiplicateurs PV / dégâts / vitesse des ennemis pour un index global (et une manche), cadence des boss. */

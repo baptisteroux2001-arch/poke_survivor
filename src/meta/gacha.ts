@@ -33,7 +33,8 @@ export function rollRarity(available: Set<RarityId>, rng: Rng, minRarity: Rarity
 
 /**
  * Tire `count` Pokémon.
- * - Pitié : après `GACHA.pityLegendary - 1` tirages sans Légendaire ni Secret, le suivant est Légendaire.
+ * - Pitié : compteur fixe, le `GACHA.pityLegendary`-ième tirage est un Légendaire garanti, puis le compteur repart
+ *   de zéro. Un Légendaire (ou Secret) tombé par chance entre-temps ne remet pas le compteur à zéro.
  * - x10 : si aucun résultat n'atteint `GACHA.tenPullMinRarity`, le dernier est relevé à cette rareté.
  * - `minRarity` (boosters gagnés avec les niveaux) : pareil, avec cette rareté.
  * Renvoie les résultats et le nouveau compteur de pitié.
@@ -62,7 +63,8 @@ export function drawPack(count: number, pity: number, candidates: Candidate[], r
     } else {
       rarity = rollRarity(available, rng);
     }
-    p = atLeast(rarity, 'legendaire') ? 0 : p + 1;
+    // compteur fixe : un Légendaire garanti tous les pityLegendary tirages, même si un autre est tombé entre-temps
+    p = guaranteed ? 0 : p + 1;
     results.push({ id: pick(rarity).id, rarity, guaranteed });
   }
 
@@ -70,14 +72,12 @@ export function drawPack(count: number, pity: number, candidates: Candidate[], r
     const rarity = rollRarity(available, rng, GACHA.tenPullMinRarity);
     const last = results.length - 1;
     results[last] = { id: pick(rarity).id, rarity, guaranteed: true };
-    if (atLeast(rarity, 'legendaire')) p = 0;
   }
   // boosters des niveaux de joueur : au moins une carte de cette rareté (ou mieux)
   if (minRarity && !results.some((r) => atLeast(r.rarity, minRarity))) {
     const rarity = available.has(minRarity) || RARITY_ORDER.some((r) => available.has(r) && atLeast(r, minRarity)) ? rollRarity(available, rng, minRarity) : rollRarity(available, rng);
     const last = results.length - 1;
     results[last] = { id: pick(rarity).id, rarity, guaranteed: true };
-    if (atLeast(rarity, 'legendaire')) p = 0;
   }
   return { results, pity: p };
 }

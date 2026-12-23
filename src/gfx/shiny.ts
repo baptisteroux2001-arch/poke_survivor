@@ -93,17 +93,25 @@ export function shinySparkle(scene: Phaser.Scene, target: Phaser.GameObjects.Ima
 }
 
 /**
- * Motif holographique (à répéter) : une bande arc-en-ciel en diagonale avec un reflet blanc au milieu,
- * puis du noir (rien) jusqu'à la bande suivante : un balayage, avec une pause entre deux passages.
- * Noir = transparent en mode ADD. Le motif ne dépend que de x + y, donc il se répète en x et en y.
+ * Motif holographique (à répéter) : une bande arc-en-ciel en diagonale avec un reflet blanc au milieu, puis du noir
+ * (rien, en mode ADD) jusqu'à la bande suivante. Le motif ne dépend que de x + y, donc il se répète en x et en y ;
+ * la période est plus longue que la diagonale d'une carte : le reflet balaie la carte puis disparaît un moment.
  */
-/** Période du motif holographique (px). */
-export const HOLO_T = 384;
+export const HOLO_T = 768;
 
 export function holoTexture(scene: Phaser.Scene): string {
   const key = 'holo_shiny';
   if (scene.textures.exists(key)) return key;
   const T = HOLO_T;
+  // couleur de chaque diagonale (bande centrée sur T / 2, large d'une cinquantaine de pixels)
+  const diag: number[][] = [];
+  for (let u = 0; u < T; u++) {
+    const d = u - T / 2;
+    const glare = Math.exp(-((d / 6) ** 2));
+    const k = Math.exp(-((d / 24) ** 2)) * 0.9 + 0.1 * glare;
+    const rgb = Phaser.Display.Color.HSVToRGB(Phaser.Math.Clamp(d / 64 + 0.5, 0, 1) * 0.85, 0.8, 1) as Phaser.Types.Display.ColorObject;
+    diag.push([rgb.r, rgb.g, rgb.b].map((v) => Math.min(255, Math.round(v * k + 255 * glare * 0.5))));
+  }
   const c = document.createElement('canvas');
   c.width = c.height = T;
   const ctx = c.getContext('2d')!;
@@ -111,18 +119,24 @@ export function holoTexture(scene: Phaser.Scene): string {
   for (let y = 0; y < T; y++)
     for (let x = 0; x < T; x++) {
       // gros pixels (2×2) comme le reste du jeu
-      const s = (((x >> 1) + (y >> 1)) * 2) % T / T;
-      const rgb = Phaser.Display.Color.HSVToRGB(Phaser.Math.Clamp((s - 0.5) * 6 + 0.5, 0, 1) * 0.85, 0.8, 1) as Phaser.Types.Display.ColorObject;
-      const d = Math.abs(s - 0.5);
-      const glare = Math.exp(-((d / 0.015) ** 2));
-      const k = Math.exp(-((d / 0.06) ** 2)) * 0.9 + 0.1 * glare;
+      const col = diag[(((x >> 1) + (y >> 1)) * 2) % T];
       const i = (y * T + x) * 4;
-      img.data[i] = Math.min(255, rgb.r * k + 255 * glare * 0.5);
-      img.data[i + 1] = Math.min(255, rgb.g * k + 255 * glare * 0.5);
-      img.data[i + 2] = Math.min(255, rgb.b * k + 255 * glare * 0.5);
+      img.data[i] = col[0];
+      img.data[i + 1] = col[1];
+      img.data[i + 2] = col[2];
       img.data[i + 3] = 255;
     }
   ctx.putImageData(img, 0, 0);
   scene.textures.addCanvas(key, c);
   return key;
+}
+
+/**
+ * Fait balayer le reflet holographique sur un calque (tileSprite de `holoTexture`) : la bande entre par le coin
+ * haut-gauche, traverse et sort en bas à droite, puis reste hors du calque jusqu'au passage suivant.
+ */
+export function holoSweep(scene: Phaser.Scene, layer: Phaser.GameObjects.TileSprite, duration = 2800): Phaser.Tweens.Tween {
+  // la bande est sur la diagonale x + y = T/2 - tilePositionX : on part juste avant le coin (x + y = -40)
+  const start = HOLO_T / 2 + 40;
+  return scene.tweens.add({ targets: layer, tilePositionX: { from: start, to: start - HOLO_T }, duration, repeat: -1 });
 }

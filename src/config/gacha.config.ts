@@ -13,7 +13,7 @@ export const GACHA = {
   } satisfies Record<RarityId, number>,
   /** Tirage x10 : au moins un Pokémon de cette rareté ou mieux. */
   tenPullMinRarity: 'rare' as RarityId,
-  /** Pitié : un Légendaire est garanti au bout de ce nombre de tirages sans Légendaire (ni Secret). */
+  /** Pitié : un Légendaire est garanti tous les `pityLegendary` tirages (un Légendaire tombé par chance ne remet pas le compteur à zéro). */
   pityLegendary: 60,
   // doublons : Super Bonbons du Pokémon (voir progression.config.ts)
 };

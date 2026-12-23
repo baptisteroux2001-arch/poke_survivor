@@ -7,7 +7,7 @@ import { GENERATIONS, ROSTER, type GenerationId } from '../config/roster';
 import { toCss } from '../gfx/color';
 import { sfx } from '../gfx/sfx';
 import { creatureKey, fitToSize } from '../gfx/textures';
-import { hasShiny, HOLO_T, holoTexture, shinyKey, shinySparkle } from '../gfx/shiny';
+import { hasShiny, holoSweep, holoTexture, shinyKey, shinySparkle } from '../gfx/shiny';
 import { SHINY } from '../config/shiny.config';
 import { drawPack, drawRewardPack, pullsBeforePity, type PullResult } from '../meta/gacha';
 import { REWARD_BOOSTER_IDS, REWARD_BOOSTERS, type RewardBoosterId } from '../config/player.config';
@@ -891,7 +891,7 @@ export class GachaScene extends Phaser.Scene {
       // carte holographique : un reflet arc-en-ciel balaie la carte, derrière le Pokémon et les textes (il ne les recouvre pas)
       const holo = this.add.tileSprite(0, 0, w - 10, h - 10, holoTexture(this)).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.75);
       front.add(holo);
-      this.cardFx.track(this.tweens.add({ targets: holo, tilePositionX: { from: HOLO_T, to: 0 }, duration: 2400, repeat: -1, repeatDelay: 500 }));
+      this.cardFx.track(holoSweep(this, holo));
     }
     const img = this.add.image(0, -h * 0.12, r.shiny ? shinyKey(this, p.id) : creatureKey(p.id));
     fitToSize(img, big ? 130 : 86);

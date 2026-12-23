@@ -6,7 +6,7 @@ import { ENEMIES } from '../src/config/enemies.config';
 import { GAME } from '../src/config/game.config';
 import { BOSSES } from '../src/config/waves.config';
 import { MAPS } from '../src/config/maps.config';
-import { ADVENTURE, LEAGUE, WORLDS, adventureMult, leagueReward, stageIndex, stageReward } from '../src/config/adventure.config';
+import { ADVENTURE, LEAGUE, WORLDS, adventureMult, leagueReward, stageIndex, stageReward, waveSize } from '../src/config/adventure.config';
 import { badges, isLeagueUnlocked, isRevealed, isStageUnlocked, markRevealed, nextStage, pendingReveal, recordStageClear } from '../src/meta/adventure';
 import { freshStats, save } from '../src/meta/save';
 import { DIFFICULTIES, STEP_SECONDS, difficultyMultiplier } from '../src/config/difficulty.config';
@@ -353,6 +353,18 @@ describe('mode Aventure', () => {
     for (const l of LEAGUE.levels) for (const id of [l.guard, l.champion]) expect(ENEMIES, id).toHaveProperty(id);
     expect(ADVENTURE.rounds).toBe(20);
     expect(ADVENTURE.microRound).toBe(10);
+  });
+  it('plus de Pokémon sauvages par manche au fil de l’aventure (jusqu’à ×2,5), rien à la manche du boss', () => {
+    expect(waveSize(1, 0)).toBe(ADVENTURE.waveBase);
+    let prev = 0;
+    for (let w = 1; w <= 8; w++) {
+      const n = waveSize(5, stageIndex(w, 1));
+      expect(n).toBeGreaterThan(prev);
+      prev = n;
+    }
+    expect(waveSize(10, stageIndex(8, 10))).toBeGreaterThan(waveSize(10, stageIndex(1, 1)));
+    expect(waveSize(19, 10000)).toBe(Math.round((ADVENTURE.waveBase + 18 * ADVENTURE.wavePerRound) * (1 + ADVENTURE.maxWaveBonus)));
+    expect(waveSize(ADVENTURE.rounds, 200)).toBe(0);
   });
   it('la difficulté et les récompenses montent au fil de l’aventure, la Ligue est la plus dure', () => {
     let prev = adventureMult(-1);
@@ -803,7 +815,7 @@ describe('capture : vérification complète des taux (Pokémon réels du jeu)', 
     }
   }, 60000);
 
-  it('en jeu réel (x1 et x10, pitié conservée) : jamais plus de 60 tirages sans Légendaire, toujours un Rare par x10', async () => {
+  it('en jeu réel (x1 et x10, pitié conservée) : un Légendaire tous les 60 tirages pile, même si un autre est tombé avant, toujours un Rare par x10', async () => {
     const { ROSTER } = await import('../src/config/roster');
     const cands = ROSTER.map((p) => ({ id: p.id, rarity: p.rarity }));
     const rng = seededRng(99);
@@ -813,26 +825,31 @@ describe('capture : vérification complète des taux (Pokémon réels du jeu)', 
     let maxStreak = 0;
     let total = 0;
     let legendOrBetter = 0;
+    let lucky = 0;
     for (let i = 0; i < 60000; i++) {
       const n = rng() < 0.5 ? 1 : 10;
       const { results, pity: p } = drawPack(n, pity, cands, rng);
       if (n === 10) expect(results.some((x) => rank(x.rarity) >= rank('rare'))).toBe(true);
       for (const x of results) {
         total++;
+        // compteur fixe : le 60e, 120e… tirage est toujours un Légendaire garanti
+        if (total % GACHA.pityLegendary === 0) expect(x.rarity === 'legendaire' && x.guaranteed).toBe(true);
         if (rank(x.rarity) >= rank('legendaire')) {
           legendOrBetter++;
+          if (total % GACHA.pityLegendary !== 0) lucky++;
           streak = 0;
         } else maxStreak = Math.max(maxStreak, ++streak);
       }
-      // le compteur sauvegardé correspond bien aux tirages sans Légendaire
-      expect(p).toBe(streak);
+      // un Légendaire tombé par chance ne remet pas le compteur à zéro
+      expect(p).toBe(total % GACHA.pityLegendary);
       pity = p;
     }
+    expect(lucky).toBeGreaterThan(0);
     expect(maxStreak).toBeLessThanOrEqual(GACHA.pityLegendary - 1);
-    // avec la pitié, Légendaire + Secret sortent un peu plus souvent que 3 % (environ 3,6 %), jamais moins
+    // avec la garantie fixe, Légendaire + Secret sortent environ 3 % + 1/60 ≈ 4,6 % du temps
     const eff = (legendOrBetter / total) * 100;
     expect(eff).toBeGreaterThan(GACHA.rates.legendaire + GACHA.rates.secret);
-    expect(eff).toBeLessThan(4.2);
+    expect(eff).toBeLessThan(5.2);
   }, 60000);
 });
 
