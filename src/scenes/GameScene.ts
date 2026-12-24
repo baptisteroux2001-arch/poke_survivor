@@ -9,6 +9,8 @@ import { GAME } from '../config/game.config';
 import { getRosterEntry } from '../config/roster';
 import { save } from '../meta/save';
 import { recordRun } from '../meta/achievements';
+import { missionEvent } from '../meta/missions';
+import { MIN_RUN_SECONDS } from '../config/missions.config';
 import { allTrainingModifiers } from '../meta/training';
 import { BOSSES, SPAWN, type BossRankId } from '../config/waves.config';
 import { MAPS, MAP_IDS, REGION_MAPS, getMap, type FieldId, type MapDef, type MapId, type RegionId } from '../config/maps.config';
@@ -1955,6 +1957,26 @@ export class GameScene extends Phaser.Scene {
     // le Pokémon joué gagne la même XP (pas un Pokémon prêté par l'option debug)
     const id = this.player.creatureId;
     const pk = save.reallyOwned(id) ? save.addPokemonXp(id, playerXp.gained) : null;
+    // missions du jour et des 30 jours
+    const seconds = this.elapsedMs / 1000;
+    const survivalMin = this.mode === 'infinite' ? Math.floor(seconds / 60) : 0;
+    const real = this.won || seconds >= MIN_RUN_SECONDS;
+    missionEvent({
+      kills: this.kills,
+      killsOne: this.kills,
+      bosses: this.bossKills,
+      stages: a && !a.league && this.won ? 1 : 0,
+      hard: a?.hard && !a.league && this.won ? 1 : 0,
+      league: a?.league && this.won ? 1 : 0,
+      survival: survivalMin,
+      survivalBest: survivalMin,
+      evolutions: this.evolutions,
+      level: this.level,
+      runs: real ? 1 : 0,
+      hero: real ? id : undefined,
+      coins: Math.floor(this.coins) + (adventure?.reward ?? 0),
+      xp: playerXp.gained,
+    });
     const pokemonXp = pk ? { id, gained: playerXp.gained, ...pk } : undefined;
     this.finalResult = { mode: this.mode, replay, adventure, creatureId: id, mapId: this.mapId, difficulty: this.difficultyId, timeMs: this.elapsedMs, level: this.level, kills: this.kills, coins: Math.floor(this.coins), playerXp, pokemonXp };
     return this.finalResult;

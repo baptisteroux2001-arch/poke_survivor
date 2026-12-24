@@ -5,6 +5,8 @@ import { ROSTER } from './roster';
 import { POKEMON_LEVELS } from './progression.config';
 import { PLAYER } from './player.config';
 import { TRAINING_PRESTIGE } from './training.config';
+import { MAX_RANK, RANKS } from './missions.config';
+import { SHINY_HUNTER } from './shiny.config';
 
 /**
  * Succès : des familles de missions à paliers (500 Pokémon vaincus, puis 1 000, puis 10 000…).
@@ -225,7 +227,7 @@ export const ACHIEVEMENTS: AchievementFamily[] = [
     id: 'shiny',
     category: 'collection',
     title: 'Chromatique',
-    desc: 'Obtenir {n} Pokémon shiny au Booster Shop',
+    desc: 'Obtenir {n} Pokémon shiny',
     icon: { text: '✦' },
     color: 0xffd54f,
     // 1 carte sur 500 : un 1er shiny vers 500 cartes, une vingtaine sur tout le Pokédex
@@ -240,9 +242,9 @@ export const ACHIEVEMENTS: AchievementFamily[] = [
     desc: 'Vaincre {n} Pokémon sauvages shiny',
     icon: { text: '✧' },
     color: 0xf0c040,
-    // 1 Pokémon sauvage sur 4096, comme dans les jeux
-    targets: [1, 5, 10, 25, 50],
-    rewards: [500, 1500, 3000, 8000, 20000],
+    // 1 Pokémon sauvage sur 4096, comme dans les jeux ; la Survie en donne vite plusieurs (voir shiny.config)
+    targets: SHINY_HUNTER.targets,
+    rewards: SHINY_HUNTER.rewards,
     progress: (d) => d.stats.shinyKills ?? 0,
   },
   {
@@ -324,7 +326,28 @@ export const ACHIEVEMENTS: AchievementFamily[] = [
     rewards: [2000, 3000, 4000, 5000, 6500, 8000, 10000, 12500, 15000, 20000],
     progress: (d) => d.trainingPrestige ?? 0,
   },
+  {
+    id: 'rang_missions',
+    category: 'divers',
+    title: 'Rang de récompenses',
+    desc: '',
+    icon: { tex: 'trophy_5' },
+    color: 0x2e9a8a,
+    // rang 2 à 10 : la qualité des récompenses des missions et des 7 jours (voir missions.config)
+    tierDesc: RANKS.tiers.slice(1).map((n, i) => `Rang ${i + 2}/${MAX_RANK} des missions : ${n} paliers d'Aventure atteints`),
+    targets: RANKS.tiers.slice(1),
+    rewards: [200, 400, 800, 1200, 1600, 2000, 3000, 4000, 6000],
+    progress: adventureTiers,
+  },
 ];
+
+/** Paliers de succès « Aventure » atteints (toutes régions, Normal et Hardcore) : ils donnent le rang de récompenses. */
+export function adventureTiers(d: SaveData): number {
+  return ACHIEVEMENTS.filter((f) => f.category === 'aventure').reduce((n, f) => {
+    const p = f.progress(d);
+    return n + f.targets.filter((t) => p >= t).length;
+  }, 0);
+}
 
 /** Écriture française des grands nombres (« 10 000 »). */
 export const fmtNum = (n: number): string => Math.floor(n).toLocaleString('fr-FR').replace(/ | /g, ' ');

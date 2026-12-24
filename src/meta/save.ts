@@ -3,7 +3,9 @@ import { STARTERS } from '../config/quiz.config';
 import { DIFFICULTIES, type DifficultyId } from '../config/difficulty.config';
 import { ROSTER, getRosterEntry } from '../config/roster';
 import { POKEMON_LEVELS, gainPokemonXp, migrateOldLevel } from '../config/progression.config';
+import { SHINY_HUNTER } from '../config/shiny.config';
 import { DEBUG_TOOLS } from '../config/debug.config';
+import type { MissionsSave } from './missions';
 
 /**
  * Sauvegarde dans le navigateur : une par compte (`poke-survivor-save:<pseudo>`, voir meta/profiles).
@@ -101,6 +103,14 @@ export interface SaveData {
   levels100?: boolean;
   /** Visite guidée de l'écran titre : `false` = à montrer (nouveau compte), vrai = vue ou passée. */
   tutorialDone?: boolean;
+  /** Connexions, missions du jour et des 30 jours (voir meta/missions). */
+  missions?: MissionsSave;
+  /** Niveaux d'entraînement gratuits gagnés, pas encore utilisés. */
+  freeTraining?: number;
+  /** Note de mise à jour que le joueur ne veut plus revoir à la connexion (numéro de version). */
+  newsHidden?: string;
+  /** Succès « Chasseur de shiny » déjà passé aux paliers de la version 1.1. */
+  shinyTiers11?: boolean;
   stats: PlayStats;
   /** Succès : palier récupéré par famille (0 = aucun) et palier déjà annoncé (notification). */
   achievements: { claimed: Record<string, number>; notified: Record<string, number> };
@@ -149,6 +159,7 @@ function freshSave(): SaveData {
     coins: 0,
     owned: gift ? { [gift.id]: newOwned() } : {},
     levels100: true,
+    shinyTiers11: true,
     selected: gift?.id ?? null,
     training: {},
     adventure: { cleared: {} },
@@ -216,6 +227,7 @@ class SaveManager {
           adventure: { cleared: { ...(parsed.adventure?.cleared ?? {}) }, revealed: parsed.adventure?.revealed ? [...parsed.adventure.revealed] : undefined },
           // marque de la sauvegarde lue (pas celle d'une partie neuve) : une ancienne partie est encore à convertir
           levels100: parsed.levels100,
+          shinyTiers11: parsed.shinyTiers11,
           version: VERSION,
         };
       }
@@ -227,6 +239,12 @@ class SaveManager {
     if (oldMagnet > 0) {
       this.data.coins += [25, 35, 49, 69, 96].slice(0, oldMagnet).reduce((a, b) => a + b, 0);
       delete this.data.training.aimant;
+    }
+    // « Chasseur de shiny » : paliers relevés en 1.1. Les pièces déjà reçues sont gardées ; le compte de paliers repart du nouveau barème.
+    if (!this.data.shinyTiers11) {
+      const reached = SHINY_HUNTER.targets.filter((t) => (this.data.stats.shinyKills ?? 0) >= t).length;
+      for (const list of [this.data.achievements.claimed, this.data.achievements.notified]) if (list.shiny_sauvages) list.shiny_sauvages = Math.min(list.shiny_sauvages, reached);
+      this.data.shinyTiers11 = true;
     }
     if (!(this.data.settings.difficulty in DIFFICULTIES)) this.data.settings.difficulty = 'facile';
     this.data.v1 = true;

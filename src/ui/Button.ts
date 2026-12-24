@@ -79,6 +79,12 @@ export class Button extends Phaser.GameObjects.Container {
     return this;
   }
 
+  /** Bouton sans texte : une icône au centre. */
+  iconOnly(texture: string, scale = 1): this {
+    this.inner.add(this.scene.add.image(0, -2, texture).setScale(scale));
+    return this;
+  }
+
   /** Change la couleur du bouton (onglets). */
   setVariant(variant: ButtonVariant): this {
     if (variant === this.variant) return this;

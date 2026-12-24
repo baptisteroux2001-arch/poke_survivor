@@ -10,3 +10,12 @@ export const SHINY = {
   /** Pièces lâchées par un Pokémon sauvage shiny vaincu (nombre de pièces au sol). */
   enemyCoins: 30,
 };
+
+/**
+ * Succès « Chasseur de shiny ». Une longue partie de Survie compte des dizaines de milliers de Pokémon vaincus, donc
+ * plusieurs shiny : les paliers suivent ceux du succès « Chasseur » (200 shiny ≈ 800 000 Pokémon vaincus).
+ */
+export const SHINY_HUNTER = {
+  targets: [5, 25, 75, 200, 500, 1000, 2000],
+  rewards: [150, 500, 1200, 3000, 7000, 15000, 30000],
+};

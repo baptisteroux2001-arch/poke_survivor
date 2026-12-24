@@ -1400,3 +1400,216 @@ describe('planche de dessins de la partie', () => {
     expect(packBoxes([{ w: 200, h: 5 }], 128, 1024, pad)).toBeNull();
   });
 });
+
+describe('récompenses 7 jours et missions', () => {
+  const load = async () => {
+    const M = await import('../src/meta/missions');
+    const C = await import('../src/config/missions.config');
+    return { M, C };
+  };
+  /** Compte neuf (un Pokémon), sans mission en cours. */
+  const reset = () => {
+    save.data.missions = undefined;
+    save.data.freeTraining = 0;
+    save.data.coins = 0;
+    save.data.owned = { carapuce: { level: 5, xp: 0, candies: 0 } };
+    save.data.selected = 'carapuce';
+    save.data.adventure = { cleared: {} };
+    save.data.training = {};
+    save.data.trainingPrestige = 0;
+    save.data.rewardBoosters = {};
+    save.data.player = undefined;
+    save.data.stats = freshStats();
+  };
+  const finish = (list: { got: number; target: number }[]) => list.forEach((m) => (m.got = m.target));
+
+  it('numéro de jour : change à minuit, un de plus chaque jour (même aux changements d’heure)', async () => {
+    const { M } = await load();
+    expect(M.dayNumber(new Date(2026, 11, 24, 0, 0))).toBe(M.dayNumber(new Date(2026, 11, 24, 23, 59)));
+    for (let i = 0; i < 400; i++) expect(M.dayNumber(new Date(2026, 0, 1 + i + 1, 12)) - M.dayNumber(new Date(2026, 0, 1 + i, 12))).toBe(1);
+  });
+
+  it('7 jours : un par jour de connexion, un jour raté repart au jour 1, une nouvelle série suit le jour 7', async () => {
+    const { M } = await load();
+    reset();
+    const T = M.dayNumber();
+    expect(M.missions(T).login.step).toBe(1);
+    expect(M.missions(T).login.step).toBe(1); // reconnecté le même jour
+    expect(M.claimLogin(1)).toHaveLength(1);
+    expect(save.data.coins).toBe(100);
+    expect(M.claimLogin(1)).toHaveLength(0); // une seule fois
+    expect(M.claimLogin(2)).toHaveLength(0); // pas encore
+    for (let d = 2; d <= 7; d++) expect(M.missions(T + d - 1).login.step).toBe(d);
+    // jour 8 : nouvelle série ; les jours 2 à 7 pas récupérés ont été versés, pas perdus
+    const m = M.missions(T + 7);
+    expect(m.login).toMatchObject({ step: 1, claimed: [] });
+    expect(m.late!.length).toBe(7); // 6 jours, le 7e donne 2 récompenses
+    expect(save.data.freeTraining).toBe(1);
+    // un jour raté
+    M.missions(T + 8);
+    expect(m.login.step).toBe(2);
+    M.missions(T + 10);
+    expect(m.login.step).toBe(1);
+  });
+
+  it('horloge reculée : pas de récompense en plus ; horloge corrigée de loin : on repart d’aujourd’hui', async () => {
+    const { M } = await load();
+    reset();
+    const T = M.dayNumber();
+    M.missions(T);
+    M.missions(T + 1);
+    expect(M.missions(T).login.step).toBe(2);
+    expect(M.missions(T + 1).login.step).toBe(2);
+    M.missions(T + 40);
+    const back = M.missions(T + 2);
+    expect(back.login.step).toBe(1);
+    expect(M.missions(T + 3).login.step).toBe(2);
+    expect(M.monthEndsIn(back)).toBeGreaterThan(0);
+    expect(M.monthEndsIn(back)).toBeLessThanOrEqual(30);
+  });
+
+  it('missions du jour : 4 différentes, renouvelées chaque jour, faisables avec un compte neuf', async () => {
+    const { M, C } = await load();
+    reset();
+    const T = M.dayNumber();
+    const seen = new Set<string>();
+    for (let d = 0; d < 60; d++) {
+      const list = M.missions(T + d).daily.list;
+      expect(list).toHaveLength(C.DAILY_COUNT);
+      expect(new Set(list.map((m) => m.id)).size).toBe(C.DAILY_COUNT);
+      for (const m of list) {
+        seen.add(m.id);
+        expect(m.got).toBe(0);
+        // rien d'impossible : ni Hardcore, ni Ligue, ni équipe avec un seul Pokémon
+        expect(['hard', 'league', 'heroes']).not.toContain(m.id);
+      }
+    }
+    expect(seen.size).toBeGreaterThan(8);
+  });
+
+  it('30 jours : une semaine s’ouvre tous les 7 jours, les anciennes restent faisables, tout repart au bout de 30 jours', async () => {
+    const { M, C } = await load();
+    reset();
+    const T = M.dayNumber();
+    const opened = Array.from({ length: 30 }, (_, d) => M.missions(T + d).month.weeks.length);
+    expect([0, 6, 7, 13, 14, 20, 21, 29].map((d) => opened[d])).toEqual([1, 1, 2, 2, 3, 3, 4, 4]);
+    const m = M.missions(T + 29);
+    for (const w of m.month.weeks) expect(new Set(w.list.map((x) => x.id)).size).toBe(C.WEEK_COUNT);
+    // la même action compte pour la semaine 1 comme pour la semaine 4
+    m.month.weeks[0].list[0] = { id: 'kills', target: 1000, got: 0 };
+    m.month.weeks[3].list[0] = { id: 'kills', target: 3000, got: 0 };
+    M.missionEvent({ kills: 1200 }, T + 29);
+    expect(m.month.weeks[0].list[0].got).toBe(1000);
+    expect(m.month.weeks[3].list[0].got).toBe(1200);
+    const next = M.missions(T + 30);
+    expect(next.month.start).toBe(T + 30);
+    expect(next.month.weeks).toHaveLength(1);
+    expect(next.month.weeks[0].list.every((x) => x.got === 0 || x.id === 'days')).toBe(true);
+  });
+
+  it('avancement : cumul, meilleur résultat d’une partie, Pokémon différents, missions du jour comptées', async () => {
+    const { M } = await load();
+    reset();
+    const T = M.dayNumber();
+    const m = M.missions(T);
+    m.daily.list = [
+      { id: 'level', target: 20, got: 0 },
+      { id: 'runs', target: 2, got: 0 },
+      { id: 'heroes', target: 2, got: 0 },
+    ];
+    m.month.weeks[0].list[0] = { id: 'dailies', target: 5, got: 0 };
+    M.missionEvent({ level: 12, runs: 1, hero: 'carapuce' }, T);
+    M.missionEvent({ level: 9, runs: 1, hero: 'carapuce' }, T);
+    expect(m.daily.list.map((x) => x.got)).toEqual([12, 2, 1]);
+    M.missionEvent({ level: 30, runs: 1, hero: 'pikachu' }, T);
+    expect(m.daily.list.map((x) => x.got)).toEqual([20, 2, 2]);
+    expect(m.month.weeks[0].list[0].got).toBe(3);
+  });
+
+  it('récupérer : une seule fois, bonus quand tout est fini, grand prix avec un shiny après les 4 semaines', async () => {
+    const { M, C } = await load();
+    reset();
+    const now = M.dayNumber();
+    const m = M.missions(now);
+    expect(M.claimDaily(0)).toHaveLength(0);
+    expect(M.claimDaily('bonus')).toHaveLength(0);
+    finish(m.daily.list);
+    expect(M.dailyPending(m)).toBe(C.DAILY_COUNT + 1);
+    for (let i = 0; i < C.DAILY_COUNT; i++) expect(M.claimDaily(i)).toHaveLength(1);
+    expect(M.claimDaily(0)).toHaveLength(0);
+    expect(M.claimDaily('bonus')).toHaveLength(1);
+    expect(M.claimDaily('bonus')).toHaveLength(0);
+    expect(save.data.rewardBoosters!.classique).toBe(1);
+    expect(save.data.owned.carapuce.candies).toBeGreaterThan(0);
+    // les 4 semaines : on recule le début du cycle de 21 jours
+    m.month.start = now - 21;
+    M.missions(now);
+    m.daily.day = now;
+    expect(m.month.weeks).toHaveLength(4);
+    expect(M.claimMonth()).toHaveLength(0);
+    for (const w of m.month.weeks) finish(w.list);
+    for (let k = 1; k <= 4; k++) {
+      for (let i = 0; i < C.WEEK_COUNT; i++) expect(M.claimWeek(k, i)).toHaveLength(1);
+      expect(M.claimWeek(k, 'bonus').length).toBeGreaterThan(0);
+    }
+    const prize = M.claimMonth();
+    const shiny = prize.find((g) => g.shiny)!.shiny!;
+    expect(save.hasShiny(shiny)).toBe(true);
+    expect(M.claimMonth()).toHaveLength(0);
+    expect(M.monthPending(m)).toBe(0);
+    expect(save.data.freeTraining).toBe(4 + 2);
+  });
+
+  it('rang de récompenses : lu dans les succès d’Aventure, et des récompenses qui montent avec lui', async () => {
+    const { M, C } = await load();
+    const { REGIONS, HARDCORE } = await import('../src/config/adventure.config');
+    const { REGION_IDS } = await import('../src/config/maps.config');
+    const { ACHIEVEMENTS } = await import('../src/config/achievements.config');
+    void HARDCORE;
+    reset();
+    expect(M.rewardRank()).toBe(1);
+    const ranks: number[] = [];
+    for (const pre of ['', 'X'])
+      for (const r of REGION_IDS) {
+        const R = REGIONS[r];
+        R.worlds.forEach((_, w) => { for (let s = 1; s <= 10; s++) save.data.adventure.cleared[`${pre}${R.prefix}${w + 1}-${s}`] = 1; });
+        R.league.forEach((_, l) => (save.data.adventure.cleared[`${pre}${R.prefix}L-${l + 1}`] = 1));
+        ranks.push(M.rewardRank());
+      }
+    expect(ranks.slice(0, 5)).toEqual([3, 4, 5, 6, 7]); // Kanto, Johto, Hoenn, Sinnoh, Unys
+    for (let i = 1; i < ranks.length; i++) expect(ranks[i]).toBeGreaterThanOrEqual(ranks[i - 1]);
+    expect(ranks[9]).toBe(C.MAX_RANK);
+    const f = ACHIEVEMENTS.find((a) => a.id === 'rang_missions')!;
+    expect(f.progress(save.data)).toBe(C.RANKS.tiers[C.MAX_RANK - 1]);
+    const value = (list: { kind: string; n: number }[]) => list.filter((r) => r.kind !== 'booster').reduce((t, r) => t + r.n, 0);
+    for (let k = 2; k <= C.MAX_RANK; k++) {
+      for (let d = 1; d <= 7; d++) expect(value(C.loginReward(d, k))).toBeGreaterThanOrEqual(value(C.loginReward(d, k - 1)));
+      for (let i = 0; i < 5; i++) expect(value(C.weekReward(1, i, k))).toBeGreaterThanOrEqual(value(C.weekReward(1, i, k - 1)));
+      for (const m of C.MISSIONS) if (m.weekly) expect(C.missionTarget(m, k, 1)).toBeGreaterThanOrEqual(C.missionTarget(m, k - 1, 1));
+    }
+    // un joueur qui a tout fini peut encore recevoir des missions
+    save.data.missions = undefined;
+    expect(M.missions(M.dayNumber()).daily.list).toHaveLength(C.DAILY_COUNT);
+  });
+
+  it('niveau d’entraînement gratuit : un rang sans pièces, seulement s’il en reste', async () => {
+    const T = await import('../src/meta/training');
+    reset();
+    expect(T.applyFreeTraining('attaque')).toBe(false);
+    save.data.freeTraining = 1;
+    expect(T.applyFreeTraining('attaque')).toBe(true);
+    expect(T.trainingRank('attaque')).toBe(1);
+    expect(save.data.coins).toBe(0);
+    expect(T.freeTraining()).toBe(0);
+    save.data.freeTraining = 1;
+    save.data.training.attaque = TRAINING.attaque.costs.length;
+    expect(T.applyFreeTraining('attaque')).toBe(false);
+    expect(T.freeTraining()).toBe(1);
+  });
+
+  it('visite guidée : les 7 jours, les 30 jours et les missions du jour sont expliqués', async () => {
+    const { tutorialSteps } = await import('../src/config/tutorial.config');
+    const targets = tutorialSteps('Carapuce', { move: 'ZQSD', choices: '1 à 4', reroll: 'R', pause: 'Échap' }).map((s) => s.target);
+    for (const t of ['icon:login', 'icon:month', 'icon:daily']) expect(targets).toContain(t);
+  });
+});

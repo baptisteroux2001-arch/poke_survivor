@@ -6,13 +6,14 @@ import { GACHA, RARITY_ORDER } from './gacha.config';
 import { MAPS } from './maps.config';
 import { BOSSES } from './waves.config';
 import { RARITIES } from './rarities.config';
+import { DAILY_COUNT, LOGIN_DAYS, MONTH, WEEK_COUNT } from './missions.config';
 
 /**
  * Visite guidée de l'écran titre, montrée une fois après le quiz d'un nouveau compte
  * (et à revoir dans les Paramètres).
  * Chaque étape met en lumière une zone du menu (`target`) et l'explique dans une bulle.
  */
-export type TutorialTarget = 'hero' | 'coins' | 'account' | `entry:${string}`;
+export type TutorialTarget = 'hero' | 'coins' | 'account' | `icon:${'news' | 'login' | 'month' | 'daily'}` | `entry:${string}`;
 
 export interface TutorialStep {
   title: string;
@@ -106,6 +107,24 @@ export function tutorialSteps(partner: string, keys: TutorialKeys): TutorialStep
       title: 'Ton profil',
       text: `Ton profil ! Chaque partie te donne de l'XP de joueur : ${PLAYER.levels} niveaux et ${PLAYER.prestiges} prestiges, avec des pièces à chaque niveau et un booster tous les 5 niveaux, à récupérer toi-même avec le bouton Récompenses (une pastille rouge te prévient). Clique ici pour voir tes statistiques, copier ton code de sauvegarde (pour retrouver ta partie sur un autre appareil), changer de compte ou te déconnecter.`,
       target: 'account',
+      box: 'right',
+    },
+    {
+      title: `Récompenses ${LOGIN_DAYS} jours`,
+      text: `Un cadeau t'attend chaque jour où tu te connectes : pièces, Super Bonbons, XP, booster… et le ${LOGIN_DAYS}e jour, un booster plus rare et un niveau d'entraînement gratuit ! Attention : si tu rates un jour, la série repart au jour 1. Après le ${LOGIN_DAYS}e jour, une nouvelle série commence.`,
+      target: 'icon:login',
+      box: 'right',
+    },
+    {
+      title: `Missions ${MONTH.days} jours`,
+      text: `Chaque semaine, ${WEEK_COUNT} nouvelles missions s'ouvrent, pendant ${MONTH.weeks} semaines. Les missions des semaines passées restent faisables jusqu'à la fin des ${MONTH.days} jours ; ensuite, tout repart à zéro avec de nouvelles missions. Finis une semaine entière pour un bonus, et les ${MONTH.weeks} semaines pour gagner un Pokémon shiny au hasard ! Plus tu avances dans l'Aventure, plus les récompenses sont belles.`,
+      target: 'icon:month',
+      box: 'right',
+    },
+    {
+      title: 'Missions du jour',
+      text: `${DAILY_COUNT} petites missions par jour : vaincre des Pokémon, gagner des étapes, ouvrir des cartes… Chacune a sa récompense, et un booster t'attend quand elles sont toutes finies. Elles changent à minuit. Une pastille rouge te prévient quand il y a quelque chose à récupérer. Et tout en haut, l'icône d'information te montre les nouveautés du jeu.`,
+      target: 'icon:daily',
       box: 'right',
     },
     {

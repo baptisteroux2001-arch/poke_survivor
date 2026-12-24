@@ -10,9 +10,15 @@ import { panel, SLICE, UI } from '../gfx/uiKit';
 import { save } from '../meta/save';
 import { coinsBadge } from '../ui/screen';
 import { currentPlayer, setCurrentPlayer } from '../meta/profiles';
-import { pendingRewardCount, player, playerMaxed } from '../meta/player';
+import { globalLevel, pendingRewardCount, player, playerMaxed } from '../meta/player';
 import { PRESTIGE_TIERS } from '../gfx/emblems';
 import { openAccountPanel } from '../ui/accountPanel';
+import { VERSION } from '../config/news.config';
+import { dailyPending, loginPending, missions, monthPending, takeLate } from '../meta/missions';
+import { Button } from '../ui/Button';
+import { openDailyPanel, openLoginPanel, openMonthPanel } from '../ui/missionPanels';
+import { badge } from '../ui/modal';
+import { newsDue, openNewsPanel } from '../ui/newsPanel';
 import { keep, label } from '../ui/text';
 import { SCREEN, setupView, VIEW } from '../ui/view';
 import { onAction } from '../meta/keybinds';
@@ -44,6 +50,11 @@ const ENTRIES: Entry[] = [
   { text: 'PARAMÈTRES', scene: 'Settings', icon: 'settings' },
 ];
 
+type SideIcon = 'news' | 'login' | 'month' | 'daily';
+
+/** Joueur à qui la note de mise à jour a déjà été montrée depuis sa connexion. */
+let newsShownTo: string | null = null;
+
 /** Écran titre : décor au crépuscule, horde à l'horizon, Pokémon sur sa plateforme, menu à curseur. */
 export class MenuScene extends Phaser.Scene {
   private cursor = 0;
@@ -55,6 +66,8 @@ export class MenuScene extends Phaser.Scene {
   /** Panneau « Mon profil » ouvert : le menu ne réagit plus au clavier. */
   private panelOpen = false;
   private wantTour = false;
+  private coins!: Phaser.GameObjects.Text;
+  private side: Phaser.GameObjects.Container | null = null;
   private targets: Partial<Record<TutorialTarget, Phaser.Geom.Rectangle>> = {};
 
   constructor() {
@@ -71,6 +84,7 @@ export class MenuScene extends Phaser.Scene {
     this.touring = false;
     this.panelOpen = false;
     this.targets = {};
+    this.side = null;
     setupView(this);
     music.play('menu');
     const { width, height } = VIEW;
@@ -86,9 +100,8 @@ export class MenuScene extends Phaser.Scene {
     const shadow = label(this, 4, 24, 'SURVIVOR', 62, '#10183a', { stroke: '#10183a', strokeThickness: 12 }).setOrigin(0.5).setAlpha(0.6);
     logo.add([shadow, poke, surv]);
     this.tweens.add({ targets: logo, y: 84, duration: 1600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-    // date de la version (appli et artefacts) : en petit, pour vérifier qu'on a bien la dernière
-    const build = import.meta.env.VITE_BUILD as string | undefined;
-    if (build) label(this, width - 6, height - 4, `version du ${build}`, keep(10), '#ffffff', { strokeThickness: 2 }).setOrigin(1, 1).setAlpha(0.55).setDepth(5);
+    // version du jeu, en petit (la date de construction est dans la note de mise à jour)
+    label(this, width - 6, height - 4, `pokesurvivor v${VERSION}`, keep(10), '#ffffff', { strokeThickness: 2 }).setOrigin(1, 1).setAlpha(0.55).setDepth(5);
     label(this, width / 2, 146, 'Survis aux hordes sauvages', 15, '#ffe9c4', { stroke: '#3a1a40', strokeThickness: 4 }).setOrigin(0.5);
 
     // --- ton Pokémon sur sa plateforme de combat
@@ -151,10 +164,11 @@ export class MenuScene extends Phaser.Scene {
     achievementToast(this);
     this.warmUp();
 
-    const coins = coinsBadge(this, width - 16, 12);
-    coins.setText(String(save.data.coins));
+    this.coins = coinsBadge(this, width - 16, 12).setText(String(save.data.coins));
     this.targets.coins = new Phaser.Geom.Rectangle(width - 152, 8, 140, 42);
     this.accountTab();
+    this.sideIcons();
+    this.lateToast();
 
     const kb = this.input.keyboard!;
     onAction(this, 'up', () => !this.touring && !this.panelOpen && this.select(this.cursor - 1));
@@ -164,6 +178,9 @@ export class MenuScene extends Phaser.Scene {
 
     // nouveau compte (après le quiz) ou demandé : visite guidée
     if (this.wantTour || save.data.tutorialDone === false) this.time.delayedCall(450, () => this.tour());
+    // à la connexion : la note de mise à jour, sauf si le joueur ne veut plus la voir
+    else if (newsDue() && newsShownTo !== currentPlayer()) this.time.delayedCall(350, () => this.openSide('news'));
+    newsShownTo = currentPlayer();
   }
 
   /**
@@ -182,6 +199,74 @@ export class MenuScene extends Phaser.Scene {
     ];
     let i = 0;
     this.time.delayedCall(700, () => this.time.addEvent({ delay: 120, repeat: jobs.length - 1, callback: () => jobs[i++]?.() }));
+  }
+
+  /**
+   * Icônes sous le pseudo : note de mise à jour, récompenses 7 jours, missions 30 jours, missions du jour,
+   * avec une pastille rouge quand il y a quelque chose à récupérer.
+   */
+  private sideIcons(): void {
+    this.side?.destroy();
+    const c = (this.side = this.add.container(0, 0));
+    const st = missions();
+    const list: { id: SideIcon; icon: MenuIcon; text: string; n: number }[] = [
+      { id: 'news', icon: 'info', text: 'Infos', n: 0 },
+      { id: 'login', icon: 'login', text: '7 jours', n: loginPending(st).length },
+      { id: 'month', icon: 'month', text: '30 jours', n: monthPending(st) },
+      { id: 'daily', icon: 'daily', text: 'Du jour', n: dailyPending(st) },
+    ];
+    list.forEach((e, i) => {
+      const y = 88 + i * 52;
+      c.add(new Button(this, 34, y, '', () => this.openSide(e.id), 46, 46, 'blue').iconOnly(menuIconKey(e.icon), 0.67));
+      c.add(label(this, 62, y - 1, e.text, 12, '#ffffff', { stroke: '#10183a', strokeThickness: 4 }).setOrigin(0, 0.5));
+      if (e.n) c.add(badge(this, 54, y - 19, e.n));
+      this.targets[`icon:${e.id}`] = new Phaser.Geom.Rectangle(6, y - 26, 118, 52);
+    });
+  }
+
+  /** Ouvre la fenêtre d'une des icônes sous le pseudo. */
+  private openSide(id: SideIcon): void {
+    if (this.panelOpen || this.touring) return;
+    this.panelOpen = true;
+    sfx.pick();
+    const level = globalLevel();
+    const change = () => {
+      this.coins.setText(String(save.data.coins));
+      this.sideIcons();
+    };
+    const closed = () => {
+      this.panelOpen = false;
+      // un niveau de joueur gagné : le menu est redessiné (niveau, récompenses de niveau, succès)
+      if (globalLevel() !== level) this.scene.restart();
+    };
+    if (id === 'news') openNewsPanel(this, closed);
+    else if (id === 'login') openLoginPanel(this, change, closed);
+    else if (id === 'month') openMonthPanel(this, change, closed);
+    else openDailyPanel(this, change, closed);
+  }
+
+  /** Missions finies mais pas récupérées avant la remise à zéro : leurs récompenses ont été versées, on le dit. */
+  private lateToast(): void {
+    const late = takeLate();
+    if (!late.length) return;
+    const shown = late.length > 4 ? [...late.slice(0, 4), `et ${late.length - 4} autre${late.length > 5 ? 's' : ''}`] : late;
+    const w = 330;
+    const h = 40 + shown.length * 18;
+    const box = this.add.container(-w - 20, 130).setDepth(1000);
+    box.add(panel(this, 0, 0, w, h, 'light'));
+    box.add(label(this, 14, 10, 'RÉCOMPENSES OUBLIÉES VERSÉES', 13, '#b07800', { strokeThickness: 0 }));
+    shown.forEach((t, i) => {
+      const l = label(this, 14, 30 + i * 18, `+ ${t}`, 12, UI.textDark, { strokeThickness: 0 });
+      box.add(l.setScale(Math.min(1, (w - 28) / l.width)));
+    });
+    this.tweens.chain({
+      targets: box,
+      tweens: [
+        { x: 10, duration: 420, delay: 700, ease: 'Back.easeOut' },
+        { x: -w - 20, duration: 380, delay: 5000, ease: 'Quad.easeIn' },
+      ],
+      onComplete: () => box.destroy(),
+    });
   }
 
   /** Visite guidée de l'écran titre ; à la fin (« C'est parti ! »), on part directement en Aventure. */
@@ -283,6 +368,7 @@ export class MenuScene extends Phaser.Scene {
     }
     const go = (logout: boolean) => {
       if (logout) {
+        newsShownTo = null;
         save.unload();
         setCurrentPlayer(null);
       }

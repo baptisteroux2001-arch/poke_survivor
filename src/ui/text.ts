@@ -44,6 +44,7 @@ export function label(
   // symboles absents de la police (▶ ◀ ★ ✓…) : le téléphone les prend dans une autre police, plus haute ;
   // on les mesure aussi pour que le texte ne soit pas coupé en haut ou en bas (chaîne de mesure de Phaser + symboles)
   const sym = symbols(text);
+  text = unligate(text);
   // et un peu de marge sur les côtés : ces symboles peuvent déborder de leur case (bord gauche coupé)
   if (sym && !extra.testString) extra = { padding: { x: 2 }, ...extra, testString: `|M\u00c3\u2030qgy${sym}` };
   return scene.add.text(x, y, text, {
@@ -58,6 +59,9 @@ export function label(
     ...extra,
   });
 }
+
+/** La police colle « fi » et « fl » en un seul signe qui ressemble à un A (« finir » → « Anir ») : un séparateur invisible les garde lisibles. */
+const unligate = (text: string): string => text.replace(/f(?=[fil])/g, 'f\u200c');
 
 /** Caractères hors de la police pixel art (flèches, étoiles, coches…) présents dans `text`. */
 function symbols(text: string): string {

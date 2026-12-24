@@ -10,7 +10,7 @@ import { drawBarFill, panel, SLICE, UI } from '../gfx/uiKit';
 import { addModifiers, emptyModifiers } from '../game/stats';
 import { describeModifiers } from '../game/upgrades';
 import { save } from '../meta/save';
-import { buyTraining, canPrestigeTraining, maxedTrainings, nextTrainingCost, prestigeTraining, trainingModifiers, trainingPrestige, trainingRank } from '../meta/training';
+import { applyFreeTraining, buyTraining, canPrestigeTraining, freeTraining, maxedTrainings, nextTrainingCost, prestigeTraining, trainingModifiers, trainingPrestige, trainingRank } from '../meta/training';
 import { Button } from '../ui/Button';
 import { screenHeader } from '../ui/screen';
 import { label } from '../ui/text';
@@ -42,6 +42,9 @@ export class TrainingScene extends Phaser.Scene {
   private coinsText!: Phaser.GameObjects.Text;
   private tab: Tab = 'ameliorations';
   private tabButtons: { tab: Tab; b: Button }[] = [];
+  /** Niveaux gratuits : activés, le prochain « Améliorer » en utilise un au lieu des pièces. */
+  private useFree = false;
+  private freeButton: Button | null = null;
   /** Premier clic sur « Passer le prestige » : il faut confirmer. */
   private confirming = false;
 
@@ -56,6 +59,8 @@ export class TrainingScene extends Phaser.Scene {
     this.coinsText = screenHeader(this, 'ENTRAÎNEMENT', 0xe0702a, undefined, undefined, '◀ Menu', true);
     this.tab = data?.tab ?? 'ameliorations';
     this.confirming = false;
+    this.useFree = false;
+    this.freeButton = null;
     this.grid = this.add.container(0, 0);
     const p = trainingPrestige();
     this.tabButtons = (['ameliorations', 'prestige'] as Tab[]).map((tab, i) => ({
@@ -81,6 +86,7 @@ export class TrainingScene extends Phaser.Scene {
   private refresh(): void {
     this.coinsText.setText(`${save.data.coins}`);
     this.grid.removeAll(true);
+    this.drawFree();
     for (const { tab, b } of this.tabButtons) b.setVariant(tab === this.tab ? 'gold' : 'blue');
     if (this.tab === 'prestige') return this.buildPrestige();
     const ids = Object.keys(TRAINING) as TrainingId[];
@@ -88,12 +94,31 @@ export class TrainingScene extends Phaser.Scene {
     ids.forEach((id, i) => this.card(id, x0 + (i % COLS) * (CARD_W + GAP), 60 + Math.floor(i / COLS) * (CARD_H + GAP)));
   }
 
+  /** Bouton des niveaux gratuits (missions, 7e jour) : on l'active, puis on choisit l'amélioration à monter. */
+  private drawFree(): void {
+    this.freeButton?.destroy();
+    this.freeButton = null;
+    const n = freeTraining();
+    if (!n) this.useFree = false;
+    if (!n || this.tab !== 'ameliorations') return;
+    const left = 330 + 168 + 86;
+    const right = VIEW.width - 128 - 132 - 6;
+    const b = new Button(this, (left + right) / 2, 27, this.useFree ? 'Annuler' : `${n} gratuit${n > 1 ? 's' : ''}`, () => {
+      this.useFree = !this.useFree;
+      sfx.pick();
+      this.refresh();
+    }, Math.min(150, right - left), 34, this.useFree ? 'dark' : 'gold');
+    if (!this.useFree) this.tweens.add({ targets: b, scale: 1.05, duration: 450, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    this.freeButton = b;
+  }
+
   private card(id: TrainingId, x: number, y: number): void {
     const t: TrainingDef = TRAINING[id];
     const rank = trainingRank(id);
     const cost = nextTrainingCost(id);
     const maxed = cost === null;
-    const affordable = cost !== null && save.data.coins >= cost;
+    const free = this.useFree && !maxed;
+    const affordable = free || cost !== null && save.data.coins >= cost;
     const c = this.add.container(x, y);
     c.add(panel(this, 0, 0, CARD_W, CARD_H, 'panel', maxed ? 0xffe9a0 : undefined));
     // icône dans une case teintée de la couleur de l'amélioration
@@ -123,9 +148,9 @@ export class TrainingScene extends Phaser.Scene {
       this,
       CARD_W / 2,
       CARD_H - 24,
-      maxed ? '★ MAX ★' : `Améliorer · ${cost}`,
+      maxed ? '★ MAX ★' : free ? 'Améliorer · GRATUIT' : `Améliorer · ${cost}`,
       () => {
-        if (maxed || !buyTraining(id)) {
+        if (maxed || !(free ? applyFreeTraining(id) : buyTraining(id))) {
           this.cameras.main.shake(120, 0.004);
           return;
         }
@@ -136,9 +161,9 @@ export class TrainingScene extends Phaser.Scene {
       },
       CARD_W - 20,
       34,
-      maxed ? 'gold' : affordable ? 'red' : 'dark',
+      maxed || free ? 'gold' : affordable ? 'red' : 'dark',
     );
-    if (!maxed) btn.withIcon('coin', 2);
+    if (!maxed && !free) btn.withIcon('coin', 2);
     if (!maxed && !affordable) btn.setAlpha(0.7);
     c.add(btn);
     this.grid.add(c);

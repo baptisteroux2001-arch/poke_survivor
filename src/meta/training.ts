@@ -1,5 +1,6 @@
 import { prestigeRerolls, TRAINING, TRAINING_PRESTIGE, trainingCostAt, type TrainingDef, type TrainingId } from '../config/training.config';
 import { addModifiers, emptyModifiers, type Modifiers } from '../game/stats';
+import { missionEvent } from './missions';
 import { save } from './save';
 
 export function trainingRank(id: TrainingId): number {
@@ -21,7 +22,21 @@ export function buyTraining(id: TrainingId): boolean {
   const cost = nextTrainingCost(id);
   if (cost === null || !save.spend(cost)) return false;
   save.data.training[id] = trainingRank(id) + 1;
-  save.write();
+  missionEvent({ training: 1 });
+  return true;
+}
+
+/** Niveaux gratuits gagnés (missions, 7e jour de connexion), pas encore utilisés. */
+export function freeTraining(): number {
+  return save.data.freeTraining ?? 0;
+}
+
+/** Monte une amélioration avec un niveau gratuit. Renvoie false si elle est au max ou s'il n'y en a plus. */
+export function applyFreeTraining(id: TrainingId): boolean {
+  if (freeTraining() <= 0 || nextTrainingCost(id) === null) return false;
+  save.data.freeTraining = freeTraining() - 1;
+  save.data.training[id] = trainingRank(id) + 1;
+  missionEvent({ training: 1 });
   return true;
 }
 
