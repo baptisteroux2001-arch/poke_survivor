@@ -91,7 +91,7 @@ export function tutorialSteps(partner: string, keys: TutorialKeys): TutorialStep
     },
     {
       title: 'Prestiges des Pokémon',
-      text: `Au niveau ${POKEMON_LEVELS.maxLevel}, un Pokémon peut passer un prestige : il repart au niveau 1, mais gagne une récompense pour toujours ! Il y en a ${MAX_POKEMON_PRESTIGE} par Pokémon : son attaque de base démarre à un niveau plus haut (prestiges ${attackPrestiges}), il porte un emblème de plus en plus beau, et il débloque les apparences ${LOOKS.obsidienne.name} (prestige ${lookPrestige('obsidienne')}) et ${LOOKS.prismatique.name} (prestige ${lookPrestige('prismatique')}). Dans le Pokédex, touche l'image du Pokémon sur sa fiche pour ouvrir sa fenêtre : tu y choisis son apparence (normale, shiny, obsidienne, prismatique) et tu y passes ses prestiges.`,
+      text: `Au niveau ${POKEMON_LEVELS.maxLevel}, un Pokémon peut passer un prestige : il repart au niveau 1, mais gagne une récompense pour toujours ! Il y en a ${MAX_POKEMON_PRESTIGE} par Pokémon : son attaque de base démarre à un niveau plus haut (prestiges ${attackPrestiges}), il porte un emblème de plus en plus beau, et il débloque les apparences ${LOOKS.obsidienne.name} (prestige ${lookPrestige('obsidienne')}) et ${LOOKS.prismatique.name} (prestige ${lookPrestige('prismatique')}). Dans le Pokédex, le bouton « Apparence / Prestige » de sa fiche ouvre sa fenêtre : tu y choisis son apparence (normale, shiny, obsidienne, prismatique) et tu y passes ses prestiges. Une pastille rouge te prévient quand un prestige est possible.`,
       target: 'entry:Collection',
       box: 'left',
       chips: LOOK_IDS.map((id) => ({ text: LOOKS[id].name, color: LOOKS[id].color })),

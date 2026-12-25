@@ -17,27 +17,6 @@ import { label } from './text';
 
 const GOLD = 0xffc21a;
 
-/** Étoiles de prestige (pleines : passés), à partir de `x`. */
-export function prestigeStars(scene: Phaser.Scene, x: number, y: number, n: number, r = 7): Phaser.GameObjects.Graphics {
-  const g = scene.add.graphics();
-  for (let i = 0; i < MAX_POKEMON_PRESTIGE; i++) {
-    const cx = x + r + i * (r * 2 + 3);
-    const star = (size: number) => {
-      const pts = Array.from({ length: 10 }, (_, k) => {
-        const a = -Math.PI / 2 + (k * Math.PI) / 5;
-        const d = k % 2 ? size * 0.48 : size;
-        return new Phaser.Math.Vector2(cx + Math.cos(a) * d, y + Math.sin(a) * d);
-      });
-      g.fillPoints(pts, true);
-    };
-    g.fillStyle(UI.ink);
-    star(r + 1.5);
-    g.fillStyle(i < n ? GOLD : 0x8a93ad);
-    star(r - 1);
-  }
-  return g;
-}
-
 /** Fenêtre d'un Pokémon obtenu : choix de son apparence, et ses prestiges. `onChange` : à chaque changement. */
 export function openPokemonPanel(scene: Phaser.Scene, id: string, onChange: () => void, onClose: () => void): void {
   const p = getRosterEntry(id);
@@ -70,10 +49,10 @@ export function openPokemonPanel(scene: Phaser.Scene, id: string, onChange: () =
     fitToSize(img, 144);
     c.add(img);
     animateLook(scene, img, id, current, { every: 500 });
-    if (prestige) c.add(scene.add.image(x + 52, y + 80, pokePrestigeKey(prestige)));
-    c.add(prestigeStars(scene, lx - 54, y + 274, prestige, 9));
-    c.add(label(scene, lx, y + 298, `Prestige ${prestige} / ${MAX_POKEMON_PRESTIGE}`, 15, '#8a5a00', DARK).setOrigin(0.5));
-    c.add(label(scene, lx, y + 320, `Niveau ${o.level} / ${POKEMON_LEVELS.maxLevel}`, 14, UI.textDark, DARK).setOrigin(0.5));
+    // prestige atteint, son emblème dessous, puis le niveau
+    c.add(label(scene, lx, y + 270, prestige ? `Prestige ${prestige}` : 'Pas encore de prestige', prestige ? 16 : 14, '#8a5a00', DARK).setOrigin(0.5));
+    if (prestige) c.add(scene.add.image(lx, y + 300, pokePrestigeKey(prestige)).setScale(0.75));
+    c.add(label(scene, lx, y + (prestige ? 331 : 300), `Niveau ${o.level} / ${POKEMON_LEVELS.maxLevel}`, 14, UI.textDark, DARK).setOrigin(0.5));
     // attaque de base et son niveau de départ
     const ic = attackIcon(p.signature);
     const start = startAttackLevel(prestige);
@@ -179,7 +158,7 @@ export function openPokemonPanel(scene: Phaser.Scene, id: string, onChange: () =
     fresh = false;
     const by = y + H - 86;
     if (save.canPrestige(id)) {
-      const b = new Button(scene, rx + rw / 2, by + 18, `★ Passer le prestige ${prestige + 1}`, () => {
+      const b = new Button(scene, rx + rw / 2, by + 18, `Passer le prestige ${prestige + 1}`, () => {
         confirm = true;
         sfx.pick();
         draw();

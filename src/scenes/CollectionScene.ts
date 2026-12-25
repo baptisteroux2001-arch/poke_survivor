@@ -17,7 +17,8 @@ import { menuBackdrop } from '../gfx/backdrops';
 import { drawBarFill, panel, SLICE, UI } from '../gfx/uiKit';
 import { Button } from '../ui/Button';
 import { Chip } from '../ui/Chip';
-import { openPokemonPanel, prestigeStars } from '../ui/pokemonPanel';
+import { badge } from '../ui/modal';
+import { openPokemonPanel } from '../ui/pokemonPanel';
 import { screenHeader } from '../ui/screen';
 import { keep, label } from '../ui/text';
 import { PHONE } from '../ui/touch';
@@ -413,6 +414,11 @@ export class CollectionScene extends Phaser.Scene {
     if (name.width > CELL_W - 14) name.setScale((CELL_W - 14) / name.width);
     c.addAt([bg, img, num, name], 0); // sous le badge de niveau et le curseur
     if (shinyMark) c.add(shinyMark);
+    // prestige à passer : pastille dans le coin (l'étoile du shiny se décale)
+    if (save.canPrestige(p.id)) {
+      shinyMark?.setX(CELL_W - 28);
+      c.add(badge(this, CELL_W - 13, 8, 1, 9));
+    }
     bg.setInteractive({ useHandCursor: true });
     bg.on('pointerup', (ptr: Phaser.Input.Pointer) => {
       if (Math.abs(ptr.upY - ptr.downY) > 12) return; // c'était un défilement
@@ -466,30 +472,35 @@ export class CollectionScene extends Phaser.Scene {
     D.add(panel(this, 12, 32, w - 24, 104, 'light'));
     const scr = this.add.graphics();
     for (let yy = 40; yy < 130; yy += 4) scr.fillStyle(0xdfe7f2, 0.5).fillRect(18, yy, w - 36, 1);
-    scr.fillStyle(0xc8d6c0).fillEllipse(w / 2, 118, 110, 18);
+    scr.fillStyle(0xc8d6c0).fillEllipse(w / 2, 106, 100, 14);
     D.add(scr);
     if (hidden) {
       D.add(label(this, w / 2, 82, '?', 70, toCss(rar.color)).setOrigin(0.5));
     } else {
-      const img = this.add.image(w / 2, 80, owned ? ownedKey(this, p.id) : creatureKey(p.id));
-      fitToSize(img, 88);
+      // au-dessus du bouton « Apparence / Prestige »
+      const img = this.add.image(w / 2, 74, owned ? ownedKey(this, p.id) : creatureKey(p.id));
+      fitToSize(img, 74);
       if (!owned) img.setTintFill(0x4a5064);
       D.add(img);
       if (owned) animateLook(this, img, p.id, save.look(p.id), { every: 650 });
       // Pokémon obtenu : l'écran entier ouvre la fenêtre d'apparence et de prestiges
       if (save.reallyOwned(p.id)) {
-        const ready = save.canPrestige(p.id);
         const cs = SLICE.chip;
-        const t = label(this, 0, 0, ready ? '★ PRESTIGE !' : 'APPARENCE ▸', 10, ready ? '#fff3b0' : '#ffffff', { stroke: ready ? '#5a3a00' : '#000000', strokeThickness: ready ? 3 : 2 }).setOrigin(0.5);
-        const bw = Math.ceil(t.width) + 18;
-        const chip = this.add.nineslice(22 + bw / 2, 120, 'ui_chip', undefined, bw, 20, cs, cs, cs, cs).setTint(ready ? 0xe0a020 : 0x4a6ab0);
-        t.setPosition(22 + bw / 2, 119);
+        const t = label(this, 0, 0, 'APPARENCE / PRESTIGE ▸', 10, '#ffffff', { strokeThickness: 2 }).setOrigin(0.5);
+        const bw = Math.ceil(t.width) + 22;
+        const chip = this.add.nineslice(w / 2, 123, 'ui_chip', undefined, bw, 20, cs, cs, cs, cs).setTint(0x4a6ab0);
+        t.setPosition(w / 2, 122);
         const zone = this.add.zone(12, 32, w - 24, 104).setOrigin(0).setInteractive({ useHandCursor: true });
         zone.on('pointerup', () => this.openPanel(p.id));
+        // prestige atteint, et son emblème dessous
         const pr = save.prestige(p.id);
-        // emblème du prestige sous ses étoiles
-        if (pr) D.add(this.add.image(46, 80, pokePrestigeKey(pr)));
-        D.add([prestigeStars(this, 22, 48, pr, 6), chip, t, zone]);
+        if (pr) {
+          const pt = label(this, 20, 40, `Prestige ${pr}`, 12, '#8a5a00', { strokeThickness: 0 });
+          D.add([pt, this.add.image(20 + Math.max(26, pt.width / 2), 81, pokePrestigeKey(pr))]);
+        }
+        D.add([chip, t, zone]);
+        // prestige à passer : pastille, comme sur le menu
+        if (save.canPrestige(p.id)) D.add(badge(this, w / 2 + bw / 2 - 2, 115, 1, 9));
       }
     }
     // étiquette de rareté dans le coin de l'écran
@@ -620,7 +631,7 @@ export class CollectionScene extends Phaser.Scene {
       up.setAlpha(canFeed ? 1 : 0.7);
       D.add(up);
     } else if (save.canPrestige(p.id)) {
-      D.add(new Button(this, 10 + bw / 2, h - 24, `★ Prestige ${save.prestige(p.id) + 1}`, () => this.openPanel(p.id), bw, 36, 'gold'));
+      D.add(new Button(this, 10 + bw / 2, h - 24, `▲ Prestige ${save.prestige(p.id) + 1}`, () => this.openPanel(p.id), bw, 36, 'gold'));
     }
     const alone = save.finished(p.id);
     const isSel = save.data.selected === p.id;
