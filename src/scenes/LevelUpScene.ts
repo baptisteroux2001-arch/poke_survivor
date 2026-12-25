@@ -97,7 +97,7 @@ export class LevelUpScene extends Phaser.Scene {
   }
 
   private card(x: number, y: number, w: number, choice: UpgradeOption, index: number): Phaser.GameObjects.Container {
-    const v = describeOption(choice);
+    const v = describeOption(choice, this.gameScene.mode === 'infinite');
     // tailles : ordinateur, ou téléphone (carte plus petite, textes sans l'agrandissement automatique)
     const S = PHONE
       ? { h: 208, icon: 54, iconY: 44, img: 2, tex: 4, glyph: 26, top: 80, tag: keep(10), title: keep(16), chipW: 70, chipH: 17, chip: keep(9), stars: keep(11), desc: keep(12), note: keep(10), lineTag: 19, lineTitle: 18, lineChip: 16, lineStars: 15 }

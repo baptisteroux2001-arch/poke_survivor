@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { label } from '../ui/text';
 import { drawBarFill, hpColor, UI } from '../gfx/uiKit';
 import { music, type TrackId } from '../audio/music';
-import { ATTACKS, BONUSES, DRAW, STATUS, itemStepBonus, type AttackDef, type AttackId, type BonusId } from '../config/augments.config';
+import { ATTACKS, BONUSES, DRAW, STATUS, bonusMods, itemStepBonus, type AttackDef, type AttackId, type BonusId } from '../config/augments.config';
 import { sfx } from '../gfx/sfx';
 import { ECONOMY } from '../config/economy.config';
 import { GAME } from '../config/game.config';
@@ -27,6 +27,7 @@ import { FX_SHEETS, playFx } from '../gfx/fx';
 import { buildAtlas } from '../gfx/atlas';
 import { drawNumberFont, NUMBER_TEXTURE, placeNumberFont } from '../gfx/numberFont';
 import { creatureKey } from '../gfx/textures';
+import { animateLook, lookFrames } from '../gfx/looks';
 import { hasShiny, shinyKey, shinySparkle } from '../gfx/shiny';
 import { SHINY } from '../config/shiny.config';
 import type { EnemyId } from '../config/enemies.config';
@@ -41,6 +42,7 @@ import { Pickup } from '../game/Pickup';
 import { Player, type MoveKeys } from '../game/Player';
 import { SpatialGrid } from '../game/SpatialGrid';
 import { SpawnSystem } from '../game/SpawnSystem';
+import { startAttackLevel } from '../config/prestige.config';
 import { addModifiers, damageTaken, xpToNext } from '../game/stats';
 import { pickChoices, type Loadout, type UpgradeOption } from '../game/upgrades';
 import { RES, SCREEN, VIEW } from '../ui/view';
@@ -366,10 +368,10 @@ export class GameScene extends Phaser.Scene {
     const chosen = getRosterEntry(save.data.selected ?? '')?.id ?? GAME.starterId;
     const training = allTrainingModifiers();
     this.rerolls += training.rerolls;
-    const shiny = save.shinyOn(chosen);
-    this.player = new Player(this, 0, 0, chosen, save.owned(chosen)?.level ?? 1, training.mods, shiny);
-    // Pokémon shiny : il scintille de temps en temps
-    if (shiny) shinySparkle(this, this.player, { every: 1100, burst: 1 });
+    const look = save.look(chosen);
+    this.player = new Player(this, 0, 0, chosen, save.owned(chosen)?.level ?? 1, training.mods, look);
+    // shiny : il scintille de temps en temps ; apparences de prestige : elles s'animent
+    animateLook(this, this.player, chosen, look, { every: 1100, burst: 1 });
     // caméra : zoom ×RES depuis le coin haut-gauche (les éléments fixes à l'écran gardent leurs
     // coordonnées 960×540), et suivi du joueur fait à la main dans update()
     this.cameras.main.setOrigin(0, 0).setZoom(RES * PHONE_ZOOM).setScroll(this.player.x - this.play.width / 2, this.player.y - this.play.height / 2);
@@ -398,7 +400,8 @@ export class GameScene extends Phaser.Scene {
     );
     if (adv) this.startRoundWave();
 
-    this.addAttack(this.player.def.signature);
+    // prestiges du Pokémon : l'attaque de base démarre à un niveau plus haut
+    this.addAttack(this.player.def.signature, startAttackLevel(save.prestige(chosen)));
 
     const kb = this.input.keyboard!;
     const keysOf = (id: ActionId) => codesOf(id).map((c) => kb.addKey(c));
@@ -475,7 +478,7 @@ export class GameScene extends Phaser.Scene {
     });
     buildAtlas(this, [
       ...this.enemyTextures.values(),
-      this.player.texture.key,
+      ...lookFrames(this, this.player.creatureId, save.look(this.player.creatureId)),
       ...shots,
       ...Object.keys(FX_SHEETS),
       ...GAME.gems.tiers.map((_, i) => `gem_${i}`),
@@ -1998,9 +2001,11 @@ export class GameScene extends Phaser.Scene {
     this.pendingLevelUps++;
   }
 
-  private addAttack(id: AttackId): void {
-    this.attacks.push(createAttack(this, id));
-    this.loadout.attacks[id] = 1;
+  private addAttack(id: AttackId, level = 1): void {
+    const a = createAttack(this, id);
+    while (a.level < level) a.levelUp();
+    this.attacks.push(a);
+    this.loadout.attacks[id] = level;
   }
 
   /** Tire les choix du prochain level-up. */
@@ -2065,8 +2070,9 @@ export class GameScene extends Phaser.Scene {
         const b = BONUSES[o.id];
         if (b.coins) this.coins += b.coins * this.difficulty.coinMult;
         if (b.heal) this.healPlayer(p.stats.maxHp * b.heal);
-        if (b.mods) {
-          addModifiers(p.mods, b.mods);
+        const mods = bonusMods(o.id, this.mode === 'infinite');
+        if (mods) {
+          addModifiers(p.mods, mods);
           p.refreshStats();
           this.runBonuses[o.id] = (this.runBonuses[o.id] ?? 0) + 1;
         }

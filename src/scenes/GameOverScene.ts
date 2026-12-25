@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { music } from '../audio/music';
 import { getRosterEntry } from '../config/roster';
 import { fitToSize } from '../gfx/textures';
-import { ownedKey } from '../gfx/shiny';
+import { ownedKey } from '../gfx/looks';
 import { menuBackdrop } from '../gfx/backdrops';
 import { getMap } from '../config/maps.config';
 import { getDifficulty } from '../config/difficulty.config';

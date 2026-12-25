@@ -3,6 +3,7 @@ import { STARTERS } from '../config/quiz.config';
 import { DIFFICULTIES, type DifficultyId } from '../config/difficulty.config';
 import { ROSTER, getRosterEntry } from '../config/roster';
 import { POKEMON_LEVELS, gainPokemonXp, migrateOldLevel } from '../config/progression.config';
+import { MAX_POKEMON_PRESTIGE, PRESTIGE_REWARDS, lookPrestige, type Look } from '../config/prestige.config';
 import { SHINY_HUNTER } from '../config/shiny.config';
 import { DEBUG_TOOLS } from '../config/debug.config';
 import type { MissionsSave } from './missions';
@@ -41,6 +42,10 @@ export interface OwnedPokemon {
   shiny?: boolean;
   /** Joué et affiché en shiny (au choix du joueur, une fois obtenu). */
   shinyOn?: boolean;
+  /** Prestiges passés (0 à 5, voir prestige.config) : niveaux d'attaque en plus et apparences. */
+  prestige?: number;
+  /** Apparence de prestige choisie (elle passe avant le shiny). */
+  skin?: 'obsidienne' | 'prismatique';
 }
 
 const newOwned = (): OwnedPokemon => ({ level: 1, xp: 0, candies: 0 });
@@ -109,6 +114,10 @@ export interface SaveData {
   freeTraining?: number;
   /** Note de mise à jour que le joueur ne veut plus revoir à la connexion (numéro de version). */
   newsHidden?: string;
+  /** Cadeaux spéciaux déjà ouverts (Noël…). */
+  gifts?: string[];
+  /** Booster et niveaux gratuits d'un cadeau, pas encore utilisés : ils ne comptent pas dans les missions. */
+  giftLeft?: { booster: number; training: number };
   /** Succès « Chasseur de shiny » déjà passé aux paliers de la version 1.1. */
   shinyTiers11?: boolean;
   stats: PlayStats;
@@ -252,10 +261,10 @@ class SaveManager {
       this.data.owned = migrateOwned(this.data.owned);
       this.data.levels100 = true;
     }
-    for (const o of Object.values(this.data.owned)) {
+    for (const [id, o] of Object.entries(this.data.owned)) {
       o.xp ??= 0;
       o.candies ??= 0;
-      this.refundAtMax(o);
+      this.refundAtMax(id);
     }
     // Pokémon retirés de la config : on les ignore
     if (this.data.selected && !ROSTER.some((p) => p.id === this.data.selected)) this.data.selected = null;
@@ -307,7 +316,7 @@ class SaveManager {
   }
 
   /**
-   * Ajoute un Pokémon tiré : nouveau, ou doublon converti en Super Bonbons (en pièces s'il est déjà au niveau max).
+   * Ajoute un Pokémon tiré : nouveau, ou doublon converti en Super Bonbons (en pièces s'il est au niveau max et a fini ses prestiges).
    * Renvoie ce que le doublon a rapporté (rien si le Pokémon est nouveau).
    */
   grant(id: string, shiny = false): { candies: number; coins: number; newShiny: boolean } {
@@ -324,7 +333,7 @@ class SaveManager {
       o.shinyOn = true;
     }
     const candies = POKEMON_LEVELS.candiesPerDuplicate[getRosterEntry(id)?.rarity ?? 'commune'];
-    if (o.level >= POKEMON_LEVELS.maxLevel) {
+    if (this.finished(id)) {
       const coins = candies * POKEMON_LEVELS.coinsPerCandyAtMax;
       this.data.coins += coins;
       return { candies: 0, coins, newShiny };
@@ -338,18 +347,57 @@ class SaveManager {
     return !!this.data.owned[id]?.shiny;
   }
 
-  /** Affiché et joué en shiny. */
-  shinyOn(id: string): boolean {
-    const o = this.data.owned[id];
-    return !!(o?.shiny && o.shinyOn);
+  /** Apparence débloquée pour ce Pokémon. */
+  hasLook(id: string, look: Look): boolean {
+    if (look === 'normal') return true;
+    if (look === 'shiny') return this.hasShiny(id);
+    return this.prestige(id) >= lookPrestige(look);
   }
 
-  /** Passe un Pokémon (dont on a la version shiny) en shiny ou en normal. */
-  setShinyOn(id: string, on: boolean): void {
+  /** Apparence choisie, partout dans le jeu : en partie, sur l'accueil, dans le Pokédex. */
+  look(id: string): Look {
     const o = this.data.owned[id];
-    if (!o?.shiny) return;
-    o.shinyOn = on;
+    if (o?.skin && this.hasLook(id, o.skin)) return o.skin;
+    return o?.shiny && o.shinyOn ? 'shiny' : 'normal';
+  }
+
+  setLook(id: string, look: Look): void {
+    const o = this.data.owned[id];
+    if (!o || !this.hasLook(id, look)) return;
+    o.skin = look === 'obsidienne' || look === 'prismatique' ? look : undefined;
+    // une apparence de prestige ne change pas le choix normal / shiny, retrouvé si on la retire
+    if (!o.skin && o.shiny) o.shinyOn = look === 'shiny';
     this.write();
+  }
+
+  /** Prestiges passés par ce Pokémon (0 à 5). */
+  prestige(id: string): number {
+    return Math.min(MAX_POKEMON_PRESTIGE, this.data.owned[id]?.prestige ?? 0);
+  }
+
+  /** Au niveau max, avec un prestige encore à passer. */
+  canPrestige(id: string): boolean {
+    const o = this.data.owned[id];
+    return !!o && o.level >= POKEMON_LEVELS.maxLevel && this.prestige(id) < MAX_POKEMON_PRESTIGE;
+  }
+
+  /** Au niveau max et tous ses prestiges passés : l'XP et les Super Bonbons ne lui servent plus. */
+  finished(id: string): boolean {
+    const o = this.data.owned[id];
+    return !!o && o.level >= POKEMON_LEVELS.maxLevel && this.prestige(id) >= MAX_POKEMON_PRESTIGE;
+  }
+
+  /** Passe un prestige : retour au niveau 1, récompense définitive (une apparence gagnée est choisie aussitôt). */
+  prestigeUp(id: string): boolean {
+    if (!this.canPrestige(id)) return false;
+    const o = this.data.owned[id];
+    o.prestige = this.prestige(id) + 1;
+    o.level = 1;
+    o.xp = 0;
+    const r = PRESTIGE_REWARDS[o.prestige - 1];
+    if (r.kind === 'look') this.setLook(id, r.look);
+    this.write();
+    return true;
   }
 
   /** Nombre de Pokémon dont on a la version shiny. */
@@ -365,7 +413,7 @@ class SaveManager {
     const after = gainPokemonXp(o.level, o.xp, amount);
     o.level = after.level;
     o.xp = after.xp;
-    this.refundAtMax(o);
+    this.refundAtMax(id);
     this.write();
     return { before, after };
   }
@@ -387,14 +435,15 @@ class SaveManager {
       used++;
     }
     o.candies -= used;
-    this.refundAtMax(o);
+    this.refundAtMax(id);
     if (used) this.write();
     return { used, levels: o.level - start };
   }
 
-  /** Pokémon au niveau max : ses Super Bonbons qui restent deviennent des pièces (ils ne servent plus). */
-  private refundAtMax(o: OwnedPokemon): void {
-    if (o.level < POKEMON_LEVELS.maxLevel || o.candies <= 0) return;
+  /** Pokémon au niveau max qui a fini ses prestiges : ses Super Bonbons deviennent des pièces. Avant, il les garde pour remonter. */
+  private refundAtMax(id: string): void {
+    const o = this.data.owned[id];
+    if (!o.candies || !this.finished(id)) return;
     this.data.coins += o.candies * POKEMON_LEVELS.coinsPerCandyAtMax;
     o.candies = 0;
   }

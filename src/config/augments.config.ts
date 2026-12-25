@@ -530,25 +530,6 @@ export const ATTACKS = {
     ],
     learnable: true,
   },
-  feu_d_enfer: {
-    name: "Feu d'Enfer",
-    description: 'Traînée de flammes derrière le joueur. Brûle.',
-    type: 'feu',
-    behavior: 'trail',
-    base: { damage: 6, cooldown: 220, duration: 1800, statusChance: 0.4, knockback: 0 },
-    params: { radius: 18, tickMs: 450 },
-    status: 'brulure',
-    levels: [
-      { desc: 'Durée +30 %', add: { duration: 550 } },
-      { desc: 'Largeur +20 %', add: { area: 0.2 } },
-      { desc: '+2 dégâts', add: { damage: 2 } },
-      { desc: 'Durée +30 %', add: { duration: 550 } },
-      { desc: 'Largeur +20 %, brûlure +20 %', add: { area: 0.2, statusChance: 0.2 } },
-      { desc: '+3 dégâts', add: { damage: 3 } },
-      { desc: 'Double traînée', add: { count: 1 } },
-    ],
-    learnable: true,
-  },
 
   // ---------------------------------------------------------------- Eau (suite)
   aqua_lame: {
@@ -733,13 +714,14 @@ export const ATTACKS = {
   },
 
   // ---------------------------------------------------------------- Évolutions max
-  // Une attaque au niveau max évolue au choix suivant en une version bien plus forte (niveau unique).
+  // Une attaque au niveau max évolue au choix suivant en une version plus forte (niveau unique).
+  // 1.2 : dégâts −10 % (−15 % pour Lance-Flammes, Dard-Nuée et Mach Punch, les plus fortes), l'écart avec le niveau 8 était trop grand.
   anneau_de_feu: {
     name: 'Anneau de Feu',
     description: 'Cercle de flammes permanent autour du joueur.',
     type: 'feu',
     behavior: 'aura',
-    base: { damage: 13, area: 1.2, statusChance: 0.8, knockback: 160 },
+    base: { damage: 11.5, area: 1.2, statusChance: 0.8, knockback: 160 },
     params: { radius: 90, tickMs: 300 },
     status: 'brulure',
     levels: [],
@@ -750,19 +732,8 @@ export const ATTACKS = {
     description: 'Souffle de feu continu en cône devant le joueur.',
     type: 'feu',
     behavior: 'cone',
-    base: { damage: 16, cooldown: 400, duration: 2400, area: 1.3, statusChance: 0.7, knockback: 90 },
+    base: { damage: 13.5, cooldown: 400, duration: 2400, area: 1.3, statusChance: 0.7, knockback: 90 },
     params: { range: 190, angle: 65, continuous: true, tickMs: 150 },
-    status: 'brulure',
-    levels: [],
-    learnable: false,
-  },
-  feu_sacre: {
-    name: 'Feu Sacré',
-    description: 'Immense traînée de flammes qui brûle à coup sûr.',
-    type: 'feu',
-    behavior: 'trail',
-    base: { damage: 11, cooldown: 140, duration: 4500, area: 1.8, count: 2, statusChance: 1, knockback: 40 },
-    params: { radius: 22, tickMs: 300 },
     status: 'brulure',
     levels: [],
     learnable: false,
@@ -772,7 +743,7 @@ export const ATTACKS = {
     description: "Énormes lames d'eau permanentes qui repoussent tout.",
     type: 'eau',
     behavior: 'orbital',
-    base: { damage: 17, count: 4, speed: 150, area: 2, statusChance: 0.8, knockback: 280 },
+    base: { damage: 15, count: 4, speed: 150, area: 2, statusChance: 0.8, knockback: 280 },
     params: { radius: 115, continuous: true, tickMs: 350, sprite: 'blade' },
     status: 'ralentissement',
     levels: [],
@@ -783,7 +754,7 @@ export const ATTACKS = {
     description: 'Tourbillons qui rebondissent et aspirent les ennemis.',
     type: 'eau',
     behavior: 'bounce',
-    base: { damage: 14, cooldown: 1100, count: 5, speed: 200, duration: 6000, pierce: 30, bounces: 6, area: 2.2, statusChance: 1, knockback: 0 },
+    base: { damage: 12.5, cooldown: 1100, count: 5, speed: 200, duration: 6000, pierce: 30, bounces: 6, area: 2.2, statusChance: 1, knockback: 0 },
     params: { target: 'nearest', spread: 22, pull: 140, sprite: 'gust' },
     status: 'ralentissement',
     levels: [],
@@ -794,7 +765,7 @@ export const ATTACKS = {
     description: 'Quatre vagues géantes partent dans toutes les directions.',
     type: 'eau',
     behavior: 'wave',
-    base: { damage: 30, cooldown: 1800, count: 4, duration: 1800, speed: 480, area: 1.6, statusChance: 1, knockback: 600 },
+    base: { damage: 27, cooldown: 1800, count: 4, duration: 1800, speed: 480, area: 1.6, statusChance: 1, knockback: 600 },
     params: { range: 260 },
     status: 'recul',
     levels: [],
@@ -805,7 +776,7 @@ export const ATTACKS = {
     description: 'Tornade de feuilles permanente autour du joueur.',
     type: 'plante',
     behavior: 'orbital',
-    base: { damage: 14, count: 10, speed: 260, area: 1.4, knockback: 150 },
+    base: { damage: 12.5, count: 10, speed: 260, area: 1.4, knockback: 150 },
     params: { radius: 110, erratic: true, continuous: true, tickMs: 300, sprite: 'leaf' },
     levels: [],
     learnable: false,
@@ -815,7 +786,7 @@ export const ATTACKS = {
     description: 'Rafale de coups de liane géants tout autour du joueur.',
     type: 'plante',
     behavior: 'cone',
-    base: { damage: 30, cooldown: 900, count: 4, area: 1.6, knockback: 350 },
+    base: { damage: 27, cooldown: 900, count: 4, area: 1.6, knockback: 350 },
     params: { range: 120, angle: 100, alternate: true },
     levels: [],
     learnable: false,
@@ -825,7 +796,7 @@ export const ATTACKS = {
     description: 'Zone qui draine les ennemis autour du joueur et les attire.',
     type: 'plante',
     behavior: 'aura',
-    base: { damage: 14, area: 1.4, knockback: 0 },
+    base: { damage: 12.5, area: 1.4, knockback: 0 },
     params: { radius: 100, tickMs: 400, pull: 40, healPerHit: 0.1 },
     levels: [],
     learnable: false,
@@ -835,7 +806,7 @@ export const ATTACKS = {
     description: 'Foudre géante, toujours critique.',
     type: 'electrik',
     behavior: 'strike',
-    base: { damage: 18, cooldown: 1000, count: 4, area: 1.8, statusChance: 0.6, knockback: 120 },
+    base: { damage: 16, cooldown: 1000, count: 4, area: 1.8, statusChance: 0.6, knockback: 120 },
     params: { radius: 40, randomTargets: true, delay: 250, stagger: 80, alwaysCrit: true, sprite: 'bolt' },
     status: 'paralysie',
     levels: [],
@@ -846,7 +817,7 @@ export const ATTACKS = {
     description: 'Deux chaînes d\'éclairs en même temps.',
     type: 'electrik',
     behavior: 'chain',
-    base: { damage: 24, cooldown: 800, count: 2, bounces: 7, area: 1.4, statusChance: 0.5, knockback: 60 },
+    base: { damage: 21.5, cooldown: 800, count: 2, bounces: 7, area: 1.4, statusChance: 0.5, knockback: 60 },
     params: { range: 150 },
     status: 'paralysie',
     levels: [],
@@ -857,7 +828,7 @@ export const ATTACKS = {
     description: 'Onde psychique géante qui repousse tout.',
     type: 'psy',
     behavior: 'aura',
-    base: { damage: 40, cooldown: 1300, area: 2.2, knockback: 320 },
+    base: { damage: 36, cooldown: 1300, area: 2.2, knockback: 320 },
     params: { radius: 110, pulse: true },
     levels: [],
     learnable: false,
@@ -867,7 +838,7 @@ export const ATTACKS = {
     description: 'Gros orbes psychiques rapides qui traversent les ennemis.',
     type: 'psy',
     behavior: 'homing',
-    base: { damage: 18, cooldown: 900, count: 6, speed: 380, duration: 3000, pierce: 4, area: 1.6, knockback: 160 },
+    base: { damage: 16, cooldown: 900, count: 6, speed: 380, duration: 3000, pierce: 4, area: 1.6, knockback: 160 },
     params: { turnRate: 360, spread: 60, sprite: 'orb' },
     levels: [],
     learnable: false,
@@ -877,7 +848,7 @@ export const ATTACKS = {
     description: 'Ombre qui traverse tout et se divise en fin de course.',
     type: 'spectre',
     behavior: 'projectile',
-    base: { damage: 32, cooldown: 1100, count: 2, speed: 200, duration: 2400, pierce: 999, area: 2.6, statusChance: 0.6, knockback: 80 },
+    base: { damage: 29, cooldown: 1100, count: 2, speed: 200, duration: 2400, pierce: 999, area: 2.6, statusChance: 0.6, knockback: 80 },
     params: { target: 'nearest', spread: 25, split: 6, sprite: 'wisp' },
     status: 'peur',
     levels: [],
@@ -888,7 +859,7 @@ export const ATTACKS = {
     description: 'Nuée de feux follets qui brûlent tout ce qu\'ils touchent.',
     type: 'spectre',
     behavior: 'orbital',
-    base: { damage: 13, count: 9, speed: 150, area: 1.4, statusChance: 0.8, knockback: 100 },
+    base: { damage: 11.5, count: 9, speed: 150, area: 1.4, statusChance: 0.8, knockback: 100 },
     params: { radius: 130, erratic: true, continuous: true, tickMs: 350, sprite: 'wisp' },
     status: 'brulure',
     levels: [],
@@ -899,7 +870,7 @@ export const ATTACKS = {
     description: "Tempête de glace sur tout l'écran. Gèle.",
     type: 'glace',
     behavior: 'strike',
-    base: { damage: 18, cooldown: 900, count: 5, area: 1.4, statusChance: 0.5, knockback: 60 },
+    base: { damage: 16, cooldown: 900, count: 5, area: 1.4, statusChance: 0.5, knockback: 60 },
     params: { radius: 42, randomTargets: true, delay: 200, stagger: 50, sprite: 'bolt' },
     status: 'gel',
     levels: [],
@@ -910,7 +881,7 @@ export const ATTACKS = {
     description: "Onde de choc régulière sur tout l'écran.",
     type: 'roche',
     behavior: 'aura',
-    base: { damage: 36, cooldown: 1600, area: 1, knockback: 300 },
+    base: { damage: 32.5, cooldown: 1600, area: 1, knockback: 300 },
     params: { radius: 420, pulse: true },
     levels: [],
     learnable: false,
@@ -920,7 +891,7 @@ export const ATTACKS = {
     description: 'Pluie de météores continue.',
     type: 'dragon',
     behavior: 'strike',
-    base: { damage: 25, cooldown: 1000, count: 5, area: 1.5, statusChance: 0.5, knockback: 160 },
+    base: { damage: 22.5, cooldown: 1000, count: 5, area: 1.5, statusChance: 0.5, knockback: 160 },
     params: { radius: 44, randomTargets: true, delay: 450, stagger: 90, sprite: 'meteor' },
     status: 'brulure',
     levels: [],
@@ -931,7 +902,7 @@ export const ATTACKS = {
     description: 'Rayon d\'énergie gigantesque dans la direction du regard.',
     type: 'normal',
     behavior: 'beam',
-    base: { damage: 20, cooldown: 1500, duration: 2200, area: 3.2, knockback: 120 },
+    base: { damage: 18, cooldown: 1500, duration: 2200, area: 3.2, knockback: 120 },
     params: { range: 480, tickMs: 200 },
     levels: [],
     learnable: false,
@@ -941,7 +912,7 @@ export const ATTACKS = {
     description: "Rayon d'acier éclatant qui transperce tout, dans une gerbe d'étincelles.",
     type: 'acier',
     behavior: 'beam',
-    base: { damage: 22, cooldown: 1400, duration: 2000, area: 2.6, knockback: 160 },
+    base: { damage: 20, cooldown: 1400, duration: 2000, area: 2.6, knockback: 160 },
     params: { range: 440, tickMs: 200, sparkle: true, fxColor: 0xe2eaff },
     levels: [],
     learnable: false,
@@ -951,7 +922,7 @@ export const ATTACKS = {
     description: "Ondes de ténèbres en écho autour du joueur. Effraient presque toujours.",
     type: 'tenebres',
     behavior: 'aura',
-    base: { damage: 24, cooldown: 1400, area: 2, statusChance: 0.75, knockback: 240 },
+    base: { damage: 21.5, cooldown: 1400, area: 2, statusChance: 0.75, knockback: 240 },
     params: { radius: 110, pulse: true, echoes: 2, fxColor: 0x9a62e0 },
     status: 'peur',
     levels: [],
@@ -962,7 +933,7 @@ export const ATTACKS = {
     description: 'Flaques toxiques qui explosent au contact. Empoisonnent.',
     type: 'poison',
     behavior: 'mine',
-    base: { damage: 27, cooldown: 700, count: 2, duration: 6000, area: 1.6, statusChance: 1, knockback: 200 },
+    base: { damage: 24.5, cooldown: 700, count: 2, duration: 6000, area: 1.6, statusChance: 1, knockback: 200 },
     params: { radius: 55, scatter: 60, maxActive: 24, sprite: 'bubble' },
     status: 'poison',
     levels: [],
@@ -973,7 +944,7 @@ export const ATTACKS = {
     description: 'Nuée de dards en éventail. Empoisonnent.',
     type: 'insecte',
     behavior: 'projectile',
-    base: { damage: 10, cooldown: 450, count: 8, speed: 520, duration: 1000, pierce: 3, statusChance: 0.4, knockback: 60 },
+    base: { damage: 8.5, cooldown: 450, count: 8, speed: 520, duration: 1000, pierce: 3, statusChance: 0.4, knockback: 60 },
     params: { target: 'nearest', spread: 9, sprite: 'dart' },
     status: 'poison',
     levels: [],
@@ -984,7 +955,7 @@ export const ATTACKS = {
     description: 'Enchaînement de coups tout autour du joueur.',
     type: 'combat',
     behavior: 'aura',
-    base: { damage: 32, cooldown: 400, area: 1, knockback: 380 },
+    base: { damage: 27, cooldown: 400, area: 1, knockback: 380 },
     params: { radius: 85, pulse: true },
     levels: [],
     learnable: false,
@@ -994,7 +965,7 @@ export const ATTACKS = {
     description: 'Trois os géants qui traversent tout, aller et retour.',
     type: 'sol',
     behavior: 'boomerang',
-    base: { damage: 32, cooldown: 1100, count: 3, speed: 420, duration: 2000, pierce: 999, area: 2.4, knockback: 300 },
+    base: { damage: 29, cooldown: 1100, count: 3, speed: 420, duration: 2000, pierce: 999, area: 2.4, knockback: 300 },
     params: { target: 'nearest', spread: 40, sprite: 'bone' },
     levels: [],
     learnable: false,
@@ -1004,7 +975,7 @@ export const ATTACKS = {
     description: "Tornades qui balaient l'écran et repoussent tout.",
     type: 'vol',
     behavior: 'wave',
-    base: { damage: 32, cooldown: 1100, count: 2, duration: 2000, speed: 380, area: 1.8, statusChance: 1, knockback: 520 },
+    base: { damage: 29, cooldown: 1100, count: 2, duration: 2000, speed: 380, area: 1.8, statusChance: 1, knockback: 520 },
     params: { range: 300 },
     status: 'recul',
     levels: [],
@@ -1027,6 +998,7 @@ export function attackMaxLevel(id: AttackId): number {
 /**
  * Les objets donnent des bonus de stats. Chacun peut être pris 6 fois :
  * fois 1 à 5 → 1 à 5 étoiles ; 6e fois → évolution max (bonus en plus des 5 étoiles).
+ * 1.2 : bonus des évolutions max réduits d'environ 15 % (les étoiles ne changent pas).
  * Icônes : public/sprites/items/<icon>.png (dessinées par scripts/dessiner-objets.py).
  */
 export interface ItemDef {
@@ -1049,85 +1021,85 @@ export const ITEM_STARS = 5;
 export const ITEMS = {
   bandeau_choix: {
     name: 'Bandeau Choix', desc: '+10 % dégâts', perStar: { damagePct: 0.1 }, icon: 'bandeau_choix', color: 0xe53935,
-    evolution: { name: 'Orbe Vie', desc: '+40 % dégâts', bonus: { damagePct: 0.4 }, icon: 'orbe_vie' },
+    evolution: { name: 'Orbe Vie', desc: '+35 % dégâts', bonus: { damagePct: 0.35 }, icon: 'orbe_vie' },
   },
   vive_griffe: {
     name: 'Vive Griffe', desc: "+5 % vitesse d'attaque", perStar: { cooldownPct: 0.05 }, icon: 'vive_griffe', color: 0xffca28,
-    evolution: { name: 'Griffe Éclair', desc: "+15 % vitesse d'attaque, 5 % de chance qu'une attaque se déclenche deux fois", bonus: { cooldownPct: 0.15, doubleCastChance: 0.05 }, icon: 'griffe_eclair' },
+    evolution: { name: 'Griffe Éclair', desc: "+12 % vitesse d'attaque, 4 % de chance qu'une attaque se déclenche deux fois", bonus: { cooldownPct: 0.12, doubleCastChance: 0.04 }, icon: 'griffe_eclair' },
   },
   lentilscope: {
     name: 'Lentilscope', desc: '+5 % chance de critique', perStar: { critChance: 0.05 }, icon: 'lentilscope', color: 0xff7043,
-    evolution: { name: 'Œil Perçant', desc: '+20 % chance de critique', bonus: { critChance: 0.2 }, icon: 'oeil_percant' },
+    evolution: { name: 'Œil Perçant', desc: '+17 % chance de critique', bonus: { critChance: 0.17 }, icon: 'oeil_percant' },
   },
   ceinture_pro: {
     name: 'Ceinture Pro', desc: '+12 % dégâts critiques', perStar: { critDamagePct: 0.12 }, icon: 'ceinture_pro', color: 0x8d6e63,
-    evolution: { name: 'Ceinture Force', desc: '+40 % dégâts critiques', bonus: { critDamagePct: 0.4 }, icon: 'ceinture_force' },
+    evolution: { name: 'Ceinture Force', desc: '+35 % dégâts critiques', bonus: { critDamagePct: 0.35 }, icon: 'ceinture_force' },
   },
   grosse_racine: {
     name: 'Grosse Racine', desc: "+10 % zone d'effet", perStar: { areaPct: 0.1 }, icon: 'grosse_racine', color: 0x7cb342,
-    evolution: { name: 'Racine Ancestrale', desc: "+40 % zone d'effet", bonus: { areaPct: 0.4 }, icon: 'racine_ancestrale' },
+    evolution: { name: 'Racine Ancestrale', desc: "+35 % zone d'effet", bonus: { areaPct: 0.35 }, icon: 'racine_ancestrale' },
   },
   lunettes_choix: {
     name: 'Lunettes Choix', desc: '+10 % vitesse des projectiles, +4 % dégâts des projectiles', perStar: { projSpeedPct: 0.1, projDamagePct: 0.04 }, icon: 'lunettes_choix', color: 0x5c6bc0,
-    evolution: { name: 'Lunettes Filtre', desc: '+40 % vitesse des projectiles, +20 % dégâts des projectiles', bonus: { projSpeedPct: 0.4, projDamagePct: 0.2 }, icon: 'lunettes_filtre' },
+    evolution: { name: 'Lunettes Filtre', desc: '+35 % vitesse des projectiles, +17 % dégâts des projectiles', bonus: { projSpeedPct: 0.35, projDamagePct: 0.17 }, icon: 'lunettes_filtre' },
   },
   roche_lumiere: {
     name: 'Roche Lumière', desc: '+10 % durée des effets', perStar: { durationPct: 0.1 }, icon: 'roche_lumiere', color: 0xfff176,
-    evolution: { name: 'Prisme Lumière', desc: '+40 % durée des effets', bonus: { durationPct: 0.4 }, icon: 'prisme_lumiere' },
+    evolution: { name: 'Prisme Lumière', desc: '+35 % durée des effets', bonus: { durationPct: 0.35 }, icon: 'prisme_lumiere' },
   },
   de_pipe: {
     // +1 projectile aux étoiles 1 et 3, +10 % dégâts des projectiles aux autres ; +1 à l'évolution : +3 au total
     name: 'Dé Pipé', desc: 'Étoiles 1 et 3 : +1 projectile ; sinon +10 % dégâts des projectiles', icon: 'de_pipe', color: 0xeceff1,
     stars: [{ projectileBonus: 1 }, { projDamagePct: 0.1 }, { projectileBonus: 1 }, { projDamagePct: 0.1 }, { projDamagePct: 0.1 }],
-    evolution: { name: 'Dé Truqué', desc: '+1 projectile, +10 % dégâts des projectiles', bonus: { projectileBonus: 1, projDamagePct: 0.1 }, icon: 'de_truque' },
+    evolution: { name: 'Dé Truqué', desc: '+1 projectile, +5 % dégâts des projectiles', bonus: { projectileBonus: 1, projDamagePct: 0.05 }, icon: 'de_truque' },
   },
   balle_rebond: {
     name: 'Balle Rebond', desc: '+1 rebond', perStar: { bounceBonus: 1 }, icon: 'balle_rebond', color: 0x26c6da,
-    evolution: { name: 'Super Balle', desc: '+3 rebonds', bonus: { bounceBonus: 3 }, icon: 'super_balle' },
+    evolution: { name: 'Super Balle', desc: '+2 rebonds', bonus: { bounceBonus: 2 }, icon: 'super_balle' },
   },
   griffe_rasoir: {
     name: 'Griffe Rasoir', desc: '+1 perforation', perStar: { pierceBonus: 1 }, icon: 'griffe_rasoir', color: 0x7e57c2,
-    evolution: { name: 'Croc Rasoir', desc: "+3 perforations, ignore l'armure des ennemis", bonus: { pierceBonus: 3, ignoreArmor: 1 }, icon: 'croc_rasoir' },
+    evolution: { name: 'Croc Rasoir', desc: "+2 perforations, ignore l'armure des ennemis", bonus: { pierceBonus: 2, ignoreArmor: 1 }, icon: 'croc_rasoir' },
   },
   mouchoir_choix: {
     name: 'Mouchoir Choix', desc: '+8 % vitesse de déplacement', perStar: { moveSpeedPct: 0.08 }, icon: 'mouchoir_choix', color: 0x4dd0e1,
-    evolution: { name: 'Plume Vent', desc: '+30 % vitesse de déplacement', bonus: { moveSpeedPct: 0.3 }, icon: 'plume_vent' },
+    evolution: { name: 'Plume Vent', desc: '+25 % vitesse de déplacement', bonus: { moveSpeedPct: 0.25 }, icon: 'plume_vent' },
   },
   baie_sitrus: {
     name: 'Baie Sitrus', desc: '+15 % PV max', perStar: { maxHpPct: 0.15 }, icon: 'baie_sitrus', color: 0xffb300,
-    evolution: { name: 'Baie Enigma', desc: '+60 % PV max', bonus: { maxHpPct: 0.6 }, icon: 'baie_enigma' },
+    evolution: { name: 'Baie Enigma', desc: '+50 % PV max', bonus: { maxHpPct: 0.5 }, icon: 'baie_enigma' },
   },
   restes: {
     name: 'Restes', desc: '+0,2 PV / seconde', perStar: { regen: 0.2 }, icon: 'restes', color: 0x66bb6a,
-    evolution: { name: 'Lait Meumeu', desc: '+1 PV / seconde', bonus: { regen: 1 }, icon: 'lait_meumeu' },
+    evolution: { name: 'Lait Meumeu', desc: '+0,85 PV / seconde', bonus: { regen: 0.85 }, icon: 'lait_meumeu' },
   },
   evoluroc: {
     name: 'Évoluroc', desc: '+0,5 armure (dégâts reçus -0,5)', perStar: { armor: 0.5 }, icon: 'evoluroc', color: 0xab47bc,
-    evolution: { name: 'Gilet Assaut', desc: '+2 armure', bonus: { armor: 2 }, icon: 'gilet_assaut' },
+    evolution: { name: 'Gilet Assaut', desc: '+1,7 armure', bonus: { armor: 1.7 }, icon: 'gilet_assaut' },
   },
   grelot_coque: {
     name: 'Grelot Coque', desc: '+1 % vol de vie', perStar: { lifesteal: 0.01 }, icon: 'grelot_coque', color: 0xf48fb1,
-    evolution: { name: 'Coque Cristal', desc: '+4 % vol de vie', bonus: { lifesteal: 0.04 }, icon: 'coque_cristal' },
+    evolution: { name: 'Coque Cristal', desc: '+3,5 % vol de vie', bonus: { lifesteal: 0.035 }, icon: 'coque_cristal' },
   },
   aimant: {
     name: 'Aimant', desc: '+25 % rayon de ramassage', perStar: { magnetPct: 0.25 }, icon: 'aimant', color: 0x90a4ae,
-    evolution: { name: 'Aimant Polaire', desc: "+100 % rayon, 0,5 % de chance qu'une gemme aspire toute l'XP de l'écran", bonus: { magnetPct: 1, gemVacuumChance: 0.005 }, icon: 'aimant_polaire' },
+    evolution: { name: 'Aimant Polaire', desc: "+85 % rayon, 0,5 % de chance qu'une gemme aspire toute l'XP de l'écran", bonus: { magnetPct: 0.85, gemVacuumChance: 0.005 }, icon: 'aimant_polaire' },
   },
   oeuf_chance: {
     name: 'Œuf Chance', desc: '+10 % XP', perStar: { xpGainPct: 0.1 }, icon: 'oeuf_chance', color: 0xfff9c4,
-    evolution: { name: 'Œuf Royal', desc: '+40 % XP', bonus: { xpGainPct: 0.4 }, icon: 'oeuf_royal' },
+    evolution: { name: 'Œuf Royal', desc: '+35 % XP', bonus: { xpGainPct: 0.35 }, icon: 'oeuf_royal' },
   },
   piece_rune: {
     name: 'Pièce Rune', desc: '+15 % pièces', perStar: { coinGainPct: 0.15 }, icon: 'piece_rune', color: 0xffd54f,
-    evolution: { name: 'Pépite', desc: '+60 % pièces', bonus: { coinGainPct: 0.6 }, icon: 'pepite' },
+    evolution: { name: 'Pépite', desc: '+50 % pièces', bonus: { coinGainPct: 0.5 }, icon: 'pepite' },
   },
   trefle: {
     name: 'Trèfle', desc: 'Chance : meilleurs choix au level-up, plus de butin', perStar: { luck: 1 }, icon: 'trefle', color: 0x43a047,
-    evolution: { name: 'Trèfle à Quatre Feuilles', desc: 'Chance fortement augmentée, 1 relance gratuite à chaque level-up', bonus: { luck: 5, freeRerolls: 1 }, icon: 'trefle_quatre' },
+    evolution: { name: 'Trèfle à Quatre Feuilles', desc: 'Chance fortement augmentée, 1 relance gratuite à chaque level-up', bonus: { luck: 4, freeRerolls: 1 }, icon: 'trefle_quatre' },
   },
   poudre_claire: {
     name: 'Poudre Claire', desc: '+4 % esquive', perStar: { dodge: 0.04 }, icon: 'poudre_claire', color: 0xe1f5fe,
-    evolution: { name: 'Brume Mystique', desc: '+15 % esquive', bonus: { dodge: 0.15 }, icon: 'brume_mystique' },
+    evolution: { name: 'Brume Mystique', desc: '+13 % esquive', bonus: { dodge: 0.13 }, icon: 'brume_mystique' },
   },
 } as const satisfies Record<string, ItemDef>;
 
@@ -1155,7 +1127,6 @@ export interface EvolutionDef {
 export const EVOLUTIONS: EvolutionDef[] = [
   { from: 'danse_flamme', to: 'anneau_de_feu' },
   { from: 'flammeche', to: 'lance_flammes' },
-  { from: 'feu_d_enfer', to: 'feu_sacre' },
   { from: 'aqua_lame', to: 'hydrocanon' },
   { from: 'bulles_d_o', to: 'siphon' },
   { from: 'surf', to: 'raz_de_maree' },
@@ -1244,6 +1215,26 @@ export const BONUSES: Record<BonusId, BonusDef> = {
   savoir: { name: 'Savoir', icon: 'oeuf_chance', color: 0xfff9c4, mods: { xpGainPct: 0.03 } },
   portee: { name: 'Portée', icon: 'poudre_claire', color: 0x90caf9, mods: { areaPct: 0.02 } },
 };
+
+/**
+ * Mode Survie : les bonus de stat passifs sont divisés par ce nombre. Ils se prennent sans limite et se multiplient entre
+ * eux : à pleine valeur, ils triplaient la puissance entre la 10e et la 20e minute, quand la difficulté ne monte que de ×1,7
+ * à ×1,9. Divisés par 3, ils aident encore, mais la difficulté finit par passer devant.
+ */
+export const SURVIVAL_BONUS_DIVISOR = 3;
+
+/** Stats données par un bonus passif (réduites en Survie, arrondies : la carte affiche exactement ce qui est donné). */
+export function bonusMods(id: BonusId, survival: boolean): Partial<Modifiers> | undefined {
+  const mods = BONUSES[id].mods;
+  if (!mods || !survival) return mods;
+  const out: Partial<Modifiers> = {};
+  for (const [k, v] of Object.entries(mods) as [keyof Modifiers, number][]) {
+    // pourcentages : au dixième de % ; PV par seconde et Chance : au centième
+    const unit = k === 'regen' || k === 'luck' ? 100 : 1000;
+    out[k] = Math.round((v / SURVIVAL_BONUS_DIVISOR) * unit) / unit;
+  }
+  return out;
+}
 
 // ============================================================ TIRAGE AU LEVEL-UP
 

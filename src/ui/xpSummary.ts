@@ -8,7 +8,8 @@ import type { XpGain } from '../meta/player';
 import { POKEMON_LEVELS, pokemonXpToNext } from '../config/progression.config';
 import { getRosterEntry } from '../config/roster';
 import { fitToSize } from '../gfx/textures';
-import { ownedKey } from '../gfx/shiny';
+import { save } from '../meta/save';
+import { ownedKey } from '../gfx/looks';
 import type { PokemonXpGain } from '../scenes/GameScene';
 import { label } from './text';
 
@@ -104,7 +105,9 @@ function pokemonRow(scene: Phaser.Scene, c: Phaser.GameObjects.Container, w: num
   const name = getRosterEntry(pk.id)?.name ?? '';
   const up = pk.after.level > pk.before.level;
   const maxed = pk.after.level >= POKEMON_LEVELS.maxLevel;
-  const t = label(scene, 52, y, `${name} · Nv. ${pk.before.level}`, 12, UI.text);
+  // niveau 100 et prestige à passer : on le dit, l'XP ne sert plus avant
+  const ready = save.canPrestige(pk.id) ? ' · Prestige possible !' : '';
+  const t = label(scene, 52, y, `${name} · Nv. ${pk.before.level}${up ? '' : ready}`, 12, !up && ready ? '#ffcb05' : UI.text);
   c.add(t);
   c.add(label(scene, w - 12, y + 1, `+${fmtNum(pk.gained)} XP`, 12, '#9fe89a').setOrigin(1, 0));
   const bx = 52;
@@ -123,7 +126,7 @@ function pokemonRow(scene: Phaser.Scene, c: Phaser.GameObjects.Container, w: num
   scene.time.delayedCall(900, () => {
     const from = up ? 0 : ratio(pk.before.level, pk.before.xp);
     if (up) {
-      t.setText(`${name} · Nv. ${pk.before.level} → ${pk.after.level}${maxed ? ' (MAX)' : ''} !`).setColor('#ffcb05');
+      t.setText(`${name} · Nv. ${pk.before.level} → ${pk.after.level}${ready || (maxed ? ' (MAX) !' : ' !')}`).setColor('#ffcb05');
       scene.tweens.add({ targets: t, scale: 1.1, duration: 140, yoyo: true });
       sfx.pick();
     }

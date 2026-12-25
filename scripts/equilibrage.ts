@@ -21,7 +21,7 @@ import {
   stageReward,
   waveMult,
 } from '../src/config/adventure.config';
-import { ATTACKS, BONUSES, DEFAULT_STATS, DRAW, EVOLUTIONS, ITEMS, ITEM_STARS, STATUS, type AttackId, type ItemId } from '../src/config/augments.config';
+import { ATTACKS, BONUSES, DEFAULT_STATS, DRAW, EVOLUTIONS, ITEMS, ITEM_STARS, STATUS, bonusMods, type AttackId, type BonusId, type ItemId } from '../src/config/augments.config';
 import { BOSS_TEMPO, DIFFICULTIES, MAX_SPEED_BONUS, STEP_SECONDS, bossTempo, difficultyMultiplier, difficultySpeed } from '../src/config/difficulty.config';
 import { ECONOMY } from '../src/config/economy.config';
 import { getEnemy, type EnemyId } from '../src/config/enemies.config';
@@ -206,7 +206,7 @@ const itemRows = (Object.keys(ITEMS) as ItemId[]).map((id) => {
 const bonusRows = Object.entries(BONUSES).map(([id, b]) => ({
   id,
   name: b.name,
-  effect: b.coins ? `+${b.coins} pièces` : b.heal ? `Soigne ${Math.round(b.heal * 100)} % des PV` : describeModifiers({ ...emptyModifiers(), ...b.mods }).join(', '),
+  effect: b.coins ? `+${b.coins} pièces` : b.heal ? `Soigne ${Math.round(b.heal * 100)} % des PV` : `${describeModifiers({ ...emptyModifiers(), ...b.mods }).join(', ')} (Survie : ${describeModifiers({ ...emptyModifiers(), ...bonusMods(id as BonusId, true) }).join(', ')})`,
   weight: b.weight ?? 1,
   stack: b.mods ? 'sans limite' : '—',
 }));

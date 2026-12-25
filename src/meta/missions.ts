@@ -76,12 +76,15 @@ export interface Granted {
   shiny?: string;
 }
 
-/** Pokémon qui reçoit les Super Bonbons : celui choisi, sinon (déjà au niveau max) le plus avancé qui peut encore monter. */
+/**
+ * Pokémon qui reçoit les Super Bonbons : celui choisi (au niveau 100, il les garde pour son prochain prestige) ; s'il a fini
+ * ses prestiges, le plus avancé qui peut encore monter.
+ */
 export function candyTarget(): string | null {
-  const can = (id: string | null) => !!id && save.reallyOwned(id) && save.data.owned[id].level < POKEMON_LEVELS.maxLevel;
+  const can = (id: string | null) => !!id && save.reallyOwned(id) && !save.finished(id);
   if (can(save.data.selected)) return save.data.selected;
-  const best = Object.keys(save.data.owned).filter(can).sort((a, b) => save.data.owned[b].level - save.data.owned[a].level);
-  return best[0] ?? null;
+  const level = (id: string) => save.data.owned[id].level % POKEMON_LEVELS.maxLevel; // ceux au niveau 100 en dernier
+  return Object.keys(save.data.owned).filter(can).sort((a, b) => level(b) - level(a))[0] ?? null;
 }
 
 /** Tire un Pokémon shiny que le joueur n'a pas encore en shiny (null : il les a tous). */
@@ -114,10 +117,10 @@ function grantOne(r: Reward): Granted {
         save.data.owned[id].candies += r.n;
         return { reward: r, text: `${rewardText(r)} pour ${getRosterEntry(id)?.name ?? 'ton Pokémon'}` };
       }
-      // tous les Pokémon sont au niveau max : des pièces, comme pour les doublons
+      // tous les Pokémon ont fini leurs prestiges : des pièces, comme pour les doublons
       const n = r.n * POKEMON_LEVELS.coinsPerCandyAtMax;
       save.addCoins(n);
-      return { reward: { kind: 'coins', n }, text: `${n} pièces (Pokémon tous au niveau max)` };
+      return { reward: { kind: 'coins', n }, text: `${n} pièces (Pokémon tous au maximum)` };
     }
     case 'training':
       save.data.freeTraining = (save.data.freeTraining ?? 0) + r.n;
@@ -135,7 +138,8 @@ function grantOne(r: Reward): Granted {
   return { reward: r, text: rewardText(r) };
 }
 
-function grant(list: Reward[]): Granted[] {
+/** Verse des récompenses et enregistre la partie. */
+export function grant(list: Reward[]): Granted[] {
   const out = list.map(grantOne);
   save.write();
   return out;

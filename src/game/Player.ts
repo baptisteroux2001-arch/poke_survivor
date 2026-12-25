@@ -2,8 +2,9 @@ import Phaser from 'phaser';
 import { getPokemon, type PokemonDef, type PokemonId, type PokemonStats } from '../config/pokemon.config';
 import { statsAtLevel } from '../config/progression.config';
 import { GAME } from '../config/game.config';
-import { creatureKey, facesLeft, sizeCreature } from '../gfx/textures';
-import { shinyKey } from '../gfx/shiny';
+import { facesLeft, sizeCreature } from '../gfx/textures';
+import { lookKey } from '../gfx/looks';
+import type { Look } from '../config/prestige.config';
 import { computePlayerStats, emptyModifiers, type Modifiers, type PlayerStats } from './stats';
 import type { StickVector } from '../ui/joystick';
 
@@ -36,8 +37,8 @@ export class Player extends Phaser.GameObjects.Sprite {
   /** Stats du Pokémon à son niveau (avant les bonus de la partie). */
   readonly baseStats: PokemonStats;
 
-  constructor(scene: Phaser.Scene, x: number, y: number, creatureId: PokemonId, level = 1, mods?: Modifiers, shiny = false) {
-    super(scene, x, y, shiny ? shinyKey(scene, creatureId) : creatureKey(creatureId));
+  constructor(scene: Phaser.Scene, x: number, y: number, creatureId: PokemonId, level = 1, mods?: Modifiers, look: Look = 'normal') {
+    super(scene, x, y, lookKey(scene, creatureId, look));
     this.creatureId = creatureId;
     this.def = getPokemon(creatureId);
     if (mods) this.mods = mods;

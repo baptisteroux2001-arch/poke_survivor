@@ -1,6 +1,5 @@
 import Phaser from 'phaser';
 import { SHINY_COLORS } from '../config/shiny.data';
-import { save } from '../meta/save';
 import { creatureKey, hasPokemonSprite } from './textures';
 
 /** Couleurs du dessin → couleurs shiny, décodées à la première utilisation. */
@@ -48,11 +47,6 @@ export function shinyKey(scene: Phaser.Scene, id: string): string {
   ctx.putImageData(img, 0, 0);
   scene.textures.addCanvas(key, c);
   return key;
-}
-
-/** Texture d'un Pokémon du joueur : shiny s'il l'a obtenu et l'a choisi en shiny. */
-export function ownedKey(scene: Phaser.Scene, id: string): string {
-  return save.shinyOn(id) ? shinyKey(scene, id) : creatureKey(id);
 }
 
 /**

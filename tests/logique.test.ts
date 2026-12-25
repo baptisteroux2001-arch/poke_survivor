@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ATTACKS, BONUSES, EVOLUTIONS, ITEMS, ITEM_STARS, attackMaxLevel, evolutionOf, itemStepBonus, type AttackId, type ItemId } from '../src/config/augments.config';
+import { ATTACKS, BONUSES, EVOLUTIONS, ITEMS, ITEM_STARS, attackMaxLevel, bonusMods, evolutionOf, itemStepBonus, type AttackId, type BonusId, type ItemId } from '../src/config/augments.config';
 import { POKEMON } from '../src/config/pokemon.config';
 import { ROSTER } from '../src/config/roster';
 import { ENEMIES } from '../src/config/enemies.config';
@@ -14,7 +14,7 @@ import { TYPES, TYPE_MULT_MAX, typeMultiplier } from '../src/config/types.config
 import { computeAttackStats } from '../src/game/attacks/attackStats';
 import { computeHit } from '../src/game/damage';
 import { addModifiers, computePlayerStats, damageTaken, emptyModifiers, xpToNext } from '../src/game/stats';
-import { availableOptions, describeModifiers, itemTotal, pickChoices, type Loadout } from '../src/game/upgrades';
+import { availableOptions, describeModifiers, describeOption, itemTotal, pickChoices, type Loadout } from '../src/game/upgrades';
 import { seededRng } from '../src/utils/random';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -193,10 +193,10 @@ describe('level-up', () => {
 
   it("l'évolution max d'un objet s'ajoute aux 5 étoiles", () => {
     expect(itemTotal('bandeau_choix', 5).damagePct).toBeCloseTo(0.5);
-    expect(itemTotal('bandeau_choix', 6).damagePct).toBeCloseTo(0.9);
+    expect(itemTotal('bandeau_choix', 6).damagePct).toBeCloseTo(0.85);
     expect(itemTotal('de_pipe', 5).projectileBonus).toBe(2);
     expect(itemTotal('de_pipe', 6).projectileBonus).toBe(3);
-    expect(describeModifiers(itemTotal('bandeau_choix', 6))).toEqual(['+90 % dégâts']);
+    expect(describeModifiers(itemTotal('bandeau_choix', 6))).toEqual(['+85 % dégâts']);
   });
 
   it('propose des bonus quand tout est au maximum', () => {
@@ -558,9 +558,15 @@ describe('niveaux des Pokémon', () => {
     const before = save.data.owned.pikachu.level;
     save.addPokemonXp('pikachu', 20000);
     expect(save.data.owned.pikachu.level).toBeGreaterThan(before);
-    // au niveau max : les bonbons restent en réserve, les doublons rapportent des pièces
+    // niveau max, prestiges à passer : les bonbons (et ceux des doublons) sont gardés pour remonter
     save.addPokemonXp('pikachu', 1e9);
     expect(save.data.owned.pikachu.level).toBe(100);
+    save.data.owned.pikachu.candies = 3;
+    expect(save.feedCandies('pikachu').used).toBe(0);
+    expect(save.grant('pikachu').candies).toBe(c);
+    expect(save.data.owned.pikachu.candies).toBe(3 + c);
+    // niveau max et prestiges finis : les bonbons et les doublons deviennent des pièces
+    save.data.owned.pikachu.prestige = 5;
     const atMax = save.data.coins;
     save.data.owned.pikachu.candies = 3;
     expect(save.feedCandies('pikachu').used).toBe(0);
@@ -591,14 +597,14 @@ describe('shiny', () => {
     const owned = save.data.owned;
     save.data.owned = {};
     expect(save.grant('evoli', true)).toEqual({ candies: 0, coins: 0, newShiny: true });
-    expect(save.hasShiny('evoli') && save.shinyOn('evoli')).toBe(true);
+    expect(save.hasShiny('evoli') && save.look('evoli') === 'shiny').toBe(true);
     save.grant('pikachu');
     expect(save.hasShiny('pikachu')).toBe(false);
     expect(save.grant('pikachu', true).newShiny).toBe(true);
     expect(save.grant('pikachu', true).newShiny).toBe(false); // déjà shiny : simple doublon
     expect(save.shinyCount()).toBe(2);
-    save.setShinyOn('pikachu', false);
-    expect(save.shinyOn('pikachu')).toBe(false);
+    save.setLook('pikachu', 'normal');
+    expect(save.look('pikachu')).toBe('normal');
     expect(save.hasShiny('pikachu')).toBe(true);
     save.data.owned = owned;
   });
@@ -1611,5 +1617,143 @@ describe('récompenses 7 jours et missions', () => {
     const { tutorialSteps } = await import('../src/config/tutorial.config');
     const targets = tutorialSteps('Carapuce', { move: 'ZQSD', choices: '1 à 4', reroll: 'R', pause: 'Échap' }).map((s) => s.target);
     for (const t of ['icon:login', 'icon:month', 'icon:daily']) expect(targets).toContain(t);
+  });
+});
+
+describe('version 1.2', () => {
+  const keep = <T>(fn: () => T): T => {
+    const { owned, coins, selected } = save.data;
+    try {
+      return fn();
+    } finally {
+      Object.assign(save.data, { owned, coins, selected });
+    }
+  };
+
+  it('prestiges : au niveau 100 seulement, retour au niveau 1, attaque de base puis apparences, 5 au plus', async () => {
+    const { MAX_POKEMON_PRESTIGE, startAttackLevel } = await import('../src/config/prestige.config');
+    expect(MAX_POKEMON_PRESTIGE).toBe(5);
+    expect([0, 1, 2, 3, 4, 5].map(startAttackLevel)).toEqual([1, 2, 3, 3, 4, 4]);
+    keep(() => {
+      save.data.owned = { pikachu: { level: 99, xp: 0, candies: 7, shiny: true, shinyOn: true } };
+      expect(save.prestigeUp('pikachu')).toBe(false);
+      const looks = ['shiny', 'shiny', 'obsidienne', 'obsidienne', 'prismatique'];
+      for (let k = 1; k <= 5; k++) {
+        save.data.owned.pikachu.level = 100;
+        expect(save.canPrestige('pikachu')).toBe(true);
+        expect(save.prestigeUp('pikachu')).toBe(true);
+        expect(save.data.owned.pikachu).toMatchObject({ level: 1, xp: 0, candies: 7, prestige: k, shiny: true });
+        expect(save.look('pikachu')).toBe(looks[k - 1]);
+        expect(save.hasLook('pikachu', 'obsidienne')).toBe(k >= 3);
+        expect(save.hasLook('pikachu', 'prismatique')).toBe(k >= 5);
+      }
+      save.data.owned.pikachu.level = 100;
+      expect(save.prestigeUp('pikachu')).toBe(false);
+      expect(save.finished('pikachu')).toBe(true);
+      for (const l of ['normal', 'shiny', 'obsidienne', 'prismatique'] as const) {
+        save.setLook('pikachu', l);
+        expect(save.look('pikachu')).toBe(l);
+      }
+    });
+  });
+
+  it('une apparence pas encore gagnée ne peut pas être choisie', () => {
+    keep(() => {
+      save.data.owned = { pikachu: { level: 100, xp: 0, candies: 0, prestige: 2 } };
+      for (const l of ['shiny', 'obsidienne', 'prismatique'] as const) save.setLook('pikachu', l);
+      expect(save.look('pikachu')).toBe('normal');
+    });
+  });
+
+  it('succès : un prestige ne fait pas perdre le niveau 100 atteint', async () => {
+    const { ACHIEVEMENTS } = await import('../src/config/achievements.config');
+    keep(() => {
+      save.data.owned = { pikachu: { level: 1, xp: 0, candies: 0, prestige: 1 } };
+      expect(ACHIEVEMENTS.find((a) => a.id === 'pokemon_max')!.progress(save.data)).toBe(1);
+      expect(ACHIEVEMENTS.find((a) => a.id === 'pokemon_niveau')!.progress(save.data)).toBe(100);
+    });
+  });
+
+  it('Super Bonbons gagnés : au Pokémon choisi, même au niveau 100 ; à un autre quand il a fini ses prestiges', async () => {
+    const { candyTarget } = await import('../src/meta/missions');
+    keep(() => {
+      save.data.owned = { pikachu: { level: 100, xp: 0, candies: 0 }, evoli: { level: 40, xp: 0, candies: 0 }, mew: { level: 100, xp: 0, candies: 0 } };
+      save.data.selected = 'pikachu';
+      expect(candyTarget()).toBe('pikachu');
+      save.data.owned.pikachu.prestige = 5;
+      expect(candyTarget()).toBe('evoli');
+    });
+  });
+
+  it('cadeau de Noël : une seule fois par joueur, pendant les fêtes, contenu exact', async () => {
+    const { claimGift, giftAvailable } = await import('../src/meta/gift');
+    const { rewardBoosters } = await import('../src/meta/player');
+    const D = save.data;
+    const before = { coins: D.coins, gifts: D.gifts, free: D.freeTraining, player: D.player, boosters: D.rewardBoosters, owned: D.owned, selected: D.selected };
+    Object.assign(D, { coins: 0, gifts: undefined, freeTraining: 0, player: undefined, rewardBoosters: {}, owned: { pikachu: { level: 5, xp: 0, candies: 0 } }, selected: 'pikachu' });
+    const day = new Date(2026, 11, 25, 12);
+    expect(giftAvailable(new Date(2026, 11, 20))).toBe(false);
+    expect(giftAvailable(new Date(2027, 0, 10, 23))).toBe(true);
+    expect(giftAvailable(new Date(2027, 0, 11))).toBe(false);
+    const { missions } = await import('../src/meta/missions');
+    const { useGiftPart } = await import('../src/meta/gift');
+    const { applyFreeTraining } = await import('../src/meta/training');
+    const { stats, training, missions: oldMissions } = D;
+    D.stats = freshStats();
+    D.training = {};
+    D.missions = undefined;
+    const M = missions();
+    for (const id of ['training', 'coins', 'xp', 'cards']) M.daily.list.push({ id, target: 9999, got: 0 });
+    const extra = () => M.daily.list.slice(-4).map((q) => q.got);
+    expect(claimGift(day)).toHaveLength(5);
+    // rien de tout ça ne fait avancer une mission ou un succès, même quand on s'en sert plus tard
+    expect(D.stats.coinsEarned).toBe(0);
+    expect(useGiftPart('booster')).toBe(true);
+    expect(useGiftPart('booster')).toBe(false);
+    for (let k = 0; k < 3; k++) expect(applyFreeTraining('attaque' as never)).toBe(true);
+    expect(extra()).toEqual([0, 0, 0, 0]);
+    // un niveau gratuit gagné autrement compte toujours
+    D.freeTraining = 1;
+    applyFreeTraining('attaque' as never);
+    expect(extra()).toEqual([1, 0, 0, 0]);
+    D.freeTraining = 3;
+    Object.assign(D, { stats, training, missions: oldMissions, giftLeft: undefined });
+    expect(D.coins).toBe(5000);
+    expect(rewardBoosters().secret).toBe(1);
+    expect(D.freeTraining).toBe(3);
+    expect(D.player!.totalXp).toBe(1000);
+    expect(D.owned.pikachu.candies).toBe(10);
+    expect(giftAvailable(day)).toBe(false);
+    expect(claimGift(day)).toEqual([]);
+    expect(D.coins).toBe(5000);
+    Object.assign(D, { coins: before.coins, gifts: before.gifts, freeTraining: before.free, player: before.player, rewardBoosters: before.boosters, owned: before.owned, selected: before.selected });
+  });
+
+  it('bonus passifs : 3 fois plus petits en Survie, inchangés en Aventure, la carte affiche la vraie valeur', () => {
+    for (const [id, b] of Object.entries(BONUSES) as [BonusId, (typeof BONUSES)[BonusId]][]) {
+      expect(bonusMods(id, false)).toBe(b.mods);
+      if (!b.mods) continue;
+      for (const [k, v] of Object.entries(b.mods)) {
+        const got = (bonusMods(id, true) as Record<string, number>)[k];
+        expect(got / v, id).toBeGreaterThan(0.28);
+        expect(got / v, id).toBeLessThan(0.36);
+      }
+    }
+    expect(describeOption({ kind: 'bonus', id: 'force' }, true).desc).toBe('+0,7 % dégâts');
+    expect(describeOption({ kind: 'bonus', id: 'force' }).desc).toBe('+2 % dégâts');
+  });
+
+  it("Feu d'Enfer et Feu Sacré n'existent plus, et la note de mise à jour est celle de la version du jeu", async () => {
+    expect('feu_d_enfer' in ATTACKS || 'feu_sacre' in ATTACKS).toBe(false);
+    const { VERSION, NEWS } = await import('../src/config/news.config');
+    expect(JSON.parse(readFileSync('package.json', 'utf8')).version).toBe(`${VERSION}.0`);
+    expect(NEWS.title).toContain(VERSION);
+  });
+
+  it('tutoriel : une étape explique les prestiges des Pokémon', async () => {
+    const { tutorialSteps } = await import('../src/config/tutorial.config');
+    const step = tutorialSteps('Pikachu', { move: '', choices: '', reroll: '', pause: '' }).find((x) => x.title === 'Prestiges des Pokémon');
+    expect(step?.text).toContain('prestiges 1, 2 et 4');
+    expect(step?.text).toContain('Obsidienne (prestige 3)');
   });
 });

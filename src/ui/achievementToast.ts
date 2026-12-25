@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { sfx } from '../gfx/sfx';
 import { panel, UI } from '../gfx/uiKit';
 import { takeNewlyReached, tierTitle } from '../meta/achievements';
+import { fit } from './modal';
 import { label } from './text';
 
 /**
@@ -23,7 +24,7 @@ export function achievementToast(scene: Phaser.Scene, delay = 600): void {
   box.add(label(scene, 56, 9, 'SUCCÈS DÉBLOQUÉ !', 13, '#b07800', { strokeThickness: 0 }));
   const more = list.length > 1 ? `  (+${list.length - 1})` : '';
   box.add(label(scene, 56, 27, `${tierTitle(first.family, first.tier)}${more}`, 15, UI.textDark, { strokeThickness: 0 }));
-  box.add(label(scene, 56, 46, 'Récupère tes pièces dans « Succès »', 11, '#5b6fa6', { strokeThickness: 0 }));
+  box.add(fit(label(scene, 56, 46, 'Récupère tes pièces dans « Succès »', 11, '#5b6fa6', { strokeThickness: 0 }), w - 66));
   scene.tweens.chain({
     targets: box,
     tweens: [

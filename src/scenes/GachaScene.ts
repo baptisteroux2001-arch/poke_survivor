@@ -12,6 +12,7 @@ import { SHINY } from '../config/shiny.config';
 import { drawPack, drawRewardPack, pullsBeforePity, type PullResult } from '../meta/gacha';
 import { REWARD_BOOSTER_IDS, REWARD_BOOSTERS, type RewardBoosterId } from '../config/player.config';
 import { missionEvent } from '../meta/missions';
+import { useGiftPart } from '../meta/gift';
 import { rewardBoosters } from '../meta/player';
 import { miniBooster } from './LevelsScene';
 import { save } from '../meta/save';
@@ -604,8 +605,11 @@ export class GachaScene extends Phaser.Scene {
       results = d.results;
       this.setPity(this.booster, d.pity);
     }
-    save.data.gacha.totalPulls += count;
-    missionEvent({ cards: count });
+    // le booster du cadeau de Noël ne compte ni dans les missions ni dans les succès
+    if (!(rewardRarity === 'secret' && useGiftPart('booster'))) {
+      save.data.gacha.totalPulls += count;
+      missionEvent({ cards: count });
+    }
     const shown: Shown[] = results.map((r) => {
       const isNew = !save.reallyOwned(r.id);
       const shiny = hasShiny(r.id) && Math.random() < SHINY.boosterRate;

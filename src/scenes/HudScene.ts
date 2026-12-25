@@ -4,6 +4,8 @@ import { GAME } from '../config/game.config';
 import { toCss } from '../gfx/color';
 import { attackIcon, describeModifiers, isEvolvedAttack, itemIcon, itemTotal, type Icon } from '../game/upgrades';
 import { addGlint } from '../ui/glint';
+import { pokePrestigeKey } from '../gfx/emblems';
+import { save } from '../meta/save';
 import { label } from '../ui/text';
 import { drawBarFill, hpColor, panel, SLICE, UI } from '../gfx/uiKit';
 import type { GameScene } from './GameScene';
@@ -90,7 +92,10 @@ export class HudScene extends Phaser.Scene {
     // Boîte du Pokémon
     panel(this, BOX.x, BOX.y, BOX.w, BOX.h, 'light');
     const name = this.gameScene.player?.def.name.toUpperCase() ?? '';
-    label(this, BOX.x + 16, BOX.y + 17, name, 16, UI.textDark, { strokeThickness: 0 }).setOrigin(0, 0.5);
+    const nameText = label(this, BOX.x + 16, BOX.y + 17, name, 16, UI.textDark, { strokeThickness: 0 }).setOrigin(0, 0.5);
+    // emblème de prestige à côté du nom
+    const pr = save.prestige(this.gameScene.player?.creatureId ?? '');
+    if (pr) this.add.image(nameText.x + nameText.width + 17, BOX.y + 16, pokePrestigeKey(pr)).setScale(0.5);
     this.levelText = label(this, BOX.x + BOX.w - 14, BOX.y + 17, '', 15, UI.textDark, { strokeThickness: 0 }).setOrigin(1, 0.5);
     this.add.nineslice(HP.x, HP.y, 'ui_hp', undefined, HP.w, HP.h, SLICE.hp.left, SLICE.hp.right, 6, 6).setOrigin(0);
     label(this, HP.x + 13, HP.y + 8, 'PV', 11, '#5a3a00', { strokeThickness: 0 }).setOrigin(0.5);

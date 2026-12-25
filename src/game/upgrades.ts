@@ -5,6 +5,7 @@ import {
   ITEMS,
   ITEM_STARS,
   attackMaxLevel,
+  bonusMods,
   evolutionOf,
   itemStepBonus,
   type AttackId,
@@ -265,7 +266,8 @@ export interface OptionView {
   note?: string;
 }
 
-export function describeOption(o: UpgradeOption): OptionView {
+/** `survival` : partie en Survie, où les bonus passifs donnent moins (voir bonusMods). */
+export function describeOption(o: UpgradeOption, survival = false): OptionView {
   switch (o.kind) {
     case 'attack-new':
     case 'attack-up': {
@@ -330,7 +332,7 @@ export function describeOption(o: UpgradeOption): OptionView {
           ? b.heal >= 1
             ? 'Soigne tous les PV'
             : `Soigne ${Math.round(b.heal * 100)} % des PV`
-          : describeModifiers({ ...emptyModifiers(), ...b.mods }).join('\n');
+          : describeModifiers({ ...emptyModifiers(), ...bonusMods(o.id, survival) }).join('\n');
       return {
         title: b.name,
         tag: b.coins ? 'PIÈCES' : b.heal ? 'SOIN' : 'BONUS PASSIF',

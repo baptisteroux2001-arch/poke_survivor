@@ -5,7 +5,7 @@ import { REGIONS } from '../config/adventure.config';
 import { RARITIES } from '../config/rarities.config';
 import { sfx } from '../gfx/sfx';
 import { fitToSize } from '../gfx/textures';
-import { ownedKey } from '../gfx/shiny';
+import { animateLook, ownedKey } from '../gfx/looks';
 import { panel, UI } from '../gfx/uiKit';
 import { badges, isHardcoreUnlocked, trophies } from '../meta/adventure';
 import { pendingRewardCount, player, playerMaxed } from '../meta/player';
@@ -84,6 +84,7 @@ export function openAccountPanel(scene: Phaser.Scene, name: string, actions: { s
   if (sel) {
     const img = scene.add.image(cx, y0 + 108, ownedKey(scene, sel.id));
     fitToSize(img, 92);
+    animateLook(scene, img, sel.id, save.look(sel.id));
     box.add(img);
   }
   const pname = label(scene, cx, y0 + 192, name, 20, UI.textDark, { strokeThickness: 0 }).setOrigin(0.5);

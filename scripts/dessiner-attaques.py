@@ -172,21 +172,6 @@ def _(i):
     evo_marks(i)
 
 
-@icon('feu_d_enfer', 'feu')
-def _(i):
-    for cx, h in ((6, 9), (12, 13), (18, 10)):
-        flame(i, cx, 19, h, 3.5)
-    i.rect(3, 19, 21, 20, 0x8d3d00)
-
-
-@icon('feu_sacre', 'feu', True)
-def _(i):
-    flame(i, 12, 21, 18, 7, 0xffb300, 0xffe082, 0xffffff)
-    flame(i, 5, 21, 8, 2.5)
-    flame(i, 19, 21, 8, 2.5)
-    evo_marks(i)
-
-
 # ==================================================================== EAU
 
 @icon('bulles_d_o', 'eau')

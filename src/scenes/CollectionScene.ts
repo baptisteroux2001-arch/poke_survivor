@@ -6,9 +6,10 @@ import { GENERATIONS, ROSTER, type GenerationId, type RosterEntry } from '../con
 import { TYPES, type TypeId } from '../config/types.config';
 import { toCss } from '../gfx/color';
 import { creatureKey, fitToSize } from '../gfx/textures';
-import { ownedKey, shinySparkle } from '../gfx/shiny';
+import { animateLook, ownedKey } from '../gfx/looks';
 import { attackIcon } from '../game/upgrades';
 import { save } from '../meta/save';
+import { pokePrestigeKey } from '../gfx/emblems';
 import { sfx } from '../gfx/sfx';
 import { POKEMON_LEVELS, gainPokemonXp, pokemonXpToNext, statsAtLevel } from '../config/progression.config';
 import { fmtNum } from '../config/achievements.config';
@@ -16,6 +17,7 @@ import { menuBackdrop } from '../gfx/backdrops';
 import { drawBarFill, panel, SLICE, UI } from '../gfx/uiKit';
 import { Button } from '../ui/Button';
 import { Chip } from '../ui/Chip';
+import { openPokemonPanel, prestigeStars } from '../ui/pokemonPanel';
 import { screenHeader } from '../ui/screen';
 import { keep, label } from '../ui/text';
 import { PHONE } from '../ui/touch';
@@ -61,6 +63,8 @@ export class CollectionScene extends Phaser.Scene {
   private upgradeAllButton!: Button;
   private filterSummary!: Phaser.GameObjects.Text;
   private filterPanel: Phaser.GameObjects.Container | null = null;
+  /** Fenêtre « apparence et prestiges » ouverte : la grille derrière ne défile pas. */
+  private panelOpen = false;
   private scrollY = 0;
   private maxScroll = 0;
   private selectedId: string | null = null;
@@ -74,11 +78,16 @@ export class CollectionScene extends Phaser.Scene {
   }
 
   create(): void {
+    this.panelOpen = false;
     setupView(this);
     music.play('menu');
     menuBackdrop(this, 0x6e1418, 0x1e070b);
     // Échap ferme d'abord la fenêtre des filtres
-    this.coinsText = screenHeader(this, 'POKÉDEX', UI.red, undefined, () => (this.filterPanel ? this.toggleFilterPanel() : this.scene.start('Menu')));
+    this.coinsText = screenHeader(this, 'POKÉDEX', UI.red, undefined, () => {
+      if (this.panelOpen) return; // Échap ferme la fenêtre du Pokémon (voir modal)
+      if (this.filterPanel) this.toggleFilterPanel();
+      else this.scene.start('Menu');
+    });
     this.counter = label(this, 232, 27, '', 12, UI.text).setOrigin(0, 0.5);
     this.filterButton = new Button(this, panelX() - 75, 27, '▼ Filtres', () => this.toggleFilterPanel(), 120, 36, 'blue');
     this.filterSummary = label(this, panelX() - 152, 27, '', 12, UI.textDim).setOrigin(1, 0.5).setVisible(false);
@@ -97,10 +106,10 @@ export class CollectionScene extends Phaser.Scene {
     this.detail = this.add.container(panelX(), GRID_Y - 8);
 
     this.input.on('wheel', (_p: Phaser.Input.Pointer, _o: unknown, _dx: number, dy: number) => {
-      if (!this.filterPanel) this.scrollTo(this.scrollY + dy * 0.6);
+      if (!this.filterPanel && !this.panelOpen) this.scrollTo(this.scrollY + dy * 0.6);
     });
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
-      if (!this.filterPanel && p.worldX < panelX() && p.worldY > GRID_Y) this.dragStart = { y: p.worldY, scroll: this.scrollY };
+      if (!this.filterPanel && !this.panelOpen && p.worldX < panelX() && p.worldY > GRID_Y) this.dragStart = { y: p.worldY, scroll: this.scrollY };
     });
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
       if (this.dragStart && p.isDown) this.scrollTo(this.dragStart.scroll - (p.worldY - this.dragStart.y));
@@ -386,6 +395,9 @@ export class CollectionScene extends Phaser.Scene {
       g.fillStyle(max ? 0xb07800 : 0x1d2233).fillRect(bx - 24, by - 5, 22, 10);
       c.add(g);
       c.add(label(this, bx - 13, by, max ? 'MAX' : `Nv.${o.level}`, 9, max ? '#fff3b0' : '#ffd54f', { strokeThickness: 0 }).setOrigin(0.5));
+      // prestiges passés : emblème, en bas à gauche
+      const pr = save.prestige(p.id);
+      if (pr) c.add(this.add.image(15, 45, pokePrestigeKey(pr)).setScale(0.5));
       // flèche verte quand le Pokémon a des Super Bonbons à manger
       if (!max && save.reallyOwned(p.id) && o.candies > 0) {
         const up = label(this, CELL_W - 14, 3, '▲', 12, '#69f08a').setOrigin(0.5, 0);
@@ -401,10 +413,21 @@ export class CollectionScene extends Phaser.Scene {
     bg.on('pointerup', (ptr: Phaser.Input.Pointer) => {
       if (Math.abs(ptr.upY - ptr.downY) > 12) return; // c'était un défilement
       if (ptr.worldY < MASK_TOP || ptr.worldY > MASK_BOTTOM) return; // vignette cachée par le masque
+      // deuxième appui sur le même Pokémon : sa fenêtre (apparence, prestiges)
+      if (this.selectedId === p.id && save.reallyOwned(p.id)) return this.openPanel(p.id);
       this.selectedId = p.id;
       this.refresh();
     });
     return c;
+  }
+
+  /** Fenêtre d'un Pokémon obtenu : apparence et prestiges. */
+  private openPanel(id: string): void {
+    if (this.panelOpen) return;
+    this.panelOpen = true;
+    this.dragStart = null;
+    sfx.pick();
+    openPokemonPanel(this, id, () => this.refresh(), () => (this.panelOpen = false));
   }
 
   private showDetail(id: string | null): void {
@@ -448,22 +471,21 @@ export class CollectionScene extends Phaser.Scene {
       fitToSize(img, 88);
       if (!owned) img.setTintFill(0x4a5064);
       D.add(img);
-      if (owned && save.shinyOn(p.id)) shinySparkle(this, img, { every: 650 });
-      // version shiny obtenue : bouton pour jouer (et afficher) le Pokémon en shiny ou en normal
-      if (owned && save.hasShiny(p.id) && save.reallyOwned(p.id)) {
-        const on = save.shinyOn(p.id);
+      if (owned) animateLook(this, img, p.id, save.look(p.id), { every: 650 });
+      // Pokémon obtenu : l'écran entier ouvre la fenêtre d'apparence et de prestiges
+      if (save.reallyOwned(p.id)) {
+        const ready = save.canPrestige(p.id);
         const cs = SLICE.chip;
-        const t = label(this, 0, 0, on ? '✦ SHINY' : '✧ NORMAL', 10, on ? '#fff3b0' : '#ffffff', { stroke: on ? '#5a3a00' : '#000000', strokeThickness: on ? 3 : 2 }).setOrigin(0.5);
+        const t = label(this, 0, 0, ready ? '★ PRESTIGE !' : 'APPARENCE ▸', 10, ready ? '#fff3b0' : '#ffffff', { stroke: ready ? '#5a3a00' : '#000000', strokeThickness: ready ? 3 : 2 }).setOrigin(0.5);
         const bw = Math.ceil(t.width) + 18;
-        const chip = this.add.nineslice(22 + bw / 2, 120, 'ui_chip', undefined, bw, 20, cs, cs, cs, cs).setTint(on ? 0xe0a020 : 0x5a6078);
+        const chip = this.add.nineslice(22 + bw / 2, 120, 'ui_chip', undefined, bw, 20, cs, cs, cs, cs).setTint(ready ? 0xe0a020 : 0x4a6ab0);
         t.setPosition(22 + bw / 2, 119);
-        chip.setInteractive({ useHandCursor: true });
-        chip.on('pointerup', () => {
-          save.setShinyOn(p.id, !on);
-          sfx.sparkle(on ? 0 : 2);
-          this.refresh();
-        });
-        D.add([chip, t]);
+        const zone = this.add.zone(12, 32, w - 24, 104).setOrigin(0).setInteractive({ useHandCursor: true });
+        zone.on('pointerup', () => this.openPanel(p.id));
+        const pr = save.prestige(p.id);
+        // emblème du prestige sous ses étoiles
+        if (pr) D.add(this.add.image(46, 80, pokePrestigeKey(pr)));
+        D.add([prestigeStars(this, 22, 48, pr, 6), chip, t, zone]);
       }
     }
     // étiquette de rareté dans le coin de l'écran
@@ -555,16 +577,17 @@ export class CollectionScene extends Phaser.Scene {
     xb.fillStyle(0x242b3f).fillRect(cx0, y + 19, xbw, 12);
     drawBarFill(xb, cx0, y + 19, xbw, 12, maxed ? 1 : o.xp / need, maxed ? 0xd4a017 : 0x42a5f5);
     D.add(xb);
-    D.add(label(this, cx0 + xbw / 2, y + 25, maxed ? 'Niveau maximum !' : `${fmtNum(o.xp)} / ${fmtNum(need)} XP (en jouant)`, 10, '#ffffff', { strokeThickness: 2 }).setOrigin(0.5));
+    D.add(label(this, cx0 + xbw / 2, y + 25, save.canPrestige(p.id) ? 'Prestige disponible !' : maxed ? 'Niveau maximum !' : `${fmtNum(o.xp)} / ${fmtNum(need)} XP (en jouant)`, 10, '#ffffff', { strokeThickness: 2 }).setOrigin(0.5));
     const candy = this.add.graphics();
     drawCandy(candy, cx0 + 12, y + 45);
     D.add(candy);
     const candyXp = o.candies * POKEMON_LEVELS.candyXp;
     const target = gainPokemonXp(o.level, o.xp, candyXp).level;
-    if (maxed) D.add(label(this, cx0 + 28, y + 38, 'Doublons : des pièces', 11, '#c9a8ac', { strokeThickness: 2 }));
+    const done = save.finished(p.id);
+    if (done) D.add(label(this, cx0 + 28, y + 38, 'Doublons : des pièces', 11, '#c9a8ac', { strokeThickness: 2 }));
     else {
-      D.add(label(this, cx0 + 28, y + 38, `${o.candies} Super Bonbon${o.candies > 1 ? 's' : ''}`, 12, '#ffffff'));
-      D.add(label(this, w - 10, y + 39, o.candies ? `→ Nv. ${target}` : `${POKEMON_LEVELS.candyXp} XP chacun`, keep(11), o.candies ? '#69f08a' : '#c9a8ac', { strokeThickness: 2 }).setOrigin(1, 0));
+      D.add(label(this, cx0 + 28, y + 38, `${o.candies} Super Bonbon${o.candies > 1 ? 's' : ''}${maxed ? ' (gardés)' : ''}`, 12, '#ffffff'));
+      D.add(label(this, w - 10, y + 39, maxed ? '' : o.candies ? `→ Nv. ${target}` : `${POKEMON_LEVELS.candyXp} XP chacun`, keep(11), !maxed && o.candies ? '#69f08a' : '#c9a8ac', { strokeThickness: 2 }).setOrigin(1, 0));
     }
     y += 56;
 
@@ -592,13 +615,16 @@ export class CollectionScene extends Phaser.Scene {
       }, bw, 36, canFeed ? 'gold' : 'dark');
       up.setAlpha(canFeed ? 1 : 0.7);
       D.add(up);
+    } else if (save.canPrestige(p.id)) {
+      D.add(new Button(this, 10 + bw / 2, h - 24, `★ Prestige ${save.prestige(p.id) + 1}`, () => this.openPanel(p.id), bw, 36, 'gold'));
     }
+    const alone = save.finished(p.id);
     const isSel = save.data.selected === p.id;
-    const play = new Button(this, !maxed ? w - 10 - bw / 2 : w / 2, h - 24, isSel ? '✓ Choisi' : 'Jouer avec', () => {
+    const play = new Button(this, !alone ? w - 10 - bw / 2 : w / 2, h - 24, isSel ? '✓ Choisi' : 'Jouer avec', () => {
       save.data.selected = p.id;
       save.write();
       this.refresh();
-    }, !maxed ? bw : w - 30, 36, isSel ? 'dark' : 'blue');
+    }, !alone ? bw : w - 30, 36, isSel ? 'dark' : 'blue');
     D.add(play);
   }
 }

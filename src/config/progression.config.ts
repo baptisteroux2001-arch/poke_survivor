@@ -25,7 +25,7 @@ export const POKEMON_LEVELS = {
   candyXp: 500,
   /** Super Bonbons gagnés à chaque doublon, selon la rareté. */
   candiesPerDuplicate: { commune: 3, peu_commune: 4, rare: 6, epique: 8, legendaire: 9, secret: 12 } satisfies Record<RarityId, number>,
-  /** Pokémon déjà au niveau max : le doublon rapporte des pièces à la place (par bonbon). */
+  /** Pokémon au niveau max qui a passé ses 5 prestiges (prestige.config) : le doublon rapporte des pièces à la place (par bonbon). */
   coinsPerCandyAtMax: 10,
 };
 

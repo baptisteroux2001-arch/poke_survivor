@@ -8,7 +8,7 @@ import { toCss } from './color';
  */
 export type MenuIcon = 'adventure' | 'survival' | 'dex' | 'booster' | 'training' | 'achievements' | 'settings'
   // icônes sous le pseudo, missions et récompenses
-  | 'info' | 'login' | 'month' | 'daily' | 'coins' | 'candy' | 'star' | 'shiny' | 'xp';
+  | 'info' | 'login' | 'month' | 'daily' | 'coins' | 'candy' | 'star' | 'shiny' | 'xp' | 'gift' | 'prestige' | 'attack';
 
 const PAL: Record<string, number> = {
   k: 0x0b0e16,
@@ -274,6 +274,57 @@ const ICONS: Record<MenuIcon, string[]> = {
     '.......kyccyk.',
     '........kyyk..',
     '.........kk...',
+  ],
+  // cadeau de Noël
+  gift: [
+    '...kk....kk...',
+    '..kyyk..kyyk..',
+    '..kykykkykyk..',
+    '...kyyyyyyk...',
+    '.kkkkkyykkkkk.',
+    'krrrrkyykrrrrk',
+    'kRRRRkyykRRRRk',
+    'kkkkkkyykkkkkk',
+    '.krrrkyykrrrk.',
+    '.krrrkyykrrrk.',
+    '.krrrkyykrrrk.',
+    '.krrrkyykrrrk.',
+    '.kRRRkyykRRRk.',
+    '.kkkkkkkkkkkk.',
+  ],
+  // prestige d'un Pokémon
+  prestige: [
+    '......kk......',
+    '.....kyyk.....',
+    '.....kyyk.....',
+    '....kycyyk....',
+    'kkkkkycyykkkkk',
+    'kyyyyccyyyyyYk',
+    '.kyyccyyyyyYk.',
+    '..kyycyyyyYk..',
+    '...kyyyyyYk...',
+    '..kyyyyyyyYk..',
+    '..kyyyYYyyYk..',
+    '.kyyYYkkYYyYk.',
+    '.kYYkk..kkYYk.',
+    '..kk......kk..',
+  ],
+  // évolution max des attaques
+  attack: [
+    '..........kkk.',
+    '.........kwsk.',
+    '........kwsk..',
+    '.......kwsk...',
+    '......kwsk....',
+    '.....kwsk.....',
+    '.k..kwsk......',
+    'kyk.kskk......',
+    '.kykkk........',
+    '..kyk.........',
+    '.knkyk........',
+    'knk.kyk.......',
+    'kk...k........',
+    '..............',
   ],
   // XP de joueur
   xp: [

@@ -6,6 +6,8 @@ import { GACHA, RARITY_ORDER } from './gacha.config';
 import { MAPS } from './maps.config';
 import { BOSSES } from './waves.config';
 import { RARITIES } from './rarities.config';
+import { LOOKS, LOOK_IDS, MAX_POKEMON_PRESTIGE, PRESTIGE_REWARDS, lookPrestige } from './prestige.config';
+import { POKEMON_LEVELS } from './progression.config';
 import { DAILY_COUNT, LOGIN_DAYS, MONTH, WEEK_COUNT } from './missions.config';
 
 /**
@@ -38,6 +40,8 @@ export interface TutorialKeys {
 
 export function tutorialSteps(partner: string, keys: TutorialKeys): TutorialStep[] {
   const fmt = (n: number) => n.toLocaleString('fr-FR');
+  // « 1, 2 et 4 »
+  const attackPrestiges = PRESTIGE_REWARDS.flatMap((r, i) => (r.kind === 'attack' ? [i + 1] : [])).join(', ').replace(/, (\d+)$/, ' et $1');
   return [
     {
       title: 'Bienvenue, dresseur !',
@@ -84,6 +88,13 @@ export function tutorialSteps(partner: string, keys: TutorialKeys): TutorialStep
       text: "Tous les Pokémon du jeu, et ceux que tu possèdes. C'est ici que tu choisis avec qui tu pars en partie : chacun a ses types et son attaque signature. Chaque Pokémon gagne de l'XP quand tu joues avec lui, jusqu'au niveau 100 ; donne-lui ses Super Bonbons (gagnés avec ses doublons) pour qu'il monte plus vite.",
       target: 'entry:Collection',
       box: 'left',
+    },
+    {
+      title: 'Prestiges des Pokémon',
+      text: `Au niveau ${POKEMON_LEVELS.maxLevel}, un Pokémon peut passer un prestige : il repart au niveau 1, mais gagne une récompense pour toujours ! Il y en a ${MAX_POKEMON_PRESTIGE} par Pokémon : son attaque de base démarre à un niveau plus haut (prestiges ${attackPrestiges}), il porte un emblème de plus en plus beau, et il débloque les apparences ${LOOKS.obsidienne.name} (prestige ${lookPrestige('obsidienne')}) et ${LOOKS.prismatique.name} (prestige ${lookPrestige('prismatique')}). Dans le Pokédex, touche l'image du Pokémon sur sa fiche pour ouvrir sa fenêtre : tu y choisis son apparence (normale, shiny, obsidienne, prismatique) et tu y passes ses prestiges.`,
+      target: 'entry:Collection',
+      box: 'left',
+      chips: LOOK_IDS.map((id) => ({ text: LOOKS[id].name, color: LOOKS[id].color })),
     },
     {
       title: 'Entraînement',

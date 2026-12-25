@@ -6,7 +6,9 @@ import { P } from './uiKit';
  * Emblèmes des prestiges, en pixel art, générés au démarrage :
  * - `emblem_<p>` (p = 0 à 10) : prestige du niveau de joueur. Écusson qui gagne en métal précieux,
  *   puis des ailes (prestige 4), une étoile (6), une couronne (8), des flammes (9) et un cœur arc-en-ciel (10) ;
- * - `medal_<p>` (p = 0 à 10) : prestige de l'entraînement. Médaille sur son ruban, du même métal que le prestige.
+ * - `medal_<p>` (p = 0 à 10) : prestige de l'entraînement. Médaille sur son ruban, du même métal que le prestige ;
+ * - `pokeprestige_<p>` (p = 1 à 5) : prestige d'un Pokémon. Poké Ball qui change de matière (bronze, argent, obsidienne,
+ *   or, prismatique) et gagne des ailerons (2), un éclat violet (3), une couronne (4) et un halo arc-en-ciel (5).
  */
 export const EMBLEM_N = 34;
 export const MEDAL_W = 26;
@@ -180,9 +182,61 @@ function drawMedal(put: Put, p: number): void {
   if (p === 10) for (let k = 0; k < 6; k++) put(RAINBOW[k], Math.round(cx - 3 + k), 26);
 }
 
+/** Matière de la Poké Ball à chaque prestige d'un Pokémon. */
+const BALLS = [
+  { color: 0xc07838, light: 0xf0b070, dark: 0x6a3a14 },
+  { color: 0xb8c4d0, light: 0xf4f8fc, dark: 0x5e6a78 },
+  { color: 0x3a2f58, light: 0x9a86d8, dark: 0x120c22 },
+  { color: 0xf0c028, light: 0xfff0a0, dark: 0x8a6408 },
+  { color: 0xff6ad0, light: 0xffffff, dark: 0x6a2a9a },
+];
+export const BALL_W = 26;
+export const BALL_H = 24;
+
+/** Texture de l'emblème d'un Pokémon (prestige 1 à 5). */
+export const pokePrestigeKey = (p: number): string => `pokeprestige_${p}`;
+
+function drawPrestigeBall(put: Put, p: number): void {
+  const T = BALLS[p - 1];
+  const W = BALL_W;
+  const H = BALL_H;
+  const cx = W / 2 - 0.5;
+  const cy = 14.5;
+  const rainbow = (x: number, y: number) => RAINBOW[Math.floor(((Math.atan2(y - cy, x - cx) + Math.PI) / (Math.PI * 2)) * 12) % 6];
+  // ailerons de chaque côté (deux plumes, trois aux prestiges 4 et 5)
+  if (p >= 2) {
+    const n = p >= 4 ? 3 : 2;
+    const wing: Mask = (x, y) => {
+      const dx = Math.abs(x - cx) - 6.5;
+      if (dx <= 0 || dx > 5) return false;
+      const row = Math.floor((y - (cy - 5 - dx * 0.6)) / 3);
+      return row >= 0 && row < n && dx <= 5 - row * 1.3;
+    };
+    layer(put, W, H, wing, (x, y) => (p === 5 ? rainbow(x, y) : p === 3 ? 0x6a5a9a : T.light), 0xffffff, T.dark);
+  }
+  const ball = disc(cx, cy, 7.6);
+  layer(put, W, H, ball, (x, y) => (y < cy ? (p === 5 ? rainbow(x, y) : T.color) : p === 3 ? 0x8a82a8 : 0xf4f4f4), T.light, T.dark);
+  for (let x = 0; x < W; x++) if (ball(x, 14)) for (const y of [14, 15]) put(INK, x, y);
+  layer(put, W, H, disc(cx, cy, 2.2), () => 0xffffff, 0xffffff, p === 3 ? 0xb06bff : T.color);
+  // reflet
+  for (const [x, y] of [[9, 9], [10, 9], [9, 10]]) put(0xffffff, x, y);
+  if (p === 3) for (const [x, y] of [[16, 10], [17, 11], [15, 9]]) put(0xb06bff, x, y);
+  if (p >= 4) {
+    const top: Mask = (x, y) => {
+      const dx = Math.abs(x - cx);
+      if (y >= 4 && y <= 5) return dx <= 4.6;
+      return y >= 1 && y < 4 && (dx <= 0.6 || (dx >= 3.4 && dx <= 4.6 && y >= 2));
+    };
+    layer(put, W, H, top, () => 0xffd84a, 0xfff3b0, 0x9a6a00);
+    put(p === 5 ? 0xff4ad0 : 0xe02a4a, 12, 5);
+    put(p === 5 ? 0xff4ad0 : 0xe02a4a, 13, 5);
+  }
+}
+
 export function generateEmblems(scene: Phaser.Scene): void {
   for (let p = 0; p <= 10; p++) {
     canvas(scene, `emblem_${p}`, EMBLEM_N, EMBLEM_N, (put) => drawEmblem(put, p));
     canvas(scene, `medal_${p}`, MEDAL_W, MEDAL_H, (put) => drawMedal(put, p));
   }
+  for (let p = 1; p <= BALLS.length; p++) canvas(scene, pokePrestigeKey(p), BALL_W, BALL_H, (put) => drawPrestigeBall(put, p));
 }

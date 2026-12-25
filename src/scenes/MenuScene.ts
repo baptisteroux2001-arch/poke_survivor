@@ -5,19 +5,21 @@ import { getRosterEntry, ROSTER } from '../config/roster';
 import { titleBackdrop } from '../gfx/titleBackdrop';
 import { sfx } from '../gfx/sfx';
 import { creatureKey, fitToSize } from '../gfx/textures';
-import { ownedKey, shinySparkle } from '../gfx/shiny';
+import { animateLook, ownedKey } from '../gfx/looks';
 import { panel, SLICE, UI } from '../gfx/uiKit';
 import { save } from '../meta/save';
 import { coinsBadge } from '../ui/screen';
 import { currentPlayer, setCurrentPlayer } from '../meta/profiles';
 import { globalLevel, pendingRewardCount, player, playerMaxed } from '../meta/player';
-import { PRESTIGE_TIERS } from '../gfx/emblems';
+import { PRESTIGE_TIERS, pokePrestigeKey } from '../gfx/emblems';
 import { openAccountPanel } from '../ui/accountPanel';
 import { VERSION } from '../config/news.config';
 import { dailyPending, loginPending, missions, monthPending, takeLate } from '../meta/missions';
 import { Button } from '../ui/Button';
 import { openDailyPanel, openLoginPanel, openMonthPanel } from '../ui/missionPanels';
+import { openGiftPanel } from '../ui/giftPanel';
 import { badge } from '../ui/modal';
+import { giftAvailable } from '../meta/gift';
 import { newsDue, openNewsPanel } from '../ui/newsPanel';
 import { keep, label } from '../ui/text';
 import { SCREEN, setupView, VIEW } from '../ui/view';
@@ -50,7 +52,7 @@ const ENTRIES: Entry[] = [
   { text: 'PARAMÈTRES', scene: 'Settings', icon: 'settings' },
 ];
 
-type SideIcon = 'news' | 'login' | 'month' | 'daily';
+type SideIcon = 'news' | 'login' | 'month' | 'daily' | 'gift';
 
 /** Joueur à qui la note de mise à jour a déjà été montrée depuis sa connexion. */
 let newsShownTo: string | null = null;
@@ -68,6 +70,7 @@ export class MenuScene extends Phaser.Scene {
   private wantTour = false;
   private coins!: Phaser.GameObjects.Text;
   private side: Phaser.GameObjects.Container | null = null;
+  private gift: Phaser.GameObjects.Container | null = null;
   private targets: Partial<Record<TutorialTarget, Phaser.Geom.Rectangle>> = {};
 
   constructor() {
@@ -85,6 +88,7 @@ export class MenuScene extends Phaser.Scene {
     this.panelOpen = false;
     this.targets = {};
     this.side = null;
+    this.gift = null;
     setupView(this);
     music.play('menu');
     const { width, height } = VIEW;
@@ -115,7 +119,7 @@ export class MenuScene extends Phaser.Scene {
     if (p) {
       const hero = this.add.image(px, py - 14, ownedKey(this, p.id)).setOrigin(0.5, 1);
       fitToSize(hero, 120);
-      if (save.shinyOn(p.id)) shinySparkle(this, hero, { every: 800 });
+      animateLook(this, hero, p.id, save.look(p.id), { every: 800 });
       this.tweens.add({ targets: hero, scaleY: hero.scaleY * 1.04, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
       const info = panel(this, px - 120, py - 196, 240, 50, 'light');
       void info;
@@ -127,6 +131,8 @@ export class MenuScene extends Phaser.Scene {
       const cs = SLICE.chip;
       this.add.nineslice(px - 104 + rw / 2, py - 162, 'ui_chip', undefined, rw, 16, cs, cs, cs, cs).setTint(RARITIES[p.rarity].color);
       this.children.bringToTop(rl.setX(px - 104 + rw / 2));
+      // emblème de prestige du Pokémon, sur le coin de sa fenêtre
+      if (save.prestige(p.id)) this.add.image(px + 90, py - 158, pokePrestigeKey(save.prestige(p.id))).setScale(0.75);
     }
     this.targets.hero = new Phaser.Geom.Rectangle(px - 128, py - 204, 256, 240);
 
@@ -168,6 +174,7 @@ export class MenuScene extends Phaser.Scene {
     this.targets.coins = new Phaser.Geom.Rectangle(width - 152, 8, 140, 42);
     this.accountTab();
     this.sideIcons();
+    this.giftBox(px, py, mx);
     this.lateToast();
 
     const kb = this.input.keyboard!;
@@ -209,7 +216,7 @@ export class MenuScene extends Phaser.Scene {
     this.side?.destroy();
     const c = (this.side = this.add.container(0, 0));
     const st = missions();
-    const list: { id: SideIcon; icon: MenuIcon; text: string; n: number }[] = [
+    const list: { id: Exclude<SideIcon, 'gift'>; icon: MenuIcon; text: string; n: number }[] = [
       { id: 'news', icon: 'info', text: 'Infos', n: 0 },
       { id: 'login', icon: 'login', text: '7 jours', n: loginPending(st).length },
       { id: 'month', icon: 'month', text: '30 jours', n: monthPending(st) },
@@ -224,7 +231,25 @@ export class MenuScene extends Phaser.Scene {
     });
   }
 
-  /** Ouvre la fenêtre d'une des icônes sous le pseudo. */
+  /** Cadeau de Noël posé dans l'herbe, entre le Pokémon et le menu, tant qu'il n'a pas été ouvert. */
+  private giftBox(px: number, py: number, menuX: number): void {
+    this.gift?.destroy();
+    this.gift = null;
+    if (!giftAvailable()) return;
+    const x = (px + 105 + menuX) / 2;
+    const c = (this.gift = this.add.container(x, py));
+    c.add(this.add.ellipse(0, 4, 92, 18, 0x000000, 0.28));
+    const halo = this.add.circle(0, -38, 58, 0xffe27a, 0.22);
+    const box = this.add.image(0, 2, menuIconKey('gift')).setOrigin(0.5, 1).setScale(2);
+    const t = label(this, 0, -106, 'Cadeau de Noël', 15, '#fff3b0', { stroke: '#7a1010', strokeThickness: 5 }).setOrigin(0.5);
+    c.add([halo, box, t]);
+    this.tweens.add({ targets: halo, scale: 1.18, alpha: 0.4, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    this.tweens.add({ targets: box, y: -10, scaleY: 2.08, duration: 420, yoyo: true, repeat: -1, repeatDelay: 500, ease: 'Quad.easeOut' });
+    box.setInteractive({ useHandCursor: true });
+    box.on('pointerup', () => this.openSide('gift'));
+  }
+
+  /** Ouvre la fenêtre d'une des icônes sous le pseudo, ou le cadeau. */
   private openSide(id: SideIcon): void {
     if (this.panelOpen || this.touring) return;
     this.panelOpen = true;
@@ -233,6 +258,7 @@ export class MenuScene extends Phaser.Scene {
     const change = () => {
       this.coins.setText(String(save.data.coins));
       this.sideIcons();
+      if (!giftAvailable()) this.gift?.destroy();
     };
     const closed = () => {
       this.panelOpen = false;
@@ -241,6 +267,7 @@ export class MenuScene extends Phaser.Scene {
     };
     if (id === 'news') openNewsPanel(this, closed);
     else if (id === 'login') openLoginPanel(this, change, closed);
+    else if (id === 'gift') openGiftPanel(this, change, closed);
     else if (id === 'month') openMonthPanel(this, change, closed);
     else openDailyPanel(this, change, closed);
   }
