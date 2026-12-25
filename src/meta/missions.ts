@@ -27,6 +27,7 @@ import { ROSTER, getRosterEntry } from '../config/roster';
 import { SHINY_COLORS } from '../config/shiny.data';
 import { TRAINING, TRAINING_PRESTIGE, type TrainingId } from '../config/training.config';
 import { seededRng, type Rng } from '../utils/random';
+import { eventProgress } from './event';
 import { rollRarity } from './gacha';
 import { addPlayerXp, rewardBoosters } from './player';
 import { save } from './save';
@@ -175,7 +176,7 @@ function available(m: MissionDef, target: number): boolean {
 }
 
 /** Tire `count` missions différentes. Même jour = mêmes missions pour tous les joueurs (selon ce qu'ils ont débloqué). */
-function drawMissions(count: number, week: number, seed: number, avoid: string[] = []): MissionState[] {
+export function drawMissions(count: number, week: number, seed: number, avoid: string[] = []): MissionState[] {
   const rng = seededRng(seed);
   const rank = rewardRank();
   const pool = MISSIONS.filter((m) => (week ? m.weekly : m.daily) !== undefined);
@@ -185,7 +186,7 @@ function drawMissions(count: number, week: number, seed: number, avoid: string[]
     [pool[i], pool[j]] = [pool[j], pool[i]];
   }
   const ok = pool.map((m) => ({ m, target: missionTarget(m, rank, week) })).filter((x) => available(x.m, x.target));
-  // les missions de la semaine d'avant passent en dernier
+  // les missions à éviter (celles de la semaine d'avant) passent en dernier
   ok.sort((a, b) => Number(avoid.includes(a.m.id)) - Number(avoid.includes(b.m.id)));
   return ok.slice(0, count).map(({ m, target }) => ({ id: m.id, target, got: 0 }));
 }
@@ -272,7 +273,7 @@ export function takeLate(): string[] {
 
 export type MissionEvent = Partial<Record<Metric, number>> & { hero?: string };
 
-function bump(m: MissionState, ev: MissionEvent): void {
+export function bump(m: MissionState, ev: MissionEvent): void {
   if (isDone(m)) return;
   if (m.id === 'heroes') {
     if (!ev.hero || m.seen?.includes(ev.hero)) return;
@@ -298,6 +299,7 @@ function advance(m: MissionsSave, ev: MissionEvent): void {
 export function missionEvent(ev: MissionEvent, now: number = dayNumber()): void {
   advance(missions(now), ev);
   save.write();
+  eventProgress(ev, now);
 }
 
 // ---------------------------------------------------------------- à récupérer

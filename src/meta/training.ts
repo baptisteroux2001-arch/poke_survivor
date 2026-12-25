@@ -1,5 +1,6 @@
 import { prestigeRerolls, TRAINING, TRAINING_PRESTIGE, trainingCostAt, type TrainingDef, type TrainingId } from '../config/training.config';
 import { addModifiers, emptyModifiers, type Modifiers } from '../game/stats';
+import { eventProgress, useEventPart } from './event';
 import { useGiftPart } from './gift';
 import { missionEvent } from './missions';
 import { save } from './save';
@@ -37,9 +38,12 @@ export function applyFreeTraining(id: TrainingId): boolean {
   if (freeTraining() <= 0 || nextTrainingCost(id) === null) return false;
   save.data.freeTraining = freeTraining() - 1;
   save.data.training[id] = trainingRank(id) + 1;
-  // ceux du cadeau de Noël ne font pas avancer les missions
+  // ceux du cadeau de Noël ne font avancer aucune mission, ceux du shop de Noël seulement celles de l'événement
   if (useGiftPart('training')) save.write();
-  else missionEvent({ training: 1 });
+  else if (useEventPart('training')) {
+    save.write();
+    eventProgress({ training: 1 });
+  } else missionEvent({ training: 1 });
   return true;
 }
 

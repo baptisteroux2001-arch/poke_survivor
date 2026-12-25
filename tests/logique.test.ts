@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ATTACKS, BONUSES, EVOLUTIONS, ITEMS, ITEM_STARS, attackMaxLevel, bonusMods, evolutionOf, itemStepBonus, type AttackId, type BonusId, type ItemId } from '../src/config/augments.config';
 import { POKEMON } from '../src/config/pokemon.config';
 import { ROSTER } from '../src/config/roster';
@@ -1749,7 +1749,8 @@ describe('version 1.2', () => {
     expect('feu_d_enfer' in ATTACKS || 'feu_sacre' in ATTACKS).toBe(false);
     const { VERSION, NEWS } = await import('../src/config/news.config');
     expect(JSON.parse(readFileSync('package.json', 'utf8')).version).toBe(`${VERSION}.0`);
-    expect(NEWS.title).toContain(VERSION);
+    expect(NEWS.map((n) => n.version)).toEqual([VERSION, '1.2', '1.1']);
+    for (const n of NEWS) expect(n.items.length).toBeLessThanOrEqual(7);
   });
 
   it('tutoriel : une étape explique les prestiges des Pokémon', async () => {
@@ -1757,5 +1758,153 @@ describe('version 1.2', () => {
     const step = tutorialSteps('Pikachu', { move: '', choices: '', reroll: '', pause: '' }).find((x) => x.title === 'Prestiges des Pokémon');
     expect(step?.text).toContain('prestiges 1, 2 et 4');
     expect(step?.text).toContain('Obsidienne (prestige 3)');
+  });
+});
+
+describe('événement de Noël « Booster en folie »', () => {
+  const at = (m: number, d: number, h = 12) => vi.setSystemTime(new Date(m === 12 ? 2026 : 2027, m - 1, d, h));
+  let before: typeof save.data;
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    before = save.data;
+    save.data = { ...structuredClone(before), coins: 0, event: undefined, missions: undefined, giftLeft: undefined, freeTraining: 0, training: {}, rewardBoosters: {}, player: undefined, stats: freshStats(), owned: { pikachu: { level: 5, xp: 0, candies: 0 } }, selected: 'pikachu' };
+  });
+  afterEach(() => {
+    save.data = before;
+    vi.useRealTimers();
+  });
+
+  it('dure 14 jours, puis 2 jours de shop', async () => {
+    const { eventPhase, eventDaysLeft, xmasEvent } = await import('../src/meta/event');
+    const phase = (m: number, d: number, h?: number) => (at(m, d, h), eventPhase());
+    expect(phase(12, 25, 23)).toBe('before');
+    expect(xmasEvent()).toBeNull();
+    expect(phase(12, 26, 0)).toBe('open');
+    expect(eventDaysLeft()).toBe(14);
+    expect(phase(1, 8, 23)).toBe('open');
+    expect(eventDaysLeft()).toBe(1);
+    expect(phase(1, 9, 0)).toBe('shop');
+    expect(phase(1, 10, 23)).toBe('shop');
+    expect(phase(1, 11, 0)).toBe('over');
+  });
+
+  it('les missions suffisent pour vider le shop, avec de la marge ; objectifs croissants à tous les rangs', async () => {
+    const { EVENT_SHOP, LONG_MISSIONS, XMAS_BOOSTER, XMAS_EVENT, longTargets } = await import('../src/config/event.config');
+    const shop = EVENT_SHOP.reduce((n, i) => n + i.price * i.stock, 0);
+    const long = LONG_MISSIONS.length * XMAS_EVENT.tierGifts.reduce((a, b) => a + b, 0);
+    const D = XMAS_EVENT.daily;
+    expect(shop).toBe(2000);
+    expect(long + 14 * (D.count * D.gifts + D.bonus)).toBe(2360);
+    for (const m of LONG_MISSIONS)
+      for (let rank = 1; rank <= 10; rank++) {
+        const t = longTargets(m, rank);
+        expect(t).toHaveLength(5);
+        t.forEach((n, i) => expect(n, `${m.id} rang ${rank}`).toBeGreaterThan(i ? t[i - 1] : 0));
+      }
+    expect(Object.values(XMAS_BOOSTER.rates).reduce((a, b) => a + b, 0)).toBe(100);
+    // shiny : 1 carte sur 250
+    expect(SHINY.boosterRate * XMAS_BOOSTER.shinyMult).toBeCloseTo(1 / 250);
+  });
+
+  it('missions : avancent en jouant, paliers et missions du jour récupérés une seule fois', async () => {
+    const E = await import('../src/meta/event');
+    const { missionEvent, missions } = await import('../src/meta/missions');
+    at(12, 26);
+    const st = E.xmasEvent()!;
+    expect(st.daily).toHaveLength(3);
+    const daily = missions().daily.list.map((q) => q.id);
+    for (const q of st.daily) expect(daily).not.toContain(q.id);
+    const q = st.long.find((x) => x.id === 'evolutions')!;
+    missionEvent({ evolutions: 16 });
+    expect(q.got).toBe(16);
+    expect(E.claimEventTier('evolutions')).toBe(10);
+    expect(E.claimEventTier('evolutions')).toBe(20);
+    expect(E.claimEventTier('evolutions')).toBe(0);
+    expect(st.gifts).toBe(30);
+    st.daily.forEach((x) => (x.got = x.target));
+    expect([0, 1, 2, 0].map((i) => E.claimEventDaily(i))).toEqual([10, 10, 20, 0]);
+    expect(st.gifts).toBe(70);
+    // jours de connexion : un par jour, et missions du jour finies mais oubliées versées le lendemain
+    expect(st.long.find((x) => x.id === 'days')!.got).toBe(1);
+    at(12, 27);
+    E.xmasEvent()!.daily[0].got = 1e9;
+    E.xmasEvent();
+    expect(st.long.find((x) => x.id === 'days')!.got).toBe(2);
+    at(12, 28);
+    expect(E.xmasEvent()!.gifts).toBe(80);
+    expect(missions().late?.join()).toContain('10 cadeaux');
+  });
+
+  it('shop : prix, stock, et ce qui en vient ne compte que pour les missions de l’événement', async () => {
+    const E = await import('../src/meta/event');
+    const { missions } = await import('../src/meta/missions');
+    const { applyFreeTraining } = await import('../src/meta/training');
+    const { rewardBoosters } = await import('../src/meta/player');
+    at(12, 26);
+    const st = E.xmasEvent()!;
+    st.gifts = 39;
+    expect(E.buyEventItem('noel')).toEqual([]);
+    st.gifts = 40 + 30 + 150;
+    expect(E.buyEventItem('noel')).toHaveLength(1);
+    expect(E.buyEventItem('training')).toHaveLength(1);
+    expect(E.buyEventItem('secret')).toHaveLength(1);
+    expect(st.gifts).toBe(0);
+    st.gifts = 1000;
+    expect(E.buyEventItem('secret')).toEqual([]); // un seul en stock
+    expect(st.gifts).toBe(1000);
+    expect(rewardBoosters()).toMatchObject({ noel: 1, secret: 1 });
+    // niveau gratuit du shop : rien pour la mission « du jour »
+    const M = missions();
+    M.daily.list.push({ id: 'training', target: 99, got: 0 });
+    st.daily.push({ id: 'training', target: 99, got: 0 });
+    save.data.freeTraining = 2;
+    applyFreeTraining('attaque');
+    expect([M.daily.list.at(-1)!.got, st.daily.at(-1)!.got]).toEqual([0, 1]);
+    // le suivant vient d'ailleurs : il compte partout
+    applyFreeTraining('attaque');
+    expect([M.daily.list.at(-1)!.got, st.daily.at(-1)!.got]).toEqual([1, 2]);
+    expect([E.useEventPart('noel'), E.useEventPart('noel')]).toEqual([true, false]);
+  });
+
+  it('fin : paliers oubliés versés, plus de progression, puis les cadeaux restants deviennent des pièces', async () => {
+    const E = await import('../src/meta/event');
+    const { missionEvent, missions } = await import('../src/meta/missions');
+    at(1, 8);
+    const st = E.xmasEvent()!;
+    missionEvent({ bosses: 12 });
+    at(1, 9);
+    missionEvent({ bosses: 500 });
+    expect(E.xmasEvent()!.gifts).toBe(30);
+    expect(st.long.find((x) => x.id === 'bosses')!.got).toBe(12);
+    expect(E.buyEventItem('candy')).toHaveLength(1);
+    at(1, 11);
+    missions(); // les missions du jour ordinaires finies versent aussi leurs pièces
+    const coins = save.data.coins;
+    expect(E.xmasEvent()).toBeNull();
+    expect(save.data.coins).toBe(coins + 20 * 20);
+    expect(E.xmasEvent()).toBeNull();
+    expect(save.data.coins).toBe(coins + 400);
+    expect(missions().late?.join()).toContain('400 pièces');
+  });
+
+  it('Booster de Noël : toutes les générations, Épique ou mieux garanti, taux affichés', async () => {
+    const { XMAS_BOOSTER } = await import('../src/config/event.config');
+    const { drawSpecialPack } = await import('../src/meta/gacha');
+    const rng = seededRng(5);
+    const count: Record<string, number> = {};
+    const gens = new Set<number>();
+    const N = 20000;
+    for (let k = 0; k < N; k++) {
+      const r = drawSpecialPack(5, ROSTER, XMAS_BOOSTER.rates, XMAS_BOOSTER.min, rng);
+      expect(r).toHaveLength(5);
+      expect(r.some((c) => ['epique', 'legendaire', 'secret'].includes(c.rarity))).toBe(true);
+      for (const c of r) {
+        count[c.rarity] = (count[c.rarity] ?? 0) + 1;
+        gens.add(ROSTER.find((p) => p.id === c.id)!.generation);
+      }
+    }
+    expect(gens.size).toBe(5);
+    expect(count.legendaire / (N * 5)).toBeCloseTo(0.03, 2);
+    expect(count.secret / (N * 5)).toBeCloseTo(0.01, 2);
   });
 });

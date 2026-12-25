@@ -8,6 +8,7 @@ import { BOSSES } from './waves.config';
 import { RARITIES } from './rarities.config';
 import { LOOKS, LOOK_IDS, MAX_POKEMON_PRESTIGE, PRESTIGE_REWARDS, lookPrestige } from './prestige.config';
 import { POKEMON_LEVELS } from './progression.config';
+import { LONG_MISSIONS, XMAS_EVENT } from './event.config';
 import { DAILY_COUNT, LOGIN_DAYS, MONTH, WEEK_COUNT } from './missions.config';
 
 /**
@@ -15,7 +16,7 @@ import { DAILY_COUNT, LOGIN_DAYS, MONTH, WEEK_COUNT } from './missions.config';
  * (et à revoir dans les Paramètres).
  * Chaque étape met en lumière une zone du menu (`target`) et l'explique dans une bulle.
  */
-export type TutorialTarget = 'hero' | 'coins' | 'account' | `icon:${'news' | 'login' | 'month' | 'daily'}` | `entry:${string}`;
+export type TutorialTarget = 'hero' | 'coins' | 'account' | `icon:${'news' | 'login' | 'month' | 'daily' | 'event'}` | `entry:${string}`;
 
 export interface TutorialStep {
   title: string;
@@ -136,6 +137,13 @@ export function tutorialSteps(partner: string, keys: TutorialKeys): TutorialStep
       title: 'Missions du jour',
       text: `${DAILY_COUNT} petites missions par jour : vaincre des Pokémon, gagner des étapes, ouvrir des cartes… Chacune a sa récompense, et un booster t'attend quand elles sont toutes finies. Elles changent à minuit. Une pastille rouge te prévient quand il y a quelque chose à récupérer. Et tout en haut, l'icône d'information te montre les nouveautés du jeu.`,
       target: 'icon:daily',
+      box: 'right',
+    },
+    {
+      // montrée seulement pendant l'événement (l'icône n'existe pas en dehors)
+      title: `Événement « ${XMAS_EVENT.name} »`,
+      text: `L'événement de Noël, pendant 2 semaines ! ${XMAS_EVENT.daily.count} missions par jour et ${LONG_MISSIONS.length} grandes missions à ${XMAS_EVENT.tierGifts.length} paliers te donnent des cadeaux. Échange-les dans son shop contre des boosters, des pièces et bien d'autres récompenses. Le Booster de Noël n'existe que là : ses cartes viennent de toutes les régions à la fois. Les boosters achetés s'ouvrent dans le Booster Shop.`,
+      target: 'icon:event',
       box: 'right',
     },
     {

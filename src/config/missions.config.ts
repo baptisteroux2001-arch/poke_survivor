@@ -135,6 +135,8 @@ export type Metric =
   | 'runs'
   | 'coins'
   | 'cards'
+  /** Cartes Épiques ou mieux (événement de Noël seulement). */
+  | 'epics'
   | 'training'
   | 'heroes'
   | 'xp'

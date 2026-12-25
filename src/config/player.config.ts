@@ -46,14 +46,17 @@ export const PLAYER = {
  * La rareté du booster est à la fois garantie (au moins une carte de cette rareté) et le maximum :
  * pas d'Épique dans un Booster Rare, pas de Légendaire dans un Booster Épique… La pitié du Booster Shop n'y compte pas.
  */
-export type RewardBoosterId = 'classique' | 'epique' | 'legendaire' | 'secret';
+export type RewardBoosterId = 'classique' | 'epique' | 'legendaire' | 'secret' | 'noel';
 export const REWARD_BOOSTERS: Record<RewardBoosterId, { name: string; /** Au moins une carte de cette rareté, et aucune au-dessus. */ rarity: RarityId; cards: number; color: number }> = {
   classique: { name: 'Booster Rare', rarity: 'rare', cards: 5, color: 0x42a5f5 },
   epique: { name: 'Booster Épique', rarity: 'epique', cards: 5, color: 0xb44dff },
   legendaire: { name: 'Booster Légendaire', rarity: 'legendaire', cards: 5, color: 0xffb300 },
   secret: { name: 'Booster Secret', rarity: 'secret', cards: 5, color: 0xff3a6a },
+  // événement de Noël : toutes les générations, Épique ou mieux, sans maximum (voir XMAS_BOOSTER, event.config.ts)
+  noel: { name: 'Booster de Noël', rarity: 'epique', cards: 5, color: 0x4fd080 },
 };
-export const REWARD_BOOSTER_IDS = Object.keys(REWARD_BOOSTERS) as RewardBoosterId[];
+/** Les boosters habituels (sans celui de Noël, réservé à son événement). */
+export const REWARD_BOOSTER_IDS: RewardBoosterId[] = ['classique', 'epique', 'legendaire', 'secret'];
 
 /** XP pour passer du niveau `level` au suivant. */
 export function xpToNext(level: number): number {

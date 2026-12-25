@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { NEWS, VERSION } from '../config/news.config';
+import { NEWS, VERSION, type UpdateNote } from '../config/news.config';
 import { menuIconKey } from '../gfx/menuIcons';
 import { sfx } from '../gfx/sfx';
 import { UI } from '../gfx/uiKit';
@@ -11,26 +11,42 @@ import { label } from './text';
 /** La note de mise à jour doit-elle s'ouvrir toute seule à la connexion ? */
 export const newsDue = (): boolean => save.data.newsHidden !== VERSION;
 
-/** Note de mise à jour, avec la case « Ne plus revoir de nouveau ». */
+/** Notes de mise à jour : un onglet par version (la dernière d'abord), et la case « Ne plus revoir de nouveau ». */
 export function openNewsPanel(scene: Phaser.Scene, onClose: () => void): void {
   const W = 680;
   const row = 50;
-  const H = 62 + NEWS.items.length * row + 60;
-  const m = openModal(scene, NEWS.title, W, H, onClose);
+  const H = 88 + Math.max(...NEWS.map((n) => n.items.length)) * row + 54;
+  const m = openModal(scene, 'NOTES DE MISE À JOUR', W, H, onClose);
   const { body: c, x, y } = m;
-  NEWS.items.forEach((it, i) => {
-    const ry = y + 50 + i * row;
-    const bg = scene.add.graphics();
-    bg.fillStyle(i % 2 ? 0xffffff : 0xe9e3cc, 0.8).fillRoundedRect(x + 18, ry, W - 36, row - 4, 6);
-    c.add(bg);
-    c.add(scene.add.image(x + 44, ry + 23, menuIconKey(it.icon)).setScale(0.67));
-    c.add(label(scene, x + 70, ry + 4, it.title, 14, '#b03020', DARK));
-    const t = label(scene, x + 70, ry + 24, it.text, 11, UI.textDark, DARK);
-    c.add(t.setScale(Math.min(1, (W - 104) / t.width)));
+  const note = scene.add.container(0, 0);
+  c.add(note);
+  const tabs = NEWS.map((n, i) => {
+    const b = new Button(scene, x + 18 + 48 + i * 102, y + 62, `v${n.version}`, () => {
+      sfx.pick();
+      show(n);
+    }, 96, 32, 'blue');
+    c.add(b);
+    return b;
   });
+  const show = (n: UpdateNote) => {
+    tabs.forEach((b, i) => b.setVariant(NEWS[i] === n ? 'gold' : 'blue'));
+    note.removeAll(true);
+    note.add(label(scene, x + W - 20, y + 62, `Mise à jour ${n.version} du ${n.date}`, 12, SOFT, DARK).setOrigin(1, 0.5));
+    n.items.forEach((it, i) => {
+      const ry = y + 86 + i * row;
+      const bg = scene.add.graphics();
+      bg.fillStyle(i % 2 ? 0xffffff : 0xe9e3cc, 0.8).fillRoundedRect(x + 18, ry, W - 36, row - 4, 6);
+      note.add(bg);
+      note.add(scene.add.image(x + 44, ry + 23, menuIconKey(it.icon)).setScale(0.67));
+      note.add(label(scene, x + 70, ry + 4, it.title, 14, '#b03020', DARK));
+      const t = label(scene, x + 70, ry + 24, it.text, 11, UI.textDark, DARK);
+      note.add(t.setScale(Math.min(1, (W - 104) / t.width)));
+    });
+  };
+  show(NEWS[0]);
 
   // case à cocher
-  const fy = y + H - 32;
+  const fy = y + H - 28;
   const bx = x + 32;
   const tick = scene.add.graphics();
   const draw = () => {

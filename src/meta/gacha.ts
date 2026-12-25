@@ -19,13 +19,13 @@ function atLeast(r: RarityId, min: RarityId): boolean {
 }
 
 /** Tire une rareté selon les taux (en ne gardant que les raretés qui ont des Pokémon). */
-export function rollRarity(available: Set<RarityId>, rng: Rng, minRarity: RarityId = 'commune'): RarityId {
+export function rollRarity(available: Set<RarityId>, rng: Rng, minRarity: RarityId = 'commune', rates: Record<RarityId, number> = GACHA.rates): RarityId {
   const pool = RARITY_ORDER.filter((r) => available.has(r) && atLeast(r, minRarity));
   let total = 0;
-  for (const r of pool) total += GACHA.rates[r];
+  for (const r of pool) total += rates[r];
   let x = rng() * total;
   for (const r of pool) {
-    x -= GACHA.rates[r];
+    x -= rates[r];
     if (x < 0) return r;
   }
   return pool[pool.length - 1];
@@ -108,6 +108,22 @@ export function drawRewardPack(count: number, candidates: Candidate[], rarity: R
   }
   const top = [...RARITY_ORDER].reverse().find((r) => available.has(r))!;
   if (!results.some((r) => r.rarity === top)) results[results.length - 1] = { id: pick(top).id, rarity: top, guaranteed: true };
+  return results;
+}
+
+/**
+ * Booster spécial (Noël) : `count` cartes parmi tous les `candidates`, avec ses propres taux et sans rareté maximum.
+ * Si aucune n'atteint `min`, la dernière est relevée exactement à cette rareté : les chances de Légendaire et de Secret
+ * restent celles affichées.
+ */
+export function drawSpecialPack(count: number, candidates: Candidate[], rates: Record<RarityId, number>, min: RarityId, rng: Rng = Math.random): PullResult[] {
+  const available = new Set(candidates.map((c) => c.rarity));
+  const card = (rarity: RarityId, guaranteed: boolean): PullResult => {
+    const list = candidates.filter((c) => c.rarity === rarity);
+    return { id: list[Math.floor(rng() * list.length)].id, rarity, guaranteed };
+  };
+  const results = Array.from({ length: count }, () => card(rollRarity(available, rng, 'commune', rates), false));
+  if (!results.some((r) => atLeast(r.rarity, min))) results[count - 1] = card(min, true);
   return results;
 }
 

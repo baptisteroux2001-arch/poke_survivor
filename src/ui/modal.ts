@@ -31,12 +31,16 @@ export interface Modal {
   close: () => void;
 }
 
-/** Fenêtre claire au centre de l'écran, au-dessus du menu : titre, croix, clic à côté ou Échap pour fermer. */
-export function openModal(scene: Phaser.Scene, title: string, w: number, h: number, onClose?: () => void): Modal {
+/**
+ * Fenêtre claire au centre de l'écran, au-dessus du menu : titre, croix, clic à côté ou Échap pour fermer.
+ * `backdrop` : décor plein écran derrière la fenêtre, à la place du voile sombre (il disparaît avec elle).
+ */
+export function openModal(scene: Phaser.Scene, title: string, w: number, h: number, onClose?: () => void, backdrop?: Phaser.GameObjects.Container): Modal {
   const x = (VIEW.width - w) / 2;
   const y = (VIEW.height - h) / 2;
   const root = scene.add.container(0, 0).setDepth(300);
-  const shield = fullScreenRect(scene, 0x080a14, 0.6).setInteractive();
+  const shield = fullScreenRect(scene, 0x080a14, backdrop ? 0.001 : 0.6).setInteractive();
+  if (backdrop) root.add(backdrop);
   root.add([shield, panel(scene, x, y, w, h, 'light').setInteractive()]);
   let closed = false;
   const close = () => {

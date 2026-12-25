@@ -6,6 +6,7 @@ import { POKEMON_LEVELS, gainPokemonXp, migrateOldLevel } from '../config/progre
 import { MAX_POKEMON_PRESTIGE, PRESTIGE_REWARDS, lookPrestige, type Look } from '../config/prestige.config';
 import { SHINY_HUNTER } from '../config/shiny.config';
 import { DEBUG_TOOLS } from '../config/debug.config';
+import type { EventSave } from './event';
 import type { MissionsSave } from './missions';
 
 /**
@@ -89,7 +90,7 @@ export interface SaveData {
     claimedExtra?: number[];
   };
   /** Boosters gagnés avec les niveaux de joueur, pas encore ouverts. */
-  rewardBoosters?: Partial<Record<'classique' | 'epique' | 'legendaire' | 'secret', number>>;
+  rewardBoosters?: Partial<Record<'classique' | 'epique' | 'legendaire' | 'secret' | 'noel', number>>;
   /** Mode Aventure : nombre de victoires par étape (« 1-3 », … ; « L-2 » pour la Ligue). */
   adventure: {
     cleared: Record<string, number>;
@@ -118,6 +119,8 @@ export interface SaveData {
   gifts?: string[];
   /** Booster et niveaux gratuits d'un cadeau, pas encore utilisés : ils ne comptent pas dans les missions. */
   giftLeft?: { booster: number; training: number };
+  /** Événement de Noël : cadeaux, missions, achats (voir meta/event). */
+  event?: EventSave;
   /** Succès « Chasseur de shiny » déjà passé aux paliers de la version 1.1. */
   shinyTiers11?: boolean;
   stats: PlayStats;

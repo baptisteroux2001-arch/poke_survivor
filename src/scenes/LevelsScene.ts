@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { music } from '../audio/music';
-import { PLAYER, REWARD_BOOSTERS, xpToNext, type RewardBoosterId } from '../config/player.config';
+import { PLAYER, REWARD_BOOSTERS, REWARD_BOOSTER_IDS, xpToNext, type RewardBoosterId } from '../config/player.config';
 import { rewardPackTexture } from '../gfx/gachaArt';
 import { menuBackdrop } from '../gfx/backdrops';
 import { toCss } from '../gfx/color';
@@ -130,10 +130,10 @@ export class LevelsScene extends Phaser.Scene {
     // boosters gagnés pas encore ouverts
     c.add(label(this, LX + 20, LY + 372, 'BOOSTERS À OUVRIR (Booster Shop)', 12, '#ffcb05'));
     const rb = rewardBoosters();
-    Object.keys(REWARD_BOOSTERS).forEach((id, i) => {
+    REWARD_BOOSTER_IDS.forEach((id, i) => {
       const x = LX + 44 + i * 64;
-      c.add(miniBooster(this, x, LY + 408, id as RewardBoosterId, 40));
-      c.add(label(this, x, LY + 440, `×${rb[id as RewardBoosterId]}`, 14, rb[id as RewardBoosterId] ? '#ffffff' : UI.textDim).setOrigin(0.5));
+      c.add(miniBooster(this, x, LY + 408, id, 40));
+      c.add(label(this, x, LY + 440, `×${rb[id]}`, 14, rb[id] ? '#ffffff' : UI.textDim).setOrigin(0.5));
     });
   }
 

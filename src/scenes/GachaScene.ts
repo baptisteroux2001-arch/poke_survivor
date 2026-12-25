@@ -9,7 +9,9 @@ import { sfx } from '../gfx/sfx';
 import { creatureKey, fitToSize } from '../gfx/textures';
 import { hasShiny, holoSweep, holoTexture, shinyKey, shinySparkle } from '../gfx/shiny';
 import { SHINY } from '../config/shiny.config';
-import { drawPack, drawRewardPack, pullsBeforePity, type PullResult } from '../meta/gacha';
+import { drawPack, drawRewardPack, drawSpecialPack, pullsBeforePity, type PullResult } from '../meta/gacha';
+import { XMAS_BOOSTER } from '../config/event.config';
+import { eventProgress, useEventPart, xmasEvent } from '../meta/event';
 import { REWARD_BOOSTER_IDS, REWARD_BOOSTERS, type RewardBoosterId } from '../config/player.config';
 import { missionEvent } from '../meta/missions';
 import { useGiftPart } from '../meta/gift';
@@ -24,7 +26,7 @@ import { keep, label } from '../ui/text';
 import { addGlint } from '../ui/glint';
 import { CaptureFx, hue, RAINBOW } from '../gfx/captureFx';
 import { RES, setupView, VIEW, fullScreenRect } from '../ui/view';
-import { boosterAccent, boosterTextures, type PackId, cardArtRect, cardBackTexture, cardFrontTexture, generateGachaArt, PACK_H, PACK_TEAR, PACK_W } from '../gfx/gachaArt';
+import { boosterAccent, boosterTextures, type PackId, cardArtRect, cardBackTexture, cardFrontTexture, generateGachaArt, PACK_H, PACK_TEAR, PACK_W, xmasBowTexture } from '../gfx/gachaArt';
 
 interface Shown extends PullResult {
   isNew: boolean;
@@ -369,6 +371,7 @@ export class GachaScene extends Phaser.Scene {
     if (this.pack?.active) this.pack.destroy();
 
     const g = this.booster;
+    const xmas = this.reward === 'noel';
     const style = this.packStyle();
     const tex = boosterTextures(this, style);
     const accent = boosterAccent(style);
@@ -377,30 +380,32 @@ export class GachaScene extends Phaser.Scene {
     const topImg = this.add.image(0, 0, tex.top).setOrigin(0, 0);
     topImg.preFX?.addShine(0.45, 0.25, 5);
     this.packTop = this.add.container(-PW / 2, -PH / 2, [topImg]);
+    // le nœud du booster de Noël part avec la bande déchirée
+    if (xmas) this.packTop.add(this.add.image(PW / 2, 5, xmasBowTexture(this)).setScale(0.9));
 
     // mascotte devant un halo, au cœur du tourbillon
     const halo = this.add.circle(0, 4, 50, accent, 0.28).setBlendMode(Phaser.BlendModes.ADD);
     this.tweens.add({ targets: halo, scale: 1.15, alpha: 0.42, duration: 1300, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-    const mascot = this.add.image(0, 8, creatureKey(BOOSTERS[g].mascot));
+    const mascot = this.add.image(0, 8, creatureKey(xmas ? XMAS_BOOSTER.mascot : BOOSTERS[g].mascot));
     fitToSize(mascot, 108);
     const logo = label(this, 0, -PH / 2 + 19 * 2 + 1, 'POKÉMON', 21, '#ffcb05', { stroke: '#2a4fa0', strokeThickness: 6 }).setOrigin(0.5);
     const R = this.reward ? REWARD_BOOSTERS[this.reward] : null;
-    const sub = label(this, 0, -PH / 2 + 31 * 2, (R ? R.name : BOOSTERS[g].title).toUpperCase(), 10, toCss(R ? 0xffffff : BOOSTERS[g].titleColor), { strokeThickness: 3 }).setOrigin(0.5);
+    const sub = label(this, 0, -PH / 2 + 31 * 2, (R ? R.name : BOOSTERS[g].title).toUpperCase(), xmas ? 12 : 10, toCss(R ? 0xffffff : BOOSTERS[g].titleColor), xmas ? { stroke: '#7a0a18', strokeThickness: 4 } : { strokeThickness: 3 }).setOrigin(0.5);
     if (sub.width > PW - 10) sub.setScale((PW - 10) / sub.width);
-    const ribbonText = R ? `1 ${RARITIES[R.rarity].label.toUpperCase()} GARANTI` : `GÉNÉRATION ${g}`;
+    const ribbonText = xmas ? 'TOUTES LES RÉGIONS' : R ? `1 ${RARITIES[R.rarity].label.toUpperCase()} GARANTI` : `GÉNÉRATION ${g}`;
     const ribbon = label(this, 0, PH / 2 - 17 * 2 + 1, ribbonText, 12, '#ffffff', { strokeThickness: 3 }).setOrigin(0.5);
     if (ribbon.width > PW - 12) ribbon.setScale((PW - 12) / ribbon.width);
     this.packShine = this.add.rectangle(0, 0, PW - 4, PH - 4, 0xffffff, 1).setAlpha(0).setBlendMode(Phaser.BlendModes.ADD);
     this.crack = this.add.graphics();
     this.pack = this.add.container(PACK_X, PACK_Y, [halo, body, mascot, logo, sub, ribbon, this.packTop, this.packShine, this.crack]).setDepth(25);
     this.glow.setFillStyle(accent);
-    for (const img of this.altarTint) img.setTint(BOOSTERS[g].altar);
+    for (const img of this.altarTint) img.setTint(xmas ? 0x8fe8a8 : BOOSTERS[g].altar);
     this.startIdle();
   }
 
   /** Emballage du booster : celui de la génération, ou celui du booster spécial gagné. */
   private packStyle(): PackId {
-    const special: Partial<Record<RewardBoosterId, PackId>> = { epique: 6, legendaire: 7, secret: 8 };
+    const special: Partial<Record<RewardBoosterId, PackId>> = { epique: 6, legendaire: 7, secret: 8, noel: 9 };
     return (this.reward && special[this.reward]) || this.booster;
   }
 
@@ -409,31 +414,37 @@ export class GachaScene extends Phaser.Scene {
     const x = 18;
     const y = 266;
     const w = 214;
-    const h = 208;
+    // booster de Noël : une ligne de plus, en tête, pendant l'événement et tant qu'il en reste
+    const xmas = !!xmasEvent() || rewardBoosters().noel > 0;
+    const ids: RewardBoosterId[] = xmas ? ['noel', ...REWARD_BOOSTER_IDS] : REWARD_BOOSTER_IDS;
+    const h = xmas ? 232 : 208;
+    const row = xmas ? 35 : 38;
+    const half = xmas ? 16 : 17;
     panel(this, x, y, w, h, 'panel');
     const g = this.add.graphics();
     g.fillStyle(0x2e9e6a).fillRect(x + 8, y + 8, w - 16, 20);
     g.fillStyle(0xffffff, 0.3).fillRect(x + 8, y + 8, w - 16, 3);
     g.fillStyle(0x000000, 0.25).fillRect(x + 8, y + 26, w - 16, 2);
     label(this, x + w / 2, y + 17, 'BOOSTERS GAGNÉS', 13, '#ffffff').setOrigin(0.5);
-    this.rewardRows = REWARD_BOOSTER_IDS.map((id, i) => {
+    this.rewardRows = ids.map((id, i) => {
       const B = REWARD_BOOSTERS[id];
-      const ry = y + 54 + i * 38;
+      const ry = y + 37 + half + i * row;
       // fiche : fond sombre, liseré de la couleur du booster
       const card = this.add.graphics();
-      card.fillStyle(UI.ink).fillRoundedRect(x + 8, ry - 17, w - 16, 34, 6);
-      card.fillStyle(0x1c2236).fillRoundedRect(x + 9, ry - 16, w - 18, 32, 5);
-      card.fillStyle(B.color, 0.9).fillRect(x + 10, ry - 15, 3, 30);
+      card.fillStyle(UI.ink).fillRoundedRect(x + 8, ry - half, w - 16, half * 2, 6);
+      card.fillStyle(0x1c2236).fillRoundedRect(x + 9, ry - half + 1, w - 18, half * 2 - 2, 5);
+      card.fillStyle(B.color, 0.9).fillRect(x + 10, ry - half + 2, 3, half * 2 - 4);
       miniBooster(this, x + 30, ry, id, 30);
-      label(this, x + 46, ry - 7, B.name.replace('Booster ', ''), 13, toCss(B.color)).setOrigin(0, 0.5);
+      label(this, x + 46, ry - 7, id === 'noel' ? 'Noël' : B.name.replace('Booster ', ''), 13, toCss(B.color)).setOrigin(0, 0.5);
       const count = label(this, x + 46, ry + 8, '', 11, UI.textDim).setOrigin(0, 0.5);
       const btn = new Button(this, x + w - 40, ry, 'Ouvrir', () => this.openReward(id), 60, 26, 'gold');
       return { id, count, btn };
     });
-    label(this, x + w / 2, y + h - 12, '5 cartes du booster choisi à droite', keep(10), UI.textDim).setOrigin(0.5);
+    const foot = label(this, x + w / 2, y + h - 12, xmas ? '5 cartes. Noël : toutes les régions' : '5 cartes du booster choisi à droite', keep(10), UI.textDim).setOrigin(0.5);
+    foot.setScale(Math.min(1, (w - 16) / foot.width));
   }
 
-  /** Ouvre un booster gagné : 5 cartes de la génération choisie, la garantie de rareté du booster. */
+  /** Ouvre un booster gagné : 5 cartes de la génération choisie (toutes pour celui de Noël), la garantie de rareté du booster. */
   private openReward(id: RewardBoosterId): void {
     if (this.busy || this.overlay) return;
     const rb = rewardBoosters();
@@ -444,7 +455,7 @@ export class GachaScene extends Phaser.Scene {
     rb[id] -= 1;
     this.reward = id;
     this.buildPack();
-    this.pull(REWARD_BOOSTERS[id].cards, 0, REWARD_BOOSTERS[id].rarity);
+    this.pull(REWARD_BOOSTERS[id].cards, 0, id);
   }
 
   /** Allume le booster d'une couleur (null : éteint). */
@@ -584,9 +595,9 @@ export class GachaScene extends Phaser.Scene {
     }
   }
 
-  /** Tire `count` cartes ; `rewardRarity` : booster gagné (cette rareté garantie et jamais dépassée, sans pitié). */
-  private pull(count: number, price: number, rewardRarity?: RarityId): void {
-    if (this.busy || (this.overlay && !rewardRarity)) return;
+  /** Tire `count` cartes ; `reward` : booster gagné (sa rareté garantie et jamais dépassée, sans pitié ; celui de Noël a ses propres règles). */
+  private pull(count: number, price: number, reward?: RewardBoosterId): void {
+    if (this.busy || (this.overlay && !reward)) return;
     if (price > 0 && !save.spend(price)) {
       this.cameras.main.shake(150, 0.006);
       this.pityText.setText('Pas assez de pièces !').setColor('#ff6b6b');
@@ -597,22 +608,27 @@ export class GachaScene extends Phaser.Scene {
       return;
     }
     this.busy = true;
-    const pool = ROSTER.filter((p) => p.generation === this.booster).map((p) => ({ id: p.id, rarity: p.rarity }));
+    const pool = ROSTER.filter((p) => reward === 'noel' || p.generation === this.booster).map((p) => ({ id: p.id, rarity: p.rarity }));
     let results: PullResult[];
-    if (rewardRarity) results = drawRewardPack(count, pool, rewardRarity);
+    if (reward === 'noel') results = drawSpecialPack(count, pool, XMAS_BOOSTER.rates, XMAS_BOOSTER.min);
+    else if (reward) results = drawRewardPack(count, pool, REWARD_BOOSTERS[reward].rarity);
     else {
       const d = drawPack(count, this.pityOf(this.booster), pool);
       results = d.results;
       this.setPity(this.booster, d.pity);
     }
     // le booster du cadeau de Noël ne compte ni dans les missions ni dans les succès
-    if (!(rewardRarity === 'secret' && useGiftPart('booster'))) {
+    if (!(reward === 'secret' && useGiftPart('booster'))) {
       save.data.gacha.totalPulls += count;
-      missionEvent({ cards: count });
+      const ev = { cards: count, epics: results.filter((r) => RARITY_ORDER.indexOf(r.rarity) >= RARITY_ORDER.indexOf('epique')).length };
+      // ceux du shop de Noël ne font avancer que les missions de l'événement
+      if (reward && useEventPart(reward)) eventProgress(ev);
+      else missionEvent(ev);
     }
+    const shinyRate = SHINY.boosterRate * (reward === 'noel' ? XMAS_BOOSTER.shinyMult : 1);
     const shown: Shown[] = results.map((r) => {
       const isNew = !save.reallyOwned(r.id);
-      const shiny = hasShiny(r.id) && Math.random() < SHINY.boosterRate;
+      const shiny = hasShiny(r.id) && Math.random() < shinyRate;
       const { candies, coins, newShiny } = save.grant(r.id, shiny);
       return { ...r, isNew, candies, coins, shiny, newShiny };
     });

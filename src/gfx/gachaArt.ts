@@ -590,10 +590,10 @@ interface PackStyle {
   trim: number;
 }
 
-/** Emballages : 1 à 5 = générations ; 6 Épique, 7 Légendaire, 8 Secret (boosters des niveaux de joueur). */
-export type PackId = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+/** Emballages : 1 à 5 = générations ; 6 Épique, 7 Légendaire, 8 Secret (boosters des niveaux de joueur) ; 9 Noël (dessin à part). */
+export type PackId = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
 
-const PACK_STYLES: Record<PackId, PackStyle> = {
+const PACK_STYLES: Record<Exclude<PackId, 9>, PackStyle> = {
   // Kanto : tourbillon de flammes rouge et orange (Dracaufeu)
   1: { foil: [0x3a0508, 0x6e0c10, 0xa8161a, 0xd8341e, 0xf2662a, 0xffa040, 0xffd870], crimp: [0x2a0406, 0x5c0c0e, 0x9a2018, 0xd85a38, 0xf8a070], band: 0x1c0a10, trim: 0xffc94a },
   // Johto : tourbillon argent et bleu nuit (Lugia)
@@ -613,7 +613,7 @@ const PACK_STYLES: Record<PackId, PackStyle> = {
 };
 
 /** Couleur du pixel (x, y) du booster, ou null en dehors (dents des soudures). */
-function packPixel(gen: PackId, x: number, y: number): number | null {
+function packPixel(gen: Exclude<PackId, 9>, x: number, y: number): number | null {
   const st = PACK_STYLES[gen];
   const W = PACK_W;
   const H = PACK_H;
@@ -656,6 +656,7 @@ function packPixel(gen: PackId, x: number, y: number): number | null {
 }
 
 function drawPack(put: Put, gen: PackId, from: number, to: number): void {
+  if (gen === 9) return drawXmasPack(put, from, to);
   for (let y = from; y < to; y++) {
     for (let x = 0; x < PACK_W; x++) {
       const c = packPixel(gen, x, y);
@@ -674,7 +675,7 @@ export function boosterTextures(scene: Phaser.Scene, gen: PackId): { top: string
 
 /** Couleur d'accent d'un booster (rayons, cercles). */
 export function boosterAccent(gen: PackId): number {
-  return [0, 0xff8a3a, 0x8ec0ff, 0x6ee89a, 0xa8b0ff, 0x8ae0ff, 0xd070ff, 0xffd040, 0xff5a8a][gen];
+  return [0, 0xff8a3a, 0x8ec0ff, 0x6ee89a, 0xa8b0ff, 0x8ae0ff, 0xd070ff, 0xffd040, 0xff5a8a, 0xffe27a][gen];
 }
 
 // ================================================================ boosters gagnés (niveaux de joueur)
@@ -683,6 +684,7 @@ export function boosterAccent(gen: PackId): number {
 export const RPACK_W = 22;
 export const RPACK_H = 32;
 type RewardPack = 'classique' | 'epique' | 'legendaire' | 'secret';
+type AnyRewardPack = RewardPack | 'noel';
 
 const RPACK_STYLE: Record<RewardPack, { foil: number[]; crimp: number[]; trim: number; gem: number[] }> = {
   // Rare : aluminium bleu ciel, Poké Ball au centre
@@ -772,8 +774,9 @@ function rpackEmblem(put: Put, id: RewardPack): void {
 }
 
 /** Texture du petit booster gagné `id` (clé `rpack_<id>`). */
-export function rewardPackTexture(scene: Phaser.Scene, id: RewardPack): string {
+export function rewardPackTexture(scene: Phaser.Scene, id: AnyRewardPack): string {
   return canvas(scene, `rpack_${id}`, RPACK_W, RPACK_H, (put) => {
+    if (id === 'noel') return drawXmasMini(put);
     for (let y = 0; y < RPACK_H; y++)
       for (let x = 0; x < RPACK_W; x++) {
         const c = rpackPixel(id, x, y);
@@ -781,4 +784,158 @@ export function rewardPackTexture(scene: Phaser.Scene, id: RewardPack): string {
       }
     rpackEmblem(put, id);
   });
+}
+
+// ================================================================ booster de Noël (événement)
+
+const XGREEN = [0x04180f, 0x083322, 0x0d5636, 0x16804c, 0x36ac68, 0x8ce0a0, 0xeefff0];
+const XRED = [0x3a040c, 0x740a18, 0xb01424, 0xdc2a34, 0xf6605a, 0xffb0a4];
+const XGOLD = 0xffd45a;
+const XSNOW = [0xb4cdf0, 0xdcebff, 0xffffff];
+
+/** Sucre d'orge : rayures rouges et blanches en diagonale. */
+function candyCane(x: number, y: number): number {
+  const k = (x + y) % 10;
+  if (k < 5) return k === 0 ? 0xffffff : k === 4 ? 0xd0d8ea : 0xf2f5fc;
+  return k === 5 ? 0xf6605a : k === 9 ? 0x9a1020 : 0xd82632;
+}
+
+/** Longueur des coulures de neige à la colonne x. */
+const snowDrip = (x: number, seed: number): number => Math.round(1.6 + 1.5 * Math.sin(x * 0.42 + seed) + 1.2 * Math.sin(x * 0.93 + seed * 2.1));
+
+function snowflake(put: Put, cx: number, cy: number, r: number, c: number): void {
+  for (let k = -r; k <= r; k++) {
+    put(c, cx + k, cy);
+    put(c, cx, cy + k);
+    if (Math.abs(k) < r) {
+      put(c, cx + k, cy + k);
+      put(c, cx + k, cy - k);
+    }
+  }
+  if (r < 3) return;
+  for (const s of [-1, 1]) {
+    put(c, cx + s * (r - 1), cy - 1);
+    put(c, cx + s * (r - 1), cy + 1);
+    put(c, cx - 1, cy + s * (r - 1));
+    put(c, cx + 1, cy + s * (r - 1));
+  }
+}
+
+/** Emballage de Noël : tourbillon vert, soudures en sucre d'orge, bandeaux rouges à liseré doré, neige et flocons. */
+function drawXmasPack(out: Put, from: number, to: number): void {
+  const W = PACK_W;
+  const H = PACK_H;
+  const put: Put = (c, x, y, a) => {
+    if (x >= 0 && x < W && y >= from && y < to) out(c, x, y - from, a);
+  };
+  const bands = [
+    [13, 25],
+    [H - 22, H - 12],
+  ];
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      if ((y === 0 || y === H - 1) && x % 4 >= 2) continue;
+      if (x === 0 || x === W - 1 || y === 0 || y === H - 1) {
+        put(OUT, x, y);
+        continue;
+      }
+      if (y < CRIMP || y >= H - CRIMP) {
+        const yy = y < CRIMP ? y : H - 1 - y;
+        put(mix(candyCane(x, y), 0x000000, yy === 1 || yy === CRIMP - 1 ? 0.22 : 0), x, y);
+        continue;
+      }
+      const dx = (x - W / 2) / W;
+      const dy = (y - H * 0.5) / H;
+      const r = Math.hypot(dx * 1.4, dy);
+      const swirl = 0.5 + 0.5 * Math.sin(Math.atan2(dy, dx) * 2 + r * 13);
+      let t = 0.1 + swirl * 0.4 + Math.max(0, 0.6 - r * 1.25) * 0.75;
+      if (x === 1) t += 0.3;
+      if (x === W - 2) t -= 0.3;
+      let c = smoothRamp(XGREEN, t, x, y);
+      if (swirl > 0.965) c = mix(c, XGOLD, 0.6);
+      const band = bands.find(([a, b]) => y >= a && y <= b);
+      if (band) {
+        const [a, b] = band;
+        c = y === a || y === b ? XGOLD : y === a + 1 || y === b - 1 ? mix(XRED[1], XGOLD, 0.35) : smoothRamp(XRED, 0.3 + 0.18 * Math.sin(x * 0.2 + y * 0.5), x, y);
+      }
+      // pointillés de la déchirure
+      if (y === PACK_TEAR - 1 && x % 3 && x > 2 && x < W - 3) c = mix(XGREEN[1], XGOLD, 0.4);
+      put(c, x, y);
+    }
+  for (const [x, y, r, c] of [
+    [10, 33, 3, 0xffffff],
+    [58, 36, 2, XGOLD],
+    [8, 58, 2, XGOLD],
+    [60, 62, 3, 0xffffff],
+    [13, 74, 3, 0xe4f6ff],
+    [55, 76, 2, 0xffffff],
+    [20, 29, 1, 0xffffff],
+    [48, 30, 1, 0xffffff],
+    [6, 45, 1, 0xffffff],
+    [62, 49, 1, 0xffffff],
+  ])
+    snowflake(put, x, y, r, c);
+  // neige posée sur les deux bandeaux, avec ses coulures
+  for (const [top, seed, up, short] of [
+    [13, 0.4, 2, 2],
+    [H - 22, 2.3, 3, 1],
+  ])
+    for (let x = 1; x < W - 1; x++) {
+      const d = snowDrip(x, seed);
+      const h = up + (Math.sin(x * 0.3 + seed) > 0.2 ? 1 : 0);
+      for (let y = top - h; y <= top + Math.max(-1, d - short); y++) put(y === top - h ? XSNOW[2] : y >= top + d - 1 ? XSNOW[0] : (x + y) % 5 ? XSNOW[2] : XSNOW[1], x, y);
+    }
+}
+
+/** Nœud doré posé en haut du booster de Noël. */
+export function xmasBowTexture(scene: Phaser.Scene): string {
+  const inside = (x: number, y: number): boolean => {
+    const dx = Math.abs(x - 16.5);
+    const dy = y - 6.5;
+    const loop = dx > 2 && dx < 15 && Math.abs(dy) <= 1.6 + (dx - 2) * 0.42 - Math.max(0, dx - 12) * 1.3;
+    const u = Math.abs(dx - (y - 6) * 0.8);
+    const tail = y > 8 && y < 17 && u < 2.4 && !(y > 14 && u < 0.8);
+    return loop || tail || (dx <= 3 && Math.abs(dy) <= 3.5);
+  };
+  return canvas(scene, 'xmas_bow', 34, 18, (put) => {
+    for (let y = 0; y < 18; y++)
+      for (let x = 0; x < 34; x++) {
+        if (!inside(x, y)) {
+          if (inside(x - 1, y) || inside(x + 1, y) || inside(x, y - 1) || inside(x, y + 1)) put(OUT, x, y);
+          continue;
+        }
+        const dx = Math.abs(x - 16.5);
+        const dy = y - 6.5;
+        if (dx <= 3 && Math.abs(dy) <= 3.5) put(dy < -1 ? 0xfff6c8 : dy > 1.5 ? 0xd8920c : 0xffce3c, x, y);
+        else if (y < 12 && dx < 10 && Math.abs(dy - 0.3) < 0.9) put(0xa86808, x, y);
+        else put(!inside(x, y - 1) ? 0xfff6c8 : !inside(x, y + 1) ? 0xb8780c : dy > 2 && y < 12 ? 0xe8a81c : 0xffd040, x, y);
+      }
+  });
+}
+
+/** Petit flocon (neige de la fenêtre de l'événement). */
+export const snowflakeTexture = (scene: Phaser.Scene): string => canvas(scene, 'xmas_flake', 5, 5, (put) => snowflake(put, 2, 2, 2, 0xffffff));
+
+/** Petit booster de Noël : paquet vert, ruban rouge et nœud doré sous la neige. */
+function drawXmasMini(put: Put): void {
+  const W = RPACK_W;
+  const H = RPACK_H;
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      if ((y === 0 || y === H - 1) && x % 3 === 2) continue;
+      if (x === 0 || x === W - 1 || y === 0 || y === H - 1 || y === 4 || y === H - 5) put(OUT, x, y);
+      else if (y < 4 || y > H - 5) put(candyCane(x, y), x, y);
+      else if (x === 10 || x === 11 || y === 14 || y === 15) put(x === 10 || y === 14 ? 0xe83440 : 0xb01424, x, y);
+      else {
+        const d = Math.hypot((x - 10.5) / W, (y - 14) / H);
+        put(smoothRamp(XGREEN.slice(0, 6), 0.2 + (1 - y / H) * 0.3 + Math.max(0, 0.34 - d) * 1.6, x, y), x, y);
+      }
+    }
+  for (let x = 1; x < W - 1; x++) {
+    const d = Math.max(0, snowDrip(x, 1.1) - 1);
+    for (let y = 5; y <= 5 + d; y++) put(y === 5 + d ? XSNOW[1] : 0xffffff, x, y);
+  }
+  const bow = ['.x.....x.', 'xxx...xxx', 'xxxxxxxxx', '..xxxxx..', '..xxxxx..', '.x.....x.'];
+  bow.forEach((row, y) => [...row].forEach((ch, x) => ch === 'x' && put(y < 2 ? 0xfff0a8 : 0xffcc3a, x + 6, y + 11)));
+  for (const [x, y] of [[4, 11], [16, 20], [5, 23], [18, 10]]) snowflake(put, x, y, 1, 0xffffff);
 }

@@ -19,6 +19,8 @@ import { Button } from '../ui/Button';
 import { openDailyPanel, openLoginPanel, openMonthPanel } from '../ui/missionPanels';
 import { openGiftPanel } from '../ui/giftPanel';
 import { badge } from '../ui/modal';
+import { eventAnnounceDue, eventPending, xmasEvent } from '../meta/event';
+import { openEventNews, openEventPanel } from '../ui/eventPanel';
 import { giftAvailable } from '../meta/gift';
 import { newsDue, openNewsPanel } from '../ui/newsPanel';
 import { keep, label } from '../ui/text';
@@ -32,7 +34,7 @@ import { keyName, keyOf } from '../meta/keybinds';
 import { IS_TOUCH } from '../ui/touch';
 import { generateMenuIcons, menuIconKey, type MenuIcon } from '../gfx/menuIcons';
 import { generateIslands, generateLeagueIsland } from '../gfx/islands';
-import { boosterTextures, generateGachaArt } from '../gfx/gachaArt';
+import { boosterTextures, generateGachaArt, rewardPackTexture } from '../gfx/gachaArt';
 import { REGIONS } from '../config/adventure.config';
 import { isRegionUnlocked } from '../meta/adventure';
 
@@ -52,10 +54,12 @@ const ENTRIES: Entry[] = [
   { text: 'PARAMÈTRES', scene: 'Settings', icon: 'settings' },
 ];
 
-type SideIcon = 'news' | 'login' | 'month' | 'daily' | 'gift';
+type SideIcon = 'news' | 'login' | 'month' | 'daily' | 'gift' | 'event' | 'eventNews';
 
 /** Joueur à qui la note de mise à jour a déjà été montrée depuis sa connexion. */
 let newsShownTo: string | null = null;
+/** Pareil pour l'annonce de l'événement. */
+let eventShownTo: string | null = null;
 
 /** Écran titre : décor au crépuscule, horde à l'horizon, Pokémon sur sa plateforme, menu à curseur. */
 export class MenuScene extends Phaser.Scene {
@@ -179,7 +183,12 @@ export class MenuScene extends Phaser.Scene {
 
     // nouveau compte (après le quiz) ou demandé : visite guidée
     if (this.wantTour || save.data.tutorialDone === false) this.time.delayedCall(450, () => this.tour());
-    // à la connexion : la note de mise à jour, sauf si le joueur ne veut plus la voir
+    // à l'arrivée : l'annonce de l'événement, tant que le joueur n'est pas allé le voir
+    else if (eventAnnounceDue() && eventShownTo !== currentPlayer()) {
+      eventShownTo = currentPlayer();
+      this.time.delayedCall(350, () => this.openSide('eventNews'));
+    }
+    // sinon la note de mise à jour, sauf si le joueur ne veut plus la voir
     else if (newsDue() && newsShownTo !== currentPlayer()) this.time.delayedCall(350, () => this.openSide('news'));
     newsShownTo = currentPlayer();
   }
@@ -203,14 +212,14 @@ export class MenuScene extends Phaser.Scene {
   }
 
   /**
-   * Icônes sous le pseudo : note de mise à jour, récompenses 7 jours, missions 30 jours, missions du jour,
+   * Icônes sous le pseudo : note de mise à jour, récompenses 7 jours, missions 30 jours, missions du jour, événement,
    * avec une pastille rouge quand il y a quelque chose à récupérer.
    */
   private sideIcons(): void {
     this.side?.destroy();
     const c = (this.side = this.add.container(0, 0));
     const st = missions();
-    const list: { id: Exclude<SideIcon, 'gift'>; icon: MenuIcon; text: string; n: number }[] = [
+    const list: { id: 'news' | 'login' | 'month' | 'daily'; icon: MenuIcon; text: string; n: number }[] = [
       { id: 'news', icon: 'info', text: 'Infos', n: 0 },
       { id: 'login', icon: 'login', text: '7 jours', n: loginPending(st).length },
       { id: 'month', icon: 'month', text: '30 jours', n: monthPending(st) },
@@ -223,6 +232,15 @@ export class MenuScene extends Phaser.Scene {
       if (e.n) c.add(badge(this, 54, y - 19, e.n));
       this.targets[`icon:${e.id}`] = new Phaser.Geom.Rectangle(6, y - 26, 118, 52);
     });
+    // événement en cours : une icône de plus, à ses couleurs
+    const ev = xmasEvent();
+    if (!ev) return;
+    const y = 88 + list.length * 52;
+    c.add(new Button(this, 34, y, '', () => this.openSide('event'), 46, 46, 'red').iconOnly(rewardPackTexture(this, 'noel'), 0.62));
+    c.add(label(this, 62, y - 1, 'Booster\nen folie', 12, '#ffe27a', { stroke: '#7a1010', strokeThickness: 4 }).setOrigin(0, 0.5));
+    const n = eventPending(ev);
+    if (n) c.add(badge(this, 54, y - 19, n));
+    this.targets['icon:event'] = new Phaser.Geom.Rectangle(6, y - 26, 118, 52);
   }
 
   /** Cadeau de Noël posé dans l'herbe, entre le Pokémon et le menu, tant qu'il n'a pas été ouvert. */
@@ -262,6 +280,8 @@ export class MenuScene extends Phaser.Scene {
     if (id === 'news') openNewsPanel(this, closed);
     else if (id === 'login') openLoginPanel(this, change, closed);
     else if (id === 'gift') openGiftPanel(this, change, closed);
+    else if (id === 'event') openEventPanel(this, change, closed);
+    else if (id === 'eventNews') openEventNews(this, () => this.openSide('event'), closed);
     else if (id === 'month') openMonthPanel(this, change, closed);
     else openDailyPanel(this, change, closed);
   }
@@ -389,7 +409,7 @@ export class MenuScene extends Phaser.Scene {
     }
     const go = (logout: boolean) => {
       if (logout) {
-        newsShownTo = null;
+        newsShownTo = eventShownTo = null;
         save.unload();
         setCurrentPlayer(null);
       }

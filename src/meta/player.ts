@@ -144,7 +144,7 @@ export function globalLevel(p: PlayerProgress = player()): number {
 /** Boosters gagnés, pas encore ouverts. */
 export function rewardBoosters(): Record<RewardBoosterId, number> {
   const r = (save.data.rewardBoosters ??= {});
-  for (const id of REWARD_BOOSTER_IDS) r[id] ??= 0;
+  for (const id of [...REWARD_BOOSTER_IDS, 'noel'] as const) r[id] ??= 0;
   return r as Record<RewardBoosterId, number>;
 }
 
