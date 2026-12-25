@@ -155,7 +155,9 @@ export function computePlayerStats(base: PokemonStats, mods: Modifiers): PlayerS
 
 /** XP nécessaire pour passer du niveau `level` au suivant. */
 export function xpToNext(level: number): number {
-  return Math.max(1, Math.round(GAME.xp.base * Math.pow(level, GAME.xp.exponent)));
+  const X = GAME.xp;
+  const steep = level > X.steepFrom ? Math.pow(level / X.steepFrom, X.steepExponent) : 1;
+  return Math.max(1, Math.round(X.base * Math.pow(level, X.exponent) * steep));
 }
 
 /** Dégâts réellement subis après Défense puis armure. */

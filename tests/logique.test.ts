@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ATTACKS, BONUSES, EVOLUTIONS, ITEMS, ITEM_STARS, attackMaxLevel, bonusMods, evolutionOf, itemStepBonus, type AttackId, type BonusId, type ItemId } from '../src/config/augments.config';
+import { ATTACKS, BONUSES, EVOLUTIONS, ITEMS, ITEM_STARS, attackMaxLevel, evolutionOf, itemStepBonus, type AttackId, type BonusId, type ItemId } from '../src/config/augments.config';
 import { POKEMON } from '../src/config/pokemon.config';
 import { ROSTER } from '../src/config/roster';
 import { ENEMIES } from '../src/config/enemies.config';
@@ -1341,30 +1341,63 @@ describe('boss : attaques et difficulté', () => {
     // les Pokémon qui ont leur propre signature existent
     const block = src.slice(src.indexOf('SIGNATURE_BY_POKEMON'), src.indexOf('export function bossSignature'));
     for (const [, id] of block.matchAll(/^  (\w+): \{ move/gm)) expect(POKEMON, id).toHaveProperty(id);
-    // boss d'étape < boss du milieu < boss de fin de monde ; les champions gardent leur attaque ultime
+    // boss d'étape < boss du milieu < boss de fin de monde < champion de la Ligue
     expect(BOSSES.micro.signatureLevel).toBe(0);
     expect(BOSSES.mini.signatureLevel).toBe(1);
     expect(BOSSES.boss.signatureLevel).toBe(2);
     expect(BOSSES.boss.enrage).toBe(true);
-    expect(BOSSES.champion.signatureEveryMs ?? 0).toBe(0);
+    expect(BOSSES.champion.signatureLevel).toBe(3);
+    expect(BOSSES.champion.signatureEveryMs).toBeGreaterThan(0);
+    expect(BOSSES.champion.enrage).toBeUndefined();
   });
 
-  it('chaque boss a un kit selon son type, les champions une attaque ultime ; les zones des rangs hauts sont plus fournies', async () => {
-    const { bossKit, bossUltimate, ULTIMATE_NAMES } = await import('../src/config/bossKits.config');
+  it('chaque boss a un kit selon son type ; les zones des rangs hauts sont plus fournies', async () => {
+    const { bossKit } = await import('../src/config/bossKits.config');
     const { BOSSES } = await import('../src/config/waves.config');
     const zones = new Set<string>();
     for (const id of Object.keys(POKEMON)) {
       const k = bossKit(id, () => 0.3);
       zones.add(k.zone);
-      expect(ULTIMATE_NAMES).toHaveProperty(bossUltimate(id));
     }
     // les 10 attaques de zone servent toutes
     for (const z of ['circles', 'ring', 'rain', 'cross', 'nova', 'line', 'beam', 'vortex', 'summon', 'cage']) expect(zones, z).toContain(z);
-    expect(BOSSES.champion.ultimateEveryMs).toBeGreaterThan(0);
-    expect(BOSSES.micro.ultimateEveryMs ?? 0).toBe(0);
     expect(BOSSES.champion.zoneBonus).toBeGreaterThan(BOSSES.boss.zoneBonus);
     expect(BOSSES.boss.zoneBonus).toBeGreaterThan(BOSSES.micro.zoneBonus);
     for (const r of Object.values(BOSSES)) expect(r.summonCount).toBeGreaterThan(0);
+  });
+
+  it('Ligue : chaque garde et chaque champion a sa propre signature, plus fournie pour les champions et les Maîtres', async () => {
+    const { LEAGUE_BOSSES } = await import('../src/config/leagueBoss.config');
+    const { REGIONS } = await import('../src/config/adventure.config');
+    const names = new Set<string>();
+    const gestures = new Set<string>();
+    let n = 0;
+    for (const R of Object.values(REGIONS)) {
+      R.league.forEach((L, i) => {
+        for (const [id, power] of [[L.guard, 1], [L.champion, i === 4 ? 3 : 2]] as const) {
+          const d = LEAGUE_BOSSES[id]!;
+          expect(d, id).toBeDefined();
+          n++;
+          names.add(d.name);
+          const beats = d.beats(power);
+          expect(beats.length, id).toBeGreaterThan(0);
+          for (const b of beats) {
+            gestures.add(b.do === 'lanes' ? `lanes-${b.kind}` : b.do);
+            // annonce assez longue, rayons pas trop larges
+            if ('delay' in b && b.delay) expect(b.delay, id).toBeGreaterThanOrEqual(900);
+          }
+          // les gardes restent simples, les champions enchaînent plusieurs gestes
+          if (power === 1) expect(beats.length, id).toBeLessThanOrEqual(2);
+          else expect(beats.length, id).toBeGreaterThanOrEqual(id === 'rayquaza' ? 1 : 2);
+          // Maître : signature encore plus fournie en phase 2
+          if (power === 3) expect(JSON.stringify(d.beats(4)), id).not.toBe(JSON.stringify(beats));
+        }
+      });
+    }
+    expect(n).toBe(50);
+    expect(names.size).toBe(50);
+    expect(Object.keys(LEAGUE_BOSSES).length).toBe(50);
+    expect(gestures.size).toBeGreaterThanOrEqual(18);
   });
 
   it('Survie : de Facile à Impossible, tout monte ensemble ; les dégâts des boss montent moins vite que leurs PV', () => {
@@ -1731,18 +1764,25 @@ describe('version 1.2', () => {
     Object.assign(D, { coins: before.coins, gifts: before.gifts, freeTraining: before.free, player: before.player, rewardBoosters: before.boosters, owned: before.owned, selected: before.selected });
   });
 
-  it('bonus passifs : 3 fois plus petits en Survie, inchangés en Aventure, la carte affiche la vraie valeur', () => {
+  it('bonus passifs : chiffres ronds ou demis, les mêmes en Survie et en Aventure', () => {
     for (const [id, b] of Object.entries(BONUSES) as [BonusId, (typeof BONUSES)[BonusId]][]) {
-      expect(bonusMods(id, false)).toBe(b.mods);
-      if (!b.mods) continue;
-      for (const [k, v] of Object.entries(b.mods)) {
-        const got = (bonusMods(id, true) as Record<string, number>)[k];
-        expect(got / v, id).toBeGreaterThan(0.28);
-        expect(got / v, id).toBeLessThan(0.36);
+      for (const [k, v] of Object.entries(b.mods ?? {}) as [string, number][]) {
+        // régénération : par 10 s ; chance : en points ; le reste : en %
+        const shown = k === 'regen' ? v * 10 : k === 'luck' ? v : v * 100;
+        expect(shown * 2, id).toBeCloseTo(Math.round(shown * 2), 6);
+        expect(shown, id).toBeGreaterThan(0);
       }
     }
-    expect(describeOption({ kind: 'bonus', id: 'force' }, true).desc).toBe('+0,7 % dégâts');
-    expect(describeOption({ kind: 'bonus', id: 'force' }).desc).toBe('+2 % dégâts');
+    expect(describeOption({ kind: 'bonus', id: 'force' }).desc).toBe('+0,5 % dégâts');
+    expect(describeOption({ kind: 'bonus', id: 'vitalite' }).desc).toBe('+1 % PV max');
+  });
+
+  it("niveaux en jeu : inchangés jusqu'au niveau 20, puis de plus en plus longs", () => {
+    const { base, exponent, steepFrom } = GAME.xp;
+    const old = (l: number) => Math.round(base * Math.pow(l, exponent));
+    for (let l = 1; l <= steepFrom; l++) expect(Math.abs(xpToNext(l) - old(l)), `niveau ${l}`).toBeLessThanOrEqual(1);
+    expect(xpToNext(40) / old(40)).toBeGreaterThan(2);
+    expect(xpToNext(60) / old(60)).toBeGreaterThan(xpToNext(40) / old(40));
   });
 
   it("Feu d'Enfer et Feu Sacré n'existent plus, et la note de mise à jour est celle de la version du jeu", async () => {

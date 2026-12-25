@@ -21,7 +21,7 @@ import {
   stageReward,
   waveMult,
 } from '../src/config/adventure.config';
-import { ATTACKS, BONUSES, DEFAULT_STATS, DRAW, EVOLUTIONS, ITEMS, ITEM_STARS, STATUS, bonusMods, type AttackId, type BonusId, type ItemId } from '../src/config/augments.config';
+import { ATTACKS, BONUSES, DEFAULT_STATS, DRAW, EVOLUTIONS, ITEMS, ITEM_STARS, STATUS, type AttackId, type BonusId, type ItemId } from '../src/config/augments.config';
 import { BOSS_TEMPO, DIFFICULTIES, MAX_SPEED_BONUS, STEP_SECONDS, bossTempo, difficultyMultiplier, difficultySpeed } from '../src/config/difficulty.config';
 import { ECONOMY } from '../src/config/economy.config';
 import { getEnemy, type EnemyId } from '../src/config/enemies.config';
@@ -37,7 +37,7 @@ import { levelReward, PLAYER, REWARD_BOOSTERS, xpPerPrestige, xpToNext as player
 import { adventureXp, survivalXp } from '../src/meta/player';
 import { prestigeModifiers } from '../src/meta/training';
 import { BOSSES, SPAWN } from '../src/config/waves.config';
-import { describeModifiers, itemTotal } from '../src/game/upgrades';
+import { describeBonus, describeModifiers, itemTotal } from '../src/game/upgrades';
 import { emptyModifiers, xpToNext } from '../src/game/stats';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -132,11 +132,9 @@ function dps(id: AttackId): { v: number; zone: string } {
     case 'trail':
       return { v: (s.damage * 1000) / tick, zone: `traînée de ${r1(s.duration / 1000)} s` };
     case 'beam':
-      return { v: (s.damage * (s.duration / ((p.tickMs as number) ?? 200)) * 1000) / (s.duration + s.cooldown), zone: `rayon de portée ${p.range}` };
+      return { v: (s.damage * (s.duration / ((p.tickMs as number) ?? 200)) * 1000) / (s.duration + s.cooldown), zone: `${p.flame ? 'faisceau de feu' : 'rayon'} de portée ${p.range}` };
     case 'cone':
-      return p.continuous
-        ? { v: (s.damage * (s.duration / ((p.tickMs as number) ?? 200)) * 1000) / (s.duration + s.cooldown), zone: `cône continu, portée ${p.range}` }
-        : { v: ((s.damage * 1000) / s.cooldown) * Math.min(s.count, 2), zone: `${s.count} coups en cône` };
+      return { v: ((s.damage * 1000) / s.cooldown) * Math.min(s.count, 2), zone: `${s.count} coups en cône` };
     case 'strike':
       return { v: (s.damage * crit * Math.min(s.count, 2) * 1000) / s.cooldown, zone: `${s.count} frappes${p.alwaysCrit ? ', toujours critiques' : ''}` };
     case 'chain':
@@ -206,7 +204,7 @@ const itemRows = (Object.keys(ITEMS) as ItemId[]).map((id) => {
 const bonusRows = Object.entries(BONUSES).map(([id, b]) => ({
   id,
   name: b.name,
-  effect: b.coins ? `+${b.coins} pièces` : b.heal ? `Soigne ${Math.round(b.heal * 100)} % des PV` : `${describeModifiers({ ...emptyModifiers(), ...b.mods }).join(', ')} (Survie : ${describeModifiers({ ...emptyModifiers(), ...bonusMods(id as BonusId, true) }).join(', ')})`,
+  effect: b.coins ? `+${b.coins} pièces` : b.heal ? `Soigne ${Math.round(b.heal * 100)} % des PV` : describeBonus(id as BonusId),
   weight: b.weight ?? 1,
   stack: b.mods ? 'sans limite' : '—',
 }));
@@ -506,7 +504,7 @@ const DATA = {
   secrets: secretTop,
   gacha: { rates: GACHA.rates, pity: GACHA.pityLegendary, tenMin: RARITIES[GACHA.tenPullMinRarity].label, price: ECONOMY.pullPrice, candies: POKEMON_LEVELS.candiesPerDuplicate },
   formulas: { ...GAME.formulas, maxAttacks: GAME.maxAttacks, maxItems: GAME.maxItems, invulnMs: GAME.player.invulnMs, magnet: GAME.player.baseMagnet, xp: GAME.xp },
-  xpTable: [5, 10, 15, 20, 30, 40, 50].map((l) => ({ level: l, next: xpToNext(l), total: Array.from({ length: l - 1 }, (_, i) => xpToNext(i + 1)).reduce((a, b) => a + b, 0) })),
+  xpTable: [5, 10, 15, 20, 30, 40, 50, 60, 72, 80].map((l) => ({ level: l, next: xpToNext(l), total: Array.from({ length: l - 1 }, (_, i) => xpToNext(i + 1)).reduce((a, b) => a + b, 0) })),
   attacks: attackRows,
   medians: { base: medianBase, evo: medianEvo },
   status: statusRows,

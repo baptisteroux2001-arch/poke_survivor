@@ -147,10 +147,11 @@ def _(i):
 
 @icon('lance_flammes', 'feu', True)
 def _(i):
-    i.poly([(3, 18), (21, 4), (22, 15)], 0xff6f00)
-    i.poly([(5, 17), (19, 7), (20, 14)], 0xffb300)
-    i.poly([(7, 16), (17, 10), (18, 13)], 0xfff59d)
-    i.circle(4, 18, 2.5, 0xffe082)
+    # faisceau de feu : dard blanc serré, flammes de plus en plus larges
+    i.poly([(2, 20), (8, 12), (12, 11), (14, 6), (17, 7), (21, 3), (21, 8), (18, 11), (18, 14), (12, 15), (10, 18)], 0xe8421a)
+    i.poly([(2, 20), (9, 12), (13, 10), (15, 7), (18, 8), (17, 12), (12, 14), (9, 17)], 0xff8a1c)
+    i.poly([(3, 19), (10, 12), (15, 9), (15, 12), (9, 16)], 0xffd54a)
+    i.line(4, 18, 12, 11, 0xffffff, 1)
     evo_marks(i)
 
 
@@ -376,9 +377,21 @@ def _(i):
 
 @icon('vent_mauvais', 'spectre')
 def _(i):
-    spiral(i, 12, 12, 8, 1.3, 0x9575cd, 2)
-    for x, y in ((6, 7), (17, 15), (16, 6)):
-        flame(i, x, y + 3, 5, 2, 0x7e57c2, 0xb39ddb, 0xede7f6)
+    # bourrasque spectrale : filets de vent enroulés, deux yeux dans la boucle
+    for c, w in ((0x1e1038, 4), (0x7a5cc0, 2)):
+        i.line(3, 17, 14, 17, c, w)
+        i.line(6, 21, 12, 21, c, w - 1)
+        prev = None
+        for k in range(41):
+            a = math.pi / 2 - k / 40 * math.pi * 1.55
+            q = (14 + math.cos(a) * 6, 11 + math.sin(a) * 6)
+            if prev:
+                i.line(prev[0], prev[1], q[0], q[1], c, w)
+            prev = q
+    i.line(4, 16, 13, 16, 0xb9a2ee)
+    i.circle(13.5, 11, 3.4, 0x1e1038)
+    for x, y in ((12, 10), (15, 10), (11, 9), (16, 9)):
+        i.px(x, y, 0xff5a9c, True)
 
 
 @icon('feu_follet', 'spectre', True)

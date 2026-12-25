@@ -8,14 +8,10 @@ interface Swing {
   done: boolean;
 }
 
-/** cone : souffle continu (particules de flammes) ou coups tranchants alternés devant le joueur. */
+/** cone : coups tranchants (alternés ou en griffes) devant le joueur. */
 export class ConeAttack extends Attack {
   private swings: Swing[] = [];
-  private activeUntil = 0;
   private side = 1;
-  private breath: Phaser.GameObjects.Particles.ParticleEmitter | null = null;
-  /** Direction actuelle du souffle (radians), lue à chaque particule émise. */
-  private breathDir = 0;
 
   private get range(): number {
     return (this.params.range ?? 90) * this.stats.area;
@@ -26,10 +22,6 @@ export class ConeAttack extends Attack {
   }
 
   protected trigger(): boolean {
-    if (this.params.continuous) {
-      this.activeUntil = this.game.clock + this.stats.duration;
-      return true;
-    }
     const now = this.game.clock;
     const base = this.aim(this.range * 1.6 + 30);
     for (let i = 0; i < this.stats.count; i++) {
@@ -43,30 +35,14 @@ export class ConeAttack extends Attack {
     return true;
   }
 
-  protected nextDelay(): number {
-    return this.params.continuous ? this.stats.duration + this.stats.cooldown : this.stats.cooldown;
-  }
-
   protected tick(): void {
     const now = this.game.clock;
     const p = this.game.player;
 
-    if (this.params.continuous) {
-      const on = now < this.activeUntil;
-      const dir = this.aim(this.range * 1.4 + 30);
-      if (on) {
-        this.breathDir = dir;
-        this.breathEmitter().setPosition(p.x, p.y).start();
-        this.hitCone(p.x, p.y, dir, this.params.tickMs ?? 200);
-      } else {
-        this.breath?.stop();
-      }
-    }
-
     for (const sw of this.swings) {
       if (!sw.done && now >= sw.at) {
         sw.done = true;
-        this.hitCone(p.x, p.y, sw.dir, 0);
+        this.hitCone(p.x, p.y, sw.dir);
         if (this.params.claws) {
           this.claw(p.x, p.y, sw.dir, this.params.claws);
           continue;
@@ -108,28 +84,7 @@ export class ConeAttack extends Attack {
     this.game.vfx.impact(x + Math.cos(dir) * R * 0.8, y + Math.sin(dir) * R * 0.8, this.color, 1.6);
   }
 
-  private breathEmitter(): Phaser.GameObjects.Particles.ParticleEmitter {
-    if (!this.breath) {
-      this.breath = this.game.add.particles(0, 0, 'fx_flame', {
-        frame: [0, 1, 2, 3],
-        lifespan: 420,
-        // angle calculé à l'émission : le souffle suit le regard du joueur, dans l'ouverture du cône
-        angle: { onEmit: () => Phaser.Math.RadToDeg(this.breathDir + Phaser.Math.FloatBetween(-this.half, this.half) * 0.8) },
-        speed: { onEmit: () => this.range * Phaser.Math.FloatBetween(1.5, 2.1) },
-        scale: { start: 0.8 * this.stats.area, end: 2.4 * this.stats.area },
-        alpha: { start: 0.95, end: 0 },
-        rotate: { min: -20, max: 20 },
-        tint: this.color,
-        frequency: 18,
-        quantity: 2,
-        emitting: false,
-      });
-      this.breath.setDepth(1e7 - 20);
-    }
-    return this.breath;
-  }
-
-  private hitCone(x: number, y: number, dir: number, interval: number): void {
+  private hitCone(x: number, y: number, dir: number): void {
     const R = this.range;
     this.game.forEachEnemyNear(x, y, R + 24, (e) => {
       const dx = e.x - x;
@@ -138,13 +93,7 @@ export class ConeAttack extends Attack {
       if (d > R + e.radius) return;
       const diff = Math.abs(Phaser.Math.Angle.Wrap(Math.atan2(dy, dx) - dir));
       if (d > e.radius && diff > this.half + Math.atan2(e.radius, d)) return;
-      if (interval > 0 && !this.ready(e, interval)) return;
       this.hit(e, dir);
     });
-  }
-
-  destroy(): void {
-    this.breath?.destroy();
-    this.breath = null;
   }
 }

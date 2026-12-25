@@ -168,10 +168,14 @@ export interface AttackParams {
   alwaysCrit?: boolean;
   /** Texture des projectiles : orb, leaf, bubble, blade, star, bone, rock, wisp, seed, dart, gust, crescent ; strike : bolt ou meteor. */
   sprite?: string;
+  /** orbital : planche animée, en couleurs, à la place du projectile (gfx/fx.ts). */
+  fx?: 'fx_wind';
   /** Couleur des effets (sinon : couleur du type). Les ténèbres, trop sombres, s'affichent en violet nuit. */
   fxColor?: number;
   /** cone : nombre de griffures parallèles par coup (griffe), avec étincelles. */
   claws?: number;
+  /** beam : faisceau de feu (Lance-Flammes) au lieu d'un rayon. */
+  flame?: boolean;
   /** beam : étincelles métalliques le long du rayon. */
   sparkle?: boolean;
   /** aura pulsée : nombre d'ondes à chaque déclenchement (échos). */
@@ -654,20 +658,20 @@ export const ATTACKS = {
   // ---------------------------------------------------------------- Spectre (suite)
   vent_mauvais: {
     name: 'Vent Mauvais',
-    description: 'Feux follets qui errent autour du joueur. Peuvent effrayer.',
+    description: 'Bourrasques spectrales qui rôdent autour du joueur. Peuvent effrayer.',
     type: 'spectre',
     behavior: 'orbital',
     base: { damage: 5, cooldown: 1000, count: 2, speed: 110, statusChance: 0.25, knockback: 80 },
-    params: { radius: 95, erratic: true, continuous: true, tickMs: 500, sprite: 'wisp' },
+    params: { radius: 95, erratic: true, continuous: true, tickMs: 500, fx: 'fx_wind', fxColor: 0x9a7ae0 },
     status: 'peur',
     levels: [
-      { desc: '+1 esprit', add: { count: 1 } },
+      { desc: '+1 bourrasque', add: { count: 1 } },
       { desc: '+2 dégâts', add: { damage: 2 } },
-      { desc: '+1 esprit', add: { count: 1 } },
+      { desc: '+1 bourrasque', add: { count: 1 } },
       { desc: 'Rayon +15 %, peur +10 %', add: { area: 0.15, statusChance: 0.1 } },
-      { desc: '+1 esprit', add: { count: 1 } },
+      { desc: '+1 bourrasque', add: { count: 1 } },
       { desc: '+3 dégâts', add: { damage: 3 } },
-      { desc: '+2 esprits', add: { count: 2 } },
+      { desc: '+2 bourrasques', add: { count: 2 } },
     ],
     learnable: true,
   },
@@ -729,11 +733,11 @@ export const ATTACKS = {
   },
   lance_flammes: {
     name: 'Lance-Flammes',
-    description: 'Souffle de feu continu en cône devant le joueur.',
+    description: "Faisceau de feu qui balaie vers l'ennemi le plus proche et brûle tout ce qu'il traverse.",
     type: 'feu',
-    behavior: 'cone',
-    base: { damage: 13.5, cooldown: 400, duration: 2400, area: 1.3, statusChance: 0.7, knockback: 90 },
-    params: { range: 190, angle: 65, continuous: true, tickMs: 150 },
+    behavior: 'beam',
+    base: { damage: 13.5, cooldown: 400, duration: 2400, statusChance: 0.7, knockback: 90 },
+    params: { range: 300, tickMs: 150, flame: true },
     status: 'brulure',
     levels: [],
     learnable: false,
@@ -1164,7 +1168,9 @@ export function evolutionOf(id: AttackId): AttackId | undefined {
  * des bonus tirés au hasard (surtout des bonus de stat et des potions, parfois une Bourse : DRAW.endChoiceWeights).
  * Ils peuvent aussi sortir avant, rarement (plus souvent avec
  * de la Chance : voir DRAW.bonusWeight). Les meilleures potions sont plus rares (`weight`).
- * Les bonus de stat se prennent sans limite : chacun ne donne qu'un petit coup de pouce (+2 % dégâts…).
+ * Les bonus de stat se prennent sans limite et se multiplient entre eux : chacun ne donne qu'un petit coup de pouce
+ * (+0,5 % à +1,5 %), le même en Aventure et en Survie, toujours un chiffre rond ou un demi. Plus gros, ils triplaient la
+ * puissance entre la 10e et la 20e minute de Survie, quand la difficulté ne monte que de ×1,7 à ×1,9.
  */
 export type BonusId =
   | 'pieces'
@@ -1203,38 +1209,18 @@ export const BONUSES: Record<BonusId, BonusDef> = {
   potion: { name: 'Potion', icon: 'potion', color: 0xab47bc, heal: 0.3, weight: 1 },
   super_potion: { name: 'Super Potion', icon: 'super_potion', color: 0xffb300, heal: 0.6, weight: 0.5 },
   hyper_potion: { name: 'Hyper Potion', icon: 'hyper_potion', color: 0xec407a, heal: 1, weight: 0.2 },
-  force: { name: 'Force', icon: 'bandeau_choix', color: 0xe53935, mods: { damagePct: 0.02 } },
-  carapace: { name: 'Carapace', icon: 'evoluroc', color: 0xab47bc, mods: { defensePct: 0.02 } },
-  vitalite: { name: 'Vitalité', icon: 'baie_sitrus', color: 0xffb300, mods: { maxHpPct: 0.03 } },
-  celerite: { name: 'Célérité', icon: 'vive_griffe', color: 0xffca28, mods: { cooldownPct: 0.015 } },
-  agilite: { name: 'Agilité', icon: 'mouchoir_choix', color: 0x4dd0e1, mods: { moveSpeedPct: 0.02 } },
-  precision: { name: 'Précision', icon: 'lentilscope', color: 0xff7043, mods: { critChance: 0.01 } },
-  puissance: { name: 'Puissance', icon: 'ceinture_pro', color: 0x8d6e63, mods: { critDamagePct: 0.04 } },
-  regeneration: { name: 'Régénération', icon: 'restes', color: 0x66bb6a, mods: { regen: 0.1 } },
-  chance: { name: 'Veine', icon: 'trefle', color: 0x43a047, mods: { luck: 1 } },
-  savoir: { name: 'Savoir', icon: 'oeuf_chance', color: 0xfff9c4, mods: { xpGainPct: 0.03 } },
-  portee: { name: 'Portée', icon: 'poudre_claire', color: 0x90caf9, mods: { areaPct: 0.02 } },
+  force: { name: 'Force', icon: 'bandeau_choix', color: 0xe53935, mods: { damagePct: 0.005 } },
+  carapace: { name: 'Carapace', icon: 'evoluroc', color: 0xab47bc, mods: { defensePct: 0.005 } },
+  vitalite: { name: 'Vitalité', icon: 'baie_sitrus', color: 0xffb300, mods: { maxHpPct: 0.01 } },
+  celerite: { name: 'Célérité', icon: 'vive_griffe', color: 0xffca28, mods: { cooldownPct: 0.005 } },
+  agilite: { name: 'Agilité', icon: 'mouchoir_choix', color: 0x4dd0e1, mods: { moveSpeedPct: 0.005 } },
+  precision: { name: 'Précision', icon: 'lentilscope', color: 0xff7043, mods: { critChance: 0.005 } },
+  puissance: { name: 'Puissance', icon: 'ceinture_pro', color: 0x8d6e63, mods: { critDamagePct: 0.015 } },
+  regeneration: { name: 'Régénération', icon: 'restes', color: 0x66bb6a, mods: { regen: 0.05 } },
+  chance: { name: 'Veine', icon: 'trefle', color: 0x43a047, mods: { luck: 0.5 } },
+  savoir: { name: 'Savoir', icon: 'oeuf_chance', color: 0xfff9c4, mods: { xpGainPct: 0.01 } },
+  portee: { name: 'Portée', icon: 'poudre_claire', color: 0x90caf9, mods: { areaPct: 0.005 } },
 };
-
-/**
- * Mode Survie : les bonus de stat passifs sont divisés par ce nombre. Ils se prennent sans limite et se multiplient entre
- * eux : à pleine valeur, ils triplaient la puissance entre la 10e et la 20e minute, quand la difficulté ne monte que de ×1,7
- * à ×1,9. Divisés par 3, ils aident encore, mais la difficulté finit par passer devant.
- */
-export const SURVIVAL_BONUS_DIVISOR = 3;
-
-/** Stats données par un bonus passif (réduites en Survie, arrondies : la carte affiche exactement ce qui est donné). */
-export function bonusMods(id: BonusId, survival: boolean): Partial<Modifiers> | undefined {
-  const mods = BONUSES[id].mods;
-  if (!mods || !survival) return mods;
-  const out: Partial<Modifiers> = {};
-  for (const [k, v] of Object.entries(mods) as [keyof Modifiers, number][]) {
-    // pourcentages : au dixième de % ; PV par seconde et Chance : au centième
-    const unit = k === 'regen' || k === 'luck' ? 100 : 1000;
-    out[k] = Math.round((v / SURVIVAL_BONUS_DIVISOR) * unit) / unit;
-  }
-  return out;
-}
 
 // ============================================================ TIRAGE AU LEVEL-UP
 

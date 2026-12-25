@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { mix } from '../gfx/attackFx';
 import { ATTACKS, ITEMS, ITEM_STARS, attackMaxLevel, type AttackId, type ItemId } from '../config/augments.config';
 import { GAME } from '../config/game.config';
 import { toCss } from '../gfx/color';
@@ -75,6 +76,8 @@ export class HudScene extends Phaser.Scene {
   /** Barres affichées (une par boss en vie) et la liste qu'elles représentent. */
   private bossRows: { e: Enemy; bar: Phaser.GameObjects.Graphics; x: number; y: number; w: number; h: number }[] = [];
   private bossKey = '';
+  /** Bandeau de signature affiché. */
+  private band: Phaser.GameObjects.Container | null = null;
   /** Multiplicateur de difficulté affiché à côté du timer. */
   private multText!: Phaser.GameObjects.Text;
   private shownMult = 1;
@@ -152,6 +155,7 @@ export class HudScene extends Phaser.Scene {
     this.bossBox = this.add.container(width / 2, 56).setVisible(false);
     this.bossRows = [];
     this.bossKey = '';
+    this.band = null;
 
     const onBoss = (e: Enemy) => this.bossArrives(e);
     const onRound = (r: number) => this.roundUp(r);
@@ -163,6 +167,10 @@ export class HudScene extends Phaser.Scene {
       this.gameScene.events.off('stage-clear', onClear);
     });
     const onBossDown = (e: Enemy) => this.bossDefeated(e);
+    const onMove = (e: Enemy, name: string) => this.moveBand(e, name);
+    const onPhase2 = (e: Enemy) => this.moveBand(e, 'Phase 2', true);
+    this.gameScene.events.on('boss-move', onMove);
+    this.gameScene.events.on('boss-phase2', onPhase2);
     this.gameScene.events.on('loadout-changed', this.refreshIcons, this);
     this.gameScene.events.on('player-hurt', onHurt);
     this.gameScene.events.on('boss-spawn', onBoss);
@@ -172,6 +180,8 @@ export class HudScene extends Phaser.Scene {
       this.gameScene.events.off('player-hurt', onHurt);
       this.gameScene.events.off('boss-spawn', onBoss);
       this.gameScene.events.off('boss-defeated', onBossDown);
+      this.gameScene.events.off('boss-move', onMove);
+      this.gameScene.events.off('boss-phase2', onPhase2);
     });
 
     this.mapIntro();
@@ -321,6 +331,41 @@ export class HudScene extends Phaser.Scene {
     this.tweens.add({ targets: t, alpha: 0.4, duration: 180, yoyo: true, repeat: 5 });
   }
 
+  /** Bandeau d'un champion de la Ligue, sous sa barre de vie : nom de sa signature, ou passage en phase 2. */
+  private moveBand(e: Enemy, name: string, phase2 = false): void {
+    const def = e.brain?.league;
+    if (!def) return;
+    this.band?.destroy();
+    const { width } = hud();
+    const w = Math.min(width, 620);
+    const h = phase2 ? 44 : 36;
+    const box = this.add.container(width / 2, 132).setAlpha(0);
+    this.band = box;
+    const g = this.add.graphics();
+    // ruban sombre qui s'efface sur les côtés, liseré à la couleur du boss
+    const dark = phase2 ? 0x3a0612 : UI.ink;
+    for (const s of [-1, 1]) {
+      g.fillGradientStyle(dark, dark, dark, dark, 0.82, 0, 0.82, 0).fillRect(0, -h / 2, (s * w) / 2, h);
+      for (const y of [-h / 2, h / 2 - 3]) g.fillGradientStyle(def.color, def.color, def.color, def.color, 1, 0, 1, 0).fillRect(0, y, (s * w) / 2, 3);
+    }
+    const t = label(this, 0, 0, phase2 ? `⚠ ${name.toUpperCase()} ⚠` : `${name.toUpperCase()} !`, phase2 ? 26 : 21, phase2 ? '#ff6a7a' : toCss(mix(def.color, 0xffffff, 0.55)), { stroke: '#0a0c14', strokeThickness: 6 }).setOrigin(0.5);
+    t.setScale(Math.min(1, (w - 120) / t.width));
+    box.add([g, t]);
+    g.setScale(0.2, 1);
+    this.tweens.add({ targets: g, scaleX: 1, duration: 200, ease: 'Cubic.easeOut' });
+    this.tweens.chain({
+      targets: box,
+      tweens: [
+        { alpha: 1, duration: 120 },
+        { alpha: 0, delay: phase2 ? 900 : 1300, duration: 300 },
+      ],
+      onComplete: () => {
+        box.destroy();
+        if (this.band === box) this.band = null;
+      },
+    });
+  }
+
   private bossDefeated(e: Enemy): void {
     const { width, height } = hud();
     const big = e.rank === 'boss' || e.rank === 'champion';
@@ -358,7 +403,7 @@ export class HudScene extends Phaser.Scene {
       const g = row.bar.clear();
       g.fillStyle(UI.ink).fillRect(row.x - 2, row.y - 2, row.w + 4, row.h + 4);
       g.fillStyle(0x242b3f).fillRect(row.x, row.y, row.w, row.h);
-      drawBarFill(g, row.x, row.y, row.w, row.h, Math.max(0, e.hp) / e.maxHp, e.rank === 'champion' ? 0xd050ff : big ? 0xff3355 : e.rank === 'micro' ? 0xffd54f : 0xff9a3c);
+      drawBarFill(g, row.x, row.y, row.w, row.h, Math.max(0, e.hp) / e.maxHp, e.rank === 'champion' ? (e.brain?.league && e.brain.enraged ? (this.gameScene.clock % 700 < 350 ? 0xff3355 : 0xff6a4a) : 0xd050ff) : big ? 0xff3355 : e.rank === 'micro' ? 0xffd54f : 0xff9a3c);
     }
   }
 

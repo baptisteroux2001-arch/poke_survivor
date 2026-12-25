@@ -70,11 +70,9 @@ export interface BossRank {
   /** Attaque de zone n°3 (champions) : ligne d'explosions qui avance vers le joueur (0 = aucune). */
   lineEveryMs?: number;
   lineCount?: number;
-  /** Attaque ultime (champions), selon le type : voir bossKits.config.ts. */
-  ultimateEveryMs?: number;
   /**
    * Attaque signature (boss de l'Aventure, voir bossKits.config.ts) : intervalle et puissance
-   * (0 boss d'étape, 1 boss du milieu de monde, 2 boss de fin de monde). Absente = aucune.
+   * (0 boss d'étape, 1 boss du milieu de monde, 2 boss de fin de monde, 3 champion de la Ligue). Absente = aucune.
    */
   signatureEveryMs?: number;
   signatureLevel?: number;
@@ -182,7 +180,8 @@ export const BOSSES: Record<BossRankId, BossRank> = {
     zoneBonus: 1,
     summonCount: 5,
   },
-  // Champion de la Ligue : charges enchaînées, beaucoup de zones, double onde, ligne d'explosions
+  // Champion de la Ligue : charges enchaînées, beaucoup de zones, double onde, ligne d'explosions ; son attaque
+  // signature (leagueBoss.config.ts) lui sert d'attaque ultime. Les Maîtres ont en plus une phase 2.
   champion: {
     label: 'CHAMPION',
     everyMinutes: 0,
@@ -199,19 +198,20 @@ export const BOSSES: Record<BossRankId, BossRank> = {
     slamRadiusMult: 2.8,
     slamDamageMult: 1.3,
     meleeCombo: 2,
-    zoneEveryMs: 5200,
+    zoneEveryMs: 5800,
     zoneCount: 7,
     zoneRadius: 62,
     zoneDelayMs: 1000,
     zoneDamageMult: 0.8,
-    novaEveryMs: 5600,
+    novaEveryMs: 6400,
     novaShots: 20,
     novaSpeed: 190,
     novaDamageMult: 0.6,
     novaWaves: 2,
-    lineEveryMs: 7000,
+    lineEveryMs: 8000,
     lineCount: 9,
-    ultimateEveryMs: 12000,
+    signatureEveryMs: 11000,
+    signatureLevel: 3,
     zoneBonus: 2,
     summonCount: 6,
   },

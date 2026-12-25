@@ -3,8 +3,8 @@ import type { TypeId } from './types.config';
 
 /**
  * Attaques des boss (Aventure et Survie, tous les rangs) : chacun a une attaque de contact et une attaque de zone,
- * choisies selon le Pokémon. Les rangs ajoutent leurs propres attaques (onde des boss ; double onde, ligne,
- * charges enchaînées et attaque ultime des champions), voir waves.config.ts.
+ * choisies selon le Pokémon. Les rangs ajoutent leurs propres attaques (onde des boss ; double onde, ligne et
+ * charges enchaînées des champions), voir waves.config.ts. Les boss de la Ligue ont les leurs : leagueBoss.config.ts.
  *
  * Contact :
  * - `charge` : visée (ligne rouge) puis charge, ou élan sur place s'il est déjà près ; frappe le sol ;
@@ -88,42 +88,6 @@ export function bossKit(id: string, rng: () => number = Math.random): BossKit {
   if (id === 'metamorph') return { contact: RANDOM_CONTACT[Math.floor(rng() * 3)], zone: RANDOM_ZONE[Math.floor(rng() * RANDOM_ZONE.length)] };
   const type = (POKEMON as Record<string, { types: readonly TypeId[] }>)[id]?.types[0] ?? 'normal';
   return BY_POKEMON[id] ?? BY_TYPE[type];
-}
-
-/**
- * Attaque ultime des champions de la Ligue, selon leur premier type : une version renforcée d'une attaque de zone.
- * - `beam`   : Ultralaser, deux rayons opposés qui balaient tout autour ;
- * - `vortex` : Siphon géant, qui aspire plus fort et finit par une onde de projectiles ;
- * - `cage`   : Séisme, quatre anneaux qui se referment, puis une pluie de cercles ;
- * - `summon` : Appel de la horde, six renforts et une pluie de cercles.
- */
-export type BossUltimate = 'beam' | 'vortex' | 'cage' | 'summon';
-
-export const ULTIMATE_NAMES: Record<BossUltimate, string> = { beam: 'Ultralaser', vortex: 'Siphon géant', cage: 'Séisme', summon: 'Appel de la horde' };
-
-const ULTIMATE_BY_TYPE: Record<TypeId, BossUltimate> = {
-  feu: 'beam',
-  electrik: 'beam',
-  dragon: 'beam',
-  acier: 'beam',
-  psy: 'beam',
-  eau: 'vortex',
-  glace: 'vortex',
-  spectre: 'vortex',
-  tenebres: 'vortex',
-  sol: 'cage',
-  roche: 'cage',
-  combat: 'cage',
-  normal: 'cage',
-  plante: 'summon',
-  insecte: 'summon',
-  poison: 'summon',
-  vol: 'summon',
-};
-
-export function bossUltimate(id: string): BossUltimate {
-  const type = (POKEMON as Record<string, { types: readonly TypeId[] }>)[id]?.types[0] ?? 'normal';
-  return ULTIMATE_BY_TYPE[type];
 }
 
 /**

@@ -45,7 +45,8 @@ import { save } from '../meta/save';
 import { Button } from '../ui/Button';
 import { addGlint } from '../ui/glint';
 import { screenHeader } from '../ui/screen';
-import { bossSignature, bossUltimate, ULTIMATE_NAMES } from '../config/bossKits.config';
+import { bossSignature } from '../config/bossKits.config';
+import { leagueBoss } from '../config/leagueBoss.config';
 import { keep, label } from '../ui/text';
 import { designLeft, DESIGN_W, setupCenteredView, shiftSince, VIEW, fullScreenRect } from '../ui/view';
 import { onAction } from '../meta/keybinds';
@@ -696,11 +697,13 @@ export class AdventureScene extends Phaser.Scene {
       c.add(label(this, cx, 150, '?', 44, '#8a84a8', { strokeThickness: 0 }).setOrigin(0.5));
     }
     const known = open && !secret;
-    // boss final : son attaque signature (attaque ultime pour le champion de la Ligue)
-    const move = this.isLeague ? ULTIMATE_NAMES[bossUltimate(boss)] : bossSignature(boss).name;
+    // attaque signature du boss final (et du garde, dans la Ligue)
+    const move = (this.isLeague ? leagueBoss(boss) : null)?.name ?? bossSignature(boss).name;
+    const guardMove = this.isLeague ? leagueBoss(guard)?.name : undefined;
     const bl = label(this, cx, 196, `Manche ${ADVENTURE.rounds} : ${known ? `${getPokemon(boss).name} · ${move}` : '???'}`, 13, UI.textDark, dark).setOrigin(0.5, 0);
     c.add(bl.setScale(Math.min(1, 290 / bl.width)));
-    c.add(label(this, cx, 214, `Manche ${ADVENTURE.microRound} : ${known ? getPokemon(guard).name : '???'}`, 11, '#5b6fa6', dark).setOrigin(0.5, 0));
+    const gl = label(this, cx, 214, `Manche ${ADVENTURE.microRound} : ${known ? `${getPokemon(guard).name}${guardMove ? ` · ${guardMove}` : ''}` : '???'}`, 11, '#5b6fa6', dark).setOrigin(0.5, 0);
+    c.add(gl.setScale(Math.min(1, 290 / gl.width)));
 
     // Pokémon sauvages
     c.add(label(this, x0, 242, 'POKÉMON SAUVAGES', 11, '#5b6fa6', dark));

@@ -1,7 +1,6 @@
 import Phaser from 'phaser';
-import { ATTACKS, BONUSES, ITEMS, ITEM_STARS, attackMaxLevel, bonusMods, type AttackId, type BonusId, type ItemId } from '../config/augments.config';
-import { attackIcon, describeModifiers, isEvolvedAttack, itemIcon, itemTotal } from '../game/upgrades';
-import { emptyModifiers } from '../game/stats';
+import { ATTACKS, BONUSES, ITEMS, ITEM_STARS, attackMaxLevel, type AttackId, type BonusId, type ItemId } from '../config/augments.config';
+import { attackIcon, describeBonus, describeModifiers, isEvolvedAttack, itemIcon, itemTotal } from '../game/upgrades';
 import { panel } from '../gfx/uiKit';
 import { Button } from '../ui/Button';
 import { label } from '../ui/text';
@@ -88,7 +87,7 @@ export class PauseScene extends Phaser.Scene {
       stats.forEach(([id, n], i) => {
         const x = 510 + (i % 3) * (colW + 4);
         const y = top + 22 + Math.floor(i / 3) * 30;
-        const total = describeModifiers({ ...emptyModifiers(), ...Object.fromEntries(Object.entries(bonusMods(id, game.mode === 'infinite') ?? {}).map(([k, v]) => [k, (v as number) * n])) }).join(', ');
+        const total = describeBonus(id, n);
         const t1 = label(this, x, y, `${BONUSES[id].name} ×${n}`, 12, '#ffffff', { strokeThickness: 2 });
         const t2 = label(this, x, y + 14, total, 10, '#c9d3ea', { strokeThickness: 2 });
         for (const t of [t1, t2]) t.setScale(Math.min(1, (colW - 4) / Math.max(1, t.width)));

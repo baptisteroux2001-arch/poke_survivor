@@ -23,6 +23,8 @@ export const NEWS: UpdateNote[] = [
       { icon: 'daily', title: "Missions de l'événement", text: '3 missions par jour et 12 grandes missions à 5 paliers : elles donnent des cadeaux.' },
       { icon: 'booster', title: "Shop de l'événement", text: "Échange tes cadeaux : 38 boosters, des pièces, des Super Bonbons, un shiny… Ouvert jusqu'au 10 janvier." },
       { icon: 'star', title: 'Booster de Noël, exclusif', text: "10 cartes de toutes les régions, au moins une Épique, shiny 3 fois plus fréquents. À ouvrir dans l'événement." },
+      { icon: 'attack', title: 'Ligue : attaques signatures', text: 'Chaque garde et chaque champion a la sienne. Les 5 Maîtres ont une phase 2 !' },
+      { icon: 'survival', title: 'Équilibrage', text: "Bonus passifs en chiffres ronds. En partie, il faut plus d'XP après le niveau 20." },
       { icon: 'info', title: 'Anciennes notes de mise à jour', text: 'Relis-les ici quand tu veux : choisis une version avec les onglets du haut.' },
     ],
   },

@@ -1,4 +1,5 @@
-import type { BossKit, BossSignature, BossUltimate } from '../config/bossKits.config';
+import type { BossKit, BossSignature } from '../config/bossKits.config';
+import type { LeagueBossDef, LeaguePower } from '../config/leagueBoss.config';
 import Phaser from 'phaser';
 import { STATUS, type StatusId } from '../config/augments.config';
 import { getEnemy, type EnemyDef, type EnemyId } from '../config/enemies.config';
@@ -24,24 +25,22 @@ export type EnemyRank = 'normal' | 'micro' | 'mini' | 'boss' | 'champion';
  * - zone n°2 (boss) : onde de projectiles (« nova »).
  */
 export interface BossBrain {
-  phase: 'chase' | 'aim' | 'dash' | 'windup' | 'cast' | 'nova' | 'line' | 'leap' | 'spin' | 'beam' | 'vortex' | 'ultimate' | 'signature';
+  phase: 'chase' | 'aim' | 'dash' | 'windup' | 'cast' | 'nova' | 'line' | 'leap' | 'spin' | 'beam' | 'vortex' | 'signature' | 'channel';
   /** Temps restant dans la phase (ms). */
   t: number;
   nextMelee: number;
   nextZone: number;
   nextNova: number;
   nextLine: number;
-  /** Attaque ultime (champions). */
-  nextUltimate: number;
-  ultimate?: BossUltimate;
-  /** Attaque signature (boss de l'Aventure) et sa puissance ; phase 2 à mi-vie (boss de fin de monde). */
+  /** Attaque signature (boss de l'Aventure) et sa puissance ; phase 2 à mi-vie (boss de fin de monde, Maîtres de la Ligue). */
   nextSignature: number;
   signature?: BossSignature;
   sigLevel: number;
   enrage: boolean;
   enraged: boolean;
-  /** Rayon / siphon en cours : version ultime (deux rayons, siphon géant). */
-  ult: boolean;
+  /** Boss de la Ligue : son attaque signature, son décor et sa puissance (config/leagueBoss.config.ts). */
+  league?: LeagueBossDef;
+  power: LeaguePower;
   /** Rayon : direction au centre du balayage. Siphon : temps avant la prochaine brûlure du cœur. */
   ba: number;
   vt: number;
@@ -154,7 +153,7 @@ export class Enemy extends Phaser.GameObjects.Sprite {
   }
 
   /** Transforme l'ennemi qui vient d'apparaître en mini-boss ou boss. */
-  makeBoss(rank: Exclude<EnemyRank, 'normal'>, hp: number, damage: number, sizeMult: number, speedMult: number, xp: number, now: number, r: { meleeEveryMs: number; zoneEveryMs: number; novaEveryMs: number; lineEveryMs?: number; ultimateEveryMs?: number }, tempo = 1): this {
+  makeBoss(rank: Exclude<EnemyRank, 'normal'>, hp: number, damage: number, sizeMult: number, speedMult: number, xp: number, now: number, r: { meleeEveryMs: number; zoneEveryMs: number; novaEveryMs: number; lineEveryMs?: number }, tempo = 1): this {
     this.boss = true;
     this.rank = rank;
     this.maxHp = this.hp = Math.max(1, Math.round(hp));
@@ -172,12 +171,11 @@ export class Enemy extends Phaser.GameObjects.Sprite {
       nextZone: r.zoneEveryMs > 0 ? now + (r.zoneEveryMs * 0.45) / tempo : Infinity,
       nextNova: r.novaEveryMs > 0 ? now + (r.novaEveryMs * 0.8) / tempo : Infinity,
       nextLine: r.lineEveryMs ? now + (r.lineEveryMs * 0.7) / tempo : Infinity,
-      nextUltimate: r.ultimateEveryMs ? now + (r.ultimateEveryMs * 0.6) / tempo : Infinity,
       nextSignature: Infinity,
       sigLevel: 0,
       enrage: false,
       enraged: false,
-      ult: false,
+      power: 1,
       ba: 0,
       vt: 0,
       zoneBonus: 0,

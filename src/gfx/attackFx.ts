@@ -17,12 +17,12 @@ export const GLOW = 'vfx_glow';
  */
 export const SHOT_DEPTH = { halo: 1e7 - 34, shot: 1e7 - 33 };
 
-function mix(a: number, b: number, t: number): number {
+export function mix(a: number, b: number, t: number): number {
   const ch = (s: number) => Math.round(((a >> s) & 255) * (1 - t) + ((b >> s) & 255) * t);
   return (ch(16) << 16) | (ch(8) << 8) | ch(0);
 }
 
-function shade(c: number, f: number): number {
+export function shade(c: number, f: number): number {
   return mix(0, c, Math.min(1, f));
 }
 

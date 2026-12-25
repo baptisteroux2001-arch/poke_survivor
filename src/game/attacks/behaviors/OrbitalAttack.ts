@@ -1,12 +1,15 @@
 import Phaser from 'phaser';
 import { Attack } from '../Attack';
 import { SHOT_DEPTH, projectileTexture } from '../../../gfx/attackFx';
+import { loopFx } from '../../../gfx/fx';
 
 /** orbital : objets qui tournent autour du joueur (actifs `duration` ms, puis recharge, sauf si `continuous`). */
 export class OrbitalAttack extends Attack {
-  private items: Phaser.GameObjects.Image[] = [];
+  private items: (Phaser.GameObjects.Image | Phaser.GameObjects.Sprite)[] = [];
   private halos: Phaser.GameObjects.Image[] = [];
   private trailT = 0;
+  /** Une bourrasque sur deux laisse sa traînée, à tour de rôle. */
+  private puff = 0;
   private angle = 0;
   private activeUntil = 0;
   private time = 0;
@@ -39,7 +42,10 @@ export class OrbitalAttack extends Attack {
     const fade = this.alwaysOn ? 1 : Phaser.Math.Clamp((this.activeUntil - this.game.clock) / 200, 0, 1);
     this.trailT -= dt;
     const emit = this.trailT <= 0;
-    if (emit) this.trailT = 0.04;
+    if (emit) {
+      this.trailT = 0.04;
+      this.puff = 1 - this.puff;
+    }
 
     this.items.forEach((img, i) => {
       let a = this.angle + (i / n) * Math.PI * 2;
@@ -50,9 +56,20 @@ export class OrbitalAttack extends Attack {
       }
       const x = p.x + Math.cos(a) * r;
       const y = p.y + Math.sin(a) * r;
-      img.setPosition(x, y).setRotation(a + Math.PI / 2).setAlpha(fade).setScale(1.5 * s.area);
-      this.halos[i].setPosition(x, y).setAlpha(0.45 * fade).setScale(0.8 * s.area);
-      if (emit) this.game.vfx.trail(x, y, this.color);
+      if (this.params.fx) {
+        // bourrasque : regarde là où elle va, à peine penchée (jamais la tête en bas)
+        const vx = x - img.x;
+        const vy = y - img.y;
+        if (Math.abs(vx) > 0.4) img.setFlipX(vx < 0);
+        const tilt = Phaser.Math.Clamp(vy * 0.12, -0.45, 0.45) * (img.flipX ? -1 : 1);
+        img.setPosition(x, y).setRotation(img.rotation + (tilt - img.rotation) * Math.min(1, dt * 8)).setAlpha(0.85 * fade).setScale(1.25 * s.area);
+        this.halos[i].setPosition(x, y).setAlpha(0.16 * fade).setScale(0.6 * s.area);
+        if (emit && i % 2 === this.puff) this.game.vfx.trail(x - vx * 3, y - vy * 3, this.color);
+      } else {
+        img.setPosition(x, y).setRotation(a + Math.PI / 2).setAlpha(fade).setScale(1.5 * s.area);
+        this.halos[i].setPosition(x, y).setAlpha(0.45 * fade).setScale(0.8 * s.area);
+        if (emit) this.game.vfx.trail(x, y, this.color);
+      }
       this.game.forEachEnemyNear(x, y, hitR + 24, (e) => {
         const rr = hitR + e.radius;
         if ((e.x - x) ** 2 + (e.y - y) ** 2 > rr * rr) return;
@@ -67,7 +84,8 @@ export class OrbitalAttack extends Attack {
   private syncItems(n: number): void {
     while (this.items.length < n) {
       this.halos.push(this.game.vfx.halo(this.color).setDepth(SHOT_DEPTH.halo));
-      this.items.push(this.game.add.image(0, 0, projectileTexture(this.game, this.params.sprite ?? 'blade', this.color)).setDepth(SHOT_DEPTH.shot));
+      if (this.params.fx) this.items.push(loopFx(this.game, this.params.fx, 0, 0, { depth: SHOT_DEPTH.shot }));
+      else this.items.push(this.game.add.image(0, 0, projectileTexture(this.game, this.params.sprite ?? 'blade', this.color)).setDepth(SHOT_DEPTH.shot));
     }
     while (this.items.length > n) {
       this.items.pop()!.destroy();

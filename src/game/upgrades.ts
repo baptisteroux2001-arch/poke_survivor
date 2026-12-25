@@ -5,7 +5,6 @@ import {
   ITEMS,
   ITEM_STARS,
   attackMaxLevel,
-  bonusMods,
   evolutionOf,
   itemStepBonus,
   type AttackId,
@@ -214,6 +213,13 @@ export function describeModifiers(m: Modifiers): string[] {
   return (Object.keys(m) as (keyof Modifiers)[]).filter((k) => m[k] !== 0).map((k) => MOD_LABELS[k](m[k]));
 }
 
+/** Ce que donne un bonus passif pris `n` fois. La régénération, toute petite, se lit sur 10 secondes (+0,5 PV). */
+export function describeBonus(id: BonusId, n = 1): string {
+  return Object.entries(BONUSES[id].mods ?? {})
+    .map(([k, v]) => (k === 'regen' ? `+${String(Math.round(v * n * 100) / 10).replace('.', ',')} PV toutes les 10 s` : MOD_LABELS[k as keyof Modifiers](v * n)))
+    .join(', ');
+}
+
 /** Symbole des attaques sans sprite de projectile. */
 const BEHAVIOR_GLYPHS: Record<string, string> = {
   cone: '◣',
@@ -266,8 +272,7 @@ export interface OptionView {
   note?: string;
 }
 
-/** `survival` : partie en Survie, où les bonus passifs donnent moins (voir bonusMods). */
-export function describeOption(o: UpgradeOption, survival = false): OptionView {
+export function describeOption(o: UpgradeOption): OptionView {
   switch (o.kind) {
     case 'attack-new':
     case 'attack-up': {
@@ -332,7 +337,7 @@ export function describeOption(o: UpgradeOption, survival = false): OptionView {
           ? b.heal >= 1
             ? 'Soigne tous les PV'
             : `Soigne ${Math.round(b.heal * 100)} % des PV`
-          : describeModifiers({ ...emptyModifiers(), ...bonusMods(o.id, survival) }).join('\n');
+          : describeBonus(o.id);
       return {
         title: b.name,
         tag: b.coins ? 'PIÈCES' : b.heal ? 'SOIN' : 'BONUS PASSIF',

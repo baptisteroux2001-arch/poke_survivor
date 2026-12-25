@@ -31,8 +31,13 @@ export const GAME = {
   /** Objets différents par partie : il faut choisir, on ne peut plus tout cumuler. */
   maxItems: 6,
 
-  /** XP pour passer du niveau N au niveau N+1 = round(base × N^exponent). */
-  xp: { base: 5, exponent: 1.35 },
+  /**
+   * XP pour passer du niveau N au niveau N+1 = round(base × N^exponent). Au-delà du niveau `steepFrom`, la montée devient de
+   * plus en plus longue : × (N / steepFrom)^steepExponent. Repères : le début ne change pas ; en Survie, sans bonus d'XP,
+   * environ niveau 48 à 10 min et 77 à 20 min (au lieu de 64 et 130), tout au maximum (niveau 72) vers 18 min au lieu de 11 ;
+   * une Ligue se finit vers le niveau 25 à 37.
+   */
+  xp: { base: 5, exponent: 1.35, steepFrom: 20, steepExponent: 1.2 },
 
   player: {
     /** Invulnérabilité après un coup (ms). */

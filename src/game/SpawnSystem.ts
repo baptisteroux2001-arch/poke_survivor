@@ -1,5 +1,6 @@
 import { SHINY } from '../config/shiny.config';
-import { bossKit, bossSignature, bossUltimate, type BossKit } from '../config/bossKits.config';
+import { bossKit, bossSignature, type BossKit } from '../config/bossKits.config';
+import type { LeagueBossDef, LeaguePower } from '../config/leagueBoss.config';
 import Phaser from 'phaser';
 import { bossTempo, type DifficultyDef } from '../config/difficulty.config';
 import type { EnemyId } from '../config/enemies.config';
@@ -163,7 +164,7 @@ export class SpawnSystem {
   }
 
   /** Fait apparaître un boss d'un rang donné, avec des PV et dégâts précis. */
-  spawnBossAs(rank: BossRankId, id: EnemyId, hp: number, dmg: number, extra: { kit?: BossKit; title?: string; speed?: number; tempo?: number; zoneBonus?: number; signature?: boolean } = {}): Enemy | null {
+  spawnBossAs(rank: BossRankId, id: EnemyId, hp: number, dmg: number, extra: { kit?: BossKit; title?: string; speed?: number; tempo?: number; zoneBonus?: number; signature?: boolean; league?: { def: LeagueBossDef; power: LeaguePower } } = {}): Enemy | null {
     const r = BOSSES[rank];
     // on fait de la place si la horde est pleine : le boss doit toujours arriver
     if (this.game.enemies.countActive(true) >= SPAWN.maxEnemies) {
@@ -177,9 +178,8 @@ export class SpawnSystem {
     e.spawn(id, p.x + Math.cos(angle) * SPAWN.spawnDistance * 0.8, p.y + Math.sin(angle) * SPAWN.spawnDistance * 0.8, 1, 1, this.game.enemyTexture(id));
     e.makeBoss(rank, hp, dmg, r.sizeMult, r.speedMult * (extra.speed ?? 1), r.xp, this.game.clock, r, extra.tempo ?? 1);
     if (e.brain) {
-      // attaques du Pokémon (contact et zone selon son type), attaque ultime des champions, zones plus fournies
+      // attaques du Pokémon (contact et zone selon son type), zones plus fournies
       e.brain.kit = extra.kit ?? bossKit(id);
-      if (r.ultimateEveryMs) e.brain.ultimate = bossUltimate(id);
       e.brain.zoneBonus = r.zoneBonus + (extra.zoneBonus ?? 0);
       // Aventure : attaque signature selon le rang (et phase 2 à mi-vie pour les boss de fin de monde)
       if (extra.signature && r.signatureEveryMs) {
@@ -187,6 +187,12 @@ export class SpawnSystem {
         e.brain.sigLevel = r.signatureLevel ?? 0;
         e.brain.nextSignature = this.game.clock + (r.signatureEveryMs * 0.55) / (extra.tempo ?? 1);
         e.brain.enrage = !!r.enrage;
+        // Ligue : signature propre à chaque boss, phase 2 pour les Maîtres seulement
+        if (extra.league) {
+          e.brain.league = extra.league.def;
+          e.brain.power = extra.league.power;
+          e.brain.enrage = extra.league.power === 3;
+        }
       }
     }
     e.title = extra.title;

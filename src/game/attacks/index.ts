@@ -5,6 +5,7 @@ import { AuraAttack } from './behaviors/AuraAttack';
 import { BeamAttack } from './behaviors/BeamAttack';
 import { ChainAttack } from './behaviors/ChainAttack';
 import { ConeAttack } from './behaviors/ConeAttack';
+import { FlameAttack } from './behaviors/FlameAttack';
 import { MineAttack } from './behaviors/MineAttack';
 import { OrbitalAttack } from './behaviors/OrbitalAttack';
 import { ShotAttack } from './behaviors/ShotAttack';
@@ -33,7 +34,7 @@ export function createAttack(game: GameScene, id: AttackId): Attack {
     case 'cone':
       return new ConeAttack(game, id);
     case 'beam':
-      return new BeamAttack(game, id);
+      return getAttack(id).params.flame ? new FlameAttack(game, id) : new BeamAttack(game, id);
     case 'wave':
       return new WaveAttack(game, id);
     case 'mine':
