@@ -11,7 +11,7 @@ import { hasShiny, holoSweep, holoTexture, shinyKey, shinySparkle } from '../gfx
 import { SHINY } from '../config/shiny.config';
 import { drawPack, drawRewardPack, drawSpecialPack, pullsBeforePity, type PullResult } from '../meta/gacha';
 import { XMAS_BOOSTER } from '../config/event.config';
-import { eventProgress, useEventPart, xmasEvent } from '../meta/event';
+import { eventProgress, useEventPart } from '../meta/event';
 import { REWARD_BOOSTER_IDS, REWARD_BOOSTERS, type RewardBoosterId } from '../config/player.config';
 import { missionEvent } from '../meta/missions';
 import { useGiftPart } from '../meta/gift';
@@ -57,14 +57,10 @@ interface CardSlot {
   frontPanel: Phaser.GameObjects.Image;
 }
 
-const PACK_X = 480;
-const PACK_Y = 190;
 const PACK_R = 80;
-/** Taille du booster à l'écran, haut du socle, ouverture (sous la bande déchirée). */
+/** Taille du booster à l'écran. */
 const PW = PACK_W * 2;
 const PH = PACK_H * 2;
-const PED_Y = 284;
-const OPEN_Y = PACK_Y - PH / 2 + PACK_TEAR * 2;
 
 /** Boosters : un par génération, avec sa mascotte. */
 const BOOSTERS: Record<GenerationId, { mascot: string; title: string; titleColor: number; altar: number }> = {
@@ -85,12 +81,21 @@ const PANEL_W = 16 + COLS * (CELL_W + 2) - 2;
 
 /** Booster Shop : un booster par génération (1 à 5), ouverture x1 / x10 avec les pièces, pitié visible par booster. */
 export class GachaScene extends Phaser.Scene {
+  /** Centre du booster ; le haut du socle et l'ouverture (sous la bande déchirée) en découlent. */
+  protected packX = 480;
+  protected packY = 190;
+  private get pedY(): number {
+    return this.packY + 94;
+  }
+  private get openY(): number {
+    return this.packY - PH / 2 + PACK_TEAR * 2;
+  }
   private coinsText!: Phaser.GameObjects.Text;
   private pityText!: Phaser.GameObjects.Text;
   private pityBar!: Phaser.GameObjects.Graphics;
-  private pack!: Phaser.GameObjects.Container;
+  protected pack!: Phaser.GameObjects.Container;
   /** Bande du haut du booster (se déchire à l'ouverture). */
-  private packTop!: Phaser.GameObjects.Container;
+  protected packTop!: Phaser.GameObjects.Container;
   /** Voile coloré sur le booster (il s'illumine de la couleur de la rareté). */
   private packShine!: Phaser.GameObjects.Rectangle;
   /** Booster choisi. */
@@ -100,21 +105,21 @@ export class GachaScene extends Phaser.Scene {
   private rewardRows: { id: RewardBoosterId; count: Phaser.GameObjects.Text; btn: Button }[] = [];
   private boosterRows: { g: GenerationId; frame: Phaser.GameObjects.Graphics; pity: Phaser.GameObjects.Text; thumb: Phaser.GameObjects.Image }[] = [];
   private altarTint: Phaser.GameObjects.Image[] = [];
-  private glow!: Phaser.GameObjects.Arc;
-  private idle: Phaser.Tweens.Tween | null = null;
-  private busy = false;
-  private overlay: Phaser.GameObjects.Container | null = null;
+  protected glow!: Phaser.GameObjects.Arc;
+  protected idle: Phaser.Tweens.Tween | null = null;
+  protected busy = false;
+  protected overlay: Phaser.GameObjects.Container | null = null;
   private buttons: Button[] = [];
-  private packFx!: CaptureFx;
-  private cardFx!: CaptureFx;
+  protected packFx!: CaptureFx;
+  protected cardFx!: CaptureFx;
   /** Pénombre de la scène pendant les grosses ouvertures. */
-  private dim!: Phaser.GameObjects.Rectangle;
+  protected dim!: Phaser.GameObjects.Rectangle;
   /** Voile qui isole la carte révélée (Légendaire, Secret). */
   private focusShade!: Phaser.GameObjects.Rectangle;
   /** Fissures sur le booster (Secret). */
   private crack!: Phaser.GameObjects.Graphics;
   /** Effets de la charge qui s'effacent à l'ouverture. */
-  private fading: Phaser.GameObjects.GameObject[] = [];
+  protected fading: Phaser.GameObjects.GameObject[] = [];
   /** Numéro de l'animation en cours : « Passer » l'incrémente, ce qui annule tous les rappels en attente. */
   private gen = 0;
   /** Tirage en cours d'animation (pour l'afficher directement si on passe). */
@@ -123,8 +128,8 @@ export class GachaScene extends Phaser.Scene {
   /** Tremblement du booster pendant les parasites (Secret). */
   private packJitter: Phaser.Time.TimerEvent | null = null;
 
-  constructor() {
-    super('Gacha');
+  constructor(key = 'Gacha') {
+    super(key);
   }
 
   create(): void {
@@ -139,7 +144,7 @@ export class GachaScene extends Phaser.Scene {
     generateGachaArt(this);
     menuBackdrop(this, 0x2c1c56, 0x0c0818);
     // rayons lumineux qui tournent derrière le booster
-    const rays = this.add.graphics({ x: PACK_X, y: PACK_Y });
+    const rays = this.add.graphics({ x: this.packX, y: this.packY });
     for (let k = 0; k < 12; k++) {
       const a = (k / 12) * Math.PI * 2;
       rays.fillStyle(0x3a2d6b, 0.35).slice(0, 0, 460, a, a + 0.18, false).fillPath();
@@ -165,8 +170,7 @@ export class GachaScene extends Phaser.Scene {
     this.booster = save.data.gacha.booster ?? 1;
     this.boosterRows = [];
     this.idle = null;
-    this.glow = this.add.circle(PACK_X, PACK_Y, PACK_R + 30, 0xffffff, 0.08).setDepth(24);
-    this.tweens.add({ targets: this.glow, scale: { from: 0.95, to: 1.08 }, alpha: { from: 0.06, to: 0.16 }, duration: 1100, yoyo: true, repeat: -1 });
+    this.buildGlow();
     this.buildPack();
     this.buildBoosterPanel();
 
@@ -182,13 +186,24 @@ export class GachaScene extends Phaser.Scene {
     ];
     label(this, width / 2 + 128, 468, `1 ${RARITIES[GACHA.tenPullMinRarity].label} garanti`, 12, toCss(RARITIES[GACHA.tenPullMinRarity].color)).setOrigin(0.5);
     label(this, width / 2, height - 22, 'Un Pokémon déjà obtenu donne des Super Bonbons, pour le faire monter de niveau dans le Pokédex.', 12, '#a89cd0').setOrigin(0.5);
-    this.skipButton = new Button(this, width - 84, height - 30, 'Passer ▶▶', () => this.skip(), 140, 38, 'dark').setDepth(300).setVisible(false);
-    this.input.keyboard!.on('keydown-SPACE', () => this.busy && this.skip());
+    this.buildSkip();
     this.input.keyboard!.on('keydown-LEFT', () => this.selectBooster(Math.max(1, this.booster - 1) as GenerationId));
     this.input.keyboard!.on('keydown-RIGHT', () => this.selectBooster(Math.min(GENS.length, this.booster + 1) as GenerationId));
     this.input.keyboard!.on('keydown-UP', () => this.booster > COLS && this.selectBooster((this.booster - COLS) as GenerationId));
     this.input.keyboard!.on('keydown-DOWN', () => this.booster + COLS <= GENS.length && this.selectBooster((this.booster + COLS) as GenerationId));
     this.refresh();
+  }
+
+  /** Lueur qui respire derrière le booster. */
+  protected buildGlow(): void {
+    this.glow = this.add.circle(this.packX, this.packY, PACK_R + 30, 0xffffff, 0.08).setDepth(24);
+    this.tweens.add({ targets: this.glow, scale: { from: 0.95, to: 1.08 }, alpha: { from: 0.06, to: 0.16 }, duration: 1100, yoyo: true, repeat: -1 });
+  }
+
+  /** Bouton « Passer » (ou Espace), visible pendant une ouverture. */
+  protected buildSkip(): void {
+    this.skipButton = new Button(this, VIEW.width - 84, VIEW.height - 30, 'Passer ▶▶', () => this.skip(), 140, 38, 'dark').setDepth(300).setVisible(false);
+    this.input.keyboard!.on('keydown-SPACE', () => this.busy && this.skip());
   }
 
   /** Enveloppe un rappel d'animation : il ne s'exécute pas si l'animation a été passée entre-temps. */
@@ -201,8 +216,8 @@ export class GachaScene extends Phaser.Scene {
 
   private startIdle(): void {
     this.idle?.remove();
-    this.pack.setPosition(PACK_X, PACK_Y).setAngle(-2);
-    this.idle = this.tweens.add({ targets: this.pack, y: PACK_Y - 8, angle: 2, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    this.pack.setPosition(this.packX, this.packY).setAngle(-2);
+    this.idle = this.tweens.add({ targets: this.pack, y: this.packY - 8, angle: 2, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
   }
 
   /** Passe l'animation : coupe tout et affiche directement les cartes retournées. */
@@ -222,7 +237,7 @@ export class GachaScene extends Phaser.Scene {
     this.crack.clear();
     this.packTop.setVisible(false);
     this.packShine.setAlpha(0);
-    this.pack.setPosition(PACK_X, PACK_Y).setAngle(0);
+    this.pack.setPosition(this.packX, this.packY).setAngle(0);
     this.cameras.main.setZoom(RES);
     this.showResults(this.pending, true);
   }
@@ -263,24 +278,24 @@ export class GachaScene extends Phaser.Scene {
    * colonne de lumière, socle de pierre aux runes qui pulsent, poussières lumineuses (aux couleurs
    * des raretés) qui montent, et trois étincelles en orbite.
    */
-  private buildAltar(): void {
-    const beam = this.add.image(PACK_X, PED_Y + 18, 'gacha_beam').setOrigin(0.5, 1).setScale(3.4, 1.6).setTint(0x9a7aff).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.18).setDepth(21);
+  protected buildAltar(): void {
+    const beam = this.add.image(this.packX, this.pedY + 18, 'gacha_beam').setOrigin(0.5, 1).setScale(3.4, 1.6).setTint(0x9a7aff).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.18).setDepth(21);
     this.tweens.add({ targets: beam, alpha: 0.32, scaleX: 3.8, duration: 1800, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-    const outer = this.add.image(PACK_X, PACK_Y, 'gacha_circle').setTint(0xc4a6ff).setAlpha(0.38).setDepth(21).setBlendMode(Phaser.BlendModes.ADD);
-    const inner = this.add.image(PACK_X, PACK_Y, 'gacha_circle').setScale(0.66).setTint(0xffd98a).setAlpha(0.3).setDepth(21).setBlendMode(Phaser.BlendModes.ADD);
+    const outer = this.add.image(this.packX, this.packY, 'gacha_circle').setTint(0xc4a6ff).setAlpha(0.38).setDepth(21).setBlendMode(Phaser.BlendModes.ADD);
+    const inner = this.add.image(this.packX, this.packY, 'gacha_circle').setScale(0.66).setTint(0xffd98a).setAlpha(0.3).setDepth(21).setBlendMode(Phaser.BlendModes.ADD);
     this.tweens.add({ targets: outer, angle: 360, duration: 36000, repeat: -1 });
     this.tweens.add({ targets: inner, angle: -360, duration: 24000, repeat: -1 });
     this.tweens.add({ targets: [outer, inner], alpha: '+=0.12', duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
 
     this.altarTint = [beam, outer];
-    this.add.image(PACK_X, PED_Y, 'gacha_pedestal').setOrigin(0.5, 0);
-    const runes = this.add.image(PACK_X, PED_Y, 'gacha_runes').setOrigin(0.5, 0).setTint(0x8fd8ff).setBlendMode(Phaser.BlendModes.ADD);
+    this.add.image(this.packX, this.pedY, 'gacha_pedestal').setOrigin(0.5, 0);
+    const runes = this.add.image(this.packX, this.pedY, 'gacha_runes').setOrigin(0.5, 0).setTint(0x8fd8ff).setBlendMode(Phaser.BlendModes.ADD);
     this.tweens.add({ targets: runes, alpha: { from: 1, to: 0.35 }, duration: 1300, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
 
     // poussières lumineuses qui montent du socle
     const colors = RARITY_ORDER.map((r) => RARITIES[r].color);
     this.add
-      .particles(PACK_X, PED_Y + 16, 'gacha_mote', {
+      .particles(this.packX, this.pedY + 16, 'gacha_mote', {
         emitZone: { type: 'random', source: new Phaser.Geom.Ellipse(0, 0, 200, 18) as Phaser.Types.GameObjects.Particles.RandomZoneSource },
         lifespan: { min: 1800, max: 3200 },
         frequency: 90,
@@ -295,14 +310,16 @@ export class GachaScene extends Phaser.Scene {
 
     // étincelles en orbite : derrière le booster en haut de l'ellipse, devant en bas
     const orbit = [0, 1, 2].map((k) => ({ s: this.add.image(0, 0, 'cfx_star').setTint([0xfff3b0, 0x9ad8ff, 0xff9ad5][k]).setBlendMode(Phaser.BlendModes.ADD), a: (k / 3) * Math.PI * 2 }));
-    this.events.on(Phaser.Scenes.Events.UPDATE, (time: number, dt: number) => {
+    const turn = (time: number, dt: number) => {
       for (const o of orbit) {
         o.a += dt * 0.0011;
         const sn = Math.sin(o.a);
-        o.s.setPosition(PACK_X + Math.cos(o.a) * 118, PACK_Y + 30 + sn * 30 + (this.pack?.y ?? PACK_Y) - PACK_Y);
+        o.s.setPosition(this.packX + Math.cos(o.a) * 118, this.packY + 30 + sn * 30 + (this.pack?.y ?? this.packY) - this.packY);
         o.s.setDepth(sn > 0 ? 26 : 23).setScale(1.2 + sn * 0.5 + Math.sin(time * 0.01 + o.a * 3) * 0.25).setAlpha(this.overlay ? 0 : 0.9);
       }
-    });
+    };
+    this.events.on(Phaser.Scenes.Events.UPDATE, turn);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.events.off(Phaser.Scenes.Events.UPDATE, turn));
   }
 
   /** La carte face cachée se charge de la couleur de sa rareté (avant de se retourner). */
@@ -397,7 +414,7 @@ export class GachaScene extends Phaser.Scene {
     if (ribbon.width > PW - 12) ribbon.setScale((PW - 12) / ribbon.width);
     this.packShine = this.add.rectangle(0, 0, PW - 4, PH - 4, 0xffffff, 1).setAlpha(0).setBlendMode(Phaser.BlendModes.ADD);
     this.crack = this.add.graphics();
-    this.pack = this.add.container(PACK_X, PACK_Y, [halo, body, mascot, logo, sub, ribbon, this.packTop, this.packShine, this.crack]).setDepth(25);
+    this.pack = this.add.container(this.packX, this.packY, [halo, body, mascot, logo, sub, ribbon, this.packTop, this.packShine, this.crack]).setDepth(25);
     this.glow.setFillStyle(accent);
     for (const img of this.altarTint) img.setTint(xmas ? 0x8fe8a8 : BOOSTERS[g].altar);
     this.startIdle();
@@ -414,38 +431,32 @@ export class GachaScene extends Phaser.Scene {
     const x = 18;
     const y = 266;
     const w = 214;
-    // booster de Noël : une ligne de plus, en tête, pendant l'événement et tant qu'il en reste
-    const xmas = !!xmasEvent() || rewardBoosters().noel > 0;
-    const ids: RewardBoosterId[] = xmas ? ['noel', ...REWARD_BOOSTER_IDS] : REWARD_BOOSTER_IDS;
-    const h = xmas ? 232 : 208;
-    const row = xmas ? 35 : 38;
-    const half = xmas ? 16 : 17;
+    const h = 208;
     panel(this, x, y, w, h, 'panel');
     const g = this.add.graphics();
     g.fillStyle(0x2e9e6a).fillRect(x + 8, y + 8, w - 16, 20);
     g.fillStyle(0xffffff, 0.3).fillRect(x + 8, y + 8, w - 16, 3);
     g.fillStyle(0x000000, 0.25).fillRect(x + 8, y + 26, w - 16, 2);
     label(this, x + w / 2, y + 17, 'BOOSTERS GAGNÉS', 13, '#ffffff').setOrigin(0.5);
-    this.rewardRows = ids.map((id, i) => {
+    this.rewardRows = REWARD_BOOSTER_IDS.map((id, i) => {
       const B = REWARD_BOOSTERS[id];
-      const ry = y + 37 + half + i * row;
+      const ry = y + 54 + i * 38;
       // fiche : fond sombre, liseré de la couleur du booster
       const card = this.add.graphics();
-      card.fillStyle(UI.ink).fillRoundedRect(x + 8, ry - half, w - 16, half * 2, 6);
-      card.fillStyle(0x1c2236).fillRoundedRect(x + 9, ry - half + 1, w - 18, half * 2 - 2, 5);
-      card.fillStyle(B.color, 0.9).fillRect(x + 10, ry - half + 2, 3, half * 2 - 4);
+      card.fillStyle(UI.ink).fillRoundedRect(x + 8, ry - 17, w - 16, 34, 6);
+      card.fillStyle(0x1c2236).fillRoundedRect(x + 9, ry - 16, w - 18, 32, 5);
+      card.fillStyle(B.color, 0.9).fillRect(x + 10, ry - 15, 3, 30);
       miniBooster(this, x + 30, ry, id, 30);
-      label(this, x + 46, ry - 7, id === 'noel' ? 'Noël' : B.name.replace('Booster ', ''), 13, toCss(B.color)).setOrigin(0, 0.5);
+      label(this, x + 46, ry - 7, B.name.replace('Booster ', ''), 13, toCss(B.color)).setOrigin(0, 0.5);
       const count = label(this, x + 46, ry + 8, '', 11, UI.textDim).setOrigin(0, 0.5);
       const btn = new Button(this, x + w - 40, ry, 'Ouvrir', () => this.openReward(id), 60, 26, 'gold');
       return { id, count, btn };
     });
-    const foot = label(this, x + w / 2, y + h - 12, xmas ? '5 cartes. Noël : 10, toutes régions' : '5 cartes du booster choisi à droite', keep(10), UI.textDim).setOrigin(0.5);
-    foot.setScale(Math.min(1, (w - 16) / foot.width));
+    label(this, x + w / 2, y + h - 12, '5 cartes du booster choisi à droite', keep(10), UI.textDim).setOrigin(0.5);
   }
 
   /** Ouvre un booster gagné : 5 cartes de la génération choisie (10 de toutes pour celui de Noël), la garantie de rareté du booster. */
-  private openReward(id: RewardBoosterId): void {
+  protected openReward(id: RewardBoosterId): void {
     if (this.busy || this.overlay) return;
     const rb = rewardBoosters();
     if (rb[id] <= 0) {
@@ -547,10 +558,10 @@ export class GachaScene extends Phaser.Scene {
     sfx.pick();
     this.buildPack();
     // le nouveau booster tombe sur le socle
-    this.pack.setY(PACK_Y - 40).setAlpha(0);
+    this.pack.setY(this.packY - 40).setAlpha(0);
     this.idle?.pause();
-    this.tweens.add({ targets: this.pack, y: PACK_Y, alpha: 1, duration: 320, ease: 'Bounce.easeOut', onComplete: () => this.startIdle() });
-    this.packFx.burst(PACK_X, PACK_Y + 60, 14, [boosterAccent(g), 0xffffff], 140, 26);
+    this.tweens.add({ targets: this.pack, y: this.packY, alpha: 1, duration: 320, ease: 'Bounce.easeOut', onComplete: () => this.startIdle() });
+    this.packFx.burst(this.packX, this.packY + 60, 14, [boosterAccent(g), 0xffffff], 140, 26);
     this.drawBoosterRows();
     this.refresh();
   }
@@ -568,7 +579,7 @@ export class GachaScene extends Phaser.Scene {
     else save.data.gacha.pity5 = pity;
   }
 
-  private refresh(): void {
+  protected refresh(): void {
     const { width } = VIEW;
     this.coinsText.setText(`${save.data.coins}`);
     const pity = this.pityOf(this.booster);
@@ -654,7 +665,7 @@ export class GachaScene extends Phaser.Scene {
     const fx = this.packFx;
     const T = (ms: number, fn: () => void) => this.time.delayedCall(ms, this.live(fn));
     this.idle?.pause();
-    this.pack.setPosition(PACK_X, PACK_Y).setAngle(0);
+    this.pack.setPosition(this.packX, this.packY).setAngle(0);
     let t = 0;
 
     // pénombre pour les grosses raretés
@@ -665,8 +676,8 @@ export class GachaScene extends Phaser.Scene {
     this.tweens.chain({
       targets: this.pack,
       tweens: [
-        { y: PACK_Y - (high ? 60 : 30), angle: high ? 360 : 0, duration: high ? 460 : 180, ease: 'Quad.easeOut', onComplete: () => this.pack.setAngle(0) },
-        { y: PACK_Y, duration: 220, ease: 'Bounce.easeOut' },
+        { y: this.packY - (high ? 60 : 30), angle: high ? 360 : 0, duration: high ? 460 : 180, ease: 'Quad.easeOut', onComplete: () => this.pack.setAngle(0) },
+        { y: this.packY, duration: 220, ease: 'Bounce.easeOut' },
       ],
     });
     t += high ? 700 : 420;
@@ -681,7 +692,7 @@ export class GachaScene extends Phaser.Scene {
         if (tier >= 1 || last) this.light(tier >= 1 ? tease : 0xffffff, tier >= 1 ? 0.2 + k * 0.08 : 0.15);
         if (!last) T(160, () => this.light(null));
         if (tier >= 1) this.glow.setFillStyle(tease);
-        if (tier >= 2) fx.burst(PACK_X, PACK_Y, 4 + tier * 3, [tease, 0xffffff], 160, 40);
+        if (tier >= 2) fx.burst(this.packX, this.packY, 4 + tier * 3, [tease, 0xffffff], 160, 40);
       });
       t += 220 + pause;
     }
@@ -691,15 +702,15 @@ export class GachaScene extends Phaser.Scene {
       const dur = high ? 1100 : 700;
       T(t, () => {
         sfx.charge(dur / 1000, high ? 1600 : 900);
-        fx.converge(PACK_X, PACK_Y, 230, [tease, 0xffffff], dur, 26);
+        fx.converge(this.packX, this.packY, 230, [tease, 0xffffff], dur, 26);
         // couronne d'étoiles qui se resserre et éclairs qui frappent le booster
-        const rays = fx.starRing(PACK_X, PACK_Y, high ? [tease, 0xfff3b0, 0xffffff] : [tease, 0xffffff], { count: high ? 12 : 10, radius: 150, spin: 3600, size: 1.8, alpha: 0, depth: 22 }).setScale(1.5);
+        const rays = fx.starRing(this.packX, this.packY, high ? [tease, 0xfff3b0, 0xffffff] : [tease, 0xffffff], { count: high ? 12 : 10, radius: 150, spin: 3600, size: 1.8, alpha: 0, depth: 22 }).setScale(1.5);
         this.tweens.add({ targets: rays, alpha: 1, scale: 1, duration: dur, ease: 'Sine.easeIn' });
-        fx.storm(PACK_X, PACK_Y, 110, [tease, 0xffffff], { every: high ? 70 : 110, duration: dur, depth: 26, inward: 0.75, onBolt: () => Math.random() < 0.4 && sfx.zap() });
-        const aura = fx.track(this.add.circle(PACK_X, PACK_Y, PACK_R + 20, tease, 1).setAlpha(0).setDepth(24).setBlendMode(Phaser.BlendModes.ADD));
+        fx.storm(this.packX, this.packY, 110, [tease, 0xffffff], { every: high ? 70 : 110, duration: dur, depth: 26, inward: 0.75, onBolt: () => Math.random() < 0.4 && sfx.zap() });
+        const aura = fx.track(this.add.circle(this.packX, this.packY, PACK_R + 20, tease, 1).setAlpha(0).setDepth(24).setBlendMode(Phaser.BlendModes.ADD));
         this.tweens.add({ targets: aura, alpha: 0.3, scale: 1.6, duration: dur, ease: 'Sine.easeIn' });
         this.fading.push(rays, aura);
-        this.tweens.add({ targets: this.pack, x: PACK_X + 3, duration: 40, yoyo: true, repeat: Math.floor(dur / 80) - 1 });
+        this.tweens.add({ targets: this.pack, x: this.packX + 3, duration: 40, yoyo: true, repeat: Math.floor(dur / 80) - 1 });
       });
       t += dur;
     }
@@ -729,21 +740,21 @@ export class GachaScene extends Phaser.Scene {
         this.cameras.main.shake(1100, 0.008);
         this.packShine.setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.4);
         fx.track(this.tweens.addCounter({ from: 0, to: 5, duration: 1100, onUpdate: (tw) => this.packShine.setFillStyle(hue(tw.getValue()!)) }));
-        this.packJitter = fx.track(this.time.addEvent({ delay: 40, repeat: 26, callback: () => this.pack.setPosition(PACK_X + Phaser.Math.Between(-6, 6), PACK_Y + Phaser.Math.Between(-4, 4)) }));
+        this.packJitter = fx.track(this.time.addEvent({ delay: 40, repeat: 26, callback: () => this.pack.setPosition(this.packX + Phaser.Math.Between(-6, 6), this.packY + Phaser.Math.Between(-4, 4)) }));
         [0, 300, 650].forEach((d, i) => T(d, () => this.drawCracks(i + 1)));
         // coup de tonnerre sur le booster
         T(120, () => {
-          fx.bolt(PACK_X + 40, -20, PACK_X, PACK_Y - 60, 0xffffff, { width: 5, branches: 2, depth: 27, duration: 360 });
+          fx.bolt(this.packX + 40, -20, this.packX, this.packY - 60, 0xffffff, { width: 5, branches: 2, depth: 27, duration: 360 });
           fx.flash(0xffffff, 0.5, 300, 45);
           sfx.thunder();
         });
         T(350, () => {
           sfx.charge(0.75, 2400);
-          const rays = fx.starRing(PACK_X, PACK_Y, RAINBOW, { count: 14, radius: 175, spin: 1400, size: 2, alpha: 0, depth: 22 }).setScale(1.6);
+          const rays = fx.starRing(this.packX, this.packY, RAINBOW, { count: 14, radius: 175, spin: 1400, size: 2, alpha: 0, depth: 22 }).setScale(1.6);
           this.tweens.add({ targets: rays, alpha: 1, scale: 0.9, duration: 700, ease: 'Sine.easeIn' });
           this.fading.push(rays);
-          fx.storm(PACK_X, PACK_Y, 110, [...RAINBOW, 0xffffff], { every: 50, duration: 750, width: 3, depth: 26, inward: 0.7, onBolt: () => Math.random() < 0.4 && sfx.zap() });
-          fx.converge(PACK_X, PACK_Y, 260, RAINBOW, 700, 26);
+          fx.storm(this.packX, this.packY, 110, [...RAINBOW, 0xffffff], { every: 50, duration: 750, width: 3, depth: 26, inward: 0.7, onBolt: () => Math.random() < 0.4 && sfx.zap() });
+          fx.converge(this.packX, this.packY, 260, RAINBOW, 700, 26);
         });
       });
       t += 1150;
@@ -776,7 +787,7 @@ export class GachaScene extends Phaser.Scene {
     const secret = tier === 5;
     this.packJitter?.remove();
     this.packJitter = null;
-    this.pack.setPosition(PACK_X, PACK_Y).setAngle(0).setScale(1);
+    this.pack.setPosition(this.packX, this.packY).setAngle(0).setScale(1);
     this.light(color, 0.25);
     this.tweens.add({ targets: this.packShine, alpha: 0, duration: 500 });
     // la bande prédécoupée se déchire de droite à gauche, puis s'envole
@@ -788,14 +799,14 @@ export class GachaScene extends Phaser.Scene {
         { x: -PW / 2 + 150, y: -PH / 2 - 120, angle: -75, alpha: 0, duration: 460, ease: 'Quad.easeIn' },
       ],
     });
-    fx.burst(PACK_X, OPEN_Y, 10, [0xffffff, color], 120, 30);
+    fx.burst(this.packX, this.openY, 10, [0xffffff, color], 120, 30);
     sfx.boom(tier >= 3);
     // colonne(s) de lumière
     const cols = secret ? RAINBOW : [color];
     cols.forEach((c, i) => {
       const w = (60 + tier * 14) * (secret ? 0.45 : 1);
       const off = secret ? (i - (cols.length - 1) / 2) * w * 0.8 : 0;
-      const beam = this.add.rectangle(PACK_X + off, OPEN_Y + 2, w * 0.9, 560, c, 0.75).setOrigin(0.5, 1).setDepth(30).setBlendMode(Phaser.BlendModes.ADD).setScale(1, 0);
+      const beam = this.add.rectangle(this.packX + off, this.openY + 2, w * 0.9, 560, c, 0.75).setOrigin(0.5, 1).setDepth(30).setBlendMode(Phaser.BlendModes.ADD).setScale(1, 0);
       this.tweens.add({ targets: beam, scaleY: 1, duration: 320, delay: 120 + i * 30, ease: 'Cubic.easeOut' });
       this.tweens.add({ targets: beam, alpha: 0, delay: 380 + tier * 80, duration: 400, onComplete: () => beam.destroy() });
     });
@@ -803,9 +814,9 @@ export class GachaScene extends Phaser.Scene {
     const rings = [1, 1, 2, 2, 3, 5][tier];
     for (let k = 0; k < rings; k++) {
       const c = secret ? RAINBOW[k % RAINBOW.length] : k % 2 ? 0xffffff : color;
-      fx.shockwave(PACK_X, OPEN_Y, c, 3 + k * 1.2 + tier * 0.4, 520 + k * 80, 120 + k * 110, 35);
+      fx.shockwave(this.packX, this.openY, c, 3 + k * 1.2 + tier * 0.4, 520 + k * 80, 120 + k * 110, 35);
     }
-    fx.burst(PACK_X, OPEN_Y, 24 + tier * 22, secret ? RAINBOW : [color, 0xffffff], 300 + tier * 40, 40);
+    fx.burst(this.packX, this.openY, 24 + tier * 22, secret ? RAINBOW : [color, 0xffffff], 300 + tier * 40, 40);
     if (tier >= 2) this.cameras.main.shake(200 + tier * 80, 0.003 * tier);
     if (tier >= 4) fx.confetti(secret ? RAINBOW : [color, 0xfff3b0, 0xffffff], 1300, 1.5, 41);
     if (secret) {
@@ -880,7 +891,7 @@ export class GachaScene extends Phaser.Scene {
 
     // distribution : les cartes jaillissent de l'ouverture du booster
     cards.forEach((c, i) => {
-      c.slot.setPosition(PACK_X, OPEN_Y + 30).setScale(0.3, 0.15).setAlpha(0).setAngle(Phaser.Math.Between(-25, 25));
+      c.slot.setPosition(this.packX, this.openY + 30).setScale(0.3, 0.15).setAlpha(0).setAngle(Phaser.Math.Between(-25, 25));
       this.tweens.add({ targets: c.slot, x: c.x, y: c.y, scale: 1, alpha: 1, angle: 0, delay: i * 70, duration: 340, ease: 'Back.easeOut', onStart: () => sfx.pick() });
     });
     this.time.delayedCall(cards.length * 70 + 500, this.live(() => this.revealFrom(cards, 0, finish)));
@@ -1237,7 +1248,7 @@ export class GachaScene extends Phaser.Scene {
     this.tweens.add({ targets: c.slot, x: c.x, y: c.y, scale: 1, duration: 450, ease: 'Cubic.easeInOut', onComplete: () => then?.() });
   }
 
-  private closeResults(): void {
+  protected closeResults(): void {
     if (!this.overlay || this.busy) return;
     this.cardFx.clear();
     this.packFx.clear();
@@ -1248,9 +1259,9 @@ export class GachaScene extends Phaser.Scene {
     // un booster neuf tombe sur le socle
     this.reward = null;
     this.buildPack();
-    this.pack.setY(PACK_Y - 40).setAlpha(0);
+    this.pack.setY(this.packY - 40).setAlpha(0);
     this.idle?.pause();
-    this.tweens.add({ targets: this.pack, y: PACK_Y, alpha: 1, duration: 360, ease: 'Bounce.easeOut', onComplete: () => this.startIdle() });
+    this.tweens.add({ targets: this.pack, y: this.packY, alpha: 1, duration: 360, ease: 'Bounce.easeOut', onComplete: () => this.startIdle() });
     this.refresh();
   }
 }

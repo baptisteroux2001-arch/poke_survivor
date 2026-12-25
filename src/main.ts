@@ -13,6 +13,7 @@ import { SetupScene } from './scenes/SetupScene';
 import { AdventureScene } from './scenes/AdventureScene';
 import { StageClearScene } from './scenes/StageClearScene';
 import { GachaScene } from './scenes/GachaScene';
+import { XmasOpeningScene } from './scenes/XmasOpeningScene';
 import { TrainingScene } from './scenes/TrainingScene';
 import { LevelsScene } from './scenes/LevelsScene';
 import { save } from './meta/save';
@@ -88,7 +89,7 @@ void Promise.all([fontsReady(), whenLandscape()]).then(() => {
       width: SCREEN.width * RES,
       height: GAME.height * RES,
     },
-    scene: [BootScene, LoginScene, QuizScene, MenuScene, CollectionScene, GachaScene, TrainingScene, LevelsScene, SettingsScene, AchievementsScene, SetupScene, AdventureScene, GameScene, HudScene, LevelUpScene, PauseScene, GameOverScene, StageClearScene],
+    scene: [BootScene, LoginScene, QuizScene, MenuScene, CollectionScene, GachaScene, TrainingScene, LevelsScene, SettingsScene, AchievementsScene, XmasOpeningScene, SetupScene, AdventureScene, GameScene, HudScene, LevelUpScene, PauseScene, GameOverScene, StageClearScene],
   });
 
   // l'image (déjà agrandie ×RES, pixel art net) est mise à la taille de la fenêtre en douceur :

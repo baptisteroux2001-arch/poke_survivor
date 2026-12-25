@@ -22,7 +22,7 @@ export const NEWS: UpdateNote[] = [
       { icon: 'gift', title: 'Événement « Booster en folie »', text: "Du 25 décembre au 8 janvier : une icône de Noël apparaît sur l'écran d'accueil, sous « Du jour »." },
       { icon: 'daily', title: "Missions de l'événement", text: '3 missions par jour et 12 grandes missions à 5 paliers : elles donnent des cadeaux.' },
       { icon: 'booster', title: "Shop de l'événement", text: "Échange tes cadeaux : 38 boosters, des pièces, des Super Bonbons, un shiny… Ouvert jusqu'au 10 janvier." },
-      { icon: 'star', title: 'Booster de Noël, exclusif', text: '10 cartes parmi les 648 Pokémon des 5 régions, dont au moins une Épique. Shiny 3 fois plus fréquents.' },
+      { icon: 'star', title: 'Booster de Noël, exclusif', text: "10 cartes de toutes les régions, au moins une Épique, shiny 3 fois plus fréquents. À ouvrir dans l'événement." },
       { icon: 'info', title: 'Anciennes notes de mise à jour', text: 'Relis-les ici quand tu veux : choisis une version avec les onglets du haut.' },
     ],
   },

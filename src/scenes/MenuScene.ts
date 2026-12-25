@@ -10,7 +10,7 @@ import { panel, SLICE, UI } from '../gfx/uiKit';
 import { save } from '../meta/save';
 import { coinsBadge } from '../ui/screen';
 import { currentPlayer, setCurrentPlayer } from '../meta/profiles';
-import { globalLevel, pendingRewardCount, player, playerMaxed } from '../meta/player';
+import { globalLevel, pendingRewardCount, player, playerMaxed, rewardBoosters } from '../meta/player';
 import { PRESTIGE_TIERS, pokePrestigeKey } from '../gfx/emblems';
 import { openAccountPanel } from '../ui/accountPanel';
 import { VERSION } from '../config/news.config';
@@ -232,9 +232,9 @@ export class MenuScene extends Phaser.Scene {
       if (e.n) c.add(badge(this, 54, y - 19, e.n));
       this.targets[`icon:${e.id}`] = new Phaser.Geom.Rectangle(6, y - 26, 118, 52);
     });
-    // événement en cours : une icône de plus, à ses couleurs
+    // événement en cours (ou Boosters de Noël encore à ouvrir) : une icône de plus, à ses couleurs
     const ev = xmasEvent();
-    if (!ev) return;
+    if (!ev && !rewardBoosters().noel) return;
     const y = 88 + list.length * 52;
     c.add(new Button(this, 34, y, '', () => this.openSide('event'), 46, 46, 'red').iconOnly(rewardPackTexture(this, 'noel'), 0.62));
     c.add(label(this, 62, y - 1, 'Booster\nen folie', 12, '#ffe27a', { stroke: '#7a1010', strokeThickness: 4 }).setOrigin(0, 0.5));

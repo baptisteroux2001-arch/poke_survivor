@@ -142,7 +142,7 @@ export function tutorialSteps(partner: string, keys: TutorialKeys): TutorialStep
     {
       // montrée seulement pendant l'événement (l'icône n'existe pas en dehors)
       title: `Événement « ${XMAS_EVENT.name} »`,
-      text: `L'événement de Noël, pendant 2 semaines ! ${XMAS_EVENT.daily.count} missions par jour et ${LONG_MISSIONS.length} grandes missions à ${XMAS_EVENT.tierGifts.length} paliers te donnent des cadeaux. Échange-les dans son shop contre des boosters, des pièces et bien d'autres récompenses. Le Booster de Noël n'existe que là : ses cartes viennent de toutes les régions à la fois. Les boosters achetés s'ouvrent dans le Booster Shop.`,
+      text: `L'événement de Noël, pendant 2 semaines ! ${XMAS_EVENT.daily.count} missions par jour et ${LONG_MISSIONS.length} grandes missions à ${XMAS_EVENT.tierGifts.length} paliers te donnent des cadeaux. Échange-les dans son shop contre des boosters, des pièces et bien d'autres récompenses. Le Booster de Noël n'existe que là : ses cartes viennent de toutes les régions à la fois. Il s'ouvre ici, dans l'onglet Booster ; les autres boosters s'ouvrent dans le Booster Shop.`,
       target: 'icon:event',
       box: 'right',
     },

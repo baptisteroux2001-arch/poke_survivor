@@ -33,7 +33,8 @@ export interface Modal {
 
 /**
  * Fenêtre claire au centre de l'écran, au-dessus du menu : titre, croix, clic à côté ou Échap pour fermer.
- * `backdrop` : décor plein écran derrière la fenêtre, à la place du voile sombre (il disparaît avec elle).
+ * `backdrop` : décor plein écran derrière la fenêtre, à la place du voile sombre (il disparaît avec elle) ; un clic à
+ * côté ne ferme alors pas la fenêtre.
  */
 export function openModal(scene: Phaser.Scene, title: string, w: number, h: number, onClose?: () => void, backdrop?: Phaser.GameObjects.Container): Modal {
   const x = (VIEW.width - w) / 2;
@@ -50,7 +51,11 @@ export function openModal(scene: Phaser.Scene, title: string, w: number, h: numb
     root.destroy();
     onClose?.();
   };
-  shield.on('pointerup', close);
+  // seulement un vrai clic à côté : un doigt parti de la fenêtre (défilement) et relevé dehors ne ferme rien
+  let armed = false;
+  scene.input.on('pointerdown', (_p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => (armed = over[0] === shield), root);
+  root.once('destroy', () => scene.input?.off('pointerdown', undefined, root));
+  if (!backdrop) shield.on('pointerup', () => armed && close());
   scene.input.keyboard?.on('keydown-ESC', close);
   scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => scene.input.keyboard?.off('keydown-ESC', close));
   root.add(label(scene, x + w / 2, y + 24, title, 20, '#c62828', DARK).setOrigin(0.5));

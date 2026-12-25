@@ -12,8 +12,8 @@ import { menuIconKey, type MenuIcon } from '../gfx/menuIcons';
 import { sfx } from '../gfx/sfx';
 import { creatureKey, fitToSize } from '../gfx/textures';
 import { drawBarFill, UI } from '../gfx/uiKit';
-import { buyEventItem, claimEventDaily, claimEventTier, eventDaysLeft, eventPhase, markEventSeen, stockLeft, tiersReached, tierTargets, xmasEvent, type EventSave, type LongState } from '../meta/event';
-import { missionDone } from '../meta/missions';
+import { buyEventItem, claimEventDaily, claimEventTier, eventDaysLeft, eventPending, eventPhase, markEventSeen, stockLeft, tiersReached, tierTargets, xmasEvent, type EventSave, type LongState } from '../meta/event';
+import { rewardBoosters } from '../meta/player';
 import { Button } from './Button';
 import { badge, DARK, fit, openModal, SOFT } from './modal';
 import { showGranted } from './rewards';
@@ -47,7 +47,7 @@ export function xmasPack(scene: Phaser.Scene): Box {
 }
 
 /** Décor de Noël plein écran, derrière la fenêtre de l'événement seulement : nuit, neige qui tombe, sapins. */
-function xmasBackdrop(scene: Phaser.Scene): Box {
+export function xmasBackdrop(scene: Phaser.Scene): Box {
   const { width: W, height: H } = VIEW;
   const g = scene.add.graphics();
   g.fillGradientStyle(0x0a1440, 0x0a1440, 0x24507a, 0x24507a).fillRect(0, 0, W, H);
@@ -118,37 +118,6 @@ export function openEventNews(scene: Phaser.Scene, onGo: () => void, onClose: ()
   scene.tweens.add({ targets: go, scale: 1.05, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
 }
 
-// ---------------------------------------------------------------- détail du booster de Noël
-
-function openPackInfo(scene: Phaser.Scene): void {
-  const m = openModal(scene, 'BOOSTER DE NOËL', 640, 400);
-  const { body: c, x, y } = m;
-  c.add(xmasPack(scene).setPosition(x + 128, y + 216).setScale(1.35));
-  const every = Math.round(1 / (SHINY.boosterRate * XMAS_BOOSTER.shinyMult));
-  const g = scene.add.graphics();
-  c.add(g);
-  [
-    `${REWARD_BOOSTERS.noel.cards} cartes, parmi les ${ROSTER.length} Pokémon des 5 régions`,
-    `Au moins 1 carte ${RARITIES[XMAS_BOOSTER.min].label} ou mieux à chaque fois`,
-    'Légendaires et Secrets 2 fois plus fréquents',
-    `Shiny ${XMAS_BOOSTER.shinyMult} fois plus fréquents (1 carte sur ${every})`,
-  ].forEach((t, i) => {
-    const ry = y + 52 + i * 40;
-    g.fillStyle(i % 2 ? 0xffffff : 0xe9e3cc).fillRoundedRect(x + 244, ry, 376, 34, 6);
-    c.add(fit(label(scene, x + 256, ry + 17, t, 13, UI.textDark, DARK).setOrigin(0, 0.5), 354));
-  });
-  c.add(label(scene, x + 244, y + 218, 'Chances par carte', 13, SOFT, DARK));
-  RARITY_ORDER.forEach((r, i) => {
-    const bx = x + 244 + (i % 2) * 190;
-    const by = y + 244 + Math.floor(i / 2) * 38;
-    g.fillStyle(UI.ink).fillRoundedRect(bx, by, 186, 32, 6);
-    g.fillStyle(RARITIES[r].color).fillRoundedRect(bx + 3, by + 3, 6, 26, 2);
-    c.add(label(scene, bx + 18, by + 16, RARITIES[r].label, 13).setOrigin(0, 0.5));
-    c.add(label(scene, bx + 176, by + 16, `${XMAS_BOOSTER.rates[r]} %`, 14, '#ffd45a').setOrigin(1, 0.5));
-  });
-  c.add(fit(label(scene, x + 432, y + 374, "Il s'ouvre dans le Booster Shop, même après l'événement.", 12, SOFT, DARK).setOrigin(0.5), 376));
-}
-
 // ---------------------------------------------------------------- fenêtre de l'événement
 
 const W = 900;
@@ -158,11 +127,16 @@ const LIST_TOP = 90;
 const LIST_H = 400;
 const ROW_H = 38;
 
-/** Fenêtre de l'événement : missions (liste qui défile) et shop. */
+type Tab = 'missions' | 'shop' | 'booster';
+
+/**
+ * Fenêtre de l'événement : missions (liste qui défile), shop, et Boosters de Noël à ouvrir.
+ * Événement terminé : il ne reste que l'onglet Booster, tant que le joueur en a à ouvrir.
+ */
 export function openEventPanel(scene: Phaser.Scene, onChange: () => void, onClose: () => void): void {
   markEventSeen();
   const first = xmasEvent();
-  if (!first) return onClose();
+  if (!first && !rewardBoosters().noel) return onClose();
   const input = scene.input;
   const m = openModal(scene, XMAS_EVENT.name.toUpperCase(), W, H, () => {
     input.off('wheel', onWheel).off('pointerdown', onDown).off('pointermove', onMove).off('pointerup', onUp);
@@ -170,10 +144,10 @@ export function openEventPanel(scene: Phaser.Scene, onChange: () => void, onClos
     onClose();
   }, xmasBackdrop(scene));
   const { body: c, x, y } = m;
-  let tab: 'missions' | 'shop' = eventPhase() === 'open' ? 'missions' : 'shop';
+  let tab: Tab = !first ? 'booster' : eventPhase() === 'open' ? 'missions' : 'shop';
   // grandes missions : à récupérer d'abord, finies en dernier (ordre gardé tant que la fenêtre est ouverte)
-  const rank = (q: LongState) => (q.tiers < tiersReached(first, q) ? 0 : q.tiers >= XMAS_EVENT.tierGifts.length ? 2 : 1);
-  const order = [...first.long].sort((a, b) => rank(a) - rank(b)).map((q) => q.id);
+  const rank = (q: LongState) => (q.tiers < tiersReached(first!, q) ? 0 : q.tiers >= XMAS_EVENT.tierGifts.length ? 2 : 1);
+  const order = [...(first?.long ?? [])].sort((a, b) => rank(a) - rank(b)).map((q) => q.id);
 
   // ------------------------------ liste qui défile (molette ou doigt)
   let scroll = 0;
@@ -223,23 +197,25 @@ export function openEventPanel(scene: Phaser.Scene, onChange: () => void, onClos
   // ------------------------------ dessin
   function draw(): void {
     const st = xmasEvent();
-    if (!st) return m.close();
+    if (!st && tab !== 'booster') return m.close();
     c.removeAll(true);
     list = bar = null;
-    const tabs = [['missions', 'Missions'], ['shop', 'Shop']] as const;
-    tabs.forEach(([id, text], i) =>
-      c.add(new Button(scene, x + 86 + i * 138, y + 66, text, () => {
-        if (tab === id) return;
-        sfx.pick();
-        tab = id;
-        draw();
-      }, 130, 34, tab === id ? 'gold' : 'blue')),
-    );
-    const ready = st.daily.filter((q) => missionDone(q) && !q.claimed).length + st.long.filter((q) => q.tiers < tiersReached(st, q)).length;
-    if (ready) c.add(badge(scene, x + 148, y + 51, ready));
+    if (!st) {
+      c.add(label(scene, x + W / 2, y + 66, "L'événement est terminé : ouvre tes derniers Boosters de Noël !", 14, '#c62828', DARK).setOrigin(0.5));
+      return drawBooster(false);
+    }
+    const tabs: [Tab, string, number][] = [
+      ['missions', 'Missions', eventPending(st)],
+      ['shop', 'Shop', 0],
+      ['booster', 'Booster', rewardBoosters().noel],
+    ];
+    tabs.forEach(([id, text, n], i) => {
+      c.add(new Button(scene, x + 77 + i * 120, y + 66, text, () => go(id), 114, 34, tab === id ? 'gold' : 'blue'));
+      if (n) c.add(badge(scene, x + 130 + i * 120, y + 51, n));
+    });
     const left = eventDaysLeft();
     const time = left <= 1 ? 'Dernier jour !' : `Fin dans ${left} jours`;
-    c.add(fit(label(scene, x + 494, y + 66, eventPhase() === 'open' ? time : `Missions terminées. Shop : ${time.toLowerCase()}`, 14, '#c62828', DARK).setOrigin(0.5), 400));
+    c.add(fit(label(scene, x + 545, y + 66, eventPhase() === 'open' ? time : `Missions terminées. Shop : ${time.toLowerCase()}`, 14, '#c62828', DARK).setOrigin(0.5), 316));
     const g = scene.add.graphics();
     g.fillStyle(UI.ink).fillRoundedRect(x + 716, y + 49, 164, 34, 8);
     g.fillStyle(0x7a1420).fillRoundedRect(x + 718, y + 51, 160, 30, 7);
@@ -247,7 +223,73 @@ export function openEventPanel(scene: Phaser.Scene, onChange: () => void, onClos
     c.add(icon(scene, x + 740, y + 65, menuIconKey('gift'), 26));
     c.add(fit(label(scene, x + 868, y + 66, `${fmtNum(st.gifts)} cadeau${st.gifts > 1 ? 'x' : ''}`, 15).setOrigin(1, 0.5), 108));
     if (tab === 'shop') drawShop(st);
+    else if (tab === 'booster') drawBooster(true);
     else drawMissions(st);
+  }
+
+  function go(id: Tab): void {
+    if (tab === id) return;
+    sfx.pick();
+    tab = id;
+    draw();
+  }
+
+  /** Onglet Booster : le Booster de Noël en grand, ce qu'il contient, et le bouton pour l'ouvrir. */
+  function drawBooster(shopOpen: boolean): void {
+    const n = rewardBoosters().noel;
+    const g = scene.add.graphics();
+    c.add(g);
+    g.fillStyle(UI.ink).fillRoundedRect(x + 20, y + 92, 326, 390, 10);
+    g.fillStyle(0x16305e).fillRoundedRect(x + 23, y + 95, 320, 384, 8);
+    const flake = snowflakeTexture(scene);
+    for (let k = 0; k < 34; k++) c.add(scene.add.image(x + 36 + ((k * 83) % 294), y + 108 + ((k * 57) % 358), flake).setScale(0.6 + (k % 3) * 0.3).setAlpha(0.6));
+    c.add(scene.add.circle(x + 183, y + 287, 138, 0xffe27a, n ? 0.2 : 0.08));
+    const pack = xmasPack(scene).setPosition(x + 183, y + 292).setScale(1.55).setAngle(-3);
+    c.add(pack);
+    scene.tweens.add({ targets: pack, angle: 3, y: y + 282, duration: 1500, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+
+    const rx = x + 362;
+    const rw = 518;
+    const every = Math.round(1 / (SHINY.boosterRate * XMAS_BOOSTER.shinyMult));
+    [
+      `${REWARD_BOOSTERS.noel.cards} cartes, parmi les ${ROSTER.length} Pokémon des 5 régions`,
+      `Au moins 1 carte ${RARITIES[XMAS_BOOSTER.min].label} ou mieux à chaque fois`,
+      'Légendaires et Secrets 2 fois plus fréquents',
+      `Shiny ${XMAS_BOOSTER.shinyMult} fois plus fréquents (1 carte sur ${every})`,
+    ].forEach((t, i) => {
+      const ry = y + 92 + i * 38;
+      g.fillStyle(i % 2 ? 0xffffff : 0xe9e3cc).fillRoundedRect(rx, ry, rw, 33, 6);
+      c.add(fit(label(scene, rx + 14, ry + 16, t, 14, UI.textDark, DARK).setOrigin(0, 0.5), rw - 28));
+    });
+    c.add(label(scene, rx, y + 250, 'Chances par carte', 13, SOFT, DARK));
+    RARITY_ORDER.forEach((r, i) => {
+      const bx = rx + (i % 3) * 174;
+      const by = y + 274 + Math.floor(i / 3) * 38;
+      g.fillStyle(UI.ink).fillRoundedRect(bx, by, 170, 33, 6);
+      g.fillStyle(RARITIES[r].color).fillRoundedRect(bx + 3, by + 3, 6, 27, 2);
+      c.add(fit(label(scene, bx + 16, by + 16, RARITIES[r].label, 13).setOrigin(0, 0.5), 98));
+      c.add(label(scene, bx + 162, by + 16, `${XMAS_BOOSTER.rates[r]} %`, 14, '#ffd45a').setOrigin(1, 0.5));
+    });
+    const mid = rx + rw / 2;
+    const text = n ? `${n} Booster${n > 1 ? 's' : ''} de Noël à ouvrir` : 'Aucun Booster de Noël à ouvrir';
+    c.add(label(scene, mid, y + 384, text, 17, n ? '#b01020' : SOFT, DARK).setOrigin(0.5));
+    if (n) {
+      const open = new Button(scene, mid, y + 434, 'Ouvrir', openPack, 260, 54, 'gold');
+      c.add(open);
+      scene.tweens.add({ targets: open, scale: 1.04, duration: 480, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    } else if (shopOpen) c.add(new Button(scene, mid, y + 434, 'En prendre au shop', () => go('shop'), 260, 46, 'blue'));
+  }
+
+  /** L'ouverture se joue à la place de la fenêtre, qui dort pendant ce temps (rien à dessiner derrière) puis revient. */
+  function openPack(): void {
+    if (!rewardBoosters().noel || scene.scene.isActive('XmasOpening')) return;
+    scene.scene.launch('XmasOpening', {
+      done: () => {
+        draw();
+        onChange();
+      },
+    });
+    scene.scene.sleep();
   }
 
   function drawMissions(st: EventSave): void {
@@ -315,7 +357,7 @@ export function openEventPanel(scene: Phaser.Scene, onChange: () => void, onClos
 
   function drawShop(st: EventSave): void {
     EVENT_SHOP.forEach((it, i) => shopCard(st, it, x + 20 + (i % 5) * 173, y + 92 + Math.floor(i / 5) * 190));
-    c.add(fit(label(scene, x + W / 2, y + H - 17, `Les boosters s'ouvrent dans le Booster Shop.  •  À la fin, chaque cadeau restant devient ${XMAS_EVENT.coinsPerGift} pièces.`, 12, SOFT, DARK).setOrigin(0.5), W - 40));
+    c.add(fit(label(scene, x + W / 2, y + H - 17, `Booster de Noël : à ouvrir dans l'onglet Booster. Les autres : dans le Booster Shop.  •  À la fin, 1 cadeau restant = ${XMAS_EVENT.coinsPerGift} pièces.`, 12, SOFT, DARK).setOrigin(0.5), W - 40));
   }
 
   function shopCard(st: EventSave, it: ShopItem, cx: number, cy: number): void {
@@ -334,7 +376,7 @@ export function openEventPanel(scene: Phaser.Scene, onChange: () => void, onClos
     c.add(im.setAlpha(left ? 1 : 0.4));
     c.add(fit(label(scene, mid, cy + 104, it.name, 14, xmas ? '#b01020' : UI.textDark, DARK).setOrigin(0.5), w - 14));
     c.add(label(scene, mid, cy + 125, `Reste ${left} / ${it.stock}`, 12, SOFT, DARK).setOrigin(0.5));
-    if (xmas) c.add(new Button(scene, cx + w - 23, cy + 22, '?', () => openPackInfo(scene), 30, 28, 'red'));
+    if (xmas) c.add(new Button(scene, cx + w - 23, cy + 22, '?', () => go('booster'), 30, 28, 'red'));
     if (!left) {
       c.add(label(scene, mid, cy + 157, 'Épuisé', 15, '#2e9e44', DARK).setOrigin(0.5));
       return;
