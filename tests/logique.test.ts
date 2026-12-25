@@ -1211,12 +1211,12 @@ describe('prestiges et niveaux de joueur', () => {
   });
 
   it('boosters gagnés : leur rareté est garantie et jamais dépassée, sans toucher à la pitié', async () => {
-    const { REWARD_BOOSTERS } = await import('../src/config/player.config');
+    const { REWARD_BOOSTERS, REWARD_BOOSTER_IDS } = await import('../src/config/player.config');
     const { drawRewardPack } = await import('../src/meta/gacha');
     const rng = seededRng(77);
     for (const gen of [1, 2, 3, 4, 5] as const) {
       const pool = ROSTER.filter((p) => p.generation === gen).map((p) => ({ id: p.id, rarity: p.rarity }));
-      for (const B of Object.values(REWARD_BOOSTERS)) {
+      for (const B of REWARD_BOOSTER_IDS.map((id) => REWARD_BOOSTERS[id])) {
         let below = 0;
         for (let k = 0; k < 300; k++) {
           const results = drawRewardPack(B.cards, pool, B.rarity, rng);
@@ -1889,14 +1889,15 @@ describe('événement de Noël « Booster en folie »', () => {
 
   it('Booster de Noël : toutes les générations, Épique ou mieux garanti, taux affichés', async () => {
     const { XMAS_BOOSTER } = await import('../src/config/event.config');
+    const { REWARD_BOOSTERS } = await import('../src/config/player.config');
     const { drawSpecialPack } = await import('../src/meta/gacha');
     const rng = seededRng(5);
     const count: Record<string, number> = {};
     const gens = new Set<number>();
-    const N = 20000;
+    const N = 10000;
     for (let k = 0; k < N; k++) {
-      const r = drawSpecialPack(5, ROSTER, XMAS_BOOSTER.rates, XMAS_BOOSTER.min, rng);
-      expect(r).toHaveLength(5);
+      const r = drawSpecialPack(REWARD_BOOSTERS.noel.cards, ROSTER, XMAS_BOOSTER.rates, XMAS_BOOSTER.min, rng);
+      expect(r).toHaveLength(10);
       expect(r.some((c) => ['epique', 'legendaire', 'secret'].includes(c.rarity))).toBe(true);
       for (const c of r) {
         count[c.rarity] = (count[c.rarity] ?? 0) + 1;
@@ -1904,7 +1905,7 @@ describe('événement de Noël « Booster en folie »', () => {
       }
     }
     expect(gens.size).toBe(5);
-    expect(count.legendaire / (N * 5)).toBeCloseTo(0.03, 2);
-    expect(count.secret / (N * 5)).toBeCloseTo(0.01, 2);
+    expect(count.legendaire / (N * 10)).toBeCloseTo(0.03, 2);
+    expect(count.secret / (N * 10)).toBeCloseTo(0.01, 2);
   });
 });

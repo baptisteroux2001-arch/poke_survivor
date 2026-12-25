@@ -42,7 +42,7 @@ export const PLAYER = {
 };
 
 /**
- * Boosters gagnés avec les niveaux : 5 cartes, de la génération choisie dans le Booster Shop.
+ * Boosters gagnés avec les niveaux : 5 cartes (10 pour celui de Noël), de la génération choisie dans le Booster Shop.
  * La rareté du booster est à la fois garantie (au moins une carte de cette rareté) et le maximum :
  * pas d'Épique dans un Booster Rare, pas de Légendaire dans un Booster Épique… La pitié du Booster Shop n'y compte pas.
  */
@@ -53,7 +53,7 @@ export const REWARD_BOOSTERS: Record<RewardBoosterId, { name: string; /** Au moi
   legendaire: { name: 'Booster Légendaire', rarity: 'legendaire', cards: 5, color: 0xffb300 },
   secret: { name: 'Booster Secret', rarity: 'secret', cards: 5, color: 0xff3a6a },
   // événement de Noël : toutes les générations, Épique ou mieux, sans maximum (voir XMAS_BOOSTER, event.config.ts)
-  noel: { name: 'Booster de Noël', rarity: 'epique', cards: 5, color: 0x4fd080 },
+  noel: { name: 'Booster de Noël', rarity: 'epique', cards: 10, color: 0x4fd080 },
 };
 /** Les boosters habituels (sans celui de Noël, réservé à son événement). */
 export const REWARD_BOOSTER_IDS: RewardBoosterId[] = ['classique', 'epique', 'legendaire', 'secret'];

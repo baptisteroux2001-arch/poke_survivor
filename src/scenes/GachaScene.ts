@@ -440,11 +440,11 @@ export class GachaScene extends Phaser.Scene {
       const btn = new Button(this, x + w - 40, ry, 'Ouvrir', () => this.openReward(id), 60, 26, 'gold');
       return { id, count, btn };
     });
-    const foot = label(this, x + w / 2, y + h - 12, xmas ? '5 cartes. Noël : toutes les régions' : '5 cartes du booster choisi à droite', keep(10), UI.textDim).setOrigin(0.5);
+    const foot = label(this, x + w / 2, y + h - 12, xmas ? '5 cartes. Noël : 10, toutes régions' : '5 cartes du booster choisi à droite', keep(10), UI.textDim).setOrigin(0.5);
     foot.setScale(Math.min(1, (w - 16) / foot.width));
   }
 
-  /** Ouvre un booster gagné : 5 cartes de la génération choisie (toutes pour celui de Noël), la garantie de rareté du booster. */
+  /** Ouvre un booster gagné : 5 cartes de la génération choisie (10 de toutes pour celui de Noël), la garantie de rareté du booster. */
   private openReward(id: RewardBoosterId): void {
     if (this.busy || this.overlay) return;
     const rb = rewardBoosters();

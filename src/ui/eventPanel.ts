@@ -3,6 +3,7 @@ import { fmtNum } from '../config/achievements.config';
 import { EVENT_SHOP, LONG_MISSIONS, XMAS_BOOSTER, XMAS_EVENT, type ShopItem } from '../config/event.config';
 import { RARITY_ORDER } from '../config/gacha.config';
 import { missionDef } from '../config/missions.config';
+import { REWARD_BOOSTERS } from '../config/player.config';
 import { RARITIES } from '../config/rarities.config';
 import { ROSTER } from '../config/roster';
 import { SHINY } from '../config/shiny.config';
@@ -100,7 +101,7 @@ export function openEventNews(scene: Phaser.Scene, onGo: () => void, onClose: ()
     ['daily', `Des missions chaque jour et ${LONG_MISSIONS.length} grandes missions`],
     ['gift', 'Gagne des cadeaux en les terminant'],
     ['booster', `Échange-les au shop : ${boosters} boosters à prendre`],
-    ['star', `Exclusif : le Booster de Noël, ${ROSTER.length} Pokémon`],
+    ['star', `Exclusif : le Booster de Noël et ses ${REWARD_BOOSTERS.noel.cards} cartes`],
   ];
   lines.forEach(([ic, text], k) => {
     const ry = y + 136 + k * 44;
@@ -127,7 +128,7 @@ function openPackInfo(scene: Phaser.Scene): void {
   const g = scene.add.graphics();
   c.add(g);
   [
-    `5 cartes, parmi les ${ROSTER.length} Pokémon des 5 régions`,
+    `${REWARD_BOOSTERS.noel.cards} cartes, parmi les ${ROSTER.length} Pokémon des 5 régions`,
     `Au moins 1 carte ${RARITIES[XMAS_BOOSTER.min].label} ou mieux à chaque fois`,
     'Légendaires et Secrets 2 fois plus fréquents',
     `Shiny ${XMAS_BOOSTER.shinyMult} fois plus fréquents (1 carte sur ${every})`,
