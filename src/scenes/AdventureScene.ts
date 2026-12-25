@@ -539,16 +539,24 @@ export class AdventureScene extends Phaser.Scene {
       c.add(hit);
     }
 
-    // badge du monde, en bas à gauche de la carte
+    // badge du monde, en haut à gauche de la carte
     if (!this.isLeague) {
       const b = this.worlds[this.view - 1].badge;
       const has = badges(this.region).includes(this.view);
-      panel(this, X + 6, Y + 6, 196, 44, 'panel');
-      const img = this.add.image(X + 30, Y + 28, this.badgeKey(b.shape)).setScale(1.2);
+      const img = this.add.image(0, 0, this.badgeKey(b.shape)).setScale(1.2);
       if (!has) img.setTintFill(0x3a3f52);
-      label(this, X + 52, Y + 14, b.name, 12, has ? '#ffcb05' : UI.textDim);
       const hc = this.hard ? `${HARDCORE.name} · ` : '';
-      label(this, X + 52, Y + 29, has ? `${hc}Obtenu !` : this.hard ? `${hc}boss de l’étape 10` : 'Bats le boss de l’étape 10', 10, has ? '#69f08a' : this.hard ? '#ff8a96' : '#7f8aa8');
+      const name = label(this, 0, 0, b.name, 12, has ? '#ffcb05' : UI.textDim);
+      const how = label(this, 0, 0, has ? `${hc}Obtenu !` : this.hard ? `${hc}boss de l’étape 10` : 'Bats le boss de l’étape 10', 10, has ? '#69f08a' : this.hard ? '#ff8a96' : '#7f8aa8');
+      // l'encart suit la taille du badge et des textes (plus gros sur téléphone)
+      const textH = name.height + how.height + 1;
+      const h = Math.ceil(Math.max(img.displayHeight, textH)) + 16;
+      const tx = X + 6 + 10 + Math.ceil(img.displayWidth) + 8;
+      const box = panel(this, X + 6, Y + 6, tx + Math.ceil(Math.max(name.width, how.width)) + 14 - (X + 6), h, 'panel');
+      img.setPosition(X + 16 + img.displayWidth / 2, Y + 6 + h / 2);
+      name.setPosition(tx, Y + 6 + (h - textH) / 2);
+      how.setPosition(tx, name.y + name.height + 1);
+      this.children.moveBelow(box, img);
     }
 
     // curseur : anneau doré + le Pokémon du joueur (Ligue : cadre doré autour de la salle, Pokémon à la porte)

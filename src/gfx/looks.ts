@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import type { Look } from '../config/prestige.config';
 import { save } from '../meta/save';
 import { shinyKey, shinySparkle } from './shiny';
-import { creatureKey } from './textures';
+import { creatureKey, originalImage } from './textures';
 
 /**
  * Apparences des Pokémon. L'Obsidienne et la Prismatique (prestiges) sont recolorées à partir du sprite normal,
@@ -38,7 +38,7 @@ export function lookKey(scene: Phaser.Scene, id: string, look: Look, frame = 0):
   if (look === 'shiny') return shinyKey(scene, id);
   const key = `${base}_${look}_${frame}`;
   if (scene.textures.exists(key)) return key;
-  const src = scene.textures.get(base).getSourceImage() as HTMLImageElement | HTMLCanvasElement;
+  const src = originalImage(scene, base);
   const c = document.createElement('canvas');
   const w = (c.width = src.width);
   const h = (c.height = src.height);

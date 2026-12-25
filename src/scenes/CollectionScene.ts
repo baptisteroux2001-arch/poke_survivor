@@ -141,31 +141,33 @@ export class CollectionScene extends Phaser.Scene {
     shade.on('pointerup', () => this.toggleFilterPanel());
     // téléphone : panneau plus large (étiquettes plus grosses), chaque groupe tient sur ses lignes
     const pw = PHONE ? Math.min(width - 40, 900) : 640;
-    const ph = 390;
     const px = (width - pw) / 2;
-    const py = (height - ph) / 2;
-    box.add([shade, panel(this, px, py, pw, ph, 'light').setInteractive()]);
-    box.add(label(this, px + 20, py + 14, 'FILTRES', 20, UI.textDark, { strokeThickness: 0 }));
+    // contenu posé de haut en bas : chaque groupe commence sous la dernière ligne du précédent, puis le panneau prend sa hauteur
+    const body = this.add.container(0, 0);
+    body.add(label(this, px + 20, 14, 'FILTRES', 20, UI.textDark, { strokeThickness: 0 }));
+    let y = 48;
 
-    const section = (title: string, y: number) => {
-      box.add(label(this, px + 20, y, title.toUpperCase(), 12, '#5b6fa6', { strokeThickness: 0 }));
-      box.add(this.add.rectangle(px + 20, y + 16, pw - 40, 2, 0xb9cdee).setOrigin(0));
+    const section = (title: string) => {
+      const t = label(this, px + 20, y, title.toUpperCase(), 12, '#5b6fa6', { strokeThickness: 0 });
+      y += Math.max(16, Math.ceil(t.height));
+      body.add([t, this.add.rectangle(px + 20, y, pw - 40, 2, 0xb9cdee).setOrigin(0)]);
+      y += 17;
     };
-    const place = (chips: Chip[], y: number) => {
+    const place = (chips: Chip[]) => {
       let x = px + 20;
-      let row = y;
       for (const c of chips) {
         if (x + c.chipWidth > px + pw - 20) {
           x = px + 20;
-          row += 28;
+          y += 27;
         }
-        c.setPosition(x + c.chipWidth / 2, row);
+        c.setPosition(x + c.chipWidth / 2, y);
         x += c.chipWidth + 6;
-        box.add(c);
+        body.add(c);
       }
+      y += 19;
     };
 
-    section('Rareté', py + 52);
+    section('Rareté');
     place(
       (Object.keys(RARITIES) as RarityId[]).map((id) => {
         const chip: Chip = new Chip(this, 0, 0, RARITIES[id].label, RARITIES[id].color, () => {
@@ -175,10 +177,9 @@ export class CollectionScene extends Phaser.Scene {
         });
         return chip.setOn(this.rarityFilter.has(id));
       }),
-      py + 82,
     );
 
-    section('Type', py + 112);
+    section('Type');
     place(
       (Object.keys(TYPES) as TypeId[]).map((id) => {
         const chip: Chip = new Chip(
@@ -196,10 +197,9 @@ export class CollectionScene extends Phaser.Scene {
         );
         return chip.setOn(this.typeFilter.has(id));
       }),
-      py + 142,
     );
 
-    section('Génération', py + 230);
+    section('Génération');
     place(
       ([1, 2, 3, 4, 5] as GenerationId[]).map((g) => {
         const chip: Chip = new Chip(this, 0, 0, `${GENERATIONS[g].label} · ${GENERATIONS[g].region}`, [0, 0xe5533d, 0x5b8fd8, 0x3fae6a, 0x8a6ad8, 0x5a5a6a][g], () => {
@@ -209,10 +209,9 @@ export class CollectionScene extends Phaser.Scene {
         });
         return chip.setOn(this.genFilter.has(g));
       }),
-      py + 260,
     );
 
-    section('Obtention', py + 290);
+    section('Obtention');
     const owned: [OwnedFilter, string][] = [
       ['tous', 'Tous'],
       ['possedes', 'Obtenus'],
@@ -225,7 +224,12 @@ export class CollectionScene extends Phaser.Scene {
         this.refresh();
       }).setOn(this.ownedFilter === key),
     );
-    place(ownedChips, py + 320);
+    place(ownedChips);
+
+    const ph = y + 52;
+    const py = (height - ph) / 2;
+    body.setY(py);
+    box.add([shade, panel(this, px, py, pw, ph, 'light').setInteractive(), body]);
 
     box.add(
       new Button(this, px + pw - 250, py + ph - 30, 'Réinitialiser', () => {

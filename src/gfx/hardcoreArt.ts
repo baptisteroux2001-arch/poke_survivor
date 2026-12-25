@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { originalImage } from './textures';
 
 /**
  * Version Hardcore d'une texture (badges, trophées) : le dessin est refondu dans la lave (noir volcanique,
@@ -33,7 +34,7 @@ function lava(l: number): [number, number, number] {
 export function hardcoreTexture(scene: Phaser.Scene, key: string): string {
   const out = `hc_${key}`;
   if (scene.textures.exists(out) || !scene.textures.exists(key)) return scene.textures.exists(out) ? out : key;
-  const src = scene.textures.get(key).getSourceImage() as HTMLCanvasElement | HTMLImageElement;
+  const src = originalImage(scene, key);
   const w = src.width;
   const h = src.height;
   // un peu de marge pour la lueur

@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { originalImage } from './textures';
 
 export interface OutlineStyle {
   /** Contour collé à la silhouette (pixels de la texture). */
@@ -18,7 +19,7 @@ export const outlineMargin = new Map<string, number>();
 export function outlinedTexture(scene: Phaser.Scene, src: string, key: string, style: OutlineStyle): string {
   if (scene.textures.exists(key)) return key;
   if (!scene.textures.exists(src)) return src;
-  const img = scene.textures.get(src).getSourceImage() as HTMLImageElement | HTMLCanvasElement;
+  const img = originalImage(scene, src);
   const w = img.width;
   const h = img.height;
   const m = style.width + (style.rim?.width ?? 0);

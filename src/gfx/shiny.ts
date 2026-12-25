@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { SHINY_COLORS } from '../config/shiny.data';
-import { creatureKey, hasPokemonSprite } from './textures';
+import { creatureKey, hasPokemonSprite, originalImage } from './textures';
 
 /** Couleurs du dessin → couleurs shiny, décodées à la première utilisation. */
 const decoded = new Map<string, Map<number, number>>();
@@ -27,7 +27,7 @@ export function shinyKey(scene: Phaser.Scene, id: string): string {
   if (!hasShiny(id)) return base;
   const key = `${base}_shiny`;
   if (scene.textures.exists(key)) return key;
-  const src = scene.textures.get(base).getSourceImage() as HTMLImageElement | HTMLCanvasElement;
+  const src = originalImage(scene, base);
   const c = document.createElement('canvas');
   c.width = src.width;
   c.height = src.height;

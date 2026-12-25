@@ -24,6 +24,14 @@ export function creatureKey(id: string): string {
   return customSprites.has(id) ? `sprite_${id}` : `ph_${id}`;
 }
 
+/**
+ * Dessin d'origine d'une texture, à recopier ou recolorer. Ne pas utiliser `getSourceImage()` pour ça : après une partie,
+ * les textures affichées en jeu pointent vers la planche commune (voir gfx/atlas.ts), et elle renverrait toute la planche.
+ */
+export function originalImage(scene: Phaser.Scene, key: string): HTMLImageElement | HTMLCanvasElement {
+  return scene.textures.get(key).source[0].image as HTMLImageElement | HTMLCanvasElement;
+}
+
 /** Met une image à la taille voulue (plus grand côté = sizePx), quelle que soit sa résolution. */
 export function fitToSize(obj: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image, sizePx: number): void {
   const frame = obj.frame;
