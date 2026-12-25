@@ -1802,8 +1802,8 @@ describe('événement de Noël « Booster en folie »', () => {
         t.forEach((n, i) => expect(n, `${m.id} rang ${rank}`).toBeGreaterThan(i ? t[i - 1] : 0));
       }
     expect(Object.values(XMAS_BOOSTER.rates).reduce((a, b) => a + b, 0)).toBe(100);
-    // shiny : 1 carte sur 250
-    expect(SHINY.boosterRate * XMAS_BOOSTER.shinyMult).toBeCloseTo(1 / 250);
+    // shiny : 1 carte sur 167 environ (3 fois plus que les autres boosters)
+    expect(SHINY.boosterRate * XMAS_BOOSTER.shinyMult).toBeCloseTo(3 / 500, 6);
   });
 
   it('missions : avancent en jouant, paliers et missions du jour récupérés une seule fois', async () => {

@@ -90,7 +90,7 @@ export const XMAS_BOOSTER = {
   rates: { commune: 40, peu_commune: 30, rare: 20, epique: 6, legendaire: 3, secret: 1 } satisfies Record<RarityId, number>,
   /** Au moins une carte de cette rareté ou mieux (la carte relevée est de cette rareté). */
   min: 'epique' as RarityId,
-  /** Shiny 2 fois plus fréquents que dans les autres boosters (1 carte sur 250). */
-  shinyMult: 2,
+  /** Shiny 3 fois plus fréquents que dans les autres boosters (1 carte sur 167). */
+  shinyMult: 3,
   mascot: 'cadoizo',
 };
