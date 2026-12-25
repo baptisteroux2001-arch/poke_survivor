@@ -1659,7 +1659,9 @@ describe('version 1.2', () => {
 
   it('une apparence pas encore gagnée ne peut pas être choisie', () => {
     keep(() => {
-      save.data.owned = { pikachu: { level: 100, xp: 0, candies: 0, prestige: 2 } };
+      save.data.owned = { pikachu: { level: 100, xp: 0, candies: 0, prestige: 2 }, evoli: { level: 99, xp: 0, candies: 0 }, mew: { level: 100, xp: 0, candies: 0, prestige: 5 } };
+      // pastille du menu : seul Pikachu peut passer un prestige
+      expect(save.prestigeReady()).toBe(1);
       for (const l of ['shiny', 'obsidienne', 'prismatique'] as const) save.setLook('pikachu', l);
       expect(save.look('pikachu')).toBe('normal');
     });

@@ -381,6 +381,11 @@ class SaveManager {
     return !!o && o.level >= POKEMON_LEVELS.maxLevel && this.prestige(id) < MAX_POKEMON_PRESTIGE;
   }
 
+  /** Nombre de Pokémon qui peuvent passer un prestige. */
+  prestigeReady(): number {
+    return Object.keys(this.data.owned).filter((id) => this.canPrestige(id)).length;
+  }
+
   /** Au niveau max et tous ses prestiges passés : l'XP et les Super Bonbons ne lui servent plus. */
   finished(id: string): boolean {
     const o = this.data.owned[id];

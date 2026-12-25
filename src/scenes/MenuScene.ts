@@ -155,18 +155,12 @@ export class MenuScene extends Phaser.Scene {
     this.arrow.fillStyle(0xe53935).fillTriangle(-7, -9, -7, 9, 9, 0);
     this.tweens.add({ targets: this.arrow, x: mx + 30, duration: 350, yoyo: true, repeat: -1 });
     this.select(0, true);
-    // succès à récupérer : pastille rouge avec le nombre de paliers
-    const pending = claimableCount();
-    const si = ENTRIES.findIndex((e) => e.scene === 'Achievements');
-    if (pending > 0 && si >= 0) {
-      const it = this.items[si];
-      const bx = it.x + it.width + 18;
-      const g = this.add.graphics();
-      g.fillStyle(UI.ink).fillCircle(bx, it.y, 12);
-      g.fillStyle(0xe53935).fillCircle(bx, it.y, 10);
-      label(this, bx, it.y - 1, `${pending}`, 12, '#ffffff', { strokeThickness: 2 }).setOrigin(0.5);
-      this.tweens.add({ targets: g, alpha: 0.6, duration: 500, yoyo: true, repeat: -1 });
-    }
+    // pastilles rouges : succès à récupérer, Pokémon qui peuvent passer un prestige
+    const pending: Partial<Record<Entry['scene'], number>> = { Achievements: claimableCount(), Collection: save.prestigeReady() };
+    ENTRIES.forEach((e, i) => {
+      const n = pending[e.scene];
+      if (n) badge(this, this.items[i].x + this.items[i].width + 18, this.items[i].y, n, 12);
+    });
     achievementToast(this);
     this.warmUp();
 
