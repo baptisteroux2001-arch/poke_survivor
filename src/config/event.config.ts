@@ -10,8 +10,8 @@ export const XMAS_EVENT = {
   /** Marque dans la sauvegarde : l'événement d'une autre année aura un autre nom (et repartira de zéro). */
   id: 'booster-en-folie-2026',
   name: 'Booster en folie',
-  /** Missions du 26 décembre au 8 janvier compris ; shop ouvert deux jours de plus (heure de l'appareil, mois de 0 à 11). */
-  from: new Date(2026, 11, 26),
+  /** Missions du 25 décembre au 8 janvier compris ; shop ouvert deux jours de plus (heure de l'appareil, mois de 0 à 11). */
+  from: new Date(2026, 11, 25),
   missionsUntil: new Date(2027, 0, 9),
   shopUntil: new Date(2027, 0, 11),
   /** À la fermeture du shop, chaque cadeau qui reste devient des pièces. */
@@ -70,7 +70,7 @@ export interface ShopItem {
   stock: number;
 }
 
-/** Shop de l'événement : tout acheter coûte 2 000 cadeaux ; les missions en donnent 2 360. */
+/** Shop de l'événement : tout acheter coûte 2 000 cadeaux ; les missions en donnent 2 400. */
 export const EVENT_SHOP: ShopItem[] = [
   { id: 'noel', name: 'Booster de Noël', reward: { kind: 'booster', id: 'noel', n: 1 }, price: 40, stock: 15 },
   { id: 'classique', name: 'Booster Rare', reward: { kind: 'booster', id: 'classique', n: 1 }, price: 15, stock: 10 },

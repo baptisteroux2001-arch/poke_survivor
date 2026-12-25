@@ -1774,13 +1774,13 @@ describe('événement de Noël « Booster en folie »', () => {
     vi.useRealTimers();
   });
 
-  it('dure 14 jours, puis 2 jours de shop', async () => {
+  it('dure 15 jours, puis 2 jours de shop', async () => {
     const { eventPhase, eventDaysLeft, xmasEvent } = await import('../src/meta/event');
     const phase = (m: number, d: number, h?: number) => (at(m, d, h), eventPhase());
-    expect(phase(12, 25, 23)).toBe('before');
+    expect(phase(12, 24, 23)).toBe('before');
     expect(xmasEvent()).toBeNull();
-    expect(phase(12, 26, 0)).toBe('open');
-    expect(eventDaysLeft()).toBe(14);
+    expect(phase(12, 25, 0)).toBe('open');
+    expect(eventDaysLeft()).toBe(15);
     expect(phase(1, 8, 23)).toBe('open');
     expect(eventDaysLeft()).toBe(1);
     expect(phase(1, 9, 0)).toBe('shop');
@@ -1794,7 +1794,7 @@ describe('événement de Noël « Booster en folie »', () => {
     const long = LONG_MISSIONS.length * XMAS_EVENT.tierGifts.reduce((a, b) => a + b, 0);
     const D = XMAS_EVENT.daily;
     expect(shop).toBe(2000);
-    expect(long + 14 * (D.count * D.gifts + D.bonus)).toBe(2360);
+    expect(long + 15 * (D.count * D.gifts + D.bonus)).toBe(2400);
     for (const m of LONG_MISSIONS)
       for (let rank = 1; rank <= 10; rank++) {
         const t = longTargets(m, rank);
