@@ -2,7 +2,7 @@
 // Phaser est chargé depuis jsDelivr (seuls quelques CDN sont autorisés dans un Artifact),
 // le code du jeu est intégré dans la page. Résultats : dist-artifact/poke-survivor.html (version publiée,
 // sans outils de debug) et dist-artifact/poke-survivor-debug.html (avec le panneau « ⚙ DEBUG »).
-// Version téléphone : dist-artifact/telephone/ (index.html + planches de sprites sprites-N.png). Les sprites n'y sont
+// Version téléphone : dist-artifact/telephone/ (index.html + planches de sprites sprites-N-<empreinte>.png). Les sprites n'y sont
 // pas intégrés un par un en data: (des centaines d'images dans la page empêchent de la partager hors de l'organisation) :
 // ils sont regroupés en quelques planches, découpées par la page au chargement.
 import { build } from 'vite';
@@ -162,7 +162,10 @@ window.__ATLAS__ = ${JSON.stringify(atlas)};
   if (!window.Phaser) throw new Error('phaser');
   // planches de sprites -> une image par sprite (comme la version ordinateur, mais sans les intégrer à la page)
   const A = window.__ATLAS__;
-  const sheets = await Promise.all(A.sheets.map((src) => new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = src; })));
+  const load = (src) => new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = src; });
+  // juste après une mise à jour, une planche peut mettre quelques secondes à être en ligne : on réessaie
+  const retry = (src, n) => load(src).catch((e) => { if (!n) throw e; return new Promise((r) => setTimeout(r, 1500)).then(() => retry(src, n - 1)); });
+  const sheets = await Promise.all(A.sheets.map((src) => retry(src, 6)));
   const c = document.createElement('canvas');
   const ctx = c.getContext('2d');
   const S = {};
@@ -192,7 +195,9 @@ const phoneDir = resolve(outDir, 'telephone');
 mkdirSync(phoneDir, { recursive: true });
 const { pngs, frames } = packAtlas(spriteFiles);
 const sheetNames = pngs.map((png, i) => {
-  const name = `sprites-${i}.png`;
+  // Empreinte du contenu dans le nom : la page et ses planches vont toujours ensemble. Avec un nom fixe, l'appli ouvrait
+  // la nouvelle page avec l'ancienne planche gardée en mémoire, et tous les Pokémon étaient mal découpés.
+  const name = `sprites-${i}-${createHash('sha256').update(png).digest('hex').slice(0, 10)}.png`;
   writeFileSync(resolve(phoneDir, name), png);
   return name;
 });
