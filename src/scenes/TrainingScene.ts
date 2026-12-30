@@ -6,7 +6,7 @@ import { toCss } from '../gfx/color';
 import { PRESTIGE_TIERS } from '../gfx/emblems';
 import { CaptureFx } from '../gfx/captureFx';
 import { sfx } from '../gfx/sfx';
-import { drawBarFill, panel, SLICE, UI } from '../gfx/uiKit';
+import { drawBarFill, panel, UI } from '../gfx/uiKit';
 import { addModifiers, emptyModifiers } from '../game/stats';
 import { describeModifiers } from '../game/upgrades';
 import { save } from '../meta/save';
@@ -15,6 +15,7 @@ import { Button } from '../ui/Button';
 import { screenHeader } from '../ui/screen';
 import { label } from '../ui/text';
 import { setupView, VIEW } from '../ui/view';
+import { neoPips, neoTrainCard } from '../gfx/neo';
 
 const COLS = 4;
 const CARD_W = 228;
@@ -120,28 +121,18 @@ export class TrainingScene extends Phaser.Scene {
     const free = this.useFree && !maxed;
     const affordable = free || cost !== null && save.data.coins >= cost;
     const c = this.add.container(x, y);
-    c.add(panel(this, 0, 0, CARD_W, CARD_H, 'panel', maxed ? 0xffe9a0 : undefined));
-    // icône dans une case teintée de la couleur de l'amélioration
-    const s = SLICE.slot;
-    c.add(this.add.nineslice(30, 32, 'ui_slot', undefined, 42, 42, s, s, s, s).setTint(t.color));
-    if (t.icon && this.textures.exists(`item_${t.icon}`)) c.add(this.add.image(30, 32, `item_${t.icon}`).setScale(1.5));
-    else c.add(label(this, 30, 32, t.glyph ?? '+', 22, toCss(t.color)).setOrigin(0.5));
-    c.add(label(this, 58, 12, t.name.toUpperCase(), 14, maxed ? '#ffe27a' : UI.text));
-    c.add(label(this, 58, 32, t.desc, 12, '#c9d3ea', { wordWrap: { width: CARD_W - 68 }, strokeThickness: 2 }));
-    // rangs : petites cases pixel
+    c.add(this.add.image(0, 0, neoTrainCard(this, CARD_W, CARD_H, t.color, maxed)).setOrigin(0));
+    c.add(this.add.image(38, 38, t.icon ? `item_${t.icon}` : 'neo_menu_relance').setScale(t.icon ? 2 : 2));
+    const name = label(this, 74, 13, t.name.toUpperCase(), 14, maxed ? '#ffe27a' : UI.text);
+    c.add(name.setScale(Math.min(1, (CARD_W - 84) / name.width)));
+    c.add(label(this, 74, 33, t.desc, 11, '#d4def4', { wordWrap: { width: CARD_W - 84 }, strokeThickness: 2 }));
     const n = t.costs.length;
-    const pip = Math.min(16, Math.floor((CARD_W - 24 - (n - 1) * 3) / n));
     const g = this.add.graphics();
-    for (let k = 0; k < n; k++) {
-      const px = 12 + k * (pip + 3);
-      g.fillStyle(UI.ink).fillRect(px - 1, 67, pip + 2, 10);
-      g.fillStyle(k < rank ? (maxed ? UI.gold : t.color) : 0x2a3148).fillRect(px, 68, pip, 8);
-      if (k < rank) g.fillStyle(0xffffff, 0.4).fillRect(px, 68, pip, 2);
-    }
+    neoPips(g, 11, 71, CARD_W - 22, n, rank, maxed ? UI.gold : t.color);
     c.add(g);
     const total = describeModifiers(trainingModifiers({ [id]: rank }).mods).join(', ') || (t.rerollsPerRank ? `+${rank * t.rerollsPerRank} relance(s)` : '—');
     // rang et bonus total : réduits si besoin pour rester dans la carte
-    const rankText = label(this, 12, 84, `Rang ${rank}/${n}${rank ? `  •  ${total}` : ''}`, 12, UI.textDim, { strokeThickness: 2 });
+    const rankText = label(this, 12, 87, `Rang ${rank}/${n}${rank ? `  •  ${total}` : ''}`, 12, UI.textDim, { strokeThickness: 2 });
     rankText.setScale(Math.min(1, (CARD_W - 24) / rankText.width));
     c.add(rankText);
     const btn = new Button(

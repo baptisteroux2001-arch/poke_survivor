@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { paletteSheet } from './palette';
 
 /**
- * Effets d'attaque en pixel art (public/sprites/fx/, dessinés par scripts/dessiner-effets.py).
+ * Effets d'attaque en pixel art (public/sprites/fx/, dessinés par scripts/dessins/fxs.py).
  * Les planches sont claires : on les teinte avec la couleur du type de l'attaque (sauf celles déjà en couleurs).
  */
 export const FX_SHEETS = {
@@ -34,12 +34,15 @@ export const FX_SHEETS = {
   fx_wind: { frames: 6, w: 22, h: 18, fps: 10 },
 } as const;
 
+/** Finesse de la planche : le fouet géant est dessiné 6 fois plus fin pour rester net une fois agrandi. */
+export const fxRes = (key: string): number => (key === 'fx_slash' ? 6 : 2);
+
 export type FxKey = keyof typeof FX_SHEETS;
 
 /** À appeler dans le preload de BootScene. */
 export function preloadFx(scene: Phaser.Scene, resolve: (path: string) => string): void {
   for (const [key, s] of Object.entries(FX_SHEETS)) {
-    scene.load.spritesheet(key, resolve(`sprites/fx/${key}.png`), { frameWidth: s.w, frameHeight: s.h });
+    scene.load.spritesheet(key, resolve(`sprites/fx/${key}.png`), { frameWidth: s.w * fxRes(key), frameHeight: s.h * fxRes(key) });
   }
 }
 
@@ -72,20 +75,20 @@ export interface FxOptions {
 /** Planche coloriée et son animation (faites à la première demande) ; renvoie le nom de la texture. */
 export function fxPalette(scene: Phaser.Scene, key: FxKey, color: number): string {
   const d = FX_SHEETS[key];
-  const tex = paletteSheet(scene, key, d.w, d.h, d.frames, color);
+  const tex = paletteSheet(scene, key, d.w * fxRes(key), d.h * fxRes(key), d.frames, color);
   if (!scene.anims.exists(`${tex}_anim`)) scene.anims.create({ key: `${tex}_anim`, frames: scene.anims.generateFrameNumbers(tex, { start: 0, end: d.frames - 1 }), frameRate: d.fps, repeat: 0 });
   return tex;
 }
 
 function make(scene: Phaser.Scene, key: FxKey, x: number, y: number, o: FxOptions): Phaser.GameObjects.Sprite {
-  const s = scene.add.sprite(x, y, o.palette === undefined ? key : fxPalette(scene, key, o.palette), 0);
+  const col = o.palette ?? o.tint;
+  const s = scene.add.sprite(x, y, col === undefined ? key : fxPalette(scene, key, col), 0);
   s.setOrigin(o.originX ?? 0.5, o.originY ?? 0.5);
-  if (o.tint !== undefined) s.setTint(o.tint);
   s.setScale(o.scaleX ?? o.scale ?? 1, o.scaleY ?? o.scale ?? 1);
   if (o.rotation) s.setRotation(o.rotation);
   // effets lumineux et normaux sur deux niveaux séparés (voir SHOT_DEPTH dans attackFx.ts)
   s.setDepth(o.depth ?? (o.glow ? 1e7 - 20 : 1e7 - 21)).setAlpha(o.alpha ?? 1);
-  if (o.glow) s.setBlendMode(Phaser.BlendModes.ADD);
+  if (o.glow && col === undefined) s.setBlendMode(Phaser.BlendModes.ADD);
   return s;
 }
 

@@ -1,3 +1,4 @@
+import { fxPalette } from '../../../gfx/fx';
 import Phaser from 'phaser';
 import { Attack } from '../Attack';
 
@@ -39,10 +40,10 @@ export class BeamAttack extends Attack {
     const w = width * Math.min(grow, end);
 
     if (!this.ray) {
-      this.ray = this.game.add.tileSprite(0, 0, len, 16, 'fx_beam', 0).setOrigin(0, 0.5);
-      this.ray.setTint(this.color).setDepth(1e7 - 20);
-      this.core = this.game.add.tileSprite(0, 0, len, 16, 'fx_beam', 0).setOrigin(0, 0.5);
-      this.core.setBlendMode(Phaser.BlendModes.ADD).setDepth(1e7 - 19).setAlpha(0.55);
+      this.ray = this.game.add.tileSprite(0, 0, len, 16, fxPalette(this.game, 'fx_beam', this.color), 0).setOrigin(0, 0.5).setTileScale(0.5);
+      this.ray.setDepth(1e7 - 20);
+      this.core = this.game.add.tileSprite(0, 0, len, 16, 'fx_beam', 0).setOrigin(0, 0.5).setTileScale(0.5);
+      this.core.setBlendMode(Phaser.BlendModes.ADD).setDepth(1e7 - 19).setAlpha(0.2);
       this.glows = [this.game.vfx.halo(this.color, 1, 0.8), this.game.vfx.halo(this.color, 1, 0.6)];
       for (const g of this.glows) g.setDepth(1e7 - 21);
     }

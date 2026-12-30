@@ -33,10 +33,9 @@ import { menuTutorial } from '../ui/menuTutorial';
 import { keyName, keyOf } from '../meta/keybinds';
 import { IS_TOUCH } from '../ui/touch';
 import { generateMenuIcons, menuIconKey, type MenuIcon } from '../gfx/menuIcons';
-import { generateIslands, generateLeagueIsland } from '../gfx/islands';
+import { neoLoad } from '../gfx/neo';
 import { boosterTextures, generateGachaArt, rewardPackTexture } from '../gfx/gachaArt';
-import { REGIONS } from '../config/adventure.config';
-import { isRegionUnlocked } from '../meta/adventure';
+import { adventureMode, isRegionUnlocked } from '../meta/adventure';
 
 interface Entry {
   text: string;
@@ -116,10 +115,7 @@ export class MenuScene extends Phaser.Scene {
     const p = getRosterEntry(save.data.selected ?? '');
     const px = 250;
     const py = height - 110;
-    const base = this.add.graphics();
-    base.fillStyle(0x163a20).fillEllipse(px, py + 6, 220, 48);
-    base.fillStyle(0x5aa860).fillEllipse(px, py, 210, 40);
-    base.fillStyle(0x7cc77c).fillEllipse(px, py - 4, 180, 26);
+    this.add.image(px, py + 3, 'neo_accueil_socle');
     if (p) {
       const hero = this.add.image(px, py - 14, ownedKey(this, p.id)).setOrigin(0.5, 1);
       fitToSize(hero, 120);
@@ -136,7 +132,7 @@ export class MenuScene extends Phaser.Scene {
       this.add.nineslice(px - 104 + rw / 2, py - 162, 'ui_chip', undefined, rw, 16, cs, cs, cs, cs).setTint(RARITIES[p.rarity].color);
       this.children.bringToTop(rl.setX(px - 104 + rw / 2));
       // emblème de prestige du Pokémon, sur le coin de sa fenêtre
-      if (save.prestige(p.id)) this.add.image(px + 90, py - 158, pokePrestigeKey(save.prestige(p.id))).setScale(0.75);
+      if (save.prestige(p.id)) this.add.image(px + 91, py - 162, pokePrestigeKey(save.prestige(p.id))).setScale(0.7);
     }
     this.targets.hero = new Phaser.Geom.Rectangle(px - 128, py - 204, 256, 240);
 
@@ -145,7 +141,7 @@ export class MenuScene extends Phaser.Scene {
     const my = 172;
     panel(this, mx, my, 270, 36 + ENTRIES.length * 40, 'light');
     generateMenuIcons(this);
-    this.icons = ENTRIES.map((e, i) => this.add.image(mx + 63, my + 30 + i * 40, menuIconKey(e.icon)).setScale(0.5));
+    this.icons = ENTRIES.map((e, i) => this.add.image(mx + 62, my + 30 + i * 40, menuIconKey(e.icon)).setScale(28 / 42));
     this.items = ENTRIES.map((e, i) => {
       const t = label(this, mx + 82, my + 30 + i * 40, e.text, 22, UI.textDark, { strokeThickness: 0 }).setOrigin(0, 0.5);
       t.setInteractive({ useHandCursor: true });
@@ -195,15 +191,14 @@ export class MenuScene extends Phaser.Scene {
 
   /**
    * Pendant que le joueur regarde le menu, prépare petit à petit les dessins les plus longs des écrans suivants
-   * (îles de la région d'Aventure, boosters) : ils s'ouvrent ensuite sans attente. Un morceau toutes les 120 ms,
+   * (mer de la région d'Aventure, boosters) : ils s'ouvrent ensuite sans attente. Un morceau toutes les 120 ms,
    * pour ne pas faire saccader le menu ; tout est gardé (textures communes à toutes les scènes).
    */
   private warmUp(): void {
     const wanted = save.data.settings.adventureRegion ?? 'kanto';
     const region = isRegionUnlocked(wanted) ? wanted : 'kanto';
     const jobs: (() => void)[] = [
-      ...REGIONS[region].worlds.map((w) => () => generateIslands(this, [w.map])),
-      () => generateLeagueIsland(this),
+      () => void neoLoad(this, `${adventureMode() === 'hardcore' ? 'h' : ''}mer_${region}`),
       () => generateGachaArt(this),
       ...([1, 2, 3, 4, 5] as const).map((g) => () => boosterTextures(this, g)),
     ];
@@ -227,7 +222,7 @@ export class MenuScene extends Phaser.Scene {
     ];
     list.forEach((e, i) => {
       const y = 88 + i * 52;
-      c.add(new Button(this, 34, y, '', () => this.openSide(e.id), 46, 46, 'blue').iconOnly(menuIconKey(e.icon), 0.67));
+      c.add(new Button(this, 34, y, '', () => this.openSide(e.id), 46, 46, 'blue').iconOnly(menuIconKey(e.icon), 28 / 42));
       c.add(label(this, 62, y - 1, e.text, 12, '#ffffff', { stroke: '#10183a', strokeThickness: 4 }).setOrigin(0, 0.5));
       if (e.n) c.add(badge(this, 54, y - 19, e.n));
       this.targets[`icon:${e.id}`] = new Phaser.Geom.Rectangle(6, y - 26, 118, 52);
@@ -346,7 +341,6 @@ export class MenuScene extends Phaser.Scene {
     const L = SCREEN.left;
     const R = L + SCREEN.width;
     const pool = Phaser.Utils.Array.Shuffle(ROSTER.filter((p) => p.id !== save.data.selected).map((p) => p.id)).slice(0, 11);
-    const GROUND_DRIFT = 0.02; // défilement de la prairie (px / ms), voir titleBackdrop
     const walkers = pool.map((id, k) => {
       const y = horizon + 14 + ((k * 37) % 72);
       const t = (y - horizon) / 90; // 0 au loin, 1 tout près
@@ -370,7 +364,7 @@ export class MenuScene extends Phaser.Scene {
             w.img.setFlipX(w.dir > 0);
           }
         }
-        w.img.x += ((moving ? w.dir * w.speed : 0) - GROUND_DRIFT) * dt;
+        w.img.x += (moving ? w.dir * w.speed : 0) * dt;
         if (w.img.x < L - 40) w.img.x = R + 40;
         if (w.img.x > R + 40) w.img.x = L - 40;
         w.hop += dt * (moving ? 0.012 : 0.004);

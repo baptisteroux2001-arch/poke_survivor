@@ -24,10 +24,11 @@ import type { RewardBoosterId } from '../config/player.config';
 import { weightedPick } from '../utils/random';
 import { BossMoves } from '../game/BossMoves';
 import { EnemyShot } from '../game/EnemyShot';
-import { bossImpact, bossShot, BOSS_SHEETS, leagueTextures } from '../gfx/bossFx';
+import { bossImpact, bossShot, dangerRing, foeImpact, foeShot, BOSS_SHEETS, leagueTextures } from '../gfx/bossFx';
 import { outlinedTexture } from '../gfx/outline';
 import { fxPalette, FX_SHEETS, playFx } from '../gfx/fx';
 import { buildAtlas } from '../gfx/atlas';
+import { neoAsh, neoGround } from '../gfx/neo';
 import { drawNumberFont, NUMBER_TEXTURE, placeNumberFont } from '../gfx/numberFont';
 import { creatureKey } from '../gfx/textures';
 import { animateLook, lookFrames } from '../gfx/looks';
@@ -365,6 +366,8 @@ export class GameScene extends Phaser.Scene {
     const { width, height } = this.play;
     this.ground = this.add.tileSprite(0, 0, width, height, `ground_${this.map.look ?? this.mapId}`).setOrigin(0).setScrollFactor(0).setDepth(-1e7);
     this.decor = this.add.tileSprite(0, 0, width, height, `decor_${this.map.look ?? this.mapId}`).setOrigin(0).setScrollFactor(0).setDepth(-1e7 + 1);
+    neoGround(this, this.map.look ?? this.mapId, !!this.adventure?.hard, this.ground, this.decor);
+    this.ash = this.adventure?.hard ? neoAsh(this, width, height) : [];
     this.createAmbient();
     this.fxBelow = this.add.graphics().setDepth(-1e6);
     this.fxAbove = this.add.graphics().setDepth(1e7 - 10).setBlendMode(Phaser.BlendModes.ADD);
@@ -453,6 +456,13 @@ export class GameScene extends Phaser.Scene {
     cam.scrollY += (p.y - vh / 2 - cam.scrollY) * k;
     this.ground.setTilePosition(this.cameras.main.scrollX, this.cameras.main.scrollY);
     this.decor.setTilePosition(this.cameras.main.scrollX, this.cameras.main.scrollY);
+    // Hardcore : cendres rapides, sous les Pokémon et les attaques
+    this.ash.forEach((a, k) => {
+      const near = k === this.ash.length - 1 ? 1 : 0; // le plan le plus proche file plus vite
+      const cam = this.cameras.main;
+      const now = this.time.now;
+      a.setTilePosition(cam.scrollX * (0.8 + near * 0.3) - now * (0.16 + near * 0.22), cam.scrollY * (0.8 + near * 0.3) + now * (0.08 + near * 0.1));
+    });
     this.lifestealTimer -= dt;
     if (this.lifestealTimer <= 0) {
       this.lifestealTimer = 1;
@@ -680,7 +690,7 @@ export class GameScene extends Phaser.Scene {
         const len = e.speed * r.dashSpeedMult * (r.dashMs / 1000);
         const a = 0.18 + 0.14 * Math.sin(now / 50);
         this.fxBelow.lineStyle(e.radius * 1.3, 0xff2a2a, a).lineBetween(e.x, e.y, e.x + ux * len, e.y + uy * len);
-        this.fxBelow.lineStyle(2, 0xff6a6a, 0.6).lineBetween(e.x, e.y, e.x + ux * len, e.y + uy * len);
+        this.fxBelow.lineStyle(2, 0xffd6cc, 0.85).lineBetween(e.x, e.y, e.x + ux * len, e.y + uy * len);
         b.t -= dtMs;
         blink();
         if (b.t <= 0) {
@@ -716,7 +726,7 @@ export class GameScene extends Phaser.Scene {
         const sr = b.sr || slamR;
         this.fxBelow.fillStyle(0xff2a2a, 0.14).fillCircle(e.x, e.y, sr);
         this.fxBelow.fillStyle(0xff2a2a, 0.22).fillCircle(e.x, e.y, sr * k);
-        this.fxBelow.lineStyle(2, 0xff6a6a, 0.8).strokeCircle(e.x, e.y, sr);
+        dangerRing(this.fxBelow, e.x, e.y, sr, 0.8);
         b.t -= dtMs;
         blink();
         if (b.t <= 0) {
@@ -827,7 +837,7 @@ export class GameScene extends Phaser.Scene {
           this.fxBelow.fillStyle(0xff2a2a, 0.16);
           this.fxBelow.slice(e.x, e.y, len, a0, a0 + sweep * k, false);
           this.fxBelow.fillPath();
-          this.fxBelow.lineStyle(3, 0xff6a6a, 0.9).lineBetween(e.x, e.y, e.x + Math.cos(a0) * len, e.y + Math.sin(a0) * len);
+          this.fxBelow.lineStyle(3, 0xffd6cc, 0.95).lineBetween(e.x, e.y, e.x + Math.cos(a0) * len, e.y + Math.sin(a0) * len);
         } else {
           const u = 1 - Math.max(0, b.t) / BEAM_FIRE;
           const a = b.ba - sweep / 2 + sweep * u;
@@ -848,7 +858,7 @@ export class GameScene extends Phaser.Scene {
         const core = e.radius + 24;
         const color = this.bossColor(e);
         this.fxBelow.fillStyle(color, 0.07).fillCircle(e.x, e.y, R);
-        this.fxBelow.lineStyle(2, 0xff6a6a, 0.5).strokeCircle(e.x, e.y, R);
+        dangerRing(this.fxBelow, e.x, e.y, R, 0.5);
         for (let k = 0; k < 4; k++) {
           const f = (now / 650 + k / 4) % 1;
           const rr = R - (R - core) * f;
@@ -875,7 +885,7 @@ export class GameScene extends Phaser.Scene {
           const k = 1 - Math.max(0, b.t) / 600;
           this.fxBelow.fillStyle(0xff2a2a, 0.12).fillCircle(e.x, e.y, burst);
           this.fxBelow.fillStyle(0xff2a2a, 0.22).fillCircle(e.x, e.y, burst * k);
-          this.fxBelow.lineStyle(2, 0xff6a6a, 0.8).strokeCircle(e.x, e.y, burst);
+          dangerRing(this.fxBelow, e.x, e.y, burst, 0.8);
         }
         if (b.t <= 0) {
           b.phase = 'chase';
@@ -890,7 +900,7 @@ export class GameScene extends Phaser.Scene {
         const R = Math.max(e.radius + 6, Math.min(slamR, this.reach(b.vt || LEAP_MS)));
         this.fxBelow.fillStyle(0xff2a2a, 0.14).fillCircle(b.tx, b.ty, R);
         this.fxBelow.fillStyle(0xff2a2a, 0.24).fillCircle(b.tx, b.ty, R * k);
-        this.fxBelow.lineStyle(2, 0xff6a6a, 0.8).strokeCircle(b.tx, b.ty, R);
+        dangerRing(this.fxBelow, b.tx, b.ty, R, 0.8);
         b.t -= dtMs;
         if (k < LEAP_CROUCH) {
           blink();
@@ -932,7 +942,7 @@ export class GameScene extends Phaser.Scene {
         const color = this.bossColor(e);
         e.setAngle(e.angle + dtMs * 1.1);
         this.fxBelow.lineStyle(4, color, 0.55 + 0.25 * Math.sin(now / 40)).strokeCircle(e.x, e.y, R);
-        this.fxBelow.lineStyle(2, 0xff6a6a, 0.8).strokeCircle(e.x, e.y, R * 0.8);
+        dangerRing(this.fxBelow, e.x, e.y, R * 0.8, 0.8);
         if (Math.random() < 0.6) this.effects.spark(e.x + Phaser.Math.Between(-R, R), e.y + Phaser.Math.Between(-R, R) * 0.5, color, 1);
         if (Math.hypot(p.x - e.x, p.y - e.y) < R + p.radius && p.invuln <= 0) this.hurtPlayer(Math.round(e.damage * 0.8));
         if (b.t <= 0) {
@@ -1233,14 +1243,14 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  /** Tornades plus lentes que le joueur, qui le poursuivent quelques secondes ; `art` : dessinées (boss de la Ligue). */
-  bossTornadoes(e: Enemy, n: number, r: number, life: number, damage: number, color: number, art = false): void {
+  /** Tornades plus lentes que le joueur, qui le poursuivent quelques secondes. */
+  bossTornadoes(e: Enemy, n: number, r: number, life: number, damage: number, color: number): void {
     const off = Math.random() * Math.PI * 2;
     for (let k = 0; k < n; k++) {
       const a = off + (k / n) * Math.PI * 2;
       const x = e.x + Math.cos(a) * e.radius * 1.5;
       const y = e.y + Math.sin(a) * e.radius * 1.5;
-      const sprite = art ? this.add.image(x, y, fxPalette(this, 'fx_gale', color), 2).setScale(r / 13).setOrigin(0.5, 0.86) : undefined;
+      const sprite = this.add.image(x, y, fxPalette(this, 'fx_gale', color), 2).setScale(r / 13).setOrigin(0.5, 0.86);
       this.hazards.push({ kind: 'tornado', x, y, vx: 0, vy: 0, r, life, damage: Math.round(damage), color, a, cd: 300 + k * 200, speed: this.player.stats.moveSpeed * 0.62, hit: false, sprite });
     }
     sfx.dash();
@@ -1251,7 +1261,7 @@ export class GameScene extends Phaser.Scene {
     const toPlayer = Math.atan2(this.player.y - e.y, this.player.x - e.x);
     for (let k = 0; k < n; k++) {
       const a = toPlayer + Math.PI + (k - (n - 1) / 2) * 0.5;
-      const sprite = texture ? this.add.image(e.x, e.y, texture).setScale(2.7).setDepth(1e7 - 20) : undefined;
+      const sprite = this.add.image(e.x, e.y, texture ?? foeShot(this, color)).setScale(2.7).setDepth(1e7 - 20);
       this.hazards.push({ kind: 'orb', x: e.x, y: e.y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: 10, life: 4200, damage: Math.round(e.damage * 0.5), color, a, cd: 0, speed, hit: false, sprite });
     }
     sfx.boom(false);
@@ -1379,7 +1389,11 @@ export class GameScene extends Phaser.Scene {
           const fade = Math.min(1, h.life / 400);
           this.fxBelow.lineStyle(18, h.color, 0.35 * fade);
           this.fxBelow.beginPath().arc(h.x, h.y, h.r, h.a + half, h.a + Math.PI * 2 - half, false).strokePath();
-          this.fxBelow.lineStyle(4, 0xff6a6a, 0.9 * fade);
+          for (const [w, c, al] of [[8, 0x14040a, 0.75], [4, 0xffe0d8, 1]] as const) {
+            this.fxBelow.lineStyle(w, c, al * fade);
+            this.fxBelow.beginPath().arc(h.x, h.y, h.r, h.a + half, h.a + Math.PI * 2 - half, false).strokePath();
+          }
+          this.fxBelow.lineStyle(2, 0xff5a5a, 0.9 * fade);
           this.fxBelow.beginPath().arc(h.x, h.y, h.r, h.a + half, h.a + Math.PI * 2 - half, false).strokePath();
           const d = Math.hypot(p.x - h.x, p.y - h.y);
           const da = Math.abs(Phaser.Math.Angle.Wrap(Math.atan2(p.y - h.y, p.x - h.x) - h.a));
@@ -1461,11 +1475,11 @@ export class GameScene extends Phaser.Scene {
         const k = 1 - z.t / z.total;
         g.fillStyle(0xff2a2a, 0.12).fillCircle(z.x, z.y, z.r);
         g.fillStyle(0xff2a2a, 0.25).fillCircle(z.x, z.y, z.r * k);
-        g.lineStyle(2, 0xff6a6a, 0.6 + 0.4 * Math.sin(z.t / 60)).strokeCircle(z.x, z.y, z.r);
+        dangerRing(g, z.x, z.y, z.r, 0.6 + 0.4 * Math.sin(z.t / 60));
         return true;
       }
       if (z.look) bossImpact(this, z.look, z.x, z.y, z.r, z.color);
-      else playFx(this, 'fx_explosion', z.x, z.y, { tint: z.color, scale: z.r / 14, depth: z.y });
+      else foeImpact(this, z.x, z.y, z.r, z.color);
       this.effects.ring(z.x, z.y, z.color, z.r, false);
       this.effects.shake(0.0015, 70);
       if (Math.hypot(p.x - z.x, p.y - z.y) < z.r + p.radius * 0.5 && p.invuln <= 0) this.hurtPlayer(z.damage);
@@ -1480,7 +1494,7 @@ export class GameScene extends Phaser.Scene {
     const off = Math.random() * Math.PI * 2;
     for (let k = 0; k < n; k++) {
       const a = off + (k / n) * Math.PI * 2;
-      (this.shots.get() as EnemyShot | null)?.fire(e.x, e.y, Math.cos(a) * speed, Math.sin(a) * speed, Math.max(1, Math.round(damage)), league ? 0xffffff : color, league ? bossShot(this, league) : undefined);
+      (this.shots.get() as EnemyShot | null)?.fire(e.x, e.y, Math.cos(a) * speed, Math.sin(a) * speed, Math.max(1, Math.round(damage)), 0xffffff, league ? bossShot(this, league) : foeShot(this, color));
     }
     this.effects.ring(e.x, e.y, color, e.radius * 3);
     this.effects.shake(0.002, 90);
@@ -1531,6 +1545,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** Ambiance de la carte : particules qui flottent à l'écran et légère teinte. */
+  private ash: Phaser.GameObjects.TileSprite[] = [];
   private createAmbient(): void {
     const { width, height } = this.play;
     const zone = (x: number, y: number, w: number, h: number) => ({ type: 'random' as const, source: new Phaser.Geom.Rectangle(x, y, w, h) as Phaser.Types.GameObjects.Particles.RandomZoneSource });

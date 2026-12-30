@@ -27,7 +27,7 @@ const editorGrid = { block: Number(gridMatch[1]), gridColors: gridMatch[2].split
 // sans perte, et la page reste bien sous la limite de 16 Mo.
 let gain = 0;
 const spriteFiles = Object.fromEntries(
-  ['pokemon', 'items', 'attacks', 'fx'].flatMap((folder) => {
+  ['pokemon', 'items', 'attacks', 'fx', 'neo'].flatMap((folder) => {
     const dir = resolve(root, 'public/sprites', folder);
     return readdirSync(dir)
       .filter((f) => f.endsWith('.png'))
@@ -47,11 +47,17 @@ const spriteFiles = Object.fromEntries(
 const dataUris = Object.fromEntries(Object.entries(spriteFiles).map(([path, buf]) => [path, `data:image/png;base64,${buf.toString('base64')}`]));
 
 /**
+ * Grands dessins (cartes des mondes, mers, terrains) : le jeu ne les charge que quand il en a besoin (src/gfx/neo.ts).
+ * Version téléphone : ils restent des fichiers à part, à côté de la page, avec une empreinte dans le nom.
+ */
+const BIG = /^sprites\/neo\/(h?(monde|mer|ground|decor)|cendre)_/;
+
+/**
  * Planches de sprites (version téléphone) : rangement en étagères, du plus haut au plus bas, dans des planches
- * de 1024 px de large (2048 de haut au plus), 1 px d'écart. Renvoie les PNG et la position de chaque sprite.
+ * de 1280 px de large (2048 de haut au plus), 1 px d'écart. Renvoie les PNG et la position de chaque sprite.
  */
 function packAtlas(files) {
-  const W = 1024;
+  const W = 1280;
   const MAX_H = 2048;
   const items = Object.entries(files)
     .map(([path, buf]) => ({ path, png: PNG.sync.read(buf) }))
@@ -79,7 +85,8 @@ function packAtlas(files) {
   const pngs = sheets.map((s) => {
     const out = new PNG({ width: W, height: s.height });
     for (const { it, x: sx, y: sy } of s.items) PNG.bitblt(it.png, out, 0, 0, it.png.width, it.png.height, sx, sy);
-    return PNG.sync.write(out, { deflateLevel: 9 });
+    // sans filtre, le pixel art se compresse souvent mieux : on garde le plus léger
+    return [0, -1].map((filterType) => PNG.sync.write(out, { deflateLevel: 9, filterType })).sort((x, y) => x.length - y.length)[0];
   });
   return { pngs, frames };
 }
@@ -168,7 +175,7 @@ window.__ATLAS__ = ${JSON.stringify(atlas)};
   const sheets = await Promise.all(A.sheets.map((src) => retry(src, 6)));
   const c = document.createElement('canvas');
   const ctx = c.getContext('2d');
-  const S = {};
+  const S = { ...A.files };
   for (const [path, [s, x, y, w, h]] of Object.entries(A.frames)) {
     c.width = w;
     c.height = h;
@@ -176,6 +183,9 @@ window.__ATLAS__ = ${JSON.stringify(atlas)};
     ctx.drawImage(sheets[s], x, y, w, h, 0, 0, w, h);
     S[path] = c.toDataURL();
   }
+  // les planches ne servent plus : le téléphone peut libérer leur mémoire
+  sheets.length = 0;
+  c.width = c.height = 0;
   window.__SPRITES__ = S;
 ${code}
 })().catch(() => { document.getElementById('erreur').hidden = false; });
@@ -193,7 +203,17 @@ console.log(`dist-artifact/poke-survivor.html + poke-survivor-debug.html (${Math
 // version téléphone : page + planches de sprites
 const phoneDir = resolve(outDir, 'telephone');
 mkdirSync(phoneDir, { recursive: true });
-const { pngs, frames } = packAtlas(spriteFiles);
+const { pngs, frames } = packAtlas(Object.fromEntries(Object.entries(spriteFiles).filter(([path]) => !BIG.test(path))));
+const bigFiles = Object.fromEntries(
+  Object.entries(spriteFiles)
+    .filter(([path]) => BIG.test(path))
+    .map(([path, buf]) => {
+      const name = `${path.slice(path.lastIndexOf('/') + 1, -4)}-${createHash('sha256').update(buf).digest('hex').slice(0, 8)}.png`;
+      mkdirSync(resolve(phoneDir, 'cartes'), { recursive: true });
+      writeFileSync(resolve(phoneDir, 'cartes', name), buf);
+      return [path, `cartes/${name}`];
+    }),
+);
 const sheetNames = pngs.map((png, i) => {
   // Empreinte du contenu dans le nom : la page et ses planches vont toujours ensemble. Avec un nom fixe, l'appli ouvrait
   // la nouvelle page avec l'ancienne planche gardée en mémoire, et tous les Pokémon étaient mal découpés.
@@ -202,25 +222,27 @@ const sheetNames = pngs.map((png, i) => {
   return name;
 });
 const phoneCode = await gameCode(false, true);
-const phoneHtml = page(phoneCode, { atlas: { sheets: sheetNames, frames }, title: 'Poké Survivor Téléphone' });
+const phoneHtml = page(phoneCode, { atlas: { sheets: sheetNames, frames, files: bigFiles }, title: 'Poké Survivor Téléphone' });
 writeFileSync(resolve(phoneDir, 'index.html'), phoneHtml);
 
 // appli (GitHub Pages, dossier dist-pages/) : la version téléphone + icônes, manifeste et mode hors connexion
 const pagesDir = resolve(root, 'dist-pages');
 rmSync(pagesDir, { recursive: true, force: true });
 mkdirSync(pagesDir, { recursive: true });
-const appHtml = page(phoneCode, { atlas: { sheets: sheetNames, frames }, pwa: true });
+const appHtml = page(phoneCode, { atlas: { sheets: sheetNames, frames, files: bigFiles }, pwa: true });
 writeFileSync(resolve(pagesDir, 'index.html'), appHtml);
-for (const name of sheetNames) copyFileSync(resolve(phoneDir, name), resolve(pagesDir, name));
+mkdirSync(resolve(pagesDir, 'cartes'), { recursive: true });
+for (const name of [...sheetNames, ...Object.values(bigFiles)]) copyFileSync(resolve(phoneDir, name), resolve(pagesDir, name));
 const appFiles = ['manifest.webmanifest', 'icone-180.png', 'icone-192.png', 'icone-512.png'];
 for (const name of appFiles) copyFileSync(resolve(root, 'appli', name), resolve(pagesDir, name));
 const version = createHash('sha256').update(appHtml).update(pngs.map((p) => p.toString('base64')).join('')).digest('hex').slice(0, 12);
 const sw = readFileSync(resolve(root, 'appli/sw.js'), 'utf8')
   .replace('__VERSION__', version)
   .replace('__FILES__', JSON.stringify(['./', 'index.html', ...sheetNames, ...appFiles]))
+  .replace('__MAPS__', JSON.stringify(Object.values(bigFiles)))
   .replace('__PHASER__', JSON.stringify(PHASER_URL));
 writeFileSync(resolve(pagesDir, 'sw.js'), sw);
 // pas de traitement Jekyll sur GitHub Pages
 writeFileSync(resolve(pagesDir, '.nojekyll'), '');
 console.log(`dist-pages/ (appli GitHub Pages, version ${version})`);
-console.log(`dist-artifact/telephone/ (page ${Math.round(phoneHtml.length / 1024)} Ko, ${sheetNames.length} planches de sprites ${Math.round(pngs.reduce((t, p) => t + p.length, 0) / 1024)} Ko)`);
+console.log(`dist-artifact/telephone/ (page ${Math.round(phoneHtml.length / 1024)} Ko, ${sheetNames.length} planches de sprites, ${Object.keys(bigFiles).length} cartes, ${Math.round(pngs.reduce((t, p) => t + p.length, 0) / 1024)} Ko)`);

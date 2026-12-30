@@ -1789,7 +1789,7 @@ describe('version 1.2', () => {
     expect('feu_d_enfer' in ATTACKS || 'feu_sacre' in ATTACKS).toBe(false);
     const { VERSION, NEWS } = await import('../src/config/news.config');
     expect(JSON.parse(readFileSync('package.json', 'utf8')).version).toBe(`${VERSION}.0`);
-    expect(NEWS.map((n) => n.version)).toEqual([VERSION, '1.2', '1.1']);
+    expect(NEWS.map((n) => n.version)).toEqual([VERSION, '1.3', '1.2', '1.1']);
     for (const n of NEWS) expect(n.items.length).toBeLessThanOrEqual(7);
   });
 

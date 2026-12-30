@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { loopFx, playFx } from '../../../gfx/fx';
+import { loopFx, playFx, fxPalette } from '../../../gfx/fx';
 import { Attack } from '../Attack';
 
 interface Strike {
@@ -85,16 +85,16 @@ export class StrikeAttack extends Attack {
     if (!this.isMeteor) {
       // éclair qui tombe du haut de l'écran
       const top = this.game.viewRect.top - 20;
-      const b = this.game.add.image(st.x, st.y, 'fx_bolt', Phaser.Math.Between(0, 2)).setOrigin(0.5, 1);
-      b.setScale(2, (st.y - top) / 64).setTint(this.color).setBlendMode(Phaser.BlendModes.ADD).setDepth(1e7 - 20);
+      const b = this.game.add.image(st.x, st.y, fxPalette(this.game, 'fx_bolt', this.color), Phaser.Math.Between(0, 2)).setOrigin(0.5, 1);
+      b.setScale(2, (st.y - top) / 64).setDepth(1e7 - 20);
       this.game.tweens.add({ targets: b, alpha: 0, duration: 200, onComplete: () => b.destroy() });
       const core = this.game.add.image(st.x, st.y, 'fx_bolt', Phaser.Math.Between(0, 2)).setOrigin(0.5, 1);
-      core.setScale(0.9, (st.y - top) / 64).setBlendMode(Phaser.BlendModes.ADD).setDepth(1e7 - 19);
+      core.setScale(0.6, (st.y - top) / 64).setAlpha(0.3).setBlendMode(Phaser.BlendModes.ADD).setDepth(1e7 - 19);
       this.game.tweens.add({ targets: core, alpha: 0, duration: 140, onComplete: () => core.destroy() });
     }
     this.game.vfx.flash(st.x, st.y, this.color, st.r * 1.2);
     this.game.vfx.ring(st.x, st.y, this.color, st.r * 1.3);
-    playFx(this.game, 'fx_explosion', st.x, st.y, { tint: this.color, scale: st.r / 14, glow: true });
+    playFx(this.game, 'fx_explosion', st.x, st.y, { tint: this.color, scale: (st.r / 14) * 0.85, depth: -4e5, alpha: 0.9 }); // sous les Pokémon : ils restent toujours visibles
     this.game.effects.burst(st.x, st.y, this.color, 8);
     // pas de tremblement : avec beaucoup de frappes (Draco-Météore, Colère…), l'écran devenait illisible
   }

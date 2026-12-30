@@ -5,3 +5,4 @@ dist/
 dist-artifact/
 dist-pages/
 scripts/.cache-shiny/
+__pycache__/

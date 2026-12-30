@@ -10,12 +10,13 @@ import { extractFromEditorGrid } from '../gfx/pixelGrid';
 import { generateCommonTextures, generateCreatureTexture } from '../gfx/placeholders';
 import { hasPokemonSprite, registerCustomSprite, registerPokemonSprite } from '../gfx/textures';
 import { label } from '../ui/text';
-import { createFxAnims, preloadFx } from '../gfx/fx';
+import { createFxAnims, FX_SHEETS, fxRes, preloadFx } from '../gfx/fx';
 import { generateUiKit } from '../gfx/uiKit';
 import { generateBackdrops } from '../gfx/backdrops';
 import { generateMapTextures } from '../gfx/maps';
 import { generateBadges } from '../gfx/badges';
 import { generateEmblems } from '../gfx/emblems';
+import { installNeo, neoSlot, preloadNeo } from '../gfx/neo';
 import { generateTrophies } from '../gfx/trophies';
 import { setupView, VIEW } from '../ui/view';
 
@@ -68,18 +69,21 @@ export class BootScene extends Phaser.Scene {
     }
     // Effets d'attaque (planches d'animation pixel art)
     preloadFx(this, (path) => window.__SPRITES__?.[path] ?? path);
+    preloadNeo(this);
     // Une image absente ou illisible n'est pas une erreur : le placeholder prend le relais.
     this.load.on(Phaser.Loader.Events.FILE_LOAD_ERROR, () => {});
   }
 
   create(): void {
     generateCommonTextures(this);
+    neoSlot(this);
     generateUiKit(this);
     generateBackdrops(this);
     generateMapTextures(this);
     generateBadges(this);
     generateEmblems(this);
     generateTrophies(this);
+    installNeo(this, this.textures.getTextureKeys().filter((k) => /^(atk|item)_/.test(k)), Object.keys(FX_SHEETS).filter((k) => k !== 'fx_beam').map((key) => ({ key, res: fxRes(key) })));
     createFxAnims(this);
     this.preparePokemonSprites();
     for (const p of ROSTER) {

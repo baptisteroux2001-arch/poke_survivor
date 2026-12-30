@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import type { Beat, LeagueBossDef, LeaguePower } from '../config/leagueBoss.config';
 import { GLOW, mix } from '../gfx/attackFx';
-import { bossImpact, BossRay, bossShot, PLATES } from '../gfx/bossFx';
+import { bossImpact, BossRay, bossShot, dangerRing, PLATES } from '../gfx/bossFx';
 import { loopFx } from '../gfx/fx';
 import { sfx } from '../gfx/sfx';
 import type { GameScene } from '../scenes/GameScene';
@@ -208,7 +208,7 @@ export class BossMoves {
       case 'waves':
         return this.game.bossWaves(c.e, b.n, c.hit * 1.05, c.def.color);
       case 'tornado':
-        return this.game.bossTornadoes(c.e, b.n, 30 + c.power * 2, 4600, c.hit * 0.6, c.def.color, true);
+        return this.game.bossTornadoes(c.e, b.n, 30 + c.power * 2, 4600, c.hit * 0.6, c.def.color);
       case 'orbs':
         return this.game.bossOrbs(c.e, b.n, Math.min(108, this.game.player.stats.moveSpeed * 0.78), c.def.color, bossShot(this.game, c.def));
       case 'tide':
@@ -490,7 +490,7 @@ export class BossMoves {
       };
       band(l.w / 2, 0.14);
       band((l.w / 2) * k, 0.24);
-      g.fxBelow.lineStyle(2, 0xff6a6a, 0.55 + 0.4 * Math.sin(l.t / 55));
+      g.fxBelow.lineStyle(2, 0xffd6cc, 0.55 + 0.4 * Math.sin(l.t / 55));
       for (const s of [-1, 1]) g.fxBelow.lineBetween(l.x + (px * s * l.w) / 2, l.y + (py * s * l.w) / 2, x2 + (px * s * l.w) / 2, y2 + (py * s * l.w) / 2);
       if (!l.slash) {
         // énergie qui se concentre à la source
@@ -644,7 +644,7 @@ export class BossMoves {
       const k = 1 - Math.min(1, Math.max(0, o.warn) / total);
       g.fxBelow.fillStyle(0xff2a2a, 0.13).fillCircle(o.x, o.y, o.r);
       g.fxBelow.fillStyle(0xff2a2a, 0.25).fillCircle(o.x, o.y, o.r * k);
-      g.fxBelow.lineStyle(2, 0xff6a6a, 0.8).strokeCircle(o.x, o.y, o.r);
+      dangerRing(g.fxBelow, o.x, o.y, o.r, 0.8);
       if (o.warn > 0) return true;
       bossImpact(g, o.c.def.look, o.x, o.y, o.r, color);
       sfx.boom(false);
@@ -660,7 +660,7 @@ export class BossMoves {
     const wave = 1 + 0.03 * Math.sin(g.clock / 110);
     g.fxBelow.fillStyle(color, 0.4 * fade).fillCircle(o.x, o.y, o.r * wave);
     g.fxBelow.fillStyle(mix(color, 0xffffff, 0.45), 0.35 * fade).fillCircle(o.x, o.y, o.r * 0.6 * wave);
-    g.fxBelow.lineStyle(2, 0xff6a6a, 0.85 * fade).strokeCircle(o.x, o.y, o.r);
+    dangerRing(g.fxBelow, o.x, o.y, o.r, 0.85 * fade);
     for (const f of o.flames) f.setAlpha(fade);
     const p = g.player;
     if (o.life > 250 && p.invuln <= 0 && Math.hypot(p.x - o.x, p.y - o.y) < o.r) g.hurtPlayer(o.c.hit * 0.45);
@@ -680,7 +680,7 @@ export class BossMoves {
         h.warn -= dtMs;
         const k = 1 - Math.max(0, h.warn) / HOLE.warn;
         g.fxBelow.fillStyle(0xff2a2a, 0.22).fillCircle(h.x, h.y, HOLE.core);
-        g.fxBelow.lineStyle(2, 0xff6a6a, 0.8).strokeCircle(h.x, h.y, HOLE.core);
+        dangerRing(g.fxBelow, h.x, h.y, HOLE.core, 0.8);
         g.fxBelow.lineStyle(3, color, 0.7 * k).strokeCircle(h.x, h.y, HOLE.r * (1 - 0.7 * k));
         return this.alive(h.c);
       }
@@ -771,7 +771,7 @@ export class BossMoves {
     const k = 1 - Math.max(0, d.t) / DIVE.lock;
     g.fxBelow.fillStyle(0xff2a2a, 0.15).fillCircle(e.x, e.y, d.r);
     g.fxBelow.fillStyle(0xff2a2a, 0.26).fillCircle(e.x, e.y, d.r * k);
-    g.fxBelow.lineStyle(2, 0xff6a6a, 0.9).strokeCircle(e.x, e.y, d.r);
+    dangerRing(g.fxBelow, e.x, e.y, d.r, 0.9);
     shadow(0.6 + 0.4 * k);
     // il réapparaît dans la dernière partie de la chute
     const fall = Math.max(0, (k - 0.72) / 0.28);

@@ -54,8 +54,10 @@ Tout est dans `src/config/`, sans toucher au code :
 ## Sprites
 
 Les Pokémon sont dans `public/sprites/pokemon/<id>.png`. Les icônes des objets (`public/sprites/items/`)
-et des attaques (`public/sprites/attacks/`) sont dessinées par `python3 scripts/dessiner-objets.py`
-et `python3 scripts/dessiner-attaques.py` (à relancer après modification).
+et des attaques (`public/sprites/attacks/`), les effets (`public/sprites/fx/`) et tout le décor
+(`public/sprites/neo/` : cartes, îles, terrains, accueil, menus, logos de prestige) sont dessinés par les
+scripts Python de `scripts/dessins/` (voir `scripts/dessins/LISEZMOI.md`). Les grandes images de `neo/` ne sont
+chargées que quand un écran en a besoin (`src/gfx/neo.ts`).
 
 
 Dépose `public/sprites/<id>.png` (ex. `braisillon.png`) pour remplacer le placeholder

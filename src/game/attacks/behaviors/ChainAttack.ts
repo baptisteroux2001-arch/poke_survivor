@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { playFx } from '../../../gfx/fx';
+import { playFx, fxPalette } from '../../../gfx/fx';
 import { Attack } from '../Attack';
 import type { Enemy } from '../../Enemy';
 
@@ -36,11 +36,11 @@ export class ChainAttack extends Attack {
     const len = Math.hypot(x1 - x0, y1 - y0);
     const rot = Math.atan2(y1 - y0, x1 - x0) - Math.PI / 2;
     const show = () => {
-      const b = this.game.add.image(x0, y0, 'fx_bolt', Phaser.Math.Between(0, 2)).setOrigin(0.5, 0).setRotation(rot);
-      b.setScale(1.4, len / 64).setTint(this.color).setBlendMode(Phaser.BlendModes.ADD).setDepth(1e7 - 20);
+      const b = this.game.add.image(x0, y0, fxPalette(this.game, 'fx_bolt', this.color), Phaser.Math.Between(0, 2)).setOrigin(0.5, 0).setRotation(rot);
+      b.setScale(1.4, len / 64).setDepth(1e7 - 20);
       this.game.tweens.add({ targets: b, alpha: 0, duration: 180, onComplete: () => b.destroy() });
       const core = this.game.add.image(x0, y0, 'fx_bolt', Phaser.Math.Between(0, 2)).setOrigin(0.5, 0).setRotation(rot);
-      core.setScale(0.6, len / 64).setBlendMode(Phaser.BlendModes.ADD).setDepth(1e7 - 19);
+      core.setScale(0.4, len / 64).setAlpha(0.3).setBlendMode(Phaser.BlendModes.ADD).setDepth(1e7 - 19);
       this.game.tweens.add({ targets: core, alpha: 0, duration: 120, onComplete: () => core.destroy() });
       this.game.vfx.impact(x1, y1, this.color, 1.2);
       playFx(this.game, 'fx_explosion', x1, y1, { tint: this.color, scale: 0.7, glow: true, speed: 1.6 });

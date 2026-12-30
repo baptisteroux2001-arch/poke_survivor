@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { toCss } from './color';
+import { hd } from './neo';
 import { RingLayer } from './rings';
 
 /**
@@ -24,6 +25,16 @@ export function mix(a: number, b: number, t: number): number {
 
 export function shade(c: number, f: number): number {
   return mix(0, c, Math.min(1, f));
+}
+
+/** Couleur plus vive et assez claire pour ressortir (attaques ennemies). */
+export function vivid(c: number): number {
+  const v = [(c >> 16) & 255, (c >> 8) & 255, c & 255];
+  const hi = Math.max(...v);
+  const lo = Math.min(...v);
+  const sat = hi - lo < 100 && hi > lo ? 100 / (hi - lo) : 1;
+  const up = 245 / hi;
+  return v.reduce((o, q) => (o << 8) | Math.round(Math.max(0, Math.min(255, (hi - (hi - q) * Math.min(sat, 1.7)) * up))), 0);
 }
 
 type Mask = (x: number, y: number) => boolean;
@@ -74,6 +85,10 @@ const SHAPES: Record<string, Shape> = {
     size: 5,
     core: true,
   },
+  drop: { mask: or(circle(7, 5.5, 3.7), polygon([[0.3, 5.5], [5.6, 2.1], [5.6, 8.9]])), light: [8, 4.6], size: 6, core: true },
+  shard: { mask: polygon([[0.5, 5.5], [4, 2.6], [9, 3.4], [11.3, 5.5], [9, 7.6], [4, 8.4]]), light: [7, 4], size: 7, extra: (x, y) => (Math.abs(y - 5.5) < 0.6 && x > 2 && x < 10 ? 'w' : null) },
+  spark: { mask: polygon([[0.5, 6.5], [4.5, 1], [5.5, 4], [11, 3], [7.4, 10.5], [6, 7]]), light: [6, 5.4], size: 6, core: true },
+  toxic: { mask: or(circle(5, 5.8, 3.9), circle(9.4, 3, 1.5), circle(8.8, 9, 1.3)), light: [4, 4.4], size: 6, core: true },
   bubble: { mask: circle(5.5, 5.5, 4.9), light: [3.5, 3.5], size: 6, hollow: true },
   leaf: {
     mask: polygon([[11, 0.5], [7, 1.5], [3, 5], [1, 10.5], [5, 9], [9, 6]]),
@@ -119,6 +134,13 @@ const SHAPES: Record<string, Shape> = {
     light: [10, 4],
     size: 10,
   },
+  // projectile des boss et ennemis : boule à pointes, cœur blanc, contour sombre (se voit sur tous les sols)
+  foe: {
+    mask: (x, y) => { const d = Math.hypot(x - 5.5, y - 5.5); return d < 4.1 + 1.3 * Math.abs(Math.cos(Math.atan2(y - 5.5, x - 5.5) * 3)) ** 3; },
+    light: [5.2, 5.2],
+    size: 6.4,
+    core: true,
+  },
   // tourbillon (spirale)
   gust: {
     mask: (x, y) => {
@@ -143,54 +165,69 @@ const SHAPES: Record<string, Shape> = {
 };
 
 /** Texture colorée d'un projectile (créée une fois par forme et par couleur). */
-export function projectileTexture(scene: Phaser.Scene, name: string, color: number): string {
+export function projectileTexture(scene: Phaser.Scene, name: string, color: number, foe = false): string {
   const shape = SHAPES[name] ?? SHAPES.orb;
-  const key = `pj_${name in SHAPES ? name : 'orb'}_${color.toString(16)}`;
+  const key = `${foe ? 'fj' : 'pj'}_${name in SHAPES ? name : 'orb'}_${color.toString(16)}`;
   if (scene.textures.exists(key)) return key;
-  const tex = scene.textures.createCanvas(key, N, N);
+  // tir ennemi : marge pour le liseré clair ; couleur ravivée (les bruns et les gris se confondaient avec le sol)
+  const P = foe ? 3 : 0;
+  const N2 = N * 2 + P * 2;
+  if (foe) color = vivid(color);
+  const tex = scene.textures.createCanvas(key, N2, N2);
   if (!tex) return key;
   const ctx = tex.getContext();
   const pal: Record<Tone, number> = {
-    o: shade(color, 0.28),
-    d: shade(color, 0.62),
+    o: mix(color, 0x140820, 0.74),
+    d: mix(color, 0x2a1050, 0.34),
     m: color,
     l: mix(color, 0xffffff, 0.45),
     w: mix(color, 0xffffff, 0.88),
   };
-  const m = (x: number, y: number) => x >= 0 && y >= 0 && x < N && y < N && shape.mask(x, y);
+  const m = (X: number, Y: number) => X >= 1 && Y >= 1 && X < N2 - 1 && Y < N2 - 1 && shape.mask((X - P - 0.5) / 2, (Y - P - 0.5) / 2);
   const put = (c: number, x: number, y: number, a = 1) => {
     ctx.globalAlpha = a;
     ctx.fillStyle = toCss(c);
     ctx.fillRect(x, y, 1, 1);
   };
-  for (let y = 0; y < N; y++) {
-    for (let x = 0; x < N; x++) {
+  for (let y = 0; y < N2; y++) {
+    for (let x = 0; x < N2; x++) {
       if (!m(x, y)) {
         if (m(x - 1, y) || m(x + 1, y) || m(x, y - 1) || m(x, y + 1)) put(pal.o, x, y, shape.hollow ? 0.7 : 1);
         continue;
       }
       const edge = !m(x - 1, y) || !m(x + 1, y) || !m(x, y - 1) || !m(x, y + 1);
-      const forced = shape.extra?.(x, y);
+      const fx = (x - P - 0.5) / 2;
+      const fy = (y - P - 0.5) / 2;
+      const forced = shape.extra?.(name === 'rock' ? Math.floor((x - P) / 2) : fx, name === 'rock' ? Math.floor((y - P) / 2) : fy);
       if (forced) {
         put(pal[forced], x, y);
         continue;
       }
       if (shape.hollow) {
         // bulle : bord clair, reflet blanc, intérieur translucide
-        const t = Math.hypot(x - shape.light[0], y - shape.light[1]);
+        const t = Math.hypot(fx - shape.light[0], fy - shape.light[1]);
         if (t < 1.3) put(pal.w, x, y);
-        else if (edge) put(x + y > 11 ? pal.m : pal.l, x, y, 0.95);
+        else if (edge) put(fx + fy > 11 ? pal.m : pal.l, x, y, 0.95);
         else put(pal.l, x, y, 0.28);
         continue;
       }
-      const t = Math.hypot(x - shape.light[0], y - shape.light[1]) / shape.size;
+      const t = Math.hypot(fx - shape.light[0], fy - shape.light[1]) / shape.size;
       let tone: Tone = shape.core ? (t < 0.3 ? 'w' : t < 0.55 ? 'l' : t < 0.85 ? 'm' : 'd') : t < 0.18 ? 'w' : t < 0.45 ? 'l' : t < 0.8 ? 'm' : 'd';
-      if (edge && tone === 'm' && x + y > N) tone = 'd';
+      if (edge && tone === 'm' && fx + fy > N) tone = 'd';
       put(pal[tone], x, y);
+    }
+  }
+  if (foe) {
+    // deux anneaux autour du dessin : sombre (sols clairs) puis clair (sols sombres) → visible sur tous les terrains
+    for (const [c, a] of [[0x12060e, 1], [0xfff0ea, 0.95]] as const) {
+      const img = ctx.getImageData(0, 0, N2, N2).data;
+      const on = (x: number, y: number) => x >= 0 && y >= 0 && x < N2 && y < N2 && img[(y * N2 + x) * 4 + 3] > 0;
+      for (let y = 0; y < N2; y++) for (let x = 0; x < N2; x++) if (!on(x, y) && (on(x - 1, y) || on(x + 1, y) || on(x, y - 1) || on(x, y + 1))) put(c, x, y, a);
     }
   }
   ctx.globalAlpha = 1;
   tex.refresh();
+  hd(scene, key);
   return key;
 }
 
@@ -224,15 +261,15 @@ export class AttackFx {
     this.trails = scene.add.particles(0, 0, GLOW, {
       lifespan: 300,
       scale: { start: 0.42, end: 0 },
-      alpha: { start: 0.55, end: 0 },
+      alpha: { start: 0.35, end: 0 },
       speed: { min: 0, max: 14 },
       emitting: false,
     });
     this.trails.setBlendMode(Phaser.BlendModes.ADD).setDepth(1e7 - 30);
     this.flashes = scene.add.particles(0, 0, GLOW, {
       lifespan: 180,
-      scale: { start: 0.35, end: 1.3 },
-      alpha: { start: 0.85, end: 0 },
+      scale: { start: 0.35, end: 0.9 },
+      alpha: { start: 0.5, end: 0 },
       emitting: false,
     });
     this.flashes.setBlendMode(Phaser.BlendModes.ADD).setDepth(1e7 - 19);
@@ -270,9 +307,9 @@ export class AttackFx {
   /** Gros flash (explosion, impact d'éclair). */
   flash(x: number, y: number, color: number, radius: number, duration = 220): void {
     const g = this.scene.add.image(x, y, GLOW).setTint(color).setBlendMode(Phaser.BlendModes.ADD).setDepth(1e7 - 19);
-    g.setScale((radius * 2.4) / 48 * 0.4).setAlpha(0.95);
+    g.setScale((radius * 2.4) / 48 * 0.4).setAlpha(0.4);
     this.scene.tweens.add({ targets: g, scale: (radius * 2.4) / 48, alpha: 0, duration, ease: 'Cubic.easeOut', onComplete: () => g.destroy() });
-    const w = this.scene.add.image(x, y, GLOW).setBlendMode(Phaser.BlendModes.ADD).setDepth(1e7 - 18).setScale((radius * 0.8) / 48).setAlpha(0.9);
+    const w = this.scene.add.image(x, y, GLOW).setBlendMode(Phaser.BlendModes.ADD).setDepth(1e7 - 18).setScale((radius * 0.6) / 48).setAlpha(0.35);
     this.scene.tweens.add({ targets: w, alpha: 0, duration: duration * 0.6, onComplete: () => w.destroy() });
     this.sparks.setParticleTint(mix(color, 0xffffff, 0.4));
     this.sparks.emitParticleAt(x, y, 8);

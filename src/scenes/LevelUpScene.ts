@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { toCss } from '../gfx/color';
-import { panel, SLICE } from '../gfx/uiKit';
+import { SLICE } from '../gfx/uiKit';
+import { neoCard } from '../gfx/neo';
+import { mix } from '../gfx/attackFx';
 import { describeOption, type UpgradeOption } from '../game/upgrades';
 import { Button } from '../ui/Button';
 import { addGlint } from '../ui/glint';
@@ -106,18 +108,19 @@ export class LevelUpScene extends Phaser.Scene {
     const gold = 0xffd54f;
     const accent = v.evolution ? gold : (v.typeColor ?? v.icon.color);
     const c = this.add.container(x, y + 40).setAlpha(0);
-    const bg = panel(this, 0, 0, w, h, 'panel', v.evolution ? 0xffe28a : undefined).setOrigin(0.5);
+    const iconY = -h / 2 + S.iconY + 2;
+    const head = S.iconY + S.icon / 2 + (PHONE ? 6 : 10);
+    const bg = this.add.image(0, 0, neoCard(this, Math.round(w / 2) * 2, h, accent, head - (head % 2), S.iconY + 2, !!v.evolution));
     c.add(bg);
-    // bandeau supérieur aux couleurs du type (ou doré pour une évolution max)
-    const bandH = PHONE ? 9 : 12;
-    const band = this.add.graphics();
-    band.fillStyle(accent).fillRect(-w / 2 + 8, -h / 2 + 8, w - 16, bandH);
-    band.fillStyle(0xffffff, 0.35).fillRect(-w / 2 + 8, -h / 2 + 8, w - 16, 3);
-    band.fillStyle(0x000000, 0.25).fillRect(-w / 2 + 8, -h / 2 + 6 + bandH, w - 16, 2);
-    c.add(band);
-    const iconY = -h / 2 + S.iconY;
-    const s = SLICE.slot;
-    c.add(this.add.nineslice(0, iconY, 'ui_slot', undefined, S.icon, S.icon, s, s, s, s).setTint(v.evolution ? gold : v.icon.color));
+    // l'icône flotte sur un disque clair, sans case
+    const disc = this.add.graphics();
+    const R0 = S.icon / 2 - 2;
+    const rond = (r: number, col: number, al: number) => { disc.fillStyle(col, al); for (let yy = -r; yy < r; yy += 2) { const q = Math.round(Math.sqrt(r * r - (yy + 1) ** 2) / 2) * 2; disc.fillRect(-q, iconY + yy, q * 2, 2); } };
+    rond(R0 + 2, mix(accent, 0x080410, 0.7), 1);
+    rond(R0, mix(accent, 0xffffff, 0.3), 1);
+    rond(R0 - 4, mix(accent, 0x14102a, 0.5), 1);
+    rond(R0 - 8, mix(accent, 0x14102a, 0.36), 1);
+    c.add(disc);
     if (v.icon.image) c.add(this.add.image(0, iconY, v.icon.image).setScale(S.img));
     else if (v.icon.texture) c.add(this.add.image(0, iconY, v.icon.texture).setScale(S.tex).setTint(v.icon.color));
     else if (v.icon.glyph) c.add(label(this, 0, iconY, v.icon.glyph, S.glyph, toCss(v.icon.color)).setOrigin(0.5));
@@ -127,7 +130,7 @@ export class LevelUpScene extends Phaser.Scene {
       addGlint(this, c, -30 * k, 30 * k, iconY, 64 * k, 1400);
     }
 
-    let ty = -h / 2 + S.top;
+    let ty = -h / 2 + S.top + (PHONE ? 6 : 8);
     c.add(label(this, 0, ty, v.tag, S.tag, v.evolution ? '#ffd54f' : toCss(v.typeColor ?? v.icon.color)).setOrigin(0.5));
     ty += S.lineTag;
     const title = label(this, 0, ty, v.title, S.title, v.evolution ? '#fff3b0' : '#ffffff').setOrigin(0.5);
@@ -141,10 +144,15 @@ export class LevelUpScene extends Phaser.Scene {
       ty += S.lineChip;
     }
     if (v.stars) {
-      const star = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
-      const st = label(this, 0, ty, `${star(v.stars.from)}  →  ${star(v.stars.to)}`, S.stars, '#ffd54f').setOrigin(0.5);
-      st.setScale(Math.min(1, (w - 16) / Math.max(1, st.width)));
-      c.add(st);
+      const step = PHONE ? 15 : 18;
+      for (let k = 0; k < 5; k++) {
+        const gain = k >= v.stars.from && k < v.stars.to;
+        const im = this.add.image((k - 2) * step, ty + 2, k < v.stars.to ? 'neo_star' : 'neo_star_off').setScale(PHONE ? 0.95 : 1.15);
+        c.add(im);
+        // l'étoile gagnée avec ce choix clignote
+        if (gain) this.tweens.add({ targets: im, alpha: { from: 1, to: 0.35 }, duration: 420, yoyo: true, repeat: -1 });
+      }
+      ty += 2;
       ty += S.lineStars;
     }
     // bas de la carte : note éventuelle (et rappel de touche au clavier)

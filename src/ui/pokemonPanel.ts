@@ -137,7 +137,7 @@ export function openPokemonPanel(scene: Phaser.Scene, id: string, onChange: () =
       bg.fillStyle(done ? 0xe6f6e2 : next ? 0xfff6d2 : 0xefe9d6).fillRoundedRect(bx + 3, top + 3, pw - 6, 106, 6);
       c.add(bg);
       // emblème gagné avec ce prestige, à cheval sur le haut de la case (pâle tant qu'il n'est pas passé)
-      c.add(scene.add.image(bx + 18, top + 16, pokePrestigeKey(i + 1)).setScale(0.6).setAlpha(done || next ? 1 : 0.55));
+      c.add(scene.add.image(bx + 20, top + 17, pokePrestigeKey(i + 1)).setScale(0.6).setAlpha(done || next ? 1 : 0.55));
       c.add(label(scene, bx + pw / 2 + 12, top + 15, `Prest. ${i + 1}`, 12, done ? '#2e7d32' : next ? '#8a5a00' : '#8a7f60', DARK).setOrigin(0.5));
       let pic: Phaser.GameObjects.Image;
       if (r.kind === 'look') {

@@ -1003,7 +1003,7 @@ export function attackMaxLevel(id: AttackId): number {
  * Les objets donnent des bonus de stats. Chacun peut être pris 6 fois :
  * fois 1 à 5 → 1 à 5 étoiles ; 6e fois → évolution max (bonus en plus des 5 étoiles).
  * 1.2 : bonus des évolutions max réduits d'environ 15 % (les étoiles ne changent pas).
- * Icônes : public/sprites/items/<icon>.png (dessinées par scripts/dessiner-objets.py).
+ * Icônes : public/sprites/items/<icon>.png (dessinées par scripts/dessins/items3.py).
  */
 export interface ItemDef {
   name: string;

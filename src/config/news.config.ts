@@ -1,7 +1,7 @@
 import type { MenuIcon } from '../gfx/menuIcons';
 
 /** Version du jeu (en bas à droite de l'écran d'accueil, et note de mise à jour). */
-export const VERSION = '1.3';
+export const VERSION = '1.4';
 
 export interface UpdateNote {
   version: string;
@@ -17,6 +17,18 @@ export interface UpdateNote {
 export const NEWS: UpdateNote[] = [
   {
     version: VERSION,
+    date: '30 décembre 2026',
+    items: [
+      { icon: 'star', title: 'Nouveau design', text: "Tout le jeu est redessiné, en plus fin : écran d'accueil, menus, objets, attaques et effets." },
+      { icon: 'adventure', title: 'Aventure : 5 régions, 40 mondes', text: 'Chaque île et chaque monde a sa propre forme et ses chemins. Chaque région a son bâtiment de Ligue.' },
+      { icon: 'survival', title: 'Mode Hardcore', text: 'Les mêmes mondes en version enfer : lave, terre brûlée et cendres qui filent pendant les combats.' },
+      { icon: 'attack', title: 'Attaques des boss', text: 'À chaque type son projectile. Un double contour les fait ressortir sur tous les sols.' },
+      { icon: 'prestige', title: 'Logos de prestige', text: "Nouveaux emblèmes de joueur, médailles d'entraînement et logos de Pokémon, aussi dans le Pokédex." },
+      { icon: 'training', title: 'Améliorations', text: "Cartes de l'Entraînement et choix de niveau plus lisibles, avec de vraies étoiles." },
+    ],
+  },
+  {
+    version: '1.3',
     date: '25 décembre 2026',
     items: [
       { icon: 'gift', title: 'Événement « Booster en folie »', text: "Du 25 décembre au 8 janvier : une icône de Noël apparaît sur l'écran d'accueil, sous « Du jour »." },

@@ -1,3 +1,4 @@
+import { foeShot } from '../gfx/bossFx';
 import Phaser from 'phaser';
 
 /** Projectile tiré par un boss (onde de projectiles). Touche le joueur, pas les ennemis. */
@@ -16,12 +17,14 @@ export class EnemyShot extends Phaser.GameObjects.Image {
   private goSpeed = 0;
 
   fire(x: number, y: number, vx: number, vy: number, damage: number, tint: number, texture = 'enemy_orb'): this {
+    // tir ordinaire : boule à pointes de la couleur de l'attaque, cœur blanc (se voit sur tous les sols)
+    if (texture === 'enemy_orb') { texture = foeShot(this.scene, tint); tint = 0xffffff; }
     this.setTexture(texture).setPosition(x, y).setActive(true).setVisible(true).setScale(2).setTint(tint).setDepth(1e7 - 31);
     this.vx = vx;
     this.vy = vy;
     this.damage = damage;
     this.life = 4.5;
-    this.spin = !/^pj_(orb|wisp|dart|crescent)_/.test(texture);
+    this.spin = !/^[pf]j_(orb|wisp|dart|crescent|drop|shard)_/.test(texture);
     this.setRotation(Math.atan2(vy, vx));
     this.age = this.turn = this.hold = this.halt = this.go = 0;
     return this;

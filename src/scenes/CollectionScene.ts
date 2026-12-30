@@ -402,7 +402,7 @@ export class CollectionScene extends Phaser.Scene {
       c.add(label(this, bx - 13, by, max ? 'MAX' : `Nv.${o.level}`, 9, max ? '#fff3b0' : '#ffd54f', { strokeThickness: 0 }).setOrigin(0.5));
       // prestiges passés : emblème, en bas à gauche
       const pr = save.prestige(p.id);
-      if (pr) c.add(this.add.image(15, 45, pokePrestigeKey(pr)).setScale(0.5));
+      if (pr) c.add(this.add.image(17, 45, pokePrestigeKey(pr)).setScale(0.5));
       // flèche verte quand le Pokémon a des Super Bonbons à manger
       if (!max && save.reallyOwned(p.id) && o.candies > 0) {
         const up = label(this, CELL_W - 14, 3, '▲', 12, '#69f08a').setOrigin(0.5, 0);

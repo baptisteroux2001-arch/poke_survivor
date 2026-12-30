@@ -1,14 +1,17 @@
 import type Phaser from 'phaser';
-import { mix, shade } from './attackFx';
+import { mix } from './attackFx';
+import { hd } from './neo';
 
-/** Tons des planches de scripts/dessiner-effets.py (W, L, M, D, K) → couleur : du blanc teinté à l'ombre profonde. */
+/** Tons des planches de scripts/dessins/fxs.py (W, L, M, D, K) → couleur : du blanc teinté à l'ombre profonde. */
 function tones(color: number): [number, number][] {
   return [
     [255, mix(color, 0xffffff, 0.88)],
-    [225, mix(color, 0xffffff, 0.45)],
-    [180, color],
-    [120, shade(color, 0.62)],
-    [70, shade(color, 0.28)],
+    [228, mix(color, 0xfff8d8, 0.58)],
+    [196, mix(color, 0xffffff, 0.24)],
+    [160, color],
+    [122, mix(color, 0x2a1050, 0.28)],
+    [84, mix(color, 0x200c40, 0.52)],
+    [40, mix(color, 0x140820, 0.76)],
   ];
 }
 
@@ -38,5 +41,6 @@ export function paletteSheet(scene: Phaser.Scene, sheet: string, w: number, h: n
   const cols = Math.floor(src.width / w);
   for (let f = 0; f < frames; f++) tex.add(f, 0, (f % cols) * w, Math.floor(f / cols) * h, w, h);
   tex.refresh();
+  if (sheet !== 'fx_beam') hd(scene, key, sheet === 'fx_slash' ? 6 : 2);
   return key;
 }
