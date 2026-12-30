@@ -86,8 +86,7 @@ export class StageClearScene extends Phaser.Scene {
     if (adv.badge) {
       const b = WORLDS[adv.world - 1].badge;
       const cy = 410;
-      // Hardcore : badge version « lave »
-      const badge = this.add.image(width / 2, cy, adv.hard ? hardcoreTexture(this, `badge_${b.shape}`) : `badge_${b.shape}`).setScale(0).setDepth(2);
+      const badge = this.add.image(width / 2, cy, `${adv.hard ? 'hc_' : ''}badge_${b.shape}`).setScale(0).setDepth(2);
       this.tweens.add({ targets: badge, scale: 3, angle: 360, duration: 700, delay: 500, ease: 'Back.easeOut' });
       const bt = label(this, width / 2, cy + 52, `${b.name.toUpperCase()} OBTENU !`, 22, toCss(b.color), { stroke: '#10121a', strokeThickness: 6 }).setOrigin(0.5).setAlpha(0).setDepth(2);
       this.tweens.add({ targets: bt, alpha: 1, delay: 1100, duration: 300 });

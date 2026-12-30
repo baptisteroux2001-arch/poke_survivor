@@ -12,7 +12,7 @@ import { CaptureFx } from '../gfx/captureFx';
 import { toCss } from '../gfx/color';
 import { sfx } from '../gfx/sfx';
 import { creatureKey, fitToSize } from '../gfx/textures';
-import { generateLeagueRooms, MASTER_H, ROOM_DAIS_DY, ROOM_H, ROOM_W, ROOM_WALL } from '../gfx/leagueRooms';
+import { MASTER_H, ROOM_DAIS_DY, ROOM_EMBER, ROOM_H, ROOM_W, ROOM_WALL } from '../gfx/leagueRooms';
 import { ensureGlowTexture } from '../gfx/attackFx';
 import { generateMapCloud } from '../gfx/mapCloud';
 import { neoGroundReady, neoImage } from '../gfx/neo';
@@ -127,9 +127,9 @@ export class AdventureScene extends Phaser.Scene {
     return REGIONS[this.region].league;
   }
 
-  /** Texture d'un badge : version « lave » en Hardcore. */
+  /** Texture d'un badge (Hardcore : monté sur une médaille de fer à pointes). */
   private badgeKey(shape: string): string {
-    return this.hard ? hardcoreTexture(this, `badge_${shape}`) : `badge_${shape}`;
+    return `${this.hard ? 'hc_' : ''}badge_${shape}`;
   }
 
   /** Texture d'un trophée : version « lave » en Hardcore. */
@@ -769,11 +769,12 @@ export class AdventureScene extends Phaser.Scene {
    * avec une animation après la victoire à l'étage du dessous.
    */
   private buildLeagueRooms(c: Phaser.GameObjects.Container, X: number, Y: number, W: number, H: number): void {
-    generateLeagueRooms(this);
     generateMapCloud(this);
     ensureGlowTexture(this);
     // ciel de nuit derrière la tour (fixe)
-    c.add(this.add.image(X, Y, 'neo_tour_ciel').setOrigin(0));
+    // (Hardcore : ciel rouge sombre, tour noircie, herbe brûlée)
+    const burnt = (o: Phaser.GameObjects.Image | Phaser.GameObjects.TileSprite, tint: number) => (this.hard ? o.setTint(tint) : o);
+    c.add(burnt(this.add.image(X, Y, 'neo_tour_ciel').setOrigin(0), 0xe06a78));
 
     const tower = this.add.container(0, 0);
     c.add(tower);
@@ -799,13 +800,13 @@ export class AdventureScene extends Phaser.Scene {
     // corps de la tour : murs de pierre de chaque côté, dalles entre les étages
     const wx0 = left - 46;
     const cx = left + rw / 2;
-    tower.add(this.add.tileSprite(wx0, top + roofH - 10, 521, baseY - top - roofH + 40, 'neo_tour_mur').setOrigin(0).setTint({ kanto: 0xffffff, johto: 0xffd0b0, hoenn: 0xb0f0d8, sinnoh: 0xc0dcff, unys: 0xc0c4d0 }[this.region]));
+    tower.add(this.add.tileSprite(wx0, top + roofH - 10, 521, baseY - top - roofH + 40, 'neo_tour_mur').setOrigin(0).setTint({ kanto: 0xffffff, johto: 0xffd0b0, hoenn: 0xb0f0d8, sinnoh: 0xc0dcff, unys: 0xc0c4d0 }[this.region] & (this.hard ? 0xb09098 : 0xffffff)));
     for (const r of this.rooms) {
       tower.add(this.add.rectangle(r.x - 4, r.y - 4, r.w + 8, r.h + 8, 0x1a1630).setOrigin(0));
       tower.add(this.add.image(cx, r.y + r.h, 'neo_tour_dalle').setOrigin(0.5, 0));
     }
-    tower.add(this.add.image(cx, top + roofH - 2, `neo_tour_toit_${this.region}`).setOrigin(0.5, 1));
-    tower.add(this.add.image(X, baseY, 'neo_tour_pied').setOrigin(0));
+    tower.add(burnt(this.add.image(cx, top + roofH - 2, `neo_tour_toit_${this.region}`).setOrigin(0.5, 1), 0x9a727c));
+    tower.add(burnt(this.add.image(X, baseY, 'neo_tour_pied').setOrigin(0), 0xa8686a));
     tower.add(label(this, cx, baseY + 80, this.region === 'kanto' ? 'LIGUE POKÉMON' : `LIGUE DE ${REGIONS[this.region].name.toUpperCase()}`, 14, '#ffcb05', { stroke: '#10121a', strokeThickness: 4 }).setOrigin(0.5));
 
     this.levels.forEach((L, i) => {
@@ -815,14 +816,12 @@ export class AdventureScene extends Phaser.Scene {
       const master = n === this.levels.length;
       const key = roomReveal(n, this.region);
       const hidden = !isRevealed(key);
-      const nk = `neo_room_${this.room(n)}`;
-      const has = this.textures.exists(nk);
-      const room = this.add.image(r.x, r.y, has ? nk : `room_${this.room(n)}`).setOrigin(0).setScale(has ? 1 : K);
-      if (this.hard) room.setTint(0xe09a94);
+      const room = neoImage(this, r.x, r.y, `${this.hard ? 'h' : ''}room_${this.room(n)}`);
       tower.add(room);
       const ambience = this.add.container(0, 0);
       tower.add(ambience);
       this.roomAmbience(ambience, this.room(n), r, K * 2);
+      if (this.hard) this.roomEmbers(ambience, ROOM_EMBER[this.room(n) - 1], r);
       // le boss qui attend sur son estrade
       const bx = r.x + r.w / 2;
       const by = r.y + (ROOM_WALL + ROOM_DAIS_DY - 1) * 2 * K;
@@ -1094,8 +1093,8 @@ export class AdventureScene extends Phaser.Scene {
         c.add(pe);
         this.tweens.add({ targets: pe, y: r.y + r.h - 6, x: pe.x + rnd(10, 40), angle: 360, duration: rnd(3600, 5600), repeat: -1, delay: rnd(0, 3000), onRepeat: () => pe.setY(r.y + 4) });
       }
-      const red = glow(...at(ROOM_W / 2 - 6, ROOM_WALL + ROOM_DAIS_DY - 14), 0xff5a7a, 1.2, 0.35);
-      const blue = glow(...at(ROOM_W / 2 + 6, ROOM_WALL + ROOM_DAIS_DY - 14), 0x5a8aff, 1.2, 0.15);
+      const red = glow(r.x + r.w / 2 - 88, r.y + 146, 0xff5a7a, 1.2, 0.35);
+      const blue = glow(r.x + r.w / 2 + 88, r.y + 146, 0x5a8aff, 1.2, 0.15);
       this.tweens.add({ targets: red, alpha: 0.1, duration: 900, yoyo: true, repeat: -1 });
       this.tweens.add({ targets: blue, alpha: 0.4, duration: 900, yoyo: true, repeat: -1 });
       const sun = glow(r.x + r.w / 2, r.y + 10, 0xffa040, 3, 0.2);
@@ -1103,7 +1102,7 @@ export class AdventureScene extends Phaser.Scene {
     } else if (n === 12) {
       // Lacs Sacrés : les trois gemmes (jaune, rose, bleue) qui brillent tour à tour, brume sur l'eau
       [0xffe066, 0xff8ad8, 0x6ab8ff].forEach((col, q) => {
-        const g = glow(...at(ROOM_W / 2 + (q - 1) * 22, ROOM_WALL * 0.55), col, 1, 0.1);
+        const g = glow(r.x + r.w / 2 + [-112, 0, 112][q], r.y + 24, col, 1, 0.1);
         this.tweens.add({ targets: g, alpha: 0.55, scale: 1.3, duration: 700, yoyo: true, repeat: -1, delay: q * 700, repeatDelay: 700 });
       });
       for (let q = 0; q < 5; q++) {
@@ -1118,7 +1117,7 @@ export class AdventureScene extends Phaser.Scene {
         c.add(sm);
         this.tweens.add({ targets: sm, y: r.y + rnd(10, 40), scale: 2, alpha: 0, duration: rnd(2600, 4200), repeat: -1, delay: rnd(0, 3000), onRepeat: () => sm.setY(r.y + r.h - 4).setScale(1).setAlpha(0.6) });
       }
-      const moon = glow(r.x + r.w * 0.78, r.y + 14, 0xf0d8ff, 1.6, 0.35);
+      const moon = glow(r.x + r.w * 0.78, r.y + 33, 0xf0d8ff, 1.6, 0.35);
       this.tweens.add({ targets: moon, alpha: 0.15, duration: 1600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     } else if (n === 14) {
       // Mont Abrupt : bulles de lave qui éclatent, braises qui montent
@@ -1131,8 +1130,8 @@ export class AdventureScene extends Phaser.Scene {
       this.tweens.add({ targets: g, alpha: 0.5, scale: 2.7, duration: 500, yoyo: true, repeat: -1 });
     } else if (n === 15) {
       // Colonnes Lances : les deux failles (temps bleu, espace rose) qui palpitent, poussière d'étoiles
-      const blue = glow(r.x + r.w * 0.3, r.y + 16, 0x6a8aff, 1.8, 0.35);
-      const pink = glow(r.x + r.w * 0.7, r.y + 16, 0xff7ad8, 1.8, 0.15);
+      const blue = glow(r.x + r.w * 0.23, r.y + 32, 0x6a8aff, 1.8, 0.35);
+      const pink = glow(r.x + r.w * 0.77, r.y + 32, 0xff7ad8, 1.8, 0.15);
       this.tweens.add({ targets: blue, alpha: 0.1, duration: 1300, yoyo: true, repeat: -1 });
       this.tweens.add({ targets: pink, alpha: 0.45, duration: 1300, yoyo: true, repeat: -1 });
       for (let q = 0; q < 18; q++) {
@@ -1153,6 +1152,54 @@ export class AdventureScene extends Phaser.Scene {
         const sh = glow(r.x + (side ? r.w - 6 : 6), r.y + r.h * 0.6, 0x8a2ad8, 1.6, 0.25);
         this.tweens.add({ targets: sh, alpha: 0.05, duration: 1100 + side * 300, yoyo: true, repeat: -1 });
       }
+    } else if (n >= 17) {
+      // Unys (17-21), et les fauves de Johto et Groudon (22-25)
+      const cx = r.x + r.w / 2;
+      const lamps = (pts: [number, number][], color: number, slow = false) => {
+        for (const [dx, dy] of pts) for (const s of [-1, 1]) {
+          const g = glow(cx + s * dx, r.y + dy, color, 1, 0.5);
+          this.tweens.add({ targets: g, alpha: 0.2, scale: 0.8, duration: slow ? rnd(900, 1500) : rnd(180, 320), yoyo: true, repeat: -1 });
+        }
+      };
+      /** Petites choses qui tombent (pétales, neige) ou qui montent (braises), d'un bord à l'autre de la salle. */
+      const drift = (count: number, colors: number[], up: boolean, size = 3) => {
+        for (let q = 0; q < count; q++) {
+          const p = this.add.rectangle(r.x + rnd(8, r.w - 8), up ? r.y + r.h - 6 : r.y + 4, size, size, colors[q % colors.length]);
+          c.add(p);
+          this.tweens.add({ targets: p, y: up ? r.y + rnd(30, 90) : r.y + r.h - 6, x: p.x + rnd(-22, 22), alpha: up ? { from: 1, to: 0 } : 0.9, duration: up ? rnd(1500, 2800) : rnd(3200, 5200), repeat: -1, delay: rnd(0, 3000), onRepeat: () => p.setY(up ? r.y + r.h - 6 : r.y + 4) });
+        }
+      };
+      const bolts = (color: number) => {
+        for (const s of [-1, 1]) {
+          const g = glow(cx + s * 114, r.y + 32, color, 2.2, 0);
+          this.tweens.add({ targets: g, alpha: { from: 0.7, to: 0 }, duration: 320, repeat: -1, delay: rnd(0, 1500), repeatDelay: rnd(1400, 3200) });
+        }
+      };
+      if (n === 17) drift(12, [0xffb0d0, 0xffffff, 0xfff0a0], false);
+      else if (n === 18) {
+        bolts(0xffe45a);
+        lamps([[172, 86], [130, 160]], 0xfff0a0);
+      } else if (n === 19) {
+        lamps([[172, 158]], 0xff9a2a);
+        drift(12, [0xffb02a, 0xffe08a], true);
+      } else if (n === 20) lamps([[134, 88], [134, 152]], 0x4ab8ff);
+      else if (n === 21 || n === 24) {
+        drift(18, [0xffffff, 0xc8f0ff], false, 2);
+        if (n === 24)
+          for (const [dx, col] of [[-120, 0x5af0c0], [0, 0x6ac8ff], [120, 0xb08af8]] as const) {
+            const g = glow(cx + dx, r.y + 28, col, 2.2, 0.1);
+            this.tweens.add({ targets: g, alpha: 0.4, x: g.x + 30, duration: rnd(1800, 2600), yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+          }
+      } else if (n === 22) {
+        bolts(0xffe45a);
+        lamps([[180, 90], [158, 160]], 0xfff090);
+      } else {
+        if (n === 23) lamps([[184, 90], [176, 158]], 0xff8a2a);
+        else lamps([[136, 78], [164, 152]], 0xff6a1a, true);
+        drift(14, [0xffb02a, 0xff5a1a], true);
+      }
+      const g = glow(cx, r.y + (ROOM_WALL + ROOM_DAIS_DY - 12) * k, [0x8affd0, 0xc8b8ff, 0xffd070, 0x9ad8ff, 0x9ae8ff, 0xffe45a, 0xff9a3a, 0x9ae8ff, 0xff7a2a][n - 17], 2.3, 0.3);
+      this.tweens.add({ targets: g, alpha: 0.12, scale: 2.7, duration: 1500, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     } else {
       const rays = this.add.graphics().setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.12);
       for (const dx of [-0.3, -0.1, 0.1, 0.3]) rays.fillStyle(0xffe9a0).fillTriangle(r.x + r.w * (0.5 + dx) - 10, r.y, r.x + r.w * (0.5 + dx) + 10, r.y, r.x + r.w * (0.5 + dx * 1.4), r.y + r.h);
@@ -1164,6 +1211,20 @@ export class AdventureScene extends Phaser.Scene {
         c.add(sp);
         this.tweens.add({ targets: sp, alpha: 1, duration: 400, yoyo: true, repeat: -1, delay: rnd(0, 3000), repeatDelay: rnd(600, 2400) });
       }
+    }
+  }
+
+  /** Hardcore : la lave des coins palpite, des braises de la même couleur montent dans la salle. */
+  private roomEmbers(c: Phaser.GameObjects.Container, color: number, r: { x: number; y: number; w: number; h: number }): void {
+    for (const x of [r.x + 20, r.x + r.w - 20]) {
+      const g = this.add.image(x, r.y + r.h - 12, 'vfx_glow').setTint(color).setBlendMode(Phaser.BlendModes.ADD).setScale(1.8).setAlpha(0.55);
+      c.add(g);
+      this.tweens.add({ targets: g, alpha: 0.25, scale: 1.5, duration: Phaser.Math.Between(700, 1100), yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    }
+    for (let q = 0; q < 12; q++) {
+      const e = this.add.rectangle(r.x + Phaser.Math.Between(8, r.w - 8), r.y + r.h - 6, 3, 3, q % 3 ? color : 0xffffff);
+      c.add(e);
+      this.tweens.add({ targets: e, y: r.y + Phaser.Math.Between(20, 100), x: e.x + Phaser.Math.Between(-16, 16), alpha: { from: 0.95, to: 0 }, duration: Phaser.Math.Between(1700, 3200), repeat: -1, delay: Phaser.Math.Between(0, 3000) });
     }
   }
 
@@ -1220,21 +1281,21 @@ export class AdventureScene extends Phaser.Scene {
     const owned = badges(this.region);
     this.worlds.forEach((w, i) => {
       const bx = px + 100 + (i % 4) * 146;
-      const by = py + 110 + Math.floor(i / 4) * 110;
+      const by = py + 110 + Math.floor(i / 4) * 106;
       // emplacement découpé dans le cuir à la forme exacte du badge
-      const key = `badge_${w.badge.shape}`;
+      const key = this.badgeKey(w.badge.shape);
       const has = owned.includes(i + 1);
+      const z = hard ? 2.2 : 2.4;
       if (hard && has) {
-        // badge Hardcore : il brûle d'un halo rouge
-        const glow = this.add.image(bx, by, 'vfx_glow').setTint(0xff3a2a).setBlendMode(Phaser.BlendModes.ADD).setScale(2.3).setAlpha(0.55);
+        // badge Hardcore : une lueur de sa couleur, derrière la médaille
+        const glow = this.add.image(bx, by, 'vfx_glow').setTint(w.badge.color).setBlendMode(Phaser.BlendModes.ADD).setScale(2.2).setAlpha(0.3);
         box.add(glow);
-        this.tweens.add({ targets: glow, alpha: 0.95, scale: 2.6, duration: 700 + i * 40, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        this.tweens.add({ targets: glow, alpha: 0.6, duration: 900 + i * 40, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
       }
-      box.add(this.add.image(bx, by + 1, key).setScale(2.75).setTintFill(hard ? 0x6a2030 : 0xa86a3e));
-      box.add(this.add.image(bx, by, key).setScale(2.6).setTintFill(hard ? 0x0e0306 : 0x2a1408));
-      box.add(this.add.image(bx, by + 2, key).setScale(2.45).setTintFill(hard ? 0x1a060c : 0x3e2010));
-      // badge Hardcore : version « lave » (voir gfx/hardcoreArt)
-      if (has) box.add(this.add.image(bx, by, this.badgeKey(w.badge.shape)).setScale(2.4));
+      box.add(this.add.image(bx, by + 1, key).setScale(z * 1.08).setTintFill(hard ? 0x6a2030 : 0xa86a3e));
+      box.add(this.add.image(bx, by, key).setScale(z * 1.05).setTintFill(hard ? 0x0e0306 : 0x2a1408));
+      box.add(this.add.image(bx, by + 2, key).setScale(z).setTintFill(hard ? 0x1a060c : 0x3e2010));
+      if (has) box.add(this.add.image(bx, by, key).setScale(z));
       if (has) {
         const glint = this.add.container(0, 0);
         box.add(glint);

@@ -20,18 +20,22 @@ export function openNewsPanel(scene: Phaser.Scene, onClose: () => void): void {
   const { body: c, x, y } = m;
   const note = scene.add.container(0, 0);
   c.add(note);
+  // les onglets se partagent la place laissée par la date, à droite : ils rétrécissent quand les versions s'ajoutent
+  const dated = (n: UpdateNote) => label(scene, x + W - 20, y + 62, `Mise à jour ${n.version} du ${n.date}`, 12, SOFT, DARK).setOrigin(1, 0.5);
+  const widths = NEWS.map((n) => { const t = dated(n); const w = t.width; t.destroy(); return w; });
+  const step = Math.min(102, (W - 18 - 20 - 14 - Math.max(...widths)) / NEWS.length);
   const tabs = NEWS.map((n, i) => {
-    const b = new Button(scene, x + 18 + 48 + i * 102, y + 62, `v${n.version}`, () => {
+    const b = new Button(scene, x + 18 + step * (i + 0.5), y + 62, `v${n.version}`, () => {
       sfx.pick();
       show(n);
-    }, 96, 32, 'blue');
+    }, step - 6, 32, 'blue');
     c.add(b);
     return b;
   });
   const show = (n: UpdateNote) => {
     tabs.forEach((b, i) => b.setVariant(NEWS[i] === n ? 'gold' : 'blue'));
     note.removeAll(true);
-    note.add(label(scene, x + W - 20, y + 62, `Mise à jour ${n.version} du ${n.date}`, 12, SOFT, DARK).setOrigin(1, 0.5));
+    note.add(dated(n));
     n.items.forEach((it, i) => {
       const ry = y + 86 + i * row;
       const bg = scene.add.graphics();

@@ -14,7 +14,6 @@ import { createFxAnims, FX_SHEETS, fxRes, preloadFx } from '../gfx/fx';
 import { generateUiKit } from '../gfx/uiKit';
 import { generateBackdrops } from '../gfx/backdrops';
 import { generateMapTextures } from '../gfx/maps';
-import { generateBadges } from '../gfx/badges';
 import { generateEmblems } from '../gfx/emblems';
 import { installNeo, neoSlot, preloadNeo } from '../gfx/neo';
 import { generateTrophies } from '../gfx/trophies';
@@ -80,7 +79,6 @@ export class BootScene extends Phaser.Scene {
     generateUiKit(this);
     generateBackdrops(this);
     generateMapTextures(this);
-    generateBadges(this);
     generateEmblems(this);
     generateTrophies(this);
     installNeo(this, this.textures.getTextureKeys().filter((k) => /^(atk|item)_/.test(k)), Object.keys(FX_SHEETS).filter((k) => k !== 'fx_beam').map((key) => ({ key, res: fxRes(key) })));

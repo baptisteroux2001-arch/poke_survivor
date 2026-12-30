@@ -159,7 +159,7 @@ export class SetupScene extends Phaser.Scene {
         maps.forEach((m, k) => {
           const x = tx + k * (tile + 2);
           box.add(this.add.rectangle(x - 1, cy + 32, tile + 2, 24, UI.ink).setOrigin(0));
-          box.add(this.add.tileSprite(x, cy + 33, tile, 22, neoPreview(this, m) ?? `ground_${m}`).setOrigin(0).setTileScale(0.5));
+          box.add(this.add.tileSprite(x, cy + 33, tile, 22, neoPreview(m)).setOrigin(0).setTileScale(0.5));
           box.add(this.add.rectangle(x, cy + 33, tile, 3, MAPS[m].color).setOrigin(0));
         });
       });
@@ -179,9 +179,7 @@ export class SetupScene extends Phaser.Scene {
       const y = y0 + ph / 2 + Math.floor(i / cols) * (ph + gap);
       box.add(panel(this, x - pw / 2 - 4, y - ph / 2 - 4, pw + 8, ph + 8, 'panel'));
       // aperçu à mi-échelle pour voir plusieurs éléments du décor
-      const preview = neoPreview(this, id);
-      box.add(this.add.tileSprite(x - pw / 2, y - ph / 2, pw, ph, preview ?? `ground_${id}`).setOrigin(0).setTileScale(0.5));
-      if (!preview) box.add(this.add.tileSprite(x - pw / 2, y - ph / 2, pw, ph, `decor_${id}`).setOrigin(0).setTileScale(0.5).setTilePosition(60, 120));
+      box.add(this.add.tileSprite(x - pw / 2, y - ph / 2, pw, ph, neoPreview(id)).setOrigin(0).setTileScale(0.5));
       const bh = small ? 13 : 18;
       box.add(this.add.rectangle(x - pw / 2, y + ph / 2 - bh, pw, bh, 0x000000, 0.55).setOrigin(0));
       const t = label(this, x, y + ph / 2 - bh / 2, m.name.toUpperCase(), small ? 9 : 12, toCss(m.color)).setOrigin(0.5);

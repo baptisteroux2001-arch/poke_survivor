@@ -2,11 +2,12 @@ import Phaser from 'phaser';
 import { toCss } from './color';
 import { mix } from './attackFx';
 import { PHONE } from '../ui/touch';
+import { ALL_WORLDS } from '../config/adventure.config';
 
 /**
  * Dessins « pixel HD » (public/sprites/neo/, sources dans scripts/dessins/).
- * - les petits (icônes, logos, îles, arènes, accueil…) sont chargés au démarrage ;
- * - les grands (cartes des mondes, mers, sols de combat) seulement quand un écran en a besoin, puis oubliés quand ils
+ * - les petits (icônes, logos, badges, îles, arènes, accueil…) sont chargés au démarrage ;
+ * - les grands (cartes des mondes, mers, sols de combat, salles de la Ligue) seulement quand un écran en a besoin, puis oubliés quand ils
  *   ne servent plus : tous ensemble, ils rempliraient la mémoire graphique d'un téléphone.
  */
 
@@ -32,9 +33,7 @@ export function hd(scene: Phaser.Scene, key: string, f = 2): void {
     fr.updateUVs();
   }
 }
-const KANTO = ['prairie', 'ocean', 'desert', 'centrale', 'roche', 'volcan', 'tour', 'antre'];
-const AUTRES = ['bois_chenes', 'iles_tourbillon', 'ruines_alpha', 'ferme', 'tour_cendree', 'mont_argente', 'tour_carillon', 'grotte_glace', 'foret_tropicale', 'fonds_marins', 'desert_tempete', 'lavandia', 'mont_chimnee', 'chute_meteore', 'mont_memoria', 'pilier_celeste', 'pres_floraville', 'lac_verite', 'mine_charbourg', 'eoliennes', 'vieux_chateau', 'grand_marais', 'frimapic', 'mont_couronne', 'bois_empoigne', 'pont_sagiciel', 'desert_delassant', 'meanville', 'tour_celeste', 'volucite', 'mont_fore', 'tour_dragospire'];
-const ARENES = ['glace', 'foudre', 'feu', 'psy', 'maitre'];
+const MONDES = ['prairie', 'ocean', 'desert', 'centrale', 'roche', 'volcan', 'tour', 'antre', 'bois_chenes', 'iles_tourbillon', 'ruines_alpha', 'ferme', 'tour_cendree', 'mont_argente', 'tour_carillon', 'grotte_glace', 'foret_tropicale', 'fonds_marins', 'desert_tempete', 'lavandia', 'mont_chimnee', 'chute_meteore', 'mont_memoria', 'pilier_celeste', 'pres_floraville', 'lac_verite', 'mine_charbourg', 'eoliennes', 'vieux_chateau', 'grand_marais', 'frimapic', 'mont_couronne', 'bois_empoigne', 'pont_sagiciel', 'desert_delassant', 'meanville', 'tour_celeste', 'volucite', 'mont_fore', 'tour_dragospire'];
 /** Logos de prestige : même taille de texture qu'avant, pixels deux fois plus fins. */
 const LOGOS = [...Array(11).keys()].flatMap((p) => [`emblem_${p}`, `medal_${p}`]).concat([1, 2, 3, 4, 5].map((p) => `pokeprestige_${p}`));
 const MENU = ['adventure', 'survival', 'dex', 'booster', 'training', 'achievements', 'settings', 'info', 'login', 'month', 'daily', 'coins', 'candy', 'star', 'shiny', 'gift', 'prestige', 'attack', 'xp', 'relance'];
@@ -46,16 +45,20 @@ const src = (k: string): string => {
   return window.__SPRITES__?.[path] ?? path;
 };
 
+/** Les 40 badges, et leur version Hardcore. */
+const badgeKeys = (): string[] => ALL_WORLDS.flatMap((w) => [`badge_${w.badge.shape}`, `hc_badge_${w.badge.shape}`]);
+
 /** Petits dessins, chargés au démarrage. */
 export function preloadNeo(scene: Phaser.Scene): void {
   const L = (k: string) => scene.load.image(`neo_${k}`, src(k));
   for (const h of ['', 'h']) {
-    for (const m of [...KANTO, ...AUTRES]) for (const k of ['isl', 'gym']) L(`${h}${k}_${m}`);
+    for (const m of MONDES) for (const k of ['isl', 'gym']) L(`${h}${k}_${m}`);
     for (const r of ['kanto', 'johto', 'hoenn', 'sinnoh', 'unys']) L(`${h}isl_ligue_${r}`);
   }
   for (const r of ['kanto', 'johto', 'hoenn', 'sinnoh', 'unys']) L(`tour_toit_${r}`);
-  for (const m of KANTO) L(`apercu_${m}`);
-  for (const n of [1, 2, 3, 4, 5]) L(`room_${n}`);
+  for (const m of MONDES) L(`apercu_${m}`);
+  // badges : posés directement sous leur nom de toujours (Hardcore : hc_badge_…)
+  for (const k of badgeKeys()) scene.load.image(k, src(k));
   for (const n of ['mur', 'dalle', 'pied', 'ciel']) L(`tour_${n}`);
   for (const r of [8, 10, 11]) for (const s of ['cleared', 'open', 'locked', 'special']) L(`borne_${r}_${s}`);
   for (const n of ['ciel', 'loin', 'pre', 'herbe', 'socle', 'nuage1', 'nuage2', 'nuage3', 'nuage4']) L(`accueil_${n}`);
@@ -89,7 +92,7 @@ function trim(tm: Phaser.Textures.TextureManager, keep: string): void {
   }
 }
 
-/** Charge un grand dessin (texture `neo_<k>`). Répond « faux » s'il est introuvable : l'ancien dessin reste alors en place. */
+/** Charge un grand dessin (texture `neo_<k>`). Répond « faux » s'il est introuvable. */
 export function neoLoad(scene: Phaser.Scene, k: string): Promise<boolean> {
   const tm = scene.textures;
   const known = bigs.get(k);
@@ -138,37 +141,24 @@ export function neoImage(scene: Phaser.Scene, x: number, y: number, k: string): 
   return img;
 }
 
-/** Noms du sol et du décor d'une carte de combat ; null : elle garde son ancien dessin. */
-function groundKeys(look: string, hard: boolean): { ground: string; decor?: string } | null {
-  const h = hard ? 'h' : '';
-  if (KANTO.includes(look)) return { ground: `${h}ground_${look}`, decor: `${h}decor_${look}` };
-  if (ARENES.some((a) => look === `arene_${a}`)) return { ground: `ground_${look}` };
-  return null;
-}
+/** Sol et décor d'une carte de combat (monde ou arène de la Ligue), en version enfer en Hardcore. */
+const groundKeys = (look: string, hard: boolean): string[] => ['ground', 'decor'].map((k) => `${hard ? 'h' : ''}${k}_${look}`);
 
-/** Aperçu du terrain (sol et décor réunis, petit dessin) pour l'écran Survie ; null : la carte garde son ancien dessin. */
-export function neoPreview(scene: Phaser.Scene, map: string): string | null {
-  const key = `neo_apercu_${map}`;
-  return scene.textures.exists(key) ? key : null;
-}
+/** Aperçu du terrain (sol et décor réunis, petit dessin) pour l'écran Survie. */
+export const neoPreview = (map: string): string => `neo_apercu_${map}`;
 
 /** Charge d'avance le terrain d'une carte (le joueur s'apprête à y aller). */
 export function neoGroundReady(scene: Phaser.Scene, look: string, hard: boolean): void {
-  const g = groundKeys(look, hard);
-  if (g) for (const k of [g.ground, g.decor]) if (k) void neoLoad(scene, k);
+  for (const k of groundKeys(look, hard)) void neoLoad(scene, k);
 }
 
-/** Terrain de combat : pose le nouveau sol et le nouveau décor (cachés le temps du chargement, jamais l'ancien puis le nouveau). */
+/** Terrain de combat : pose le sol et le décor (cachés le temps du chargement). */
 export function neoGround(scene: Phaser.Scene, look: string, hard: boolean, ground: Phaser.GameObjects.TileSprite, decor: Phaser.GameObjects.TileSprite): void {
-  const g = groundKeys(look, hard);
-  if (!g) return;
-  const put = (o: Phaser.GameObjects.TileSprite, k?: string) => {
-    if (!k) return;
+  const [g, d] = groundKeys(look, hard);
+  for (const [o, k] of [[ground, g], [decor, d]] as const) {
     o.setVisible(false);
-    void hold(scene, o, k).then(() => o.scene && o.setVisible(true));
-  };
-  put(ground, g.ground);
-  put(decor, g.decor);
+    void hold(scene, o, k).then((ok) => ok && o.scene && o.setVisible(true));
+  }
 }
 
 /** Hardcore : cendres (deux plans ; seulement le plus proche sur téléphone, pour la fluidité) et bords assombris. Renvoie les couches à faire défiler. */
@@ -205,7 +195,7 @@ export function installNeo(scene: Phaser.Scene, icons: string[], fx: { key: stri
   }
   hd(scene, 'neo_menu_relance');
   for (const n of LOGOS) swap(scene, n, `neo_${n}`);
-  for (const k of icons) hd(scene, k);
+  for (const k of [...icons, ...badgeKeys()]) hd(scene, k);
   for (const { key, res } of fx) hd(scene, key, res);
   const v = scene.textures.createCanvas('neo_vignette', 240, 135);
   if (v) {

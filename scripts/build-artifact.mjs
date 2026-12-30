@@ -47,10 +47,10 @@ const spriteFiles = Object.fromEntries(
 const dataUris = Object.fromEntries(Object.entries(spriteFiles).map(([path, buf]) => [path, `data:image/png;base64,${buf.toString('base64')}`]));
 
 /**
- * Grands dessins (cartes des mondes, mers, terrains) : le jeu ne les charge que quand il en a besoin (src/gfx/neo.ts).
+ * Grands dessins (cartes des mondes, mers, terrains, salles de la Ligue) : le jeu ne les charge que quand il en a besoin (src/gfx/neo.ts).
  * Version téléphone : ils restent des fichiers à part, à côté de la page, avec une empreinte dans le nom.
  */
-const BIG = /^sprites\/neo\/(h?(monde|mer|ground|decor)|cendre)_/;
+const BIG = /^sprites\/neo\/(h?(monde|mer|ground|decor|room)|cendre)_/;
 
 /**
  * Planches de sprites (version téléphone) : rangement en étagères, du plus haut au plus bas, dans des planches

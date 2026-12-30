@@ -1,12 +1,15 @@
 """Ligue : 5 salles (429×198, Maître 429×240) au grain du jeu, murs de la tour, toit, entrée, ciel."""
 from neo import *; from props import *; from fxs import nz; import sys, os
 O = sys.argv[1]; os.makedirs(O, exist_ok=True); W, WALL = 429, 72; CX = W / 2
-def base(h, mur, sol, tapis, liser, dais, motif, joint=.42):
+def base(h, mur, sol, tapis, liser, dais, motif, joint=.42, fw=None, ff=None):
+    """fw(x, y) : mur peint (paysage) ; ff(x, y) : sol peint. Sans eux : panneaux et dalles."""
     y, x = np.mgrid[0:h, 0:W].astype(float); o = np.zeros((h, W, 3)); m = ramp(mur, 1, .75); s = ramp(sol, 1, .55); wall = y < WALL
     d = np.abs(x - CX) / CX; t = .72 - d * .4 - (y / WALL - .5) * .12 + motif(x, y); o[wall] = m[1 + np.digitize(t[wall], [.24, .38, .54, .7])]
-    for q in range(8): X = 26 + q * 54; k = wall & (abs(x - X) < 1); o[k] = m[1]; k = wall & (abs(x - X - 1.5) < .6); o[k] = m[4]
+    if fw: o[wall] = fw(x, y)[wall]
+    for q in range(0 if fw else 8): X = 26 + q * 54; k = wall & (abs(x - X) < 1); o[k] = m[1]; k = wall & (abs(x - X - 1.5) < .6); o[k] = m[4]
     for yy, c in ((0, 0), (1, 5), (2, 4), (3, 4), (4, 2), (5, 1), (WALL - 9, 1), (WALL - 8, 5), (WALL - 7, 4), (WALL - 6, 3), (WALL - 5, 3), (WALL - 4, 2), (WALL - 3, 1), (WALL - 2, 0), (WALL - 1, 0)): o[yy] = (ramp(liser, 1, .8) if yy < 6 or 62 < yy < 67 else m)[c]
     f = ~wall; T = 26; i = np.floor((x - CX + T / 2) / T).astype(int); j = ((y - WALL) // T).astype(int); q = (i + j) % 2; l = np.clip(1.15 - np.hypot((x - CX) / 260, (y - 110) / 150), 0, 1); tn = np.where(l > .72, 4, np.where(l > .36, 3, 2)) - q * 0; o[f] = s[np.clip(tn, 1, 5)][f]; o[f & (q == 1)] = s[np.clip(tn - 1, 1, 5)][f & (q == 1)]; u, v = (x - CX + T / 2) % T, (y - WALL) % T; e = f & ((u < 1) | (v < 1)); o[e] = s[1] * .5 + o[e] * .5; e = f & ((u >= 1) & (u < 2) | (v >= 1) & (v < 2)); o[e] = o[e] * .6 + s[5] * .4
+    if ff: o[f] = ff(x, y)[f]
     for k in range(9): o[WALL + k] *= .62 + .042 * k
     tp = ramp(tapis, 1, .8); g = ramp(liser, 1, .8); w = np.abs(x - CX); r = f & (y > 100) & (w < 21); o[r] = tp[3]; o[r & (w < 14)] = tp[4]; o[r & (w > 16) & (w < 19)] = g[4]; o[r & (w >= 20)] = tp[1]; o[r & (w < 2.5) & ((y % 16) < 5) & (abs(y % 16 - 2) + w < 3)] = g[5]
     im = Image.fromarray(np.clip(o, 0, 255).astype(np.uint8)).convert('RGBA'); a = Art(110, 44, 6)
@@ -108,6 +111,7 @@ def tour():
     for b, am, c in ((350, 60, 0x2a2560), (392, 46, 0x1e1c4a)): yy = b + (nz(12, x / 1000 + b, .2) - .5) * am * 2; m = y > yy; arr[m, :3] = rgb(c); e = m & (y < yy + 1.5); arr[e, :3] = np.array(rgb(c)) + 26
     Image.fromarray(arr).convert('RGB').save(f'{O}/tour_ciel.png')
 def go(n): salle(n) if n else tour()
-from multiprocessing import Pool
-with Pool(4) as p: p.map(go, [5, 0, 1, 2, 3, 4], 1)
-o = Image.new('RGB', (1300, 760), (40, 40, 60)); [o.paste(Image.open(f'{O}/room_{n}.png'), (((n - 1) % 3) * 433, ((n - 1) // 3) * 202)) for n in (1, 2, 3, 4, 5)]; o.paste(Image.open(f'{O}/tour_ciel.png').crop((0, 0, 430, 300)), (866, 202)); t = Image.open(f'{O}/tour_toit.png'); o.paste(t, (0, 460), t); t = Image.open(f'{O}/tour_pied.png'); o.paste(t, (0, 640), t); o.save(f'{O}/_apercu.png')
+if __name__ == '__main__':
+    from multiprocessing import Pool
+    with Pool(4) as p: p.map(go, [5, 0, 1, 2, 3, 4], 1)
+    o = Image.new('RGB', (1300, 760), (40, 40, 60)); [o.paste(Image.open(f'{O}/room_{n}.png'), (((n - 1) % 3) * 433, ((n - 1) // 3) * 202)) for n in (1, 2, 3, 4, 5)]; o.paste(Image.open(f'{O}/tour_ciel.png').crop((0, 0, 430, 300)), (866, 202)); t = Image.open(f'{O}/tour_toit.png'); o.paste(t, (0, 460), t); t = Image.open(f'{O}/tour_pied.png'); o.paste(t, (0, 640), t); o.save(f'{O}/_apercu.png')

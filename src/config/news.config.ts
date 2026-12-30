@@ -1,7 +1,7 @@
 import type { MenuIcon } from '../gfx/menuIcons';
 
 /** Version du jeu (en bas à droite de l'écran d'accueil, et note de mise à jour). */
-export const VERSION = '1.4';
+export const VERSION = '1.5';
 
 export interface UpdateNote {
   version: string;
@@ -17,6 +17,17 @@ export interface UpdateNote {
 export const NEWS: UpdateNote[] = [
   {
     version: VERSION,
+    date: '30 décembre 2026',
+    items: [
+      { icon: 'survival', title: 'Terrains de Johto, Hoenn, Sinnoh et Unys', text: 'Les 32 mondes ont un nouveau sol et de nouveaux décors, en Aventure comme en Survie.' },
+      { icon: 'achievements', title: 'Ligues Pokémon', text: 'Une salle et une arène redessinées pour chaque combat de Ligue, avec le décor de son Légendaire.' },
+      { icon: 'adventure', title: 'Mode Hardcore : 4 régions de plus', text: "Terrains, arènes et salles de Ligue des 4 régions passent aussi en version enfer." },
+      { icon: 'star', title: 'Les 40 badges', text: 'Tous redessinés. Chaque région a son métal : or, argent, cuivre, acier bleu et acier noir.' },
+      { icon: 'prestige', title: 'Badges Hardcore', text: 'De vrais badges à part : le même emblème, fissuré, sur une médaille de fer à pointes.' },
+    ],
+  },
+  {
+    version: '1.4',
     date: '30 décembre 2026',
     items: [
       { icon: 'star', title: 'Nouveau design', text: "Tout le jeu est redessiné, en plus fin : écran d'accueil, menus, objets, attaques et effets." },

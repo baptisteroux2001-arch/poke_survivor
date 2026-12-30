@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { originalImage } from './textures';
 
 /**
- * Version Hardcore d'une texture (badges, trophées) : le dessin est refondu dans la lave (noir volcanique,
+ * Version Hardcore d'un trophée (les badges Hardcore ont leurs propres dessins, `hc_badge_…`) : le dessin est refondu dans la lave (noir volcanique,
  * rouge, orange, or en fusion) en gardant un peu de sa couleur d'origine, avec une lueur orangée tout autour.
  * Créée à la demande, une seule fois : `hc_<clé>`. Même taille d'affichage que l'original (la lueur déborde).
  */

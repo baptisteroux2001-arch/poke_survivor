@@ -7,6 +7,7 @@ Lancer après avoir refait des dessins :  python3 scripts/dessins/compresser.py 
 import glob
 import io
 import os
+import sys
 from multiprocessing import Pool
 
 import numpy as np
@@ -43,6 +44,8 @@ def une(f):
 
 if __name__ == '__main__':
     fichiers = [f for d in ('neo', 'items', 'attacks', 'fx') for f in glob.glob(os.path.join(RACINE, d, '*.png'))]
+    if len(sys.argv) > 1:  # seulement les noms qui commencent par… (plus rapide)
+        fichiers = [f for f in fichiers if os.path.basename(f).startswith(tuple(sys.argv[1:]))]
     with Pool() as p:
         r = p.map(une, fichiers)
     print(len(fichiers), 'images :', sum(x for x, _ in r) // 1024, 'Ko ->', sum(y for _, y in r) // 1024, 'Ko')

@@ -364,8 +364,8 @@ export class GameScene extends Phaser.Scene {
     this.runBonuses = {};
 
     const { width, height } = this.play;
-    this.ground = this.add.tileSprite(0, 0, width, height, `ground_${this.map.look ?? this.mapId}`).setOrigin(0).setScrollFactor(0).setDepth(-1e7);
-    this.decor = this.add.tileSprite(0, 0, width, height, `decor_${this.map.look ?? this.mapId}`).setOrigin(0).setScrollFactor(0).setDepth(-1e7 + 1);
+    this.ground = this.add.tileSprite(0, 0, width, height, '__DEFAULT').setOrigin(0).setScrollFactor(0).setDepth(-1e7);
+    this.decor = this.add.tileSprite(0, 0, width, height, '__DEFAULT').setOrigin(0).setScrollFactor(0).setDepth(-1e7 + 1);
     neoGround(this, this.map.look ?? this.mapId, !!this.adventure?.hard, this.ground, this.decor);
     this.ash = this.adventure?.hard ? neoAsh(this, width, height) : [];
     this.createAmbient();

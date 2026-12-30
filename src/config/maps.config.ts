@@ -1126,7 +1126,7 @@ export const ARENAS = {
     color: 0xffd84a,
     enemyOutline: { color: 0x0a0a12, width: 2, rim: { color: 0xc8d0e0, alpha: 0.55, width: 1 } },
     ambient: 'etincelles',
-    look: 'arene_foudre',
+    look: 'arene_orage',
     pool: [
       { enemy: 'elekid', weight: 5, fromMinute: 0 },
       { enemy: 'lainergie', weight: 5, fromMinute: 0 },
@@ -1144,7 +1144,7 @@ export const ARENAS = {
     color: 0xff8a3c,
     enemyOutline: { color: 0x12060a, width: 2, rim: { color: 0xffd0a0, alpha: 0.5, width: 1 } },
     ambient: 'braises',
-    look: 'arene_feu',
+    look: 'arene_brasier',
     pool: [
       { enemy: 'magby', weight: 5, fromMinute: 0 },
       { enemy: 'malosse', weight: 5, fromMinute: 0 },
@@ -1162,7 +1162,7 @@ export const ARENAS = {
     color: 0x9ad8ff,
     enemyOutline: { color: 0x0e1a3a, width: 2 },
     ambient: 'neige',
-    look: 'arene_glace',
+    look: 'arene_aurore',
     pool: [
       { enemy: 'crocrodil', weight: 5, fromMinute: 0 },
       { enemy: 'azumarill', weight: 4, fromMinute: 0 },
@@ -1253,7 +1253,7 @@ export const ARENAS = {
     color: 0xff8a3c,
     enemyOutline: { color: 0x12060a, width: 2, rim: { color: 0xffd0a0, alpha: 0.5, width: 1 } },
     ambient: 'braises',
-    look: 'arene_feu',
+    look: 'arene_terre',
     pool: [
       { enemy: 'camerupt', weight: 4, fromMinute: 0 },
       { enemy: 'chartor', weight: 4, fromMinute: 0 },
@@ -1498,7 +1498,7 @@ export type WorldMapId = keyof typeof MAPS;
 export type ArenaId = keyof typeof ARENAS;
 export type FieldId = WorldMapId | ArenaId;
 /** Cartes qui ont leurs propres textures de sol et de décor (les arènes de Johto et Hoenn reprennent celles de Kanto, voir `look`). */
-export type LookId = WorldMapId | 'arene_glace' | 'arene_foudre' | 'arene_feu' | 'arene_psy' | 'arene_maitre' | 'arene_sanctuaire' | 'arene_ciel' | 'arene_cosmos' | 'arene_abysses' | 'arene_golems' | 'arene_eon' | 'arene_lacs' | 'arene_nuit' | 'arene_magma' | 'arene_colonnes' | 'arene_origine' | 'arene_justice' | 'arene_tempete' | 'arene_liberte' | 'arene_ideaux' | 'arene_gouffre';
+export type LookId = WorldMapId | 'arene_orage' | 'arene_brasier' | 'arene_aurore' | 'arene_terre' | 'arene_glace' | 'arene_foudre' | 'arene_feu' | 'arene_psy' | 'arene_maitre' | 'arene_sanctuaire' | 'arene_ciel' | 'arene_cosmos' | 'arene_abysses' | 'arene_golems' | 'arene_eon' | 'arene_lacs' | 'arene_nuit' | 'arene_magma' | 'arene_colonnes' | 'arene_origine' | 'arene_justice' | 'arene_tempete' | 'arene_liberte' | 'arene_ideaux' | 'arene_gouffre';
 
 /** Toutes les cartes des mondes (les 3 régions). */
 export const MAP_IDS = Object.keys(MAPS) as WorldMapId[];
