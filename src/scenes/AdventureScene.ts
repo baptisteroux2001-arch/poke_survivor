@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { music } from '../audio/music';
-import { ADVENTURE, HARDCORE, REGIONS, hardcoreBooster, leagueReward, stageBosses, stageReward, type AdventureMode, type LeagueLevel, type WorldDef } from '../config/adventure.config';
+import { ADVENTURE, HARDCORE, REGIONS, hardcoreBooster, leagueReward, stageBosses, stageReward, trophyKey, type AdventureMode, type LeagueLevel, type WorldDef } from '../config/adventure.config';
 import { REWARD_BOOSTERS } from '../config/player.config';
 import type { EnemyId } from '../config/enemies.config';
 import { MAPS, REGION_IDS, getMap, type MapId, type RegionId } from '../config/maps.config';
@@ -52,7 +52,6 @@ import { keep, label } from '../ui/text';
 import { designLeft, DESIGN_W, setupCenteredView, shiftSince, VIEW, fullScreenRect } from '../ui/view';
 import { onAction } from '../meta/keybinds';
 import { miniBooster } from './LevelsScene';
-import { hardcoreTexture } from '../gfx/hardcoreArt';
 import stagePositions from '../config/etapes.json';
 
 /** Vue 0 = carte de la région, 1 à 8 = un monde, 9 = la Ligue. */
@@ -132,25 +131,9 @@ export class AdventureScene extends Phaser.Scene {
     return `${this.hard ? 'hc_' : ''}badge_${shape}`;
   }
 
-  /** Texture d'un trophée : version « lave » en Hardcore. */
-  private trophyKey(cup: number): string {
-    return this.hard ? hardcoreTexture(this, `trophy_${cup}`) : `trophy_${cup}`;
-  }
-
-  /** Origine verticale « posé au sol » d'une texture (les versions Hardcore ont une marge pour leur lueur). */
-  private bottomOrigin(key: string): number {
-    return key.startsWith('hc_') ? 1 - 4 / this.textures.get(key).getSourceImage().height : 1;
-  }
-
   /** Décor de la salle d'un niveau de la Ligue (voir LeagueLevel.room). */
   private room(level: number): number {
     return this.levels[level - 1]?.room ?? level;
-  }
-
-  /** Forme du trophée d'un niveau de la Ligue. */
-  private cup(level: number): number {
-    const L = this.levels[level - 1];
-    return L?.cup ?? L?.room ?? level;
   }
 
   create(data?: { world?: number; region?: RegionId }): void {
@@ -838,8 +821,8 @@ export class AdventureScene extends Phaser.Scene {
       tower.add(plate);
       tower.add(t.setPosition(r.x + 13, r.y + 8));
       if (done) {
-        const tk = this.trophyKey(this.cup(n));
-        tower.add(this.add.image(r.x + r.w - 34, r.y + 46, tk).setScale(0.7).setOrigin(0.5, this.bottomOrigin(tk)));
+        const tk = trophyKey(this.region, n, this.hard);
+        tower.add(this.add.image(r.x + r.w - 34, r.y + 46, tk).setScale(n === this.levels.length ? 1 : 1.3).setOrigin(0.5, 1));
         tower.add(label(this, r.x + r.w - 34, r.y + 48, '★ Vaincu', 11, '#ffcb05', { strokeThickness: 3 }).setOrigin(0.5, 0));
       }
       const hit = this.add.zone(r.x, r.y, r.w, r.h).setOrigin(0).setInteractive({ useHandCursor: true });
@@ -1331,11 +1314,11 @@ export class AdventureScene extends Phaser.Scene {
     new CaptureFx(this); // textures des étincelles
     const owned = trophies(this.region);
     const slots = [
-      { level: 1, dx: -228, s: 1.25 },
-      { level: 2, dx: -118, s: 1.25 },
-      { level: 5, dx: 0, s: 1.7 },
-      { level: 3, dx: 118, s: 1.25 },
-      { level: 4, dx: 228, s: 1.25 },
+      { level: 1, dx: -228 },
+      { level: 2, dx: -118 },
+      { level: 5, dx: 0 },
+      { level: 3, dx: 118 },
+      { level: 4, dx: 228 },
     ];
     const cx = px + 320;
     // projecteurs au-dessus des trophées gagnés
@@ -1366,8 +1349,8 @@ export class AdventureScene extends Phaser.Scene {
       const x = cx + sl.dx;
       const base = sl.level === 5 ? shelfY - 14 : shelfY;
       const has = owned.includes(sl.level);
-      const tk = this.trophyKey(this.cup(sl.level));
-      const img = this.add.image(x, base + 4, tk).setOrigin(0.5, this.bottomOrigin(tk)).setScale(sl.s);
+      const tk = trophyKey(this.region, sl.level, this.hard);
+      const img = this.add.image(x, base + 4, tk).setOrigin(0.5, 1).setScale(sl.level === 5 ? 2.8 : 2.5);
       if (!has) img.setTintFill(0x0a0814).setAlpha(0.9);
       box.add(img);
       if (has) {
@@ -1381,7 +1364,8 @@ export class AdventureScene extends Phaser.Scene {
       } else {
         box.add(label(this, x, base - img.displayHeight / 2, '?', 22, '#4a4268', { strokeThickness: 0 }).setOrigin(0.5));
       }
-      box.add(label(this, x, shelfY + 16, has ? L.trophy.name : L.title.replace('Conseil 4 — ', 'Conseil '), 11, has ? toCss(L.trophy.color) : '#8a7a9a', { strokeThickness: 3 }).setOrigin(0.5, 0));
+      const nm = label(this, x, shelfY + 16, has ? L.trophy.name : L.title.replace('Conseil 4 — ', 'Conseil '), 11, has ? toCss(L.trophy.color) : '#8a7a9a', { strokeThickness: 3 }).setOrigin(0.5, 0);
+      box.add(nm.setScale(Math.min(1, 100 / nm.width))); // les noms longs restent dans leur case
     }
     // reflets de la vitre
     const glass = this.add.graphics();

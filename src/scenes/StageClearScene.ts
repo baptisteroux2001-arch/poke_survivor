@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { music } from '../audio/music';
-import { ADVENTURE, HARDCORE, REGIONS, type AdventureMode } from '../config/adventure.config';
+import { ADVENTURE, HARDCORE, REGIONS, trophyKey, type AdventureMode } from '../config/adventure.config';
 import { REWARD_BOOSTERS } from '../config/player.config';
 import { REGION_IDS, type RegionId } from '../config/maps.config';
 import { getMap } from '../config/maps.config';
@@ -15,7 +15,6 @@ import { animateLook, ownedKey } from '../gfx/looks';
 import { panel, UI } from '../gfx/uiKit';
 import { isLeagueLevelUnlocked, isStageUnlocked, leagueReveal, pendingReveal, roomReveal, setAdventureMode, worldReveal } from '../meta/adventure';
 import { miniBooster } from './LevelsScene';
-import { hardcoreTexture } from '../gfx/hardcoreArt';
 import { Button } from '../ui/Button';
 import { label } from '../ui/text';
 import type { GameStart, RunResult } from './GameScene';
@@ -100,8 +99,8 @@ export class StageClearScene extends Phaser.Scene {
       const T = L.trophy;
       const cy = 440;
       fx.rays(width / 2, cy - 50, [T.color, 0xffffff], { count: 14, radius: 150, alpha: 0.35, spin: 9000, depth: 0 });
-      const tk = adv.hard ? hardcoreTexture(this, `trophy_${L.cup ?? L.room ?? adv.league}`) : `trophy_${L.cup ?? L.room ?? adv.league}`;
-      const trophy = this.add.image(width / 2, cy + 40, tk).setOrigin(0.5, 1).setScale(1.4).setAlpha(0).setDepth(2);
+      const tk = trophyKey(adv.region, adv.league, adv.hard);
+      const trophy = this.add.image(width / 2, cy + 40, tk).setOrigin(0.5, 1).setScale(adv.league === LEVELS.length ? 2 : 2.5).setAlpha(0).setDepth(2);
       this.tweens.add({ targets: trophy, y: cy, alpha: 1, duration: 800, delay: 400, ease: 'Back.easeOut' });
       const tt = label(this, width / 2, cy + 6, `${T.name.toUpperCase()} OBTENUE !`, 20, toCss(T.color), { stroke: '#10121a', strokeThickness: 6 }).setOrigin(0.5, 0).setAlpha(0).setDepth(2);
       this.tweens.add({ targets: tt, alpha: 1, delay: 1100, duration: 300 });
@@ -114,7 +113,7 @@ export class StageClearScene extends Phaser.Scene {
     // Hardcore : booster gagné (1re victoire d'un boss de fin de monde, d'un Conseil 4 ou du Maître)
     if (adv.booster) {
       const B = REWARD_BOOSTERS[adv.booster];
-      const bx = width / 2 + 190;
+      const bx = width / 2 + (adv.league ? 270 : 190); // Ligue : à droite du nom de la coupe
       const by = adv.league ? 400 : 410;
       const pack = miniBooster(this, bx, by, adv.booster, 64).setDepth(2).setAlpha(0);
       this.tweens.add({ targets: pack, alpha: 1, y: by - 6, duration: 500, delay: 1300, ease: 'Back.easeOut' });

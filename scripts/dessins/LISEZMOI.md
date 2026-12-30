@@ -15,6 +15,7 @@ pour certains), puis copier les PNG au bon endroit et lancer `python3 compresser
 | `props2.py`, `terrains2.py` | décors, sols et arènes de Johto, Hoenn, Sinnoh et Unys (normal et Hardcore), aperçus du menu Survie | `sprites/neo/` |
 | `salles2.py` | salles de Ligue 6 à 25 et version Hardcore des 25 salles | `sprites/neo/` |
 | `badges.py` | les 40 badges et les 40 badges Hardcore | `sprites/neo/` |
+| `coupes.py` | les 25 coupes de Ligue et les 25 coupes Hardcore | `sprites/neo/` |
 | `petits.py`, `menu.py`, `prestige.py`, `accueil.py` | gemmes, icônes du menu, logos de prestige, fond d'accueil (`menu.py` et `accueil.py` prennent aussi le nom d'un aperçu) | `sprites/neo/` |
 
 `neo.py` et `props.py` contiennent le moteur (volumes, ombres, contours) et les éléments communs (arbres, rochers…).

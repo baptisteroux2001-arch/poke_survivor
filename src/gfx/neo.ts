@@ -2,7 +2,8 @@ import Phaser from 'phaser';
 import { toCss } from './color';
 import { mix } from './attackFx';
 import { PHONE } from '../ui/touch';
-import { ALL_WORLDS } from '../config/adventure.config';
+import { ALL_WORLDS, REGIONS, trophyKey } from '../config/adventure.config';
+import { REGION_IDS } from '../config/maps.config';
 
 /**
  * Dessins « pixel HD » (public/sprites/neo/, sources dans scripts/dessins/).
@@ -45,8 +46,11 @@ const src = (k: string): string => {
   return window.__SPRITES__?.[path] ?? path;
 };
 
-/** Les 40 badges, et leur version Hardcore. */
-const badgeKeys = (): string[] => ALL_WORLDS.flatMap((w) => [`badge_${w.badge.shape}`, `hc_badge_${w.badge.shape}`]);
+/** Les 40 badges et les 25 coupes de Ligue, avec leur version Hardcore. */
+const badgeKeys = (): string[] => [
+  ...ALL_WORLDS.flatMap((w) => [`badge_${w.badge.shape}`, `hc_badge_${w.badge.shape}`]),
+  ...REGION_IDS.flatMap((r) => REGIONS[r].league.flatMap((_, i) => [trophyKey(r, i + 1), trophyKey(r, i + 1, true)])),
+];
 
 /** Petits dessins, chargés au démarrage. */
 export function preloadNeo(scene: Phaser.Scene): void {
@@ -57,7 +61,7 @@ export function preloadNeo(scene: Phaser.Scene): void {
   }
   for (const r of ['kanto', 'johto', 'hoenn', 'sinnoh', 'unys']) L(`tour_toit_${r}`);
   for (const m of MONDES) L(`apercu_${m}`);
-  // badges : posés directement sous leur nom de toujours (Hardcore : hc_badge_…)
+  // badges et coupes : posés directement sous leur nom de toujours (Hardcore : hc_badge_…)
   for (const k of badgeKeys()) scene.load.image(k, src(k));
   for (const n of ['mur', 'dalle', 'pied', 'ciel']) L(`tour_${n}`);
   for (const r of [8, 10, 11]) for (const s of ['cleared', 'open', 'locked', 'special']) L(`borne_${r}_${s}`);

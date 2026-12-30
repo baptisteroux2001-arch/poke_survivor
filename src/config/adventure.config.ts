@@ -294,7 +294,7 @@ export interface LeagueLevel {
   guard: EnemyId;
   champion: EnemyId;
   reward: number;
-  /** Trophée gagné en battant le champion (texture `trophy_<cup>`). */
+  /** Trophée gagné en battant le champion (texture `trophy_<région>_<niveau>`, voir trophyKey). */
   trophy: { name: string; color: number };
   /**
    * Décor de la salle (`room_<n>`) : 1 Glace, 2 Foudre, 3 Feu, 4 Psy, 5 Maître de Kanto,
@@ -307,9 +307,7 @@ export interface LeagueLevel {
    * Par défaut : le niveau.
    */
   room?: number;
-  /** Forme du trophée (1 à 5 ; par défaut : la salle). */
-  cup?: number;
-  /** Musique du combat (par défaut : `league<cup>`, celles de la Ligue de Kanto). */
+  /** Musique du combat (par défaut : `league<niveau>`, celles de la Ligue de Kanto). */
   music?: string;
 }
 
@@ -332,18 +330,18 @@ export const LEAGUE = {
 
 /** Ligues de Johto et de Hoenn : les légendaires et les Pokémon secrets de leur génération. */
 export const JOHTO_LEAGUE: LeagueLevel[] = [
-    { title: 'Conseil 4 — Foudre', map: 'johto_1', guard: 'pharamp', champion: 'raikou', reward: 600, trophy: { name: 'Coupe Orage', color: 0xffd84a }, room: 22, cup: 2, music: 'johto1' },
-    { title: 'Conseil 4 — Feu', map: 'johto_2', guard: 'typhlosion', champion: 'entei', reward: 800, trophy: { name: 'Coupe Volcan', color: 0xf08a3c }, room: 23, cup: 3, music: 'johto2' },
-    { title: 'Conseil 4 — Eau', map: 'johto_3', guard: 'aligatueur', champion: 'suicune', reward: 1000, trophy: { name: 'Coupe Aurore', color: 0x7ad8f0 }, room: 24, cup: 1, music: 'johto3' },
-    { title: 'Conseil 4 — Abysses', map: 'johto_4', guard: 'hyporoi', champion: 'lugia', reward: 1200, trophy: { name: 'Coupe Abysses', color: 0x9ab0ff }, room: 9, cup: 4, music: 'johto4' },
-    { title: 'Maître de la Ligue', map: 'johto_5', guard: 'ho_oh', champion: 'celebi', reward: 1800, trophy: { name: 'Coupe Arc-en-ciel', color: 0xffcb05 }, room: 6, cup: 5, music: 'johto5' },
+    { title: 'Conseil 4 — Foudre', map: 'johto_1', guard: 'pharamp', champion: 'raikou', reward: 600, trophy: { name: 'Coupe Orage', color: 0xffd84a }, room: 22, music: 'johto1' },
+    { title: 'Conseil 4 — Feu', map: 'johto_2', guard: 'typhlosion', champion: 'entei', reward: 800, trophy: { name: 'Coupe Volcan', color: 0xf08a3c }, room: 23, music: 'johto2' },
+    { title: 'Conseil 4 — Eau', map: 'johto_3', guard: 'aligatueur', champion: 'suicune', reward: 1000, trophy: { name: 'Coupe Aurore', color: 0x7ad8f0 }, room: 24, music: 'johto3' },
+    { title: 'Conseil 4 — Abysses', map: 'johto_4', guard: 'hyporoi', champion: 'lugia', reward: 1200, trophy: { name: 'Coupe Abysses', color: 0x9ab0ff }, room: 9, music: 'johto4' },
+    { title: 'Maître de la Ligue', map: 'johto_5', guard: 'ho_oh', champion: 'celebi', reward: 1800, trophy: { name: 'Coupe Arc-en-ciel', color: 0xffcb05 }, room: 6, music: 'johto5' },
 ];
 export const HOENN_LEAGUE: LeagueLevel[] = [
-    { title: 'Conseil 4 — Golems', map: 'hoenn_1', guard: 'regice', champion: 'registeel', reward: 600, trophy: { name: 'Coupe des Golems', color: 0xb8c4d8 }, room: 10, cup: 1, music: 'hoenn1' },
-    { title: 'Conseil 4 — Éon', map: 'hoenn_2', guard: 'latios', champion: 'latias', reward: 800, trophy: { name: 'Coupe Éon', color: 0xf08ad0 }, room: 11, cup: 4, music: 'hoenn2' },
-    { title: 'Conseil 4 — Terre', map: 'hoenn_3', guard: 'regirock', champion: 'groudon', reward: 1000, trophy: { name: 'Coupe Magma', color: 0xe8603c }, room: 25, cup: 3, music: 'hoenn3' },
-    { title: 'Conseil 4 — Ciel', map: 'hoenn_4', guard: 'kyogre', champion: 'rayquaza', reward: 1200, trophy: { name: 'Coupe Céleste', color: 0x5ae890 }, room: 7, cup: 2, music: 'hoenn4' },
-    { title: 'Maître de la Ligue', map: 'hoenn_5', guard: 'jirachi', champion: 'deoxys', reward: 1800, trophy: { name: 'Coupe Étoile', color: 0xffcb05 }, room: 8, cup: 5, music: 'hoenn5' },
+    { title: 'Conseil 4 — Golems', map: 'hoenn_1', guard: 'regice', champion: 'registeel', reward: 600, trophy: { name: 'Coupe des Golems', color: 0xb8c4d8 }, room: 10, music: 'hoenn1' },
+    { title: 'Conseil 4 — Éon', map: 'hoenn_2', guard: 'latios', champion: 'latias', reward: 800, trophy: { name: 'Coupe Éon', color: 0xf08ad0 }, room: 11, music: 'hoenn2' },
+    { title: 'Conseil 4 — Terre', map: 'hoenn_3', guard: 'regirock', champion: 'groudon', reward: 1000, trophy: { name: 'Coupe Magma', color: 0xe8603c }, room: 25, music: 'hoenn3' },
+    { title: 'Conseil 4 — Ciel', map: 'hoenn_4', guard: 'kyogre', champion: 'rayquaza', reward: 1200, trophy: { name: 'Coupe Céleste', color: 0x5ae890 }, room: 7, music: 'hoenn4' },
+    { title: 'Maître de la Ligue', map: 'hoenn_5', guard: 'jirachi', champion: 'deoxys', reward: 1800, trophy: { name: 'Coupe Étoile', color: 0xffcb05 }, room: 8, music: 'hoenn5' },
 ];
 
 /** Les 8 mondes de Sinnoh (Pokémon de la 4e génération seulement). */
@@ -408,11 +406,11 @@ export const SINNOH_WORLDS: WorldDef[] = [
 
 /** Ligue de Sinnoh : une salle par duo de légendaires. */
 export const SINNOH_LEAGUE: LeagueLevel[] = [
-    { title: 'Conseil 4 — Lacs', map: 'sinnoh_1', guard: 'crehelf', champion: 'crefollet', reward: 600, trophy: { name: 'Coupe des Lacs', color: 0x9ad8f8 }, room: 12, cup: 1, music: 'sinnoh1' },
-    { title: 'Conseil 4 — Cauchemar', map: 'sinnoh_2', guard: 'cresselia', champion: 'darkrai', reward: 800, trophy: { name: 'Coupe Nouvelle Lune', color: 0x8a6ae8 }, room: 13, cup: 4, music: 'sinnoh2' },
-    { title: 'Conseil 4 — Magma', map: 'sinnoh_3', guard: 'regigigas', champion: 'heatran', reward: 1000, trophy: { name: 'Coupe Magma', color: 0xe8603c }, room: 14, cup: 3, music: 'sinnoh3' },
-    { title: 'Conseil 4 — Temps et Espace', map: 'sinnoh_4', guard: 'palkia', champion: 'dialga', reward: 1200, trophy: { name: 'Coupe Diamant-Perle', color: 0xa8b0ff }, room: 15, cup: 2, music: 'sinnoh4' },
-    { title: 'Maître de la Ligue', map: 'sinnoh_5', guard: 'giratina', champion: 'arceus', reward: 1800, trophy: { name: 'Coupe de l\'Origine', color: 0xffcb05 }, room: 16, cup: 5, music: 'sinnoh5' },
+    { title: 'Conseil 4 — Lacs', map: 'sinnoh_1', guard: 'crehelf', champion: 'crefollet', reward: 600, trophy: { name: 'Coupe des Lacs', color: 0x9ad8f8 }, room: 12, music: 'sinnoh1' },
+    { title: 'Conseil 4 — Cauchemar', map: 'sinnoh_2', guard: 'cresselia', champion: 'darkrai', reward: 800, trophy: { name: 'Coupe Nouvelle Lune', color: 0x8a6ae8 }, room: 13, music: 'sinnoh2' },
+    { title: 'Conseil 4 — Magma', map: 'sinnoh_3', guard: 'regigigas', champion: 'heatran', reward: 1000, trophy: { name: 'Coupe Magma', color: 0xe8603c }, room: 14, music: 'sinnoh3' },
+    { title: 'Conseil 4 — Temps et Espace', map: 'sinnoh_4', guard: 'palkia', champion: 'dialga', reward: 1200, trophy: { name: 'Coupe Diamant-Perle', color: 0xa8b0ff }, room: 15, music: 'sinnoh4' },
+    { title: 'Maître de la Ligue', map: 'sinnoh_5', guard: 'giratina', champion: 'arceus', reward: 1800, trophy: { name: 'Coupe de l\'Origine', color: 0xffcb05 }, room: 16, music: 'sinnoh5' },
 ];
 
 /** Les 8 mondes d'Unys (Pokémon de la 5e génération seulement). */
@@ -477,11 +475,11 @@ export const UNYS_WORLDS: WorldDef[] = [
 
 /** Ligue d'Unys : une salle par duo de légendaires. */
 export const UNYS_LEAGUE: LeagueLevel[] = [
-    { title: 'Conseil 4 — Justiciers', map: 'unys_1', guard: 'cobaltium', champion: 'keldeo', reward: 600, trophy: { name: 'Coupe des Justiciers', color: 0x7ad8c0 }, room: 17, cup: 1, music: 'unys1' },
-    { title: 'Conseil 4 — Nuées', map: 'unys_2', guard: 'boreas', champion: 'demeteros', reward: 800, trophy: { name: 'Coupe des Nuées', color: 0x9ab0e8 }, room: 18, cup: 2, music: 'unys2' },
-    { title: 'Conseil 4 — Victoire', map: 'unys_3', guard: 'meloetta', champion: 'victini', reward: 1000, trophy: { name: 'Coupe Victoire', color: 0xf8a040 }, room: 19, cup: 3, music: 'unys3' },
-    { title: 'Conseil 4 — Vérité et Idéal', map: 'unys_4', guard: 'reshiram', champion: 'zekrom', reward: 1200, trophy: { name: 'Coupe Noir et Blanc', color: 0xe8ecf8 }, room: 20, cup: 4, music: 'unys4' },
-    { title: 'Maître de la Ligue', map: 'unys_5', guard: 'genesect', champion: 'kyurem', reward: 1800, trophy: { name: 'Coupe du Gouffre', color: 0xffcb05 }, room: 21, cup: 5, music: 'unys5' },
+    { title: 'Conseil 4 — Justiciers', map: 'unys_1', guard: 'cobaltium', champion: 'keldeo', reward: 600, trophy: { name: 'Coupe des Justiciers', color: 0x7ad8c0 }, room: 17, music: 'unys1' },
+    { title: 'Conseil 4 — Nuées', map: 'unys_2', guard: 'boreas', champion: 'demeteros', reward: 800, trophy: { name: 'Coupe des Nuées', color: 0x9ab0e8 }, room: 18, music: 'unys2' },
+    { title: 'Conseil 4 — Victoire', map: 'unys_3', guard: 'meloetta', champion: 'victini', reward: 1000, trophy: { name: 'Coupe Victoire', color: 0xf8a040 }, room: 19, music: 'unys3' },
+    { title: 'Conseil 4 — Vérité et Idéal', map: 'unys_4', guard: 'reshiram', champion: 'zekrom', reward: 1200, trophy: { name: 'Coupe Noir et Blanc', color: 0xe8ecf8 }, room: 20, music: 'unys4' },
+    { title: 'Maître de la Ligue', map: 'unys_5', guard: 'genesect', champion: 'kyurem', reward: 1800, trophy: { name: 'Coupe du Gouffre', color: 0xffcb05 }, room: 21, music: 'unys5' },
 ];
 
 export interface RegionDef {
@@ -543,6 +541,9 @@ const rewardMult = (region: RegionId, hard: boolean): number => (hard ? HARDCORE
 
 /** Tous les mondes des 5 régions (badges, cartes). */
 export const ALL_WORLDS: WorldDef[] = [...WORLDS, ...JOHTO_WORLDS, ...HOENN_WORLDS, ...SINNOH_WORLDS, ...UNYS_WORLDS];
+
+/** Dessin de la coupe d'un niveau de la Ligue (les 25 sont différentes, et chacune a sa version Hardcore). */
+export const trophyKey = (region: RegionId, level: number, hard = false): string => `${hard ? 'hc_' : ''}trophy_${region}_${level}`;
 
 /** Index global de difficulté d'un niveau de Ligue. */
 export function leagueIndex(level: number, region: RegionId = 'kanto', hard = false): number {

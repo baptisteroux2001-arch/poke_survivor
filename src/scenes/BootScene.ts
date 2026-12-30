@@ -16,7 +16,6 @@ import { generateBackdrops } from '../gfx/backdrops';
 import { generateMapTextures } from '../gfx/maps';
 import { generateEmblems } from '../gfx/emblems';
 import { installNeo, neoSlot, preloadNeo } from '../gfx/neo';
-import { generateTrophies } from '../gfx/trophies';
 import { setupView, VIEW } from '../ui/view';
 
 /** Version Artifact : les sprites sont intégrés à la page (chemin → data URI). */
@@ -80,7 +79,6 @@ export class BootScene extends Phaser.Scene {
     generateBackdrops(this);
     generateMapTextures(this);
     generateEmblems(this);
-    generateTrophies(this);
     installNeo(this, this.textures.getTextureKeys().filter((k) => /^(atk|item)_/.test(k)), Object.keys(FX_SHEETS).filter((k) => k !== 'fx_beam').map((key) => ({ key, res: fxRes(key) })));
     createFxAnims(this);
     this.preparePokemonSprites();

@@ -1,5 +1,5 @@
 import type { SaveData } from '../meta/save';
-import { ADVENTURE, HARDCORE, REGIONS } from './adventure.config';
+import { ADVENTURE, HARDCORE, REGIONS, trophyKey } from './adventure.config';
 import { MAPS, REGION_IDS, type RegionId } from './maps.config';
 import { ROSTER } from './roster';
 import { POKEMON_LEVELS } from './progression.config';
@@ -149,7 +149,7 @@ export const ACHIEVEMENTS: AchievementFamily[] = [
         title: r === 'kanto' ? 'Ligue Pokémon' : `Ligue de ${R.name}`,
         desc: '',
         tierDesc: R.league.map((L, i) => (i === R.league.length - 1 ? `Devenir Maître de la Ligue${r === 'kanto' ? '' : ` de ${R.name}`}` : `Vaincre ${L.title.replace('Conseil 4 — ', 'le Conseil ')}`)),
-        icon: { tex: 'trophy_5' },
+        icon: { tex: trophyKey(r, R.league.length) },
         color: r === 'kanto' ? 0x7e57c2 : R.color,
         targets: R.league.map((_, i) => i + 1),
         rewards: [500, 750, 1000, 1500, 3000].map((x) => round(x * m)),
@@ -190,7 +190,7 @@ export const ACHIEVEMENTS: AchievementFamily[] = [
     region: 'hardcore',
     title: `Légende ${HARDCORE.name}`,
     desc: `Gagner {n} badges ${HARDCORE.name}, toutes régions comprises`,
-    icon: { tex: 'hc_trophy_5' },
+    icon: { tex: trophyKey('kanto', 5, true) },
     color: 0x8a1020,
     targets: [8, 16, 24, 32, 40],
     rewards: [5000, 8000, 12000, 16000, 25000],
@@ -331,7 +331,7 @@ export const ACHIEVEMENTS: AchievementFamily[] = [
     category: 'divers',
     title: 'Rang de récompenses',
     desc: '',
-    icon: { tex: 'trophy_5' },
+    icon: { tex: trophyKey('kanto', 5) },
     color: 0x2e9a8a,
     // rang 2 à 10 : la qualité des récompenses des missions et des 7 jours (voir missions.config)
     tierDesc: RANKS.tiers.slice(1).map((n, i) => `Rang ${i + 2}/${MAX_RANK} des missions : ${n} paliers d'Aventure atteints`),

@@ -24,6 +24,7 @@ export const NEWS: UpdateNote[] = [
       { icon: 'adventure', title: 'Mode Hardcore : 4 régions de plus', text: "Terrains, arènes et salles de Ligue des 4 régions passent aussi en version enfer." },
       { icon: 'star', title: 'Les 40 badges', text: 'Tous redessinés. Chaque région a son métal : or, argent, cuivre, acier bleu et acier noir.' },
       { icon: 'prestige', title: 'Badges Hardcore', text: 'De vrais badges à part : le même emblème, fissuré, sur une médaille de fer à pointes.' },
+      { icon: 'achievements', title: 'Les 25 coupes de la Ligue', text: 'Une coupe différente pour chaque combat de Ligue, et sa version Hardcore.' },
     ],
   },
   {
