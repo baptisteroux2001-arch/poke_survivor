@@ -25,6 +25,7 @@ export const NEWS: UpdateNote[] = [
       { icon: 'star', title: 'Les 40 badges', text: 'Tous redessinés. Chaque région a son métal : or, argent, cuivre, acier bleu et acier noir.' },
       { icon: 'prestige', title: 'Badges Hardcore', text: 'De vrais badges à part : le même emblème, fissuré, sur une médaille de fer à pointes.' },
       { icon: 'achievements', title: 'Les 25 coupes de la Ligue', text: 'Une coupe différente pour chaque combat de Ligue, et sa version Hardcore.' },
+      { icon: 'dex', title: 'Pokédex : nouveaux filtres', text: 'Affiche seulement tes shiny, ou tes Pokémon avec prestige (de 1 à 5).' },
     ],
   },
   {

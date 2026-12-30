@@ -16,13 +16,21 @@ export class Chip extends Phaser.GameObjects.Container {
     private readonly color: number,
     onClick: () => void,
     width?: number,
+    /** Petit dessin à gauche du texte. */
+    icon?: { key: string; scale: number },
   ) {
     super(scene, x, y);
     this.text = label(scene, 0, -1, caption, 12, '#ffffff', { strokeThickness: 3 }).setOrigin(0.5);
-    const w = width ?? this.text.width + 20;
+    const img = icon ? scene.add.image(0, 0, icon.key).setScale(icon.scale) : null;
+    const iw = img ? img.displayWidth + 3 : 0;
+    const w = width ?? this.text.width + iw + 20;
     const c = SLICE.chip;
     this.bg = scene.add.nineslice(0, 0, 'ui_chip', undefined, w, 24, c, c, c, c).setTint(color);
     this.add([this.bg, this.text]);
+    if (img) {
+      this.text.setX(iw / 2);
+      this.add(img.setX(-(this.text.width + 3) / 2));
+    }
     this.setSize(w, 24);
     this.setInteractive({ useHandCursor: true });
     this.on('pointerup', onClick);

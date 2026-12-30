@@ -10,6 +10,7 @@ import { animateLook, ownedKey } from '../gfx/looks';
 import { attackIcon } from '../game/upgrades';
 import { save } from '../meta/save';
 import { pokePrestigeKey } from '../gfx/emblems';
+import { LOOKS, MAX_POKEMON_PRESTIGE } from '../config/prestige.config';
 import { sfx } from '../gfx/sfx';
 import { POKEMON_LEVELS, gainPokemonXp, pokemonXpToNext, statsAtLevel } from '../config/progression.config';
 import { fmtNum } from '../config/achievements.config';
@@ -53,6 +54,10 @@ export class CollectionScene extends Phaser.Scene {
   private typeFilter = new Set<TypeId>();
   private genFilter = new Set<GenerationId>();
   private ownedFilter: OwnedFilter = 'tous';
+  /** Seulement les Pokémon dont on a la version shiny. */
+  private shinyFilter = false;
+  /** Nombres de prestiges cochés (tous cochés : « Avec prestige »). */
+  private prestigeFilter = new Set<number>();
   private grid!: Phaser.GameObjects.Container;
   /** Pokémon affichés (après filtres) et vignettes existantes, par position dans la liste. */
   private list: RosterEntry[] = [];
@@ -227,6 +232,36 @@ export class CollectionScene extends Phaser.Scene {
     );
     place(ownedChips);
 
+    // se combinent : « Shiny » + « Avec prestige » = les shiny qui ont au moins un prestige
+    section('Shiny et prestiges');
+    const shinyChip: Chip = new Chip(this, 0, 0, '✦ Shiny', LOOKS.shiny.color, () => {
+      this.shinyFilter = !this.shinyFilter;
+      shinyChip.setOn(this.shinyFilter);
+      this.refresh();
+    });
+    shinyChip.setOn(this.shinyFilter);
+    const prestiges = Array.from({ length: MAX_POKEMON_PRESTIGE }, (_, i) => i + 1);
+    const showPrestiges = () => {
+      anyPrestige.setOn(this.allPrestiges);
+      prestigeChips.forEach((c, i) => c.setOn(!this.allPrestiges && this.prestigeFilter.has(prestiges[i])));
+      this.refresh();
+    };
+    const anyPrestige: Chip = new Chip(this, 0, 0, 'Avec prestige', LOOKS.prismatique.color, () => {
+      this.prestigeFilter = new Set(this.allPrestiges ? [] : prestiges);
+      showPrestiges();
+    });
+    const prestigeChips: Chip[] = prestiges.map(
+      (n) =>
+        new Chip(this, 0, 0, `${n}`, LOOKS.prismatique.color, () => {
+          if (this.allPrestiges) this.prestigeFilter = new Set([n]); // « Avec prestige » était coché : on ne garde que celui-ci
+          else this.toggle(this.prestigeFilter, n);
+          showPrestiges();
+        }, undefined, { key: pokePrestigeKey(n), scale: 0.4 }),
+    );
+    anyPrestige.setOn(this.allPrestiges);
+    prestigeChips.forEach((c, i) => c.setOn(!this.allPrestiges && this.prestigeFilter.has(prestiges[i])));
+    place([shinyChip, anyPrestige, ...prestigeChips]);
+
     const ph = y + 52;
     const py = (height - ph) / 2;
     body.setY(py);
@@ -238,6 +273,8 @@ export class CollectionScene extends Phaser.Scene {
         this.typeFilter.clear();
         this.genFilter.clear();
         this.ownedFilter = 'tous';
+        this.shinyFilter = false;
+        this.prestigeFilter.clear();
         this.toggleFilterPanel();
         this.refresh();
       }, 150, 36, 'blue'),
@@ -245,14 +282,21 @@ export class CollectionScene extends Phaser.Scene {
     box.add(new Button(this, px + pw - 90, py + ph - 30, 'Fermer', () => this.toggleFilterPanel(), 140, 36, 'red'));
   }
 
+  /** « Avec prestige » : n'importe quel nombre de prestiges. */
+  private get allPrestiges(): boolean {
+    return this.prestigeFilter.size === MAX_POKEMON_PRESTIGE;
+  }
+
   /** Nombre de filtres actifs et résumé affiché à côté du bouton. */
   private updateFilterSummary(): void {
-    const n = this.rarityFilter.size + this.typeFilter.size + this.genFilter.size + (this.ownedFilter === 'tous' ? 0 : 1);
+    const n = this.rarityFilter.size + this.typeFilter.size + this.genFilter.size + (this.ownedFilter === 'tous' ? 0 : 1) + (this.shinyFilter ? 1 : 0) + (this.allPrestiges ? 1 : this.prestigeFilter.size);
     this.filterButton.setLabel(n ? `▼ Filtres (${n})` : '▼ Filtres');
     const parts = [
       ...[...this.rarityFilter].map((r) => RARITIES[r].label),
       ...[...this.typeFilter].map((t) => TYPES[t].label),
       ...(this.ownedFilter === 'possedes' ? ['Obtenus'] : this.ownedFilter === 'manquants' ? ['Non obtenus'] : []),
+      ...(this.shinyFilter ? ['Shiny'] : []),
+      ...(this.allPrestiges ? ['Avec prestige'] : [...this.prestigeFilter].sort().map((n) => `Prestige ${n}`)),
     ];
     let text = parts.join(', ');
     if (text.length > 18) text = text.slice(0, 17) + '…';
@@ -272,6 +316,8 @@ export class CollectionScene extends Phaser.Scene {
       const owned = save.isOwned(p.id);
       if (this.ownedFilter === 'possedes' && !owned) return false;
       if (this.ownedFilter === 'manquants' && owned) return false;
+      if (this.shinyFilter && !save.hasShiny(p.id)) return false;
+      if (this.prestigeFilter.size && !this.prestigeFilter.has(save.prestige(p.id))) return false;
       return true;
     });
   }
@@ -317,6 +363,7 @@ export class CollectionScene extends Phaser.Scene {
     const ownedCount = ROSTER.filter((p) => save.isOwned(p.id)).length;
     const shinies = save.shinyCount();
     this.counter.setText(`Obtenus ${ownedCount}/${ROSTER.length}${shinies ? `  ✦ ${shinies}` : ''}${save.debugUnlockAll ? ' (debug)' : ''}`);
+    this.counter.setScale(Math.min(1, (this.upgradeAllButton.x - 86 - this.counter.x) / this.counter.width)); // ne passe pas sous « Tout améliorer »
 
     this.grid.removeAll(true);
     this.cells.clear();
