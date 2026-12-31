@@ -65,16 +65,32 @@ def ongle(a, col, sock):
 def vive_griffe(a): ongle(a, 0xf4e4c0, 0xc89a44)
 @item
 def griffe_eclair(a): ongle(a, 0xffe04a, 0xe0802a); a.add(a.P((36, 26), (24, 38), (30, 38), (24, 47), (43, 35), (36, 35), (43, 26)), 0x6ad8ff, 3, amb=.55, spec=.3); stars(a, (6, 8, 3))
-def racines(a, c, sp=0):
-    """botte de grosses racines nouées, penchée comme dans les jeux"""
-    for p, w in (([(37, 8), (42, 20), (41, 31), (45, 41)], 8), ([(33, 7), (36, 21), (33, 33), (36, 45)], 9.4), ([(15, 12), (9, 22), (8, 31), (3, 39)], 8), ([(20, 9), (15, 23), (15, 34), (9, 45)], 9.4), ([(27, 6), (26, 22), (24, 35), (21, 46)], 12)):
-        a.add(a.L(p, w, 1.8), c, w * .5, amb=.4, spec=sp); s_ = spline(np.array(p, float), False, 8)
-        for t in range(3, len(s_) - 7, 4): x, y = s_[t]; u = 1 - t / len(s_); a.mod(a.L([(x - w * .36 * u, y), (x + w * .36 * u, y + 1.6)], .9, smooth=False), -.2)
-    a.add(a.S((13, 16), (26, 12), (40, 13), (41, 18), (27, 18), (14, 22)), 0xb8343c if not sp else 0x2fae5c, 2.6, amb=.45); a.add(a.E(27, 15.4, 3.4), 0xd84a50 if not sp else 0x6be07c, 3, amb=.5, spec=.3)
+RACINES = [([(37,8),(42,20),(41,31),(45,41)],8),([(33,7),(36,21),(33,33),(36,45)],9.4),([(15,12),(9,22),(8,31),(3,39)],8),([(20,9),(15,23),(15,34),(9,45)],9.4),([(27,6),(26,22),(24,35),(21,46)],10)]
+def botte(a,c,sp):
+    # botte de grosses racines, coupées sous la terre
+    for p,w in RACINES:
+        p=[(x,max(y,15)) for x,y in p]
+        a.add(a.L(p,w,1.8),c,w*.5,amb=.4,spec=sp); s_=spline(np.array(p,float),False,8)
+        for t in range(3,len(s_)-7,4): x,y=s_[t]; u=1-t/len(s_); a.mod(a.L([(x-w*.36*u,y),(x+w*.36*u,y+1.6)],.9,smooth=False),-.2)
+def motte(a,terre,caillou):
+    # grosse motte bombée : la terre prend le haut du dessin et coule entre les racines
+    a.add(a.S((6.6,18),(8,11.4),(14,6.4),(25,4),(36,6.4),(42.4,11.4),(44,18),(42.6,22.6),(40,21),(37.6,25.4),(35,22.4),(32.4,23.4),(29.8,28),(27.2,23.4),(24,24),(21,28.6),(18.2,23.6),(15.4,23),(12.4,26.6),(9.6,22.4)),terre,10,amb=.42)
+    for x,y in ((11.6,17),(19,20.4),(28.4,16.6),(38.4,19.4),(15.4,14.4)): a.mod(a.E(x,y,1.5,1),-.2)
+    for x,y in ((15,12.4),(31,12),(34,18.6)): a.mod(a.E(x,y,1.5,.9),.14)
+    for x,y,r in ((13,19.4,1.7),(21.6,14.4,1.2),(35.6,13.6,1.9),(29.4,22.4,1.3)): a.add(a.E(x,y,r*1.2,r*.9),caillou,1.2,amb=.42,sep=False)
+def brin(a,x,y,dx,l,c,w=2.4): a.add(a.L([(x,y),(x+dx*.35,y-l*.6),(x+dx,y-l)],w,.7),c,1.3,amb=.42)
+def herbe(a,v,v2):
+    # fine couche d'herbe au sommet, quelques brins courts
+    for x,y,dx,l in ((15,7,-2.4,4.4),(25,5,.8,4.2),(35,7,2.4,4.4)): brin(a,x,y,dx,l,v2)
+    a.add(a.S((9,11.6),(13,6.6),(25,3.6),(37,6.6),(41.4,11.6),(38.6,10.4),(36,12),(33,8.8),(29.6,10.2),(26.4,7.4),(22.6,9.8),(19,7.6),(15.6,11.4),(12.6,9.8)),v,2.4,amb=.42)
+    for x,y,dx,l in ((20,6.4,-1.4,4.6),(30,6.4,1.6,4.6)): brin(a,x,y,dx,l,v)
+def fleur(a,x,y,c):
+    for dx,dy in ((-1.7,0),(1.7,0),(0,-1.7),(0,1.7)): a.add(a.E(x+dx,y+dy,1.35),c,1,amb=.6,sep=False)
+    a.add(a.E(x,y,1),0xf08a1c,1,amb=.5,sep=False)
 @item
-def grosse_racine(a): racines(a, 0xd09a54)
+def grosse_racine(a): botte(a,0xd09a54,0); motte(a,0x8a5630,0xc4b096); herbe(a,0x5cb83c,0x3a8e34)
 @item
-def racine_ancestrale(a): racines(a, 0xf0b830, .3); stars(a, (45, 6, 3), (4, 8, 2), (44, 27, 2))
+def racine_ancestrale(a): botte(a,0xf0b830,.3); motte(a,0x6c443c,0xffd048); herbe(a,0x34c474,0x1f9460); fleur(a,33.4,7.4,0xfff2b0); stars(a,(45,27,3),(4,8,2),(3,29,2))
 @item
 def lait_meumeu(a):
     a.add(a.S((17, 12), (31, 12), (37, 18), (37, 41), (32, 46), (16, 46), (11, 41), (11, 18)), 0xf6f0dc, 9, amb=.44, spec=.2); a.add(a.S((16, 6), (19, 1.6), (29, 1.6), (32, 6), (31, 9), (17, 9)), 0xf4a8e4, 4, spec=.3); a.add(a.R(12.6, 7.6, 22.8, 6, 2.6), 0xb468b8, 2.6); [a.mod(a.R(x, 8, 1, 5.4), -.2) for x in (17, 22, 27, 32)]
